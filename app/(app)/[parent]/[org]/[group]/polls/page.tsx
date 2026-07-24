@@ -26,7 +26,7 @@ export default async function PollsPage({
   if (isAdmin) {
     const { data } = await supabase
       .from('group_memberships')
-      .select('person_id, persons!group_memberships_person_id_fkey(full_name)')
+      .select('person_id, persons!org_memberships_person_id_fkey(full_name)')
       .eq('group_id', ctx.group.id)
 
     members = (data ?? []).map((m) => ({

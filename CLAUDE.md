@@ -151,6 +151,41 @@ id — the "org" naming predates the v3 groups layer).
   (`supabase db dump --schema public`); if it disagrees with `lib/supabase/types.ts`,
   types.ts wins
 
+## Recurring review findings — check BEFORE shipping a feature
+
+Every one of these shipped at least twice (budgets, reimbursements, issues,
+housing) before being caught in review. Check them explicitly:
+
+1. **Guarded UPDATE/DELETE must verify a row changed.** Supabase returns no
+   error when RLS or a status filter matches 0 rows. Every compare-and-set
+   mutation needs `.select('id')` + a `data?.length` check, or it reports
+   success on a no-op and fires phantom notifications.
+2. **RLS UPDATE policies need explicit WITH CHECK.** Without it, USING is
+   applied to the NEW row: a status transition whose new value fails the old
+   row's branch is silently blocked (holders couldn't submit proposals), and
+   unpinned columns (`group_id`, `approver_group_id`,
+   `escalated_to_group_id`) let rows be re-pointed across groups. Freeze
+   identity columns and gate cross-group routing in a BEFORE trigger.
+3. **Notifications across groups need the service role.** With the actor's
+   client you cannot read another group's membership (audience comes back
+   empty) and cannot insert notifications into a group you're not in (RLS
+   rejects, the best-effort catch hides it). Gate app-side, then deliver via
+   the service-role client — and address the notification to the RECIPIENT's
+   group (for hrefs and RLS), never the cookie group.
+4. **Private storage buckets: scope SELECT and set limits.** `USING
+   (bucket_id = '…')` is platform-wide read for every logged-in user. Scope
+   reads to the uploader + the people in the flow, set
+   `file_size_limit`/`allowed_mime_types`, and ship the signed-URL viewing
+   path in the same task as the upload (receipts and issue photos both
+   shipped upload-only).
+5. **Actions must authorize, not just rely on RLS.** RLS silently no-ops
+   (see 1) — assert the module/admin gate in the action
+   (`supabase.rpc('get_my_module_admin_group_ids', …)` pattern) for a
+   friendly error, and check the target row belongs to the current group.
+6. **Money/points math in integer cents** (`Math.round(x * 100)`), never
+   float sums; **dates in the user's local timezone**
+   (`toLocaleDateString('en-CA')`, never `toISOString().slice(0,10)`).
+
 ## What NOT to do
 - Don't call Supabase in page components or components — use actions/DAL
 - Don't hardcode role names — use `role_type_id` / `status_id`

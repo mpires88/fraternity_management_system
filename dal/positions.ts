@@ -95,6 +95,20 @@ export async function getTreasurerPersonIdsDal(
   return [...new Set((data ?? []).map((row) => row.person_id))]
 }
 
+/** Current holders of positions whose system role carries is_house_manager. */
+export async function getHouseManagerPersonIdsDal(
+  supabase: DbClient,
+  groupId: string
+): Promise<string[]> {
+  const { data } = await supabase
+    .from('position_assignments')
+    .select('person_id, positions!inner(system_position_roles!inner(is_house_manager))')
+    .eq('group_id', groupId)
+    .is('term_end', null)
+    .eq('positions.system_position_roles.is_house_manager', true)
+  return [...new Set((data ?? []).map((row) => row.person_id))]
+}
+
 /** Current holders (term_end IS NULL) of a group's positions. */
 export async function getActivePositionHoldersDal(
   supabase: DbClient,
