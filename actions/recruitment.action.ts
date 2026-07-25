@@ -246,7 +246,10 @@ export const deleteFeedback = createOrgAuthenticatedAction<{ feedbackId: string 
 )
 
 export const purgeProspectFeedback = createOrgAuthenticatedAction<{ prospectId: string }, void>(
-  async (supabase, _actor, _groupId, input) => {
+  async (supabase, _actor, groupId, input) => {
+    // Destructive: without the gate, a non-manager's call silently deletes
+    // only their OWN feedback rows and still reports success (partial purge)
+    await assertRecruitmentManager(supabase, groupId)
     const result = await purgeProspectFeedbackDal(supabase, input.prospectId)
     if (!result.success) throw new Error(result.error)
   }
@@ -254,6 +257,7 @@ export const purgeProspectFeedback = createOrgAuthenticatedAction<{ prospectId: 
 
 export const purgeTermFeedback = createOrgAuthenticatedAction<{ termId: string }, void>(
   async (supabase, _actor, groupId, input) => {
+    await assertRecruitmentManager(supabase, groupId)
     const result = await purgeTermRecruitmentFeedbackDal(supabase, groupId, input.termId)
     if (!result.success) throw new Error(result.error)
   }

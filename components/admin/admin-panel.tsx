@@ -4,6 +4,7 @@ import {
   Briefcase,
   Calendar,
   ClipboardList,
+  RefreshCw,
   Settings,
   Shield,
   ToggleLeft,
@@ -12,11 +13,13 @@ import {
 import { useMemo, useState } from 'react'
 import type { AdminSettingsData } from '@/dal/admin'
 import type { ChangeRequest } from '@/dal/change-requests'
+import type { PositionRow } from '@/dal/positions'
 import { ChangeRequestsTab } from './tabs/change-requests-tab'
 import { FeatureFlagsTab } from './tabs/feature-flags-tab'
 import { OrgDetailsTab } from './tabs/org-details-tab'
 import { PositionsTab } from './tabs/positions-tab'
 import { RoleTypesTab } from './tabs/role-types-tab'
+import { RolloverTab } from './tabs/rollover-tab'
 import { StatusDefinitionsTab } from './tabs/status-definitions-tab'
 import { TermDefinitionsTab } from './tabs/term-definitions-tab'
 
@@ -27,6 +30,7 @@ const ALL_TABS = [
   { id: 'statuses', label: 'Statuses', icon: <Shield size={15} />, superOnly: false },
   { id: 'positions', label: 'Positions', icon: <Briefcase size={15} />, superOnly: false },
   { id: 'terms', label: 'Terms', icon: <Calendar size={15} />, superOnly: false },
+  { id: 'rollover', label: 'Rollover', icon: <RefreshCw size={15} />, superOnly: false },
   {
     id: 'change-requests',
     label: 'Change Requests',
@@ -41,10 +45,14 @@ export function AdminPanel({
   settings,
   isSuperUser,
   changeRequests,
+  positions,
+  members,
 }: {
   settings: AdminSettingsData
   isSuperUser: boolean
   changeRequests: ChangeRequest[]
+  positions: PositionRow[]
+  members: Array<{ id: string; name: string }>
 }) {
   const tabs = useMemo(() => ALL_TABS.filter((t) => !t.superOnly || isSuperUser), [isSuperUser])
   const [activeTab, setActiveTab] = useState<TabId>(tabs[0].id)
@@ -80,6 +88,7 @@ export function AdminPanel({
         {activeTab === 'statuses' && <StatusDefinitionsTab settings={settings} />}
         {activeTab === 'positions' && <PositionsTab settings={settings} />}
         {activeTab === 'terms' && <TermDefinitionsTab settings={settings} />}
+        {activeTab === 'rollover' && <RolloverTab positions={positions} members={members} />}
         {activeTab === 'change-requests' && <ChangeRequestsTab requests={changeRequests} />}
       </div>
     </div>

@@ -148,6 +148,32 @@ describe('plain member', () => {
     expect(data ?? []).toHaveLength(0)
   })
 
+  it('cannot end or create position assignments (15 turnover gate)', async () => {
+    const { data: ended } = await member
+      .from('position_assignments')
+      .update({ term_end: '2099-01-01' })
+      .is('term_end', null)
+      .select('id')
+    expect(ended ?? []).toHaveLength(0)
+
+    const { data: myGroups } = await member.rpc('get_my_group_ids')
+    const { data: auth } = await member.auth.getUser()
+    const { data: me } = await member
+      .from('persons')
+      .select('id')
+      .eq('auth_user_id', auth.user!.id)
+      .single()
+    const { data: positions } = await member.from('positions').select('id').limit(1)
+    const { error } = await member.from('position_assignments').insert({
+      group_id: myGroups![0],
+      position_id: positions![0].id,
+      person_id: me!.id,
+      term_start: '2099-01-01',
+      assigned_by: me!.id,
+    })
+    expect(error).not.toBeNull()
+  })
+
   it("cannot read other people's sensitive details (8.12)", async () => {
     const { data: auth } = await member.auth.getUser()
     const { data: me } = await member
@@ -394,10 +420,7 @@ describe('document signing round trip (14.2 acceptance)', () => {
   })
 
   it('sealed document body cannot be edited', async () => {
-    const { error } = await officer
-      .from('documents')
-      .update({ body: 'tampered' })
-      .eq('id', docId)
+    const { error } = await officer.from('documents').update({ body: 'tampered' }).eq('id', docId)
     expect(error).not.toBeNull()
   })
 
