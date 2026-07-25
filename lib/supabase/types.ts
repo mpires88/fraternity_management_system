@@ -495,6 +495,7 @@ export type Database = {
           created_at: string
           created_by: string
           document_id: string
+          facility_id: string | null
           group_id: string
           id: string
           sealed_at: string | null
@@ -503,6 +504,7 @@ export type Database = {
           signing_order: string
           signing_status: string
           superseded_by: string | null
+          term_id: string | null
           updated_at: string
           version: number
         }
@@ -511,6 +513,7 @@ export type Database = {
           created_at?: string
           created_by: string
           document_id: string
+          facility_id?: string | null
           group_id: string
           id?: string
           sealed_at?: string | null
@@ -519,6 +522,7 @@ export type Database = {
           signing_order?: string
           signing_status?: string
           superseded_by?: string | null
+          term_id?: string | null
           updated_at?: string
           version?: number
         }
@@ -527,6 +531,7 @@ export type Database = {
           created_at?: string
           created_by?: string
           document_id?: string
+          facility_id?: string | null
           group_id?: string
           id?: string
           sealed_at?: string | null
@@ -535,6 +540,7 @@ export type Database = {
           signing_order?: string
           signing_status?: string
           superseded_by?: string | null
+          term_id?: string | null
           updated_at?: string
           version?: number
         }
@@ -551,6 +557,13 @@ export type Database = {
             columns: ["document_id"]
             isOneToOne: false
             referencedRelation: "documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "document_packages_facility_id_fkey"
+            columns: ["facility_id"]
+            isOneToOne: false
+            referencedRelation: "facilities"
             referencedColumns: ["id"]
           },
           {
@@ -572,6 +585,13 @@ export type Database = {
             columns: ["superseded_by"]
             isOneToOne: false
             referencedRelation: "document_packages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "document_packages_term_id_fkey"
+            columns: ["term_id"]
+            isOneToOne: false
+            referencedRelation: "terms"
             referencedColumns: ["id"]
           },
         ]
@@ -909,25 +929,55 @@ export type Database = {
       }
       facilities: {
         Row: {
-          address: string | null
+          acquired_date: string | null
+          capacity: number | null
+          city: string | null
+          floors: number | null
           id: string
+          is_active: boolean
           managed_by_group_id: string | null
           name: string
+          notes: string | null
           organization_id: string
+          photo_url: string | null
+          state: string | null
+          street_address: string | null
+          vacated_date: string | null
+          zip_code: string | null
         }
         Insert: {
-          address?: string | null
+          acquired_date?: string | null
+          capacity?: number | null
+          city?: string | null
+          floors?: number | null
           id?: string
+          is_active?: boolean
           managed_by_group_id?: string | null
           name: string
+          notes?: string | null
           organization_id: string
+          photo_url?: string | null
+          state?: string | null
+          street_address?: string | null
+          vacated_date?: string | null
+          zip_code?: string | null
         }
         Update: {
-          address?: string | null
+          acquired_date?: string | null
+          capacity?: number | null
+          city?: string | null
+          floors?: number | null
           id?: string
+          is_active?: boolean
           managed_by_group_id?: string | null
           name?: string
+          notes?: string | null
           organization_id?: string
+          photo_url?: string | null
+          state?: string | null
+          street_address?: string | null
+          vacated_date?: string | null
+          zip_code?: string | null
         }
         Relationships: [
           {
@@ -3438,6 +3488,10 @@ export type Database = {
       get_my_organization_ids: { Args: never; Returns: string[] }
       get_my_person_id: { Args: never; Returns: string }
       get_my_position_ids: { Args: never; Returns: string[] }
+      is_document_signing_party: {
+        Args: { p_document_id: string }
+        Returns: boolean
+      }
       is_person_in_group: {
         Args: { p_group_id: string; p_person_id: string }
         Returns: boolean

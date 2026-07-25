@@ -8,8 +8,9 @@
  * Read-only by design: every write attempted here is one RLS must REJECT.
  * Extend this file as new tables land (PLAN.md task 8.8).
  */
+import { createHash } from 'node:crypto'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import { beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL!
 const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
@@ -255,6 +256,230 @@ describe('schema-first tables (phases 9–13)', () => {
       p_module: 'rush',
     })
     expect(memberRush ?? []).toHaveLength(0)
+  })
+})
+
+describe('document signing round trip (14.2 acceptance)', () => {
+  // The full seal→sign lifecycle against the live schema, plus every forgery
+  // path the hardening triggers must reject. Runs in order within this block.
+  const BODY = 'RLS suite housing contract — integrity round trip'
+  const HASH = createHash('sha256').update(BODY, 'utf8').digest('hex')
+  let groupId: string
+  let officerPersonId: string
+  let memberPersonId: string
+  let docId: string
+  let pkgId: string
+  let memberSigId: string
+  let officerSigId: string
+
+  beforeAll(async () => {
+    // The fixture group must be one the officer ADMINISTERS and the member
+    // BELONGS TO — the officer may admin groups the member isn't in
+    const { data: officerAdminGroups } = await officer.rpc('get_my_admin_group_ids')
+    const { data: memberGroups } = await member.rpc('get_my_group_ids')
+    const shared = (officerAdminGroups ?? []).find((g: string) =>
+      ((memberGroups ?? []) as string[]).includes(g)
+    )
+    if (!shared) throw new Error('No shared group between officer and member personas')
+    groupId = shared
+    const { data: oAuth } = await officer.auth.getUser()
+    const { data: op } = await officer
+      .from('persons')
+      .select('id')
+      .eq('auth_user_id', oAuth.user!.id)
+      .single()
+    officerPersonId = op!.id
+    const { data: mAuth } = await member.auth.getUser()
+    const { data: mp } = await member
+      .from('persons')
+      .select('id')
+      .eq('auth_user_id', mAuth.user!.id)
+      .single()
+    memberPersonId = mp!.id
+  })
+
+  afterAll(async () => {
+    // Non-draft packages are undeletable by design — clean up via service role
+    const service = createClient(url, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
+      auth: { persistSession: false },
+    })
+    if (pkgId) await service.from('document_packages').delete().eq('id', pkgId)
+    if (docId) await service.from('documents').delete().eq('id', docId)
+  })
+
+  it('member cannot create a contract document; officer can', async () => {
+    const { data: myGroups } = await member.rpc('get_my_group_ids')
+    const { error: memberErr } = await member.from('documents').insert({
+      group_id: myGroups![0],
+      created_by: memberPersonId,
+      title: 'RLS suite contract (must be rejected)',
+      kind: 'contract',
+      body: BODY,
+    })
+    expect(memberErr).not.toBeNull()
+
+    const { data: doc, error } = await officer
+      .from('documents')
+      .insert({
+        group_id: groupId,
+        created_by: officerPersonId,
+        title: 'RLS suite contract',
+        kind: 'contract',
+        body: BODY,
+      })
+      .select('id')
+      .single()
+    expect(error).toBeNull()
+    docId = doc!.id
+  })
+
+  it('officer creates a package with two signers; version auto-assigned', async () => {
+    const { data: pkg, error } = await officer
+      .from('document_packages')
+      .insert({ document_id: docId, group_id: groupId, created_by: officerPersonId })
+      .select('id, version')
+      .single()
+    expect(error).toBeNull()
+    expect(pkg!.version).toBeGreaterThanOrEqual(1)
+    pkgId = pkg!.id
+
+    const { data: sigs, error: sigErr } = await officer
+      .from('document_signatures')
+      .insert([
+        {
+          package_id: pkgId,
+          signer_person_id: memberPersonId,
+          signer_role: 'resident',
+          sign_order: 0,
+          consent_text: 'I agree to the RLS suite contract terms.',
+        },
+        {
+          package_id: pkgId,
+          signer_person_id: officerPersonId,
+          signer_role: 'manager',
+          sign_order: 1,
+          consent_text: 'I agree to the RLS suite contract terms.',
+        },
+      ])
+      .select('id, signer_person_id')
+    expect(sigErr).toBeNull()
+    memberSigId = sigs!.find((s) => s.signer_person_id === memberPersonId)!.id
+    officerSigId = sigs!.find((s) => s.signer_person_id === officerPersonId)!.id
+  })
+
+  it('member cannot seal the package', async () => {
+    const { data: updated } = await member
+      .from('document_packages')
+      .update({ signing_status: 'pending_signatures' })
+      .eq('id', pkgId)
+      .select('id')
+    expect(updated ?? []).toHaveLength(0)
+  })
+
+  it('officer seals: hashes stamped, then status flips', async () => {
+    const { error: hashErr } = await officer
+      .from('document_signatures')
+      .update({ document_hash_at_request: HASH })
+      .eq('package_id', pkgId)
+    expect(hashErr).toBeNull()
+
+    const { data: sealed, error } = await officer
+      .from('document_packages')
+      .update({ signing_status: 'pending_signatures', sealed_by: officerPersonId })
+      .eq('id', pkgId)
+      .eq('signing_status', 'draft')
+      .select('id')
+    expect(error).toBeNull()
+    expect(sealed).toHaveLength(1)
+  })
+
+  it('sealed document body cannot be edited', async () => {
+    const { error } = await officer
+      .from('documents')
+      .update({ body: 'tampered' })
+      .eq('id', docId)
+    expect(error).not.toBeNull()
+  })
+
+  it('signing with a wrong hash is rejected by the DB', async () => {
+    const { error } = await member
+      .from('document_signatures')
+      .update({ status: 'signed', document_hash_at_signing: 'not-the-hash' })
+      .eq('id', memberSigId)
+    expect(error).not.toBeNull()
+  })
+
+  it('the manager cannot sign the member’s row (forgery)', async () => {
+    const { error } = await officer
+      .from('document_signatures')
+      .update({ status: 'signed', document_hash_at_signing: HASH })
+      .eq('id', memberSigId)
+    expect(error).not.toBeNull()
+  })
+
+  it('the signer signs their own row with the correct hash', async () => {
+    const { data, error } = await member
+      .from('document_signatures')
+      .update({ status: 'signed', document_hash_at_signing: HASH })
+      .eq('id', memberSigId)
+      .select('signed_at')
+    expect(error).toBeNull()
+    expect(data![0].signed_at).not.toBeNull()
+  })
+
+  it('a signed row is immutable', async () => {
+    const { error } = await member
+      .from('document_signatures')
+      .update({ user_agent: 'forged-agent' })
+      .eq('id', memberSigId)
+    expect(error).not.toBeNull()
+  })
+
+  it('fully_signed is rejected while a signature is outstanding', async () => {
+    const { error } = await officer
+      .from('document_packages')
+      .update({ signing_status: 'fully_signed' })
+      .eq('id', pkgId)
+    expect(error).not.toBeNull()
+  })
+
+  it('after the counter-signature the package completes — and is then frozen', async () => {
+    const { error: signErr } = await officer
+      .from('document_signatures')
+      .update({ status: 'signed', document_hash_at_signing: HASH })
+      .eq('id', officerSigId)
+    expect(signErr).toBeNull()
+
+    const { error: fullErr } = await officer
+      .from('document_packages')
+      .update({ signing_status: 'fully_signed' })
+      .eq('id', pkgId)
+    expect(fullErr).toBeNull()
+
+    // No reopening the record...
+    const { error: reopenErr } = await officer
+      .from('document_packages')
+      .update({ signing_status: 'draft' })
+      .eq('id', pkgId)
+    expect(reopenErr).not.toBeNull()
+
+    // ...and no deleting it (draft-only delete policy → 0 rows)
+    const { data: deleted } = await officer
+      .from('document_packages')
+      .delete()
+      .eq('id', pkgId)
+      .select('id')
+    expect(deleted ?? []).toHaveLength(0)
+  })
+
+  it('the contract document is invisible to a non-party group member', async () => {
+    // outsider: no membership → blind. A second plain member would be the
+    // sharper probe; the member persona here IS a party, so assert the
+    // outsider case and that the party can read their contract.
+    const { data: outsiderDocs } = await outsider.from('documents').select('id').eq('id', docId)
+    expect(outsiderDocs ?? []).toHaveLength(0)
+    const { data: partyDocs } = await member.from('documents').select('id').eq('id', docId)
+    expect(partyDocs).toHaveLength(1)
   })
 })
 

@@ -336,6 +336,77 @@ export async function notifyIssueAssigned(
   })
 }
 
+// ── Document signing ───────────────────────────────────────────────────────
+
+export async function notifySignatureRequested(
+  supabase: DbClient,
+  groupId: string,
+  documentTitle: string,
+  signerPersonIds: string[]
+) {
+  if (signerPersonIds.length === 0) return
+  const href = await resolveHref(supabase, groupId, '/documents')
+  const rows = signerPersonIds.map((pid) => ({
+    person_id: pid,
+    group_id: groupId,
+    type: NOTIFICATION_TYPES.SIGNATURE_REQUESTED,
+    title: `Your signature is requested: ${documentTitle}`,
+    href,
+  }))
+  await supabase.from('notifications').insert(rows)
+}
+
+export async function notifyDocumentSigned(
+  supabase: DbClient,
+  groupId: string,
+  documentTitle: string,
+  signerName: string,
+  creatorPersonId: string
+) {
+  await supabase.from('notifications').insert({
+    person_id: creatorPersonId,
+    group_id: groupId,
+    type: NOTIFICATION_TYPES.DOCUMENT_SIGNED,
+    group_key: `${NOTIFICATION_TYPES.DOCUMENT_SIGNED}:${groupId}`,
+    title: `${signerName} signed: ${documentTitle}`,
+    href: await resolveHref(supabase, groupId, '/documents'),
+  })
+}
+
+export async function notifyDocumentFullySigned(
+  supabase: DbClient,
+  groupId: string,
+  documentTitle: string,
+  personIds: string[]
+) {
+  if (personIds.length === 0) return
+  const href = await resolveHref(supabase, groupId, '/documents')
+  const rows = [...new Set(personIds)].map((pid) => ({
+    person_id: pid,
+    group_id: groupId,
+    type: NOTIFICATION_TYPES.DOCUMENT_FULLY_SIGNED,
+    title: `Fully signed: ${documentTitle}`,
+    href,
+  }))
+  await supabase.from('notifications').insert(rows)
+}
+
+export async function notifySignatureDeclined(
+  supabase: DbClient,
+  groupId: string,
+  documentTitle: string,
+  signerName: string,
+  creatorPersonId: string
+) {
+  await supabase.from('notifications').insert({
+    person_id: creatorPersonId,
+    group_id: groupId,
+    type: NOTIFICATION_TYPES.SIGNATURE_DECLINED,
+    title: `${signerName} declined to sign: ${documentTitle}`,
+    href: await resolveHref(supabase, groupId, '/documents'),
+  })
+}
+
 export async function notifyIssueEscalated(
   supabase: DbClient,
   escalatedToGroupId: string,

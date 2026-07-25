@@ -184,8 +184,8 @@ function FacilitySection({
     <div className="space-y-3">
       <div className="flex items-baseline gap-2">
         <h3 className="text-lg font-semibold">{facility.name}</h3>
-        {facility.address && (
-          <span className="text-sm text-muted-foreground">{facility.address}</span>
+        {facility.street_address && (
+          <span className="text-sm text-muted-foreground">{facility.street_address}</span>
         )}
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">

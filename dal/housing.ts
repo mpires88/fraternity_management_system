@@ -28,7 +28,7 @@ export type RoomWithOccupants = {
 export type FacilityWithRooms = {
   id: string
   name: string
-  address: string | null
+  street_address: string | null
   rooms: RoomWithOccupants[]
 }
 
@@ -43,7 +43,7 @@ export async function getOccupancyDal(
   // manager makes write decisions from this board
   const { data: facilities, error: facilitiesError } = await supabase
     .from('facilities')
-    .select('id, name, address')
+    .select('id, name, street_address')
     .eq('organization_id', organizationId)
     .order('name')
   if (facilitiesError) throw new Error(`Failed to load facilities: ${facilitiesError.message}`)
@@ -113,7 +113,7 @@ export async function getOccupancyDal(
   return facilities.map((f) => ({
     id: f.id,
     name: f.name,
-    address: f.address,
+    street_address: f.street_address,
     rooms: roomsByFacility.get(f.id) ?? [],
   }))
 }
@@ -139,7 +139,9 @@ export async function getAssignableMembersDal(
 ): Promise<Array<{ id: string; name: string }>> {
   const { data, error } = await supabase
     .from('group_memberships')
-    .select('person_id, persons!group_memberships_person_id_fkey(full_name)')
+    // NB: the constraint kept its pre-v3 name when org_memberships was
+    // renamed to group_memberships
+    .select('person_id, persons!org_memberships_person_id_fkey(full_name)')
     .eq('group_id', groupId)
     .is('ended_at', null)
   if (error) throw new Error(`Failed to load members: ${error.message}`)

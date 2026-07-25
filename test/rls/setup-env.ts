@@ -7,7 +7,11 @@ const envPath = path.resolve(process.cwd(), '.env.local')
 const content = readFileSync(envPath, 'utf-8')
 
 for (const line of content.split(/\r?\n/)) {
-  const match = line.match(/^(NEXT_PUBLIC_SUPABASE_URL|NEXT_PUBLIC_SUPABASE_ANON_KEY)=(.+)$/)
+  // Service key is used ONLY for afterAll fixture cleanup (e.g. deliberately
+  // undeletable fully_signed signing packages)
+  const match = line.match(
+    /^(NEXT_PUBLIC_SUPABASE_URL|NEXT_PUBLIC_SUPABASE_ANON_KEY|SUPABASE_SERVICE_ROLE_KEY)=(.+)$/
+  )
   if (match) {
     process.env[match[1]] = match[2].trim()
   }

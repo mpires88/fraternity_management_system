@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation'
+import { ContractsPanel } from '@/components/housing/contracts-panel'
 import { OccupancyView } from '@/components/housing/occupancy-view'
 import { PageHeader } from '@/components/ui/page-header'
 import { getGroupContext } from '@/dal/group-context'
@@ -59,6 +60,17 @@ export default async function HousingPage({
         selectedTermId={selectedTermId ?? null}
         activeTermId={activeTerm?.id ?? null}
       />
+      {canManage && facilities.length > 0 && (
+        <ContractsPanel
+          facilities={facilities.map((f) => ({
+            id: f.id,
+            name: f.name,
+            address: f.street_address,
+          }))}
+          terms={terms}
+          activeTermId={activeTerm?.id ?? null}
+        />
+      )}
     </div>
   )
 }

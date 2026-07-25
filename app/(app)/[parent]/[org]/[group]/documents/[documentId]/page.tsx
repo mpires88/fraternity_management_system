@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation'
 import { DocumentDetail } from '@/components/documents/document-detail'
+import { getPackagesForDocumentDal } from '@/dal/document-signing'
 import { getCommentsForResource, getDocumentById } from '@/dal/documents'
 import { getGroupContext } from '@/dal/group-context'
 import { createClient, getAuthUser } from '@/lib/supabase/server'
@@ -23,13 +24,18 @@ export default async function DocumentDetailPage({
   const doc = await getDocumentById(supabase, documentId)
   if (!doc) redirect('..')
 
-  const comments = await getCommentsForResource(supabase, 'document', documentId)
+  const [comments, signingPackages] = await Promise.all([
+    getCommentsForResource(supabase, 'document', documentId),
+    // IP/user-agent audit data reaches the client payload only for admins
+    getPackagesForDocumentDal(supabase, documentId, isAdmin),
+  ])
 
   return (
     <div className="p-8">
       <DocumentDetail
         document={doc}
         comments={comments}
+        signingPackages={signingPackages}
         isAdmin={isAdmin}
         personId={ctx.person.id}
       />
