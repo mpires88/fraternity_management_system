@@ -148,6 +148,15 @@ describe('plain member', () => {
     expect(data ?? []).toHaveLength(0)
   })
 
+  it('can read but not write universities (16-prep reference data)', async () => {
+    const { error: readErr } = await member.from('universities').select('id').limit(1)
+    expect(readErr).toBeNull()
+    const { error: insertErr } = await member
+      .from('universities')
+      .insert({ name: 'RLS Test University — must be rejected' })
+    expect(insertErr).not.toBeNull()
+  })
+
   it('cannot end or create position assignments (15 turnover gate)', async () => {
     const { data: ended } = await member
       .from('position_assignments')

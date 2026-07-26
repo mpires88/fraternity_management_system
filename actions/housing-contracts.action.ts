@@ -39,11 +39,15 @@ async function assertHouseManager(supabase: DbClient, groupId: string): Promise<
 
 // ── Queries ────────────────────────────────────────────────────────────────
 
+// Wrapped because the query helper treats a bare null result as "not found":
+// "no packet yet" is a valid empty state here, not an error
 export const getContractPacketStatus = createOrgQueryAction<
   { facility_id: string; term_id: string },
-  ContractPacketRollup | null
+  { packet: ContractPacketRollup | null }
 >(async (supabase, _actor, groupId, input) => {
-  return getContractPacketsDal(supabase, groupId, input.facility_id, input.term_id)
+  return {
+    packet: await getContractPacketsDal(supabase, groupId, input.facility_id, input.term_id),
+  }
 })
 
 export const getResidentsForContract = createOrgQueryAction<

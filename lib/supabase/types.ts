@@ -3364,6 +3364,7 @@ export type Database = {
           city: string | null
           country: string
           created_at: string
+          email_domain: string | null
           greek_life_office_email: string | null
           id: string
           name: string
@@ -3376,6 +3377,7 @@ export type Database = {
           city?: string | null
           country?: string
           created_at?: string
+          email_domain?: string | null
           greek_life_office_email?: string | null
           id?: string
           name: string
@@ -3388,6 +3390,7 @@ export type Database = {
           city?: string | null
           country?: string
           created_at?: string
+          email_domain?: string | null
           greek_life_office_email?: string | null
           id?: string
           name?: string

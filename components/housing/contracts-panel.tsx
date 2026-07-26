@@ -49,7 +49,7 @@ export function ContractsPanel({ facilities, terms, activeTermId }: Props) {
       term_id: selectedTerm,
     })
     if (result.success) {
-      setStatus(result.data ?? null)
+      setStatus(result.data?.packet ?? null)
     } else {
       // An error must not masquerade as "no packet exists" — that invites
       // double-creation
@@ -87,7 +87,7 @@ export function ContractsPanel({ facilities, terms, activeTermId }: Props) {
             <select
               value={selectedFacility}
               onChange={(e) => setSelectedFacility(e.target.value)}
-              aria-label="Facility"
+              aria-label="Contract facility"
               className="rounded-md border border-input bg-background px-2 py-1.5 text-xs flex-1"
             >
               {facilities.map((f) => (
@@ -99,7 +99,7 @@ export function ContractsPanel({ facilities, terms, activeTermId }: Props) {
             <select
               value={selectedTerm}
               onChange={(e) => setSelectedTerm(e.target.value)}
-              aria-label="Term"
+              aria-label="Contract term"
               className="rounded-md border border-input bg-background px-2 py-1.5 text-xs flex-1"
             >
               {terms.map((t) => (
