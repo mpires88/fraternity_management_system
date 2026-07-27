@@ -148,6 +148,25 @@ describe('plain member', () => {
     expect(data ?? []).toHaveLength(0)
   })
 
+  it('cannot list, join, or prune platform admins (16.3)', async () => {
+    // A non-admin sees at most their own (non-)membership row
+    const { data: rows } = await member.from('platform_admins').select('id')
+    expect(rows ?? []).toHaveLength(0)
+    // …cannot appoint themselves
+    const { data: auth } = await member.auth.getUser()
+    const { error: insertErr } = await member
+      .from('platform_admins')
+      .insert({ id: auth.user!.id, email: 'member@test.com' })
+    expect(insertErr).not.toBeNull()
+    // …and cannot delete admins (0 rows — RLS filters them out of sight)
+    const { data: deleted } = await member
+      .from('platform_admins')
+      .delete()
+      .neq('id', auth.user!.id)
+      .select('id')
+    expect(deleted ?? []).toHaveLength(0)
+  })
+
   it('can read but not write platform settings (16.1)', async () => {
     // Any authenticated user reads the platform defaults
     const { data, error: readErr } = await member.from('platform_settings').select('product_name')
