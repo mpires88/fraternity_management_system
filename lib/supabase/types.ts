@@ -2006,6 +2006,48 @@ export type Database = {
         }
         Relationships: []
       }
+      platform_settings: {
+        Row: {
+          default_features: Json
+          default_governance: Json
+          default_terminology: Json
+          id: boolean
+          logo_url: string | null
+          plan_defaults: Json | null
+          primary_domain: string | null
+          product_name: string
+          support_email: string | null
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          default_features?: Json
+          default_governance?: Json
+          default_terminology?: Json
+          id?: boolean
+          logo_url?: string | null
+          plan_defaults?: Json | null
+          primary_domain?: string | null
+          product_name?: string
+          support_email?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          default_features?: Json
+          default_governance?: Json
+          default_terminology?: Json
+          id?: boolean
+          logo_url?: string | null
+          plan_defaults?: Json | null
+          primary_domain?: string | null
+          product_name?: string
+          support_email?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       poll_options: {
         Row: {
           created_at: string

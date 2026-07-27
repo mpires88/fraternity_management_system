@@ -148,6 +148,25 @@ describe('plain member', () => {
     expect(data ?? []).toHaveLength(0)
   })
 
+  it('can read but not write platform settings (16.1)', async () => {
+    // Any authenticated user reads the platform defaults
+    const { data, error: readErr } = await member.from('platform_settings').select('product_name')
+    expect(readErr).toBeNull()
+    expect(data).toHaveLength(1)
+    // …but only platform admins write
+    const { data: updated } = await member
+      .from('platform_settings')
+      .update({ product_name: 'RLS test — must be rejected' })
+      .eq('id', true)
+      .select('id')
+    expect(updated ?? []).toHaveLength(0)
+    // …and the singleton guard blocks a second row regardless of role
+    const { error: insertErr } = await member
+      .from('platform_settings')
+      .insert({ id: false as unknown as true, product_name: 'second row' })
+    expect(insertErr).not.toBeNull()
+  })
+
   it('can read but not write universities (16-prep reference data)', async () => {
     const { error: readErr } = await member.from('universities').select('id').limit(1)
     expect(readErr).toBeNull()

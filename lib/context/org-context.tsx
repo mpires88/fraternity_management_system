@@ -13,6 +13,7 @@ import type {
   StatusDefinition,
 } from '@/lib/types/db'
 import { canManageModule, getEffectivePermissions, mergePermissions } from '@/lib/utils/permissions'
+import type { EffectiveSettings } from '@/lib/utils/settings'
 
 export type ParentOrgInfo = {
   id: string
@@ -46,6 +47,9 @@ export type OrgContextValue = {
   canManage: (module: keyof ModuleRoles) => boolean
   switchGroup: (groupSlug: string, orgSlug?: string, parentSlug?: string) => void
   isPlatformAdmin: boolean
+  /** Three-tier resolved settings (16.2): group ?? national ?? platform,
+   * with higher-tier locks winning. */
+  effectiveSettings: EffectiveSettings
 }
 
 const OrgContext = createContext<OrgContextValue | null>(null)

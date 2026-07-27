@@ -1,5 +1,6 @@
 import { cookies } from 'next/headers'
 import { cache } from 'react'
+import { buildEffectiveSettingsDal } from '@/dal/platform-settings'
 import { getActiveSystemRolesForPersonDal } from '@/dal/positions'
 import type { DbClient } from '@/dal/types'
 import type { ActiveRole, ParentOrgInfo } from '@/lib/context/org-context'
@@ -12,6 +13,7 @@ import type {
   StatusDefinition,
 } from '@/lib/types/db'
 import { resolveModuleRoles } from '@/lib/utils/permissions'
+import type { EffectiveSettings } from '@/lib/utils/settings'
 
 export type Group = {
   id: string
@@ -36,6 +38,9 @@ export type GroupContextData = {
   allGroups: Array<{ group: Group; parentSlug: string | null; orgSlug: string }>
   moduleRoles: ModuleRoles
   isPlatformAdmin: boolean
+  /** Three-tier resolved settings (group ?? national ?? platform, higher-tier
+   * locks winning) — see lib/utils/settings.ts (16.2). */
+  effectiveSettings: EffectiveSettings
 }
 
 // Per-request memo: the group layout and its page both load context during a
@@ -245,6 +250,12 @@ async function loadGroupContext(
       }
     })
 
+  const effectiveSettings = await buildEffectiveSettingsDal(supabase, {
+    groupSettings: (group.settings as Record<string, unknown> | null) ?? null,
+    groupTerminology: (group.terminology as Record<string, unknown> | null) ?? null,
+    parentOrgId: parentOrg?.id ?? null,
+  })
+
   return {
     parentOrg: parentOrgInfo,
     org: org as unknown as Org,
@@ -254,5 +265,6 @@ async function loadGroupContext(
     allGroups,
     moduleRoles,
     isPlatformAdmin: !!adminRes.data,
+    effectiveSettings,
   }
 }
