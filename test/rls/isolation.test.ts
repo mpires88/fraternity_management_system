@@ -553,6 +553,125 @@ describe('document signing round trip (14.2 acceptance)', () => {
   })
 })
 
+describe('tenant provisioning + isolation (16.4)', () => {
+  // The outsider persona is temporarily promoted to platform admin (via the
+  // service role), provisions a brand-new tenant through the atomic RPC, and
+  // the suite proves the existing tenant's members are blind to it — the
+  // second-tenant fixture the isolation claim requires (review tightening #6).
+  const service = () =>
+    createClient(url, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
+      auth: { persistSession: false },
+    })
+  const RUN = Date.now().toString(36)
+  let outsiderUid: string
+  let orgId: string | undefined
+  let groupId: string | undefined
+  let adminPersonId: string | undefined
+  let parentId: string
+
+  beforeAll(async () => {
+    const { data: auth } = await outsider.auth.getUser()
+    outsiderUid = auth.user!.id
+    await service().from('platform_admins').insert({ id: outsiderUid, email: 'outsider@test.com' })
+    const { data: parent } = await service()
+      .from('parent_organizations')
+      .select('id')
+      .limit(1)
+      .single()
+    parentId = parent!.id
+  })
+
+  afterAll(async () => {
+    const s = service()
+    if (groupId) {
+      await s.from('claim_tokens').delete().eq('group_id', groupId)
+      await s.from('group_memberships').delete().eq('group_id', groupId)
+      await s.from('terms').delete().eq('group_id', groupId)
+      await s.from('term_definitions').delete().eq('group_id', groupId)
+      await s.from('role_types').delete().eq('group_id', groupId)
+      await s.from('status_definitions').delete().eq('group_id', groupId)
+      await s.from('groups').delete().eq('id', groupId)
+    }
+    if (adminPersonId) await s.from('persons').delete().eq('id', adminPersonId)
+    if (orgId) await s.from('organizations').delete().eq('id', orgId)
+    await s.from('platform_admins').delete().eq('id', outsiderUid)
+  })
+
+  it('a plain member cannot provision a tenant', async () => {
+    const { error } = await member.rpc('provision_chapter', {
+      p_parent_org_id: parentId,
+      p_org_name: 'RLS Denied Chapter',
+      p_org_slug: `rls-denied-${RUN}`,
+      p_university_id: null,
+      p_group_name: 'Chapter',
+      p_group_slug: 'chapter',
+      p_term_name: 'Fall 2099',
+      p_term_starts: '2099-08-01',
+      p_term_ends: '2099-12-15',
+      p_admin_email: 'nobody@test.com',
+      p_admin_name: 'Nobody',
+    })
+    expect(error).not.toBeNull()
+  })
+
+  it('a platform admin provisions a full tenant in one call', async () => {
+    const { data, error } = await outsider.rpc('provision_chapter', {
+      p_parent_org_id: parentId,
+      p_org_name: `RLS Iso Chapter ${RUN}`,
+      p_org_slug: `rls-iso-${RUN}`,
+      p_university_id: null,
+      p_group_name: 'Chapter',
+      p_group_slug: 'chapter',
+      p_term_name: 'Fall 2099',
+      p_term_starts: '2099-08-01',
+      p_term_ends: '2099-12-15',
+      p_admin_email: `rls-iso-admin-${RUN}@test.com`,
+      p_admin_name: 'Iso Admin',
+    })
+    expect(error).toBeNull()
+    const result = data as unknown as {
+      organization_id: string
+      group_id: string
+      term_id: string
+      admin_person_id: string
+      claim_token: string
+    }
+    orgId = result.organization_id
+    groupId = result.group_id
+    adminPersonId = result.admin_person_id
+    expect(result.term_id).toBeTruthy()
+    expect(result.claim_token).toBeTruthy()
+
+    // Provisioning is complete: roles + membership + token all landed
+    const s = service()
+    const { count: roleCount } = await s
+      .from('role_types')
+      .select('id', { count: 'exact', head: true })
+      .eq('group_id', result.group_id)
+    expect(roleCount).toBe(2)
+    const { count: tokenCount } = await s
+      .from('claim_tokens')
+      .select('id', { count: 'exact', head: true })
+      .eq('group_id', result.group_id)
+    expect(tokenCount).toBe(1)
+  })
+
+  it('members of the existing tenant are blind to the new one', async () => {
+    expect(groupId).toBeTruthy()
+    for (const client of [member, officer]) {
+      const { data: groups } = await client.from('groups').select('id').eq('id', groupId!)
+      expect(groups ?? []).toHaveLength(0)
+      const { data: orgs } = await client.from('organizations').select('id').eq('id', orgId!)
+      expect(orgs ?? []).toHaveLength(0)
+      const { data: tokens } = await client
+        .from('claim_tokens')
+        .select('id')
+        .eq('group_id', groupId!)
+      expect(tokens ?? []).toHaveLength(0)
+    }
+  })
+})
+
 describe('officer (full access)', () => {
   it('is a group admin', async () => {
     const { data } = await officer.rpc('get_my_admin_group_ids')

@@ -3543,6 +3543,22 @@ export type Database = {
       }
       is_platform_admin: { Args: never; Returns: boolean }
       lottery_turn_open: { Args: { p_entrant_id: string }; Returns: boolean }
+      provision_chapter: {
+        Args: {
+          p_admin_email: string
+          p_admin_name: string
+          p_group_name: string
+          p_group_slug: string
+          p_org_name: string
+          p_org_slug: string
+          p_parent_org_id: string
+          p_term_ends: string
+          p_term_name: string
+          p_term_starts: string
+          p_university_id: string
+        }
+        Returns: Json
+      }
     }
     Enums: {
       [_ in never]: never
