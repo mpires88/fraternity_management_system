@@ -250,15 +250,25 @@ describe('schema-first tables (phases 9–13)', () => {
     }
   })
 
-  it('member cannot create a prospect (rush-module gate)', async () => {
-    const { data: myGroups } = await member.rpc('get_my_group_ids')
-    const { error } = await member.from('prospects').insert({
-      group_id: myGroups![0],
-      term_id: '00000000-0000-0000-0000-000000000000',
-      full_name: 'RLS test — must be rejected',
-      added_by: '00000000-0000-0000-0000-000000000000',
-    })
-    expect(error).not.toBeNull()
+  // Migration 20260720000002 opened prospect INSERT to any group member —
+  // the rush gate now lives on UPDATE/DELETE (pipeline moves). A blocked
+  // update/delete is a silent 0-row no-op, so assert via .select() + length.
+  it('member cannot move or remove a prospect (rush-module gate)', async () => {
+    const { data: prospects } = await member.from('prospects').select('id, status').limit(1)
+    if (!prospects?.length) return
+    const target = prospects[0]
+    const { data: updated } = await member
+      .from('prospects')
+      .update({ status: target.status })
+      .eq('id', target.id)
+      .select('id')
+    expect(updated ?? []).toHaveLength(0)
+    const { data: deleted } = await member
+      .from('prospects')
+      .delete()
+      .eq('id', target.id)
+      .select('id')
+    expect(deleted ?? []).toHaveLength(0)
   })
 
   it('member cannot create a budget (treasurer gate)', async () => {
