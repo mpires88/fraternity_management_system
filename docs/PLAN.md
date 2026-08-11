@@ -6,6 +6,33 @@ this document wins.
 
 ## Progress
 
+- **Phase 16 tasks 16.1–16.4 COMPLETE (committed 2026-07-26/27; ledger entry added
+  retroactively 2026-08-10):** platform_settings singleton + three-tier resolver wired
+  into `getGroupContext` (16.1+16.2), platform-admin invite/revoke with DB-guarded
+  last admin (16.3), atomic tenant onboarding national → chapter → provision → invite
+  (16.4). Detail lives in the commit messages (eac504a, e4ab99a, 8ec46ff). Remaining:
+  16.5 (national settings surface), 16.6 (integrations status), 16.7 (product/branding
+  + billing groundwork).
+- **Working-tree triage batch (committed 2026-08-10; work done ~07-20..08-10,
+  user-directed):** six commits landing what had accumulated uncommitted:
+  (1) this docs commit — the binding Phase 16 review tightenings + the §15
+  future-considerations roadmap; (2) migration 20260720000002 — prospects INSERT
+  opened to any group member (pipeline moves stay rush-gated); it predates the pushed
+  16.x migrations so it is already live on dev, and the 8.8 suite's "member cannot
+  create a prospect" test was rewritten to probe the still-gated update/delete
+  (0-row-changed assertions per recurring-finding #1); (3) events page: real calendar
+  (week/month/list views, category filter/colors) replacing the ModulePreview;
+  (4) /platform-admin gains Facilities (all-org facility + room directory) and
+  Progress (phase-status board) pages, plus nav links incl. the 16.4 onboarding
+  wizard; (5) UI refresh: Inter replaces Geist, sidebar redesigned (sectioned nav
+  incl. Housing/Issues/Documents/Polls, collapsible with localStorage persistence);
+  (6) `scripts/seed-features.ts` — idempotent feature-data seed (categories, events,
+  requirements, rush, polls, housing, budgets, reimbursements) and seed-dev now sets
+  `persons.auth_user_id` (the 16.3 invite email lookup needs it). **NOTE:** the dev
+  Supabase project hostname no longer resolves (likely auto-paused after ~2 weeks
+  idle) — the RLS suite and schema-reference regeneration are pending unpause;
+  `schema-reference.sql` was found truncated-to-empty in the tree (the known
+  dump-without-Docker failure) and was restored from git, NOT regenerated.
 - **Phases 9 + 10 COMPLETE (2026-07-20), reviewed before commit.** Task 9.2:
   `ctx.moduleRoles` + `canManageModule` (client `canManage`, server
   `canManageFromContext`) — module gates reach the UI. Tasks 10.2–10.5:
@@ -1495,6 +1522,41 @@ keys freely overridable. Same mental model as status-overrides-role in
   no payment surface until the user reopens it (§12 liability guardrail: no payment
   processing).
 
+**Review tightenings (2026-07-26, binding — from the phase 11–15 review findings; each
+maps to a CLAUDE.md "Recurring review findings" class that shipped broken at least twice):**
+1. **16.4 provisioning must not be a loose multi-step composition.** Decide the atomicity
+   strategy BEFORE coding: either one SECURITY DEFINER RPC that provisions
+   national → org → group → role_types/statuses/positions/term → claim token in a single
+   transaction, or explicitly idempotent step-wise creation where every step is safely
+   re-runnable and a retry resumes (the budgets/issues/contracts reviews all caught
+   orphaned partial state from this exact shape).
+2. **Add a SQL-level `is_platform_admin()` helper (SECURITY DEFINER, search_path pinned)
+   and use it in RLS policies wherever feasible.** Platform admins are not members of the
+   tenants they provision, so 16.4 will need service-role writes — scope those to the
+   provisioning action only, always behind the app-side platform-admin assertion. Do not
+   let "service role + app gate" become the default posture for the whole phase.
+3. **The 16.3 "cannot remove the last platform admin" guard is a BEFORE DELETE trigger on
+   `platform_admins`, not an app-layer check.** App-only guards on destructive paths are
+   recurring class #5.
+4. **`locked` (16.5) is enforced server-side:** the group-settings write action must
+   REJECT an override of a key locked at a higher tier (re-resolve and compare at write
+   time). The "inherited-and-locked" UI affordance is presentation, not the boundary —
+   hidden buttons prove nothing (DEV.md).
+5. **Every jsonb settings write surface gets a Zod schema** (`default_features`,
+   `default_terminology`, `default_governance`, `plan_defaults`,
+   `parent_organizations.settings`, `groups.settings`): three tiers of free-form jsonb
+   flow into `getGroupContext` on every page load — validate at the edges. Also note:
+   `platform_settings` has no `group_id`, so its audit rows land group-unattributed in
+   `data_change_log` — acceptable, but say so in the migration header.
+6. **Tenant isolation (16.4 accept) requires extending `test/rls/isolation.test.ts` with a
+   second-tenant fixture** (new national + chapter + a persona in it) and cross-tenant
+   probes both directions. The suite is single-tenant today and structurally cannot verify
+   the isolation claim; extending it is part of 16.4, not a follow-up.
+7. **16.4 onboarding should capture the university affiliation** — `universities` /
+   `organizations.university_id` already exist (14.4 prep) and university linkage is core
+   to the go-to-market model (site-license per school). Add the university picker/create
+   to the chapter-onboarding wizard.
+
 **16.1 Migration `platform_settings.sql`.**
 Single-row table (enforce one row via a `id boolean PRIMARY KEY DEFAULT true CHECK (id)`
 singleton, pattern-checked): `product_name`, `logo_url null`, `support_email null`,
@@ -1618,3 +1680,106 @@ no plan tables) — explicitly groundwork.
   `C:\Users\pires\Projects\Git Clones\business-data-platform\supabase\migrations\00050_documents_extensions.sql`
   (lines 223–411: `document_packages`, `document_signatures`, immutability triggers)
   and `src\dal\documents\document-signatures.ts` (DAL pattern for 14.3)
+
+## 15. Future considerations (beyond the approved 9–16 roadmap; captured 2026-07-23)
+
+Candidate features surfaced by a "how is a chapter actually run" review. **Priority-
+ordered by centrality, NOT a build sequence.** Status tags: `[planned]` = already in
+§14, `[parked]` = specced in §11 / SPEC.md, `[gap]` = not yet anywhere. Most compose
+on the existing requirements engine + a small number of new engines; any new table is
+approval-gated per the no-new-tables rule. Liability guardrails (§12) constrain the
+sensitive ones — noted inline.
+
+**Design thread:** the requirements engine is the universal "someone owes something,
+tracked to done" substrate. Meetings, chores, service, action items are *sources* that
+feed it — not new mega-modules. The genuinely new engines are the three below.
+
+### The three foundational engines (build these first — the rest compose on them)
+
+1. **Points / standards ledger `[gap]`** — chapter-wide accountability: earn points for
+   attendance/service, lose them for misses, roll into standing, trigger fines.
+   **Generalize `housing_point_adjustments`** (already built for the lottery) into a
+   group-generic merit/standards ledger; housing points become one consumer. Needs a
+   points-ledger table + a pure calculator (pattern: `lib/utils/housing/points.ts`) —
+   table columns/RLS come back for approval.
+2. **Attendance capture `[partly parked]`** — first-class check-in/RSVP for meetings and
+   all event types (recruitment check-in exists; generalize it). Raw input to points,
+   dues fines, and eligibility. Likely reuses `event_prospect_attendance` shape,
+   generalized off `events`.
+3. **Member dues & accounts receivable `[parked]`** — dues schedules, payment plans,
+   per-member balances, reminders, fines posted from standards. **Guardrail: track
+   whether the obligation is satisfied; never process payments** (money moves on the
+   chapter's billing platform / QuickBooks). The money-*in* counterpart to budgets
+   (Phase 11) and reimbursements. Treasurers' #1 real-world pain.
+
+### Governance & operating rhythm
+
+- **Meetings module `[parked]`** — agendas, attendance, minutes → action items (each a
+  task requirement linked to the meeting). The operational center of gravity; §11
+  already decided action-item composition and the committee-head creation-rights gap.
+- **Elections `[parked, SPEC Part 9]`** — nominations, eligibility rules, slates on top
+  of the Phase 5 polls engine (which already runs the votes).
+- **Standards / judicial case tracking `[gap — most sensitive]`** — the *process* only:
+  a case exists, a hearing is scheduled, outcome = a status change. **Guardrail: NO
+  allegations, deliberations, or hearing records** — those stay off-platform (§12).
+
+### Membership lifecycle depth
+
+- **New-member education / pledge program `[gap]`** — curriculum modules, educator
+  sign-offs, tests, progression to initiation. Composes on requirements + the
+  `new_member_class` subgroup; the guided *program* experience is what's missing.
+- **Big / Little (family lines) `[gap]`** — pairing/matching tool + lineage view over
+  the existing `family_line` subgroup type.
+- **Alumni engagement `[gap]`** — mentorship, directory, event invites, giving history
+  (determination-only). Alumni chapter is already a group; engagement tooling is future.
+- **Awards / recognition & chapter history `[gap]`** — member-of-the-week, service
+  awards, composite archive.
+
+### Events, engagement & service
+
+- **Unified calendar + general event management + RSVP `[parked, SPEC Part 10]`** —
+  generalize the recruitment calendar across social/philanthropy/brotherhood events.
+- **Philanthropy & community-service tracking + reporting `[gap]`** — hours *and*
+  dollars raised, aggregated for award/national submissions. Requirements log hours;
+  the roll-up/reporting layer is missing.
+- **Risk management / event registration `[gap, guardrail]`** — pre-event form
+  completion required by many nationals. **Store the checklist determination only
+  ("pre-event form completed: yes") — never guest lists or alcohol records** (§12).
+- **Academic support `[gap, guardrail]`** — study-table sign-in / study hours (already a
+  quota requirement per §12). **Store study-hour determinations, never grades/GPAs.**
+
+### Communications
+
+- **Announcements / broadcast to segments `[parked, SPEC Part 13]`** — in-app + email
+  (+ future SMS/push), targeted by subgroup/role/status audience.
+- **Member directory `[parked]`** — searchable roster with roles, committees, contact,
+  honoring the Phase 8.12 PII-minimization boundaries.
+
+### Compliance & reporting (a national-tenancy differentiator)
+
+- **National & university compliance dashboard `[gap]`** — roster submissions, dues
+  remittance status, insurance/990-N, hazing-prevention & risk-education certifications
+  (completion tracking, determination-only), aggregate GPA thresholds (**never
+  individual grades**). Leverages `parent_organizations` tenancy + the parked national
+  template pack; where a national HQ sees cross-chapter value.
+- **National starter template pack `[parked, Phase 7]`** — one-click chapter onboarding
+  (already specced in §11).
+
+### Insight & continuity
+
+- **Analytics / at-risk dashboards `[gap]`** — engagement, attendance trends, financial
+  health, recruitment funnel; flag members drifting on dues/attendance early.
+- **Officer transition / knowledge base `[partly planned]`** — Phase 15 handles the
+  mechanical rollover; SOPs + institutional memory for handoffs is the broader need.
+- **Activity / interaction log `[parked]`** — advisor check-ins, officer notes,
+  housing-corp communications, continuity (§11 reference: business-data-platform
+  `activities`).
+
+### House operations (beyond Phases 13–14)
+
+- **Chores with recurrence + rotation `[parked, direction decided §11]`** — needs the
+  recurring-requirement generator (recurrence is not chore-specific — meetings, study
+  hours, inspections want it too). One small definition/rotation-config table, approval-
+  gated when unparked.
+- **House inventory / keys / meal plan / parking `[gap]`** — operational house records
+  on top of the Phase 12–14 facilities/rooms model.
