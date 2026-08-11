@@ -16,6 +16,17 @@ export type EventRow = {
   updated_at: string
 }
 
+export type CategoryRow = {
+  id: string
+  name: string
+  color: string | null
+  icon: string | null
+}
+
+export type EventWithCategory = EventRow & {
+  event_categories: CategoryRow | null
+}
+
 export async function getEventsForGroupDal(
   supabase: DbClient,
   groupId: string,
@@ -33,6 +44,35 @@ export async function getEventsForGroupDal(
 
   const { data } = await query
   return (data ?? []) as EventRow[]
+}
+
+export async function getEventsWithCategoriesDal(
+  supabase: DbClient,
+  groupId: string,
+  termId?: string
+): Promise<EventWithCategory[]> {
+  let query = supabase
+    .from('events')
+    .select('*, event_categories(id, name, color, icon)')
+    .eq('group_id', groupId)
+    .order('starts_at', { ascending: true })
+
+  if (termId) query = query.eq('term_id', termId)
+
+  const { data } = await query
+  return (data ?? []) as EventWithCategory[]
+}
+
+export async function getCategoriesForGroupDal(
+  supabase: DbClient,
+  groupId: string
+): Promise<CategoryRow[]> {
+  const { data } = await supabase
+    .from('event_categories')
+    .select('id, name, color, icon')
+    .eq('group_id', groupId)
+    .order('name')
+  return (data ?? []) as CategoryRow[]
 }
 
 export async function getEventByIdDal(

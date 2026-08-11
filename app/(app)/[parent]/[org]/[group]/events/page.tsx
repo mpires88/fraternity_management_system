@@ -1,5 +1,7 @@
 import { redirect } from 'next/navigation'
-import { ModulePreview } from '@/components/shared/module-preview'
+import { EventsCalendar } from '@/components/events/events-calendar'
+import { PageHeader } from '@/components/ui/page-header'
+import { getCategoriesForGroupDal, getEventsWithCategoriesDal } from '@/dal/events'
 import { getGroupContext } from '@/dal/group-context'
 import { createClient, getAuthUser } from '@/lib/supabase/server'
 
@@ -15,25 +17,18 @@ export default async function EventsPage({
   const ctx = await getGroupContext(supabase, { parentSlug, orgSlug, groupSlug }, user.id)
   if (!ctx) redirect('/login')
 
+  const [events, categories] = await Promise.all([
+    getEventsWithCategoriesDal(supabase, ctx.group.id),
+    getCategoriesForGroupDal(supabase, ctx.group.id),
+  ])
+
   return (
-    <ModulePreview
-      title="Events"
-      description="The group calendar — recruitment events first, meetings and socials later"
-      phase="Phase 10"
-      items={[
-        {
-          label: 'Event schedule',
-          detail: 'Title, time, place, and kind — one generic calendar for every module.',
-        },
-        {
-          label: 'Recruitment check-in',
-          detail: 'Prospect attendance recorded per event from a phone.',
-        },
-        {
-          label: 'Categories',
-          detail: 'Group-defined event categories for filtering and color.',
-        },
-      ]}
-    />
+    <div className="p-8">
+      <PageHeader
+        title="Events"
+        info="The group calendar showing all scheduled events. Switch between week, month, and list views. Filter by category using the dropdown."
+      />
+      <EventsCalendar events={events} categories={categories} />
+    </div>
   )
 }
