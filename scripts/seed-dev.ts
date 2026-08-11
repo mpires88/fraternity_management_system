@@ -124,6 +124,7 @@ async function main() {
     const { error: personErr } = await supabase.from('persons').upsert(
       {
         id: userId,
+        auth_user_id: userId,
         full_name: persona.name,
         personal_email: persona.email,
         school_email: persona.email,
