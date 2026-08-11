@@ -3,15 +3,14 @@
 import {
   Calendar,
   ChevronDown,
-  ChevronRight,
   CircleUser,
   ClipboardCheck,
   FileText,
   GitBranch,
   Home,
-  LayoutDashboard,
   Lock,
   LogOut,
+  Menu,
   Receipt,
   Settings,
   Shield,
@@ -23,7 +22,7 @@ import {
 } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { AdminSwitcher } from '@/components/layout/admin-switcher'
 import { NotificationBell } from '@/components/layout/notification-bell'
 import { ThemeSelector } from '@/components/layout/theme-selector'
@@ -32,8 +31,19 @@ import { useOrg } from '@/lib/context/org-context'
 import { createClient } from '@/lib/supabase/client'
 import { isEnabled } from '@/lib/utils/features'
 
-type NavItem = { label: string; href: string; icon: React.ReactNode; locked?: boolean }
-type NavGroup = { label: string; icon: React.ReactNode; items: NavItem[] }
+type NavItem = {
+  label: string
+  href: string
+  icon: React.ReactNode
+  locked?: boolean
+}
+
+type NavSection = {
+  label: string
+  items: NavItem[]
+}
+
+const STORAGE_KEY = 'sidebar-collapsed'
 
 export function AppSidebar() {
   const { parentOrg, org, group, person, allGroups, switchGroup, permissions, isPlatformAdmin } =
@@ -41,49 +51,93 @@ export function AppSidebar() {
   const pathname = usePathname()
   const router = useRouter()
   const [switcherOpen, setSwitcherOpen] = useState(false)
+  const [collapsed, setCollapsed] = useState(false)
+
+  useEffect(() => {
+    setCollapsed(localStorage.getItem(STORAGE_KEY) === '1')
+  }, [])
+
+  function toggleCollapsed() {
+    const next = !collapsed
+    setCollapsed(next)
+    localStorage.setItem(STORAGE_KEY, next ? '1' : '0')
+  }
+
   const base = parentOrg
     ? `/${parentOrg.slug}/${org.slug}/${group.slug}`
     : `/${org.slug}/${org.slug}/${group.slug}`
 
-  // Feature flags live on the GROUP (chapter, housing corp, and alumni chapter
-  // each enable different modules). Disabled modules still render, with a lock.
   const recruitmentLabel =
     (group.terminology as Record<string, string> | null)?.recruitment ?? 'Recruitment'
 
-  const groups: NavGroup[] = [
+  const sections: NavSection[] = [
+    {
+      label: 'Overview',
+      items: [{ label: 'Dashboard', href: `${base}/dashboard`, icon: <Vote size={16} /> }],
+    },
+    {
+      label: 'Chapter',
+      items: [
+        { label: 'Requirements', href: `${base}/requirements`, icon: <ClipboardCheck size={16} /> },
+        {
+          label: 'Events',
+          href: `${base}/events`,
+          icon: <Calendar size={16} />,
+          locked: !isEnabled(group, 'events'),
+        },
+        {
+          label: recruitmentLabel,
+          href: `${base}/recruitment`,
+          icon: <UserPlus size={16} />,
+          locked: !isEnabled(group, 'recruitment'),
+        },
+        { label: 'Polls', href: `${base}/polls`, icon: <Vote size={16} /> },
+        { label: 'Documents', href: `${base}/documents`, icon: <FileText size={16} /> },
+      ],
+    },
     {
       label: 'Members',
-      icon: <Users size={16} />,
       items: [
         {
           label: 'Roster',
           href: `${base}/members`,
-          icon: <Users size={15} />,
+          icon: <Users size={16} />,
           locked: !isEnabled(group, 'members'),
         },
         {
           label: 'Subgroups',
           href: `${base}/subgroups`,
-          icon: <GitBranch size={15} />,
+          icon: <GitBranch size={16} />,
           locked: !isEnabled(group, 'subgroups'),
         },
       ],
     },
     {
-      label: 'Money',
-      icon: <Wallet size={16} />,
+      label: 'Operations',
       items: [
+        {
+          label: 'Housing',
+          href: `${base}/housing`,
+          icon: <Home size={16} />,
+          locked: !isEnabled(group, 'house'),
+        },
         {
           label: 'Budget',
           href: `${base}/budget`,
-          icon: <Wallet size={15} />,
+          icon: <Wallet size={16} />,
           locked: !isEnabled(group, 'budget'),
         },
         {
           label: 'Reimbursements',
           href: `${base}/reimbursements`,
-          icon: <Receipt size={15} />,
+          icon: <Receipt size={16} />,
           locked: !isEnabled(group, 'budget'),
+        },
+        {
+          label: 'Issues',
+          href: `${base}/issues`,
+          icon: <Wrench size={16} />,
+          locked: !isEnabled(group, 'issues'),
         },
       ],
     },
@@ -96,38 +150,70 @@ export function AppSidebar() {
   }
 
   return (
-    <aside className="flex flex-col w-56 shrink-0 bg-sidebar border-r border-sidebar-border h-screen">
+    <aside
+      className={`flex flex-col shrink-0 bg-sidebar border-r border-sidebar-border h-screen transition-[width] duration-200 ${
+        collapsed ? 'w-14' : 'w-56'
+      }`}
+    >
       {/* Org header / switcher */}
-      <div className="px-4 py-4 border-b border-sidebar-border relative">
-        <button
-          onClick={() => allGroups.length > 1 && setSwitcherOpen(!switcherOpen)}
-          className="flex items-center gap-2 w-full text-left group"
-        >
-          {parentOrg?.logo_url ? (
-            // biome-ignore lint/performance/noImgElement: external URL, domain unknown at build time
-            <img
-              src={parentOrg.logo_url}
-              alt={group.name}
-              className="w-7 h-7 rounded object-contain shrink-0"
-            />
+      <div className="px-3 py-3 border-b border-sidebar-border relative">
+        <div className={`flex items-center gap-2 ${collapsed ? 'justify-center' : ''}`}>
+          {collapsed ? (
+            parentOrg?.logo_url ? (
+              // biome-ignore lint/performance/noImgElement: external URL, domain unknown at build time
+              <img
+                src={parentOrg.logo_url}
+                alt={group.name}
+                className="w-7 h-7 rounded object-contain"
+              />
+            ) : (
+              <div className="w-7 h-7 rounded bg-brand flex items-center justify-center text-brand-foreground text-xs font-bold">
+                {group.name.charAt(0)}
+              </div>
+            )
           ) : (
-            <div className="w-7 h-7 rounded bg-brand flex items-center justify-center text-brand-foreground text-xs font-bold shrink-0">
-              {group.name.charAt(0)}
-            </div>
+            <>
+              <button
+                onClick={() => allGroups.length > 1 && setSwitcherOpen(!switcherOpen)}
+                className="flex items-center gap-2 flex-1 min-w-0 text-left"
+              >
+                {parentOrg?.logo_url ? (
+                  // biome-ignore lint/performance/noImgElement: external URL, domain unknown at build time
+                  <img
+                    src={parentOrg.logo_url}
+                    alt={group.name}
+                    className="w-7 h-7 rounded object-contain shrink-0"
+                  />
+                ) : (
+                  <div className="w-7 h-7 rounded bg-brand flex items-center justify-center text-brand-foreground text-xs font-bold shrink-0">
+                    {group.name.charAt(0)}
+                  </div>
+                )}
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-semibold text-sidebar-foreground truncate">
+                    {group.name}
+                  </p>
+                  <p className="text-xs text-muted-foreground truncate">{parentOrg?.name}</p>
+                </div>
+                {allGroups.length > 1 && (
+                  <ChevronDown
+                    size={14}
+                    className={`text-muted-foreground shrink-0 transition-transform ${switcherOpen ? 'rotate-180' : ''}`}
+                  />
+                )}
+              </button>
+              <button
+                onClick={toggleCollapsed}
+                className="w-7 h-7 flex items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground transition-colors shrink-0"
+                title="Collapse sidebar"
+              >
+                <Menu size={16} />
+              </button>
+            </>
           )}
-          <div className="flex-1 min-w-0">
-            <p className="text-sm font-semibold text-sidebar-foreground truncate">{group.name}</p>
-            <p className="text-xs text-muted-foreground truncate">{parentOrg?.name}</p>
-          </div>
-          {allGroups.length > 1 && (
-            <ChevronDown
-              size={14}
-              className={`text-muted-foreground shrink-0 transition-transform ${switcherOpen ? 'rotate-180' : ''}`}
-            />
-          )}
-        </button>
+        </div>
 
-        {switcherOpen && (
+        {switcherOpen && !collapsed && (
           <div className="absolute left-2 right-2 top-full mt-1 bg-popover border border-border rounded-lg shadow-lg z-50 py-1">
             {allGroups
               .filter((m) => m.group.id !== org.id)
@@ -155,222 +241,177 @@ export function AppSidebar() {
         )}
       </div>
 
-      {/* Platform-admin controls: org / group / view-as */}
-      {isPlatformAdmin && <AdminSwitcher />}
+      {isPlatformAdmin && !collapsed && <AdminSwitcher />}
+
+      {/* Hamburger below logo when collapsed */}
+      {collapsed && (
+        <div className="flex justify-center py-1.5 border-b border-sidebar-border">
+          <button
+            onClick={toggleCollapsed}
+            className="w-7 h-7 flex items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground transition-colors"
+            title="Expand sidebar"
+          >
+            <Menu size={16} />
+          </button>
+        </div>
+      )}
 
       {/* Nav */}
-      <nav className="flex-1 overflow-y-auto px-2 py-3 space-y-1">
-        {/* Dashboard (top-level) */}
-        <NavLink
-          href={`${base}/dashboard`}
-          icon={<LayoutDashboard size={16} />}
-          label="Dashboard"
-          pathname={pathname}
-        />
-
-        <NavLink
-          href={`${base}/requirements`}
-          icon={<ClipboardCheck size={16} />}
-          label="Requirements"
-          pathname={pathname}
-        />
-
-        <NavLink
-          href={`${base}/events`}
-          icon={<Calendar size={16} />}
-          label="Events"
-          pathname={pathname}
-          locked={!isEnabled(group, 'events')}
-        />
-
-        <NavLink
-          href={`${base}/recruitment`}
-          icon={<UserPlus size={16} />}
-          label={recruitmentLabel}
-          pathname={pathname}
-          locked={!isEnabled(group, 'recruitment')}
-        />
-
-        <NavLink
-          href={`${base}/polls`}
-          icon={<Vote size={16} />}
-          label="Polls"
-          pathname={pathname}
-        />
-
-        <NavLink
-          href={`${base}/documents`}
-          icon={<FileText size={16} />}
-          label="Documents"
-          pathname={pathname}
-        />
-
-        <NavLink
-          href={`${base}/housing`}
-          icon={<Home size={16} />}
-          label="Housing"
-          pathname={pathname}
-          locked={!isEnabled(group, 'house')}
-        />
-
-        <NavLink
-          href={`${base}/issues`}
-          icon={<Wrench size={16} />}
-          label="Issues"
-          pathname={pathname}
-          locked={!isEnabled(group, 'issues')}
-        />
-
-        {/* Grouped sections */}
-        {groups.map((group) => (
-          <NavSection key={group.label} group={group} pathname={pathname} />
+      <nav className={`flex-1 overflow-y-auto py-2 ${collapsed ? 'px-1.5' : 'px-2'}`}>
+        {sections.map((section) => (
+          <div key={section.label}>
+            {!collapsed && (
+              <p className="px-2.5 pt-3 pb-1 text-[10px] font-semibold tracking-wider uppercase text-muted-foreground/60">
+                {section.label}
+              </p>
+            )}
+            {collapsed && section.label !== 'Overview' && (
+              <div className="h-px bg-sidebar-border mx-1 my-1.5" />
+            )}
+            <div className="space-y-0.5">
+              {section.items.map((item) => (
+                <SidebarLink
+                  key={item.href}
+                  item={item}
+                  pathname={pathname}
+                  collapsed={collapsed}
+                />
+              ))}
+            </div>
+          </div>
         ))}
 
-        {/* Admin (full access only) */}
+        {/* Admin */}
         {permissions.access_level === 'full' && (
-          <div className="mt-3 pt-3 border-t border-sidebar-border">
-            <NavLink
-              href={`${base}/admin`}
-              icon={<Settings size={16} />}
-              label="Settings"
+          <div>
+            {!collapsed && (
+              <p className="px-2.5 pt-3 pb-1 text-[10px] font-semibold tracking-wider uppercase text-muted-foreground/60">
+                Admin
+              </p>
+            )}
+            {collapsed && <div className="h-px bg-sidebar-border mx-1 my-1.5" />}
+            <SidebarLink
+              item={{ label: 'Settings', href: `${base}/admin`, icon: <Settings size={16} /> }}
               pathname={pathname}
+              collapsed={collapsed}
             />
           </div>
         )}
 
-        {/* Platform Admin (super users only) */}
         {isPlatformAdmin && (
-          <div className="mt-3 pt-3 border-t border-sidebar-border">
-            <NavLink
-              href="/platform-admin"
-              icon={<Shield size={16} />}
-              label="Platform Admin"
+          <div>
+            {collapsed && <div className="h-px bg-sidebar-border mx-1 my-1.5" />}
+            <SidebarLink
+              item={{
+                label: 'Platform Admin',
+                href: '/platform-admin',
+                icon: <Shield size={16} />,
+              }}
               pathname={pathname}
+              collapsed={collapsed}
             />
           </div>
         )}
       </nav>
 
       {/* User footer */}
-      <div className="px-4 py-3 border-t border-sidebar-border">
-        <div className="flex items-center gap-2 mb-2">
-          <div className="w-7 h-7 rounded-full bg-muted flex items-center justify-center text-xs font-medium text-muted-foreground">
+      <div className={`py-3 border-t border-sidebar-border ${collapsed ? 'px-2' : 'px-4'}`}>
+        <div className={`flex items-center gap-2 mb-2 ${collapsed ? 'justify-center' : ''}`}>
+          <Link
+            href={`${base}/profile`}
+            title={collapsed ? person.full_name : undefined}
+            className="w-7 h-7 rounded-full bg-muted flex items-center justify-center text-xs font-medium text-muted-foreground shrink-0 hover:ring-2 hover:ring-brand/30 transition-shadow"
+          >
             {person.full_name.charAt(0)}
-          </div>
-          <div className="flex-1 min-w-0">
+          </Link>
+          {!collapsed && (
+            <>
+              <div className="flex-1 min-w-0">
+                <Link
+                  href={`${base}/profile`}
+                  className="text-sm font-medium text-sidebar-foreground truncate hover:text-brand transition-colors block"
+                >
+                  {person.full_name}
+                </Link>
+              </div>
+              <NotificationBell />
+            </>
+          )}
+        </div>
+        {!collapsed && (
+          <>
             <Link
               href={`${base}/profile`}
-              className="text-sm font-medium text-sidebar-foreground truncate hover:text-brand transition-colors block"
+              className="flex items-center gap-2 w-full px-2 py-1.5 text-xs text-muted-foreground hover:text-foreground hover:bg-accent rounded-md transition-colors mb-1"
             >
-              {person.full_name}
+              <CircleUser size={13} />
+              My Profile
             </Link>
-          </div>
-          <NotificationBell />
-        </div>
-        <Link
-          href={`${base}/profile`}
-          className="flex items-center gap-2 w-full px-2 py-1.5 text-xs text-muted-foreground hover:text-foreground hover:bg-accent rounded-md transition-colors mb-1"
-        >
-          <CircleUser size={13} />
-          My Profile
-        </Link>
-        <div className="flex items-center gap-2">
-          <ThemeToggle />
-          <ThemeSelector
-            orgPrimaryColor={parentOrg?.primary_color ?? null}
-            orgSecondaryColor={parentOrg?.secondary_color ?? null}
-          />
-        </div>
+            <div className="flex items-center gap-2">
+              <ThemeToggle />
+              <ThemeSelector
+                orgPrimaryColor={parentOrg?.primary_color ?? null}
+                orgSecondaryColor={parentOrg?.secondary_color ?? null}
+              />
+            </div>
+          </>
+        )}
         <button
           onClick={handleSignOut}
-          className="flex items-center gap-2 w-full px-2 py-1.5 text-xs text-muted-foreground hover:text-foreground hover:bg-accent rounded-md transition-colors"
+          title={collapsed ? 'Sign out' : undefined}
+          className={`flex items-center gap-2 w-full py-1.5 text-xs text-muted-foreground hover:text-foreground hover:bg-accent rounded-md transition-colors ${
+            collapsed ? 'justify-center px-0' : 'px-2'
+          }`}
         >
           <LogOut size={13} />
-          Sign out
+          {!collapsed && 'Sign out'}
         </button>
       </div>
     </aside>
   )
 }
 
-function NavLink({
-  href,
-  icon,
-  label,
+function SidebarLink({
+  item,
   pathname,
-  nested = false,
-  locked = false,
+  collapsed,
 }: {
-  href: string
-  icon: React.ReactNode
-  label: string
+  item: NavItem
   pathname: string
-  nested?: boolean
-  locked?: boolean
+  collapsed: boolean
 }) {
-  if (locked) {
+  if (item.locked) {
     return (
       <div
-        title={`${label} is turned off — an admin can enable it in Settings › Features`}
-        className={`flex items-center gap-2.5 px-3 py-1.5 rounded-md text-sm text-muted-foreground/45 cursor-default select-none ${
-          nested ? 'pl-9' : ''
+        title={
+          collapsed
+            ? `${item.label} (locked)`
+            : `${item.label} is turned off — an admin can enable it in Settings › Features`
+        }
+        className={`flex items-center gap-2.5 rounded-md text-sm text-muted-foreground/45 cursor-default select-none ${
+          collapsed ? 'justify-center py-2 px-0' : 'px-2.5 py-1.5'
         }`}
       >
-        {!nested && icon}
-        <span className="flex-1 truncate">{label}</span>
-        <Lock size={12} className="shrink-0 opacity-80" aria-label="Locked" />
+        {item.icon}
+        {!collapsed && <span className="flex-1 truncate">{item.label}</span>}
+        {!collapsed && <Lock size={12} className="shrink-0 opacity-80" aria-label="Locked" />}
       </div>
     )
   }
-  const active = pathname.startsWith(href)
+
+  const active = pathname.startsWith(item.href)
   return (
     <Link
-      href={href}
-      className={`flex items-center gap-2.5 px-3 py-1.5 rounded-md text-sm transition-colors ${
+      href={item.href}
+      title={collapsed ? item.label : undefined}
+      className={`flex items-center gap-2.5 rounded-md text-sm transition-colors ${
         active
           ? 'bg-brand/10 text-brand font-medium'
-          : 'text-muted-foreground hover:bg-accent hover:text-foreground'
-      } ${nested ? 'pl-9' : ''}`}
+          : 'text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground'
+      } ${collapsed ? 'justify-center py-2 px-0' : 'px-2.5 py-1.5'}`}
     >
-      {!nested && icon}
-      {label}
+      {item.icon}
+      {!collapsed && item.label}
     </Link>
-  )
-}
-
-function NavSection({ group, pathname }: { group: NavGroup; pathname: string }) {
-  const hasActive = group.items.some((item) => !item.locked && pathname.startsWith(item.href))
-  const [open, setOpen] = useState(hasActive)
-
-  return (
-    <div>
-      <button
-        onClick={() => setOpen(!open)}
-        className={`flex items-center gap-2.5 w-full px-3 py-1.5 rounded-md text-sm transition-colors ${
-          hasActive && !open
-            ? 'text-brand font-medium'
-            : 'text-muted-foreground hover:bg-accent hover:text-foreground'
-        }`}
-      >
-        {group.icon}
-        <span className="flex-1 text-left">{group.label}</span>
-        <ChevronRight size={13} className={`transition-transform ${open ? 'rotate-90' : ''}`} />
-      </button>
-      {open && (
-        <div className="mt-0.5 space-y-0.5">
-          {group.items.map((item) => (
-            <NavLink
-              key={item.href}
-              href={item.href}
-              icon={item.icon}
-              label={item.label}
-              pathname={pathname}
-              nested
-              locked={item.locked}
-            />
-          ))}
-        </div>
-      )}
-    </div>
   )
 }
