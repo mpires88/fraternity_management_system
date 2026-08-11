@@ -6,8 +6,11 @@ import { createClient } from '@/lib/supabase/server'
 const NAV_ITEMS = [
   { label: 'Overview', href: '/platform-admin' },
   { label: 'National Organizations', href: '/platform-admin/national-orgs' },
+  { label: 'Onboard Chapter', href: '/platform-admin/onboarding' },
   { label: 'Chapters', href: '/platform-admin/chapters' },
+  { label: 'Facilities', href: '/platform-admin/facilities' },
   { label: 'Admins', href: '/platform-admin/admins' },
+  { label: 'Progress', href: '/platform-admin/progress' },
 ]
 
 export default async function PlatformAdminLayout({ children }: { children: React.ReactNode }) {
