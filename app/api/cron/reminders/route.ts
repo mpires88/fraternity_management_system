@@ -1,7 +1,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { NextResponse } from 'next/server'
 import { Resend } from 'resend'
-import { NOTIFICATION_TYPES } from '@/lib/constants/notifications'
+import { EMAIL_FROM, NOTIFICATION_TYPES } from '@/lib/constants/notifications'
 import { buildGroupHref } from '@/lib/utils/hrefs'
 
 export async function GET(request: Request) {
@@ -143,7 +143,7 @@ export async function GET(request: Request) {
           const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'https://app.example.com'
 
           await resend.emails.send({
-            from: 'Chapter Platform <notifications@notifications.example.com>',
+            from: EMAIL_FROM,
             to: email,
             subject: `${titles.length} requirement${titles.length > 1 ? 's' : ''} due soon`,
             html: `<p>Hi ${person.full_name},</p>

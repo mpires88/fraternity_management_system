@@ -23,3 +23,6 @@ export const NOTIFICATION_TYPES = {
 } as const
 
 export type NotificationType = (typeof NOTIFICATION_TYPES)[keyof typeof NOTIFICATION_TYPES]
+
+/** Sender for outbound email — shared by the mailer and the integrations status page. */
+export const EMAIL_FROM = 'Chapter Platform <notifications@notifications.example.com>'

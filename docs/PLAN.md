@@ -6,6 +6,22 @@ this document wins.
 
 ## Progress
 
+- **Task 16.6 COMPLETE (2026-08-12, built out of order while the dev DB was
+  paused — it is the one plan task with no DB dependency):**
+  `/platform-admin/integrations` renders read-only status for Resend / S3 /
+  Sentry / QuickBooks from `lib/utils/integrations.ts`, a pure resolver whose
+  security invariant is structural: only vars named in a spec's `display` list
+  (bucket, region, realm) or `derived` rows (sender constant, DSN ingest host)
+  ever have their value copied out — secrets contribute presence booleans
+  only, and non-secret values are withheld until the integration is fully
+  configured. 8-test unit matrix covers the accepts incl. a
+  serialize-and-scan no-secret-leak probe. Deviation flagged: implemented as
+  a server component + pure lib rather than the plan's "server action" — no
+  client fetch exists, so no action endpoint needs exposing; the page gates
+  itself with `isPlatformAdmin` (env status has no RLS floor). Resend sender
+  lifted to `EMAIL_FROM` in `lib/constants/notifications` (cron route now
+  imports it) so the mailer and the status page cannot drift. In-app accept
+  walkthrough pending DB unpause (login requires Supabase).
 - **Phase 16 tasks 16.1–16.4 COMPLETE (committed 2026-07-26/27; ledger entry added
   retroactively 2026-08-10):** platform_settings singleton + three-tier resolver wired
   into `getGroupContext` (16.1+16.2), platform-admin invite/revoke with DB-guarded
