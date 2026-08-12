@@ -6,7 +6,28 @@ this document wins.
 
 ## Progress
 
-- **Task 16.6 COMPLETE (2026-08-12, built out of order while the dev DB was
+- **Verification debt cleared after DB unpause (2026-08-12):** RLS suite 43/43
+  green live (incl. the rewritten prospects update/delete probe and the 16.x
+  second-tenant fixture); the 20260720000002 open-insert policy positively
+  confirmed by a behavioral probe (member insert succeeded, row cleaned up);
+  `schema-reference.sql` regenerated from the live DB (was a stale pre-phase-9
+  snapshot: +4.6k lines incl. platform_settings, provision_chapter,
+  universities) with the REFERENCE-ONLY header restored per DEV.md — dump went
+  to a temp file first so a failure can't truncate the tracked file again.
+  **Phase 16 review (624b002..8ec46ff) COMPLETE — 8 confirmed correctness
+  findings, fixes pending user direction.** Highest severity: platform_settings
+  audit trigger inserts boolean id into data_change_log.record_id uuid, so
+  EVERY singleton UPDATE fails (blocks 16.7); admin-invite email matched via
+  unescaped ilike + limit(1) (underscore wildcard can grant admin to the wrong
+  account); onboarding wizard's "+ new national" path orphans the national and
+  wedges retry when provisioning fails; provision_chapter finds the base
+  status by display name not slug (rename forks per-tenant duplicates);
+  last-admin BEFORE DELETE guard is an unlocked count(*) (two concurrent
+  revokes can empty the table); getPlatformSettingsDal swallows read errors
+  into the empty fallback; platform_admins grants (INSERT) are unaudited;
+  cross-national org-slug 23505 mapped to a wrong-scope message. Plus layering
+  debt (actions/pages hitting Supabase directly, 9th serviceRoleClient copy)
+  and a redundant serial parent-org re-read in buildEffectiveSettingsDal. (2026-08-12, built out of order while the dev DB was
   paused — it is the one plan task with no DB dependency):**
   `/platform-admin/integrations` renders read-only status for Resend / S3 /
   Sentry / QuickBooks from `lib/utils/integrations.ts`, a pure resolver whose
