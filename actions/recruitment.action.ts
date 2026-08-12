@@ -1,6 +1,5 @@
 'use server'
 
-import { createClient as createAdminClient } from '@supabase/supabase-js'
 import type { Actor } from '@/actions/utils/action-helpers'
 import {
   createOrgAuthenticatedAction,
@@ -39,6 +38,7 @@ import {
   updateRecruitmentCalendarHoursDal,
 } from '@/dal/recruitment'
 import type { DbClient } from '@/dal/types'
+import { createServiceRoleClient } from '@/lib/supabase/service-role'
 import type { Database } from '@/lib/supabase/types'
 import {
   addFeedbackSchema,
@@ -71,13 +71,7 @@ async function assertRecruitmentManager(supabase: DbClient, groupId: string): Pr
  * has verified the rush gate (exactly the convertProspect pattern). RLS cannot
  * protect a service-role write; the app-level gate is the boundary.
  */
-function serviceRoleClient(): DbClient {
-  return createAdminClient<Database>(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!,
-    { auth: { autoRefreshToken: false, persistSession: false } }
-  )
-}
+const serviceRoleClient = createServiceRoleClient
 
 // ── Prospect queries ────────────────────────────────────────────────────────
 

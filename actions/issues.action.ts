@@ -1,6 +1,5 @@
 'use server'
 
-import { createClient as createAdminClient } from '@supabase/supabase-js'
 import { createOrgQueryAction, createValidatedOrgAction } from '@/actions/utils/action-helpers'
 import type { IssueWithDetails } from '@/dal/issues'
 import {
@@ -26,6 +25,7 @@ import {
   notifyIssueReported,
   notifyIssueStatusChanged,
 } from '@/lib/notifications/triggers'
+import { createServiceRoleClient } from '@/lib/supabase/service-role'
 import type { Database } from '@/lib/supabase/types'
 import {
   assignIssueSchema,
@@ -43,13 +43,7 @@ import {
  * budgets.action.ts: the app-level gate runs first, then the service role
  * delivers. RLS cannot protect a service-role write; the gate is the boundary.
  */
-function serviceRoleClient(): DbClient {
-  return createAdminClient<Database>(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!,
-    { auth: { autoRefreshToken: false, persistSession: false } }
-  )
-}
+const serviceRoleClient = createServiceRoleClient
 
 /**
  * Triage rights = full-access admin OR house-manager module admin of the

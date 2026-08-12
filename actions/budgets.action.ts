@@ -1,6 +1,5 @@
 'use server'
 
-import { createClient as createAdminClient } from '@supabase/supabase-js'
 import { createOrgQueryAction, createValidatedOrgAction } from '@/actions/utils/action-helpers'
 import type { BudgetRow, BudgetWithProposals } from '@/dal/budgets'
 import {
@@ -35,6 +34,7 @@ import {
   notifyBudgetRatified,
   notifyBudgetReturned,
 } from '@/lib/notifications/triggers'
+import { createServiceRoleClient } from '@/lib/supabase/service-role'
 import type { Database } from '@/lib/supabase/types'
 import type { ApprovalMode, BudgetStatus } from '@/lib/utils/budgets'
 import { canCompile, canCreateRatificationPoll, canManuallyRatify } from '@/lib/utils/budgets'
@@ -83,13 +83,7 @@ async function assertApproverTreasurer(
  * the bid-vote pattern in recruitment.action.ts). RLS cannot protect a
  * service-role write; the app-level gate is the boundary.
  */
-function serviceRoleClient(): DbClient {
-  return createAdminClient<Database>(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!,
-    { auth: { autoRefreshToken: false, persistSession: false } }
-  )
-}
+const serviceRoleClient = createServiceRoleClient
 
 // ── Budget queries ─────────────────────────────────────────────────────────
 

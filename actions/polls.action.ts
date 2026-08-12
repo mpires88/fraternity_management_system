@@ -1,6 +1,5 @@
 'use server'
 
-import { createClient as createAdminClient } from '@supabase/supabase-js'
 import {
   createAuthenticatedAction,
   createOrgAuthenticatedAction,
@@ -31,6 +30,7 @@ import {
   notifyPollClosed,
   notifyPollPublished,
 } from '@/lib/notifications/triggers'
+import { createServiceRoleClient } from '@/lib/supabase/service-role'
 import type { Database } from '@/lib/supabase/types'
 import type { ApprovalMode } from '@/lib/utils/budgets'
 import { pollRatifiesFrom } from '@/lib/utils/budgets'
@@ -105,11 +105,7 @@ async function applyBudgetRatificationOutcome(supabase: DbClient, poll: PollRow)
 
   if (!result.passed) return
 
-  const admin = createAdminClient<Database>(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!,
-    { auth: { autoRefreshToken: false, persistSession: false } }
-  )
+  const admin = createServiceRoleClient()
   const ratified = await ratifyBudgetDal(admin, budget.id, ratifiesFrom)
   if (!ratified.success) return
 

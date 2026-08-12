@@ -1,6 +1,6 @@
-import { createClient as createAdminClient, type SupabaseClient } from '@supabase/supabase-js'
 import type { DbClient, MutationResult } from '@/dal/types'
 import { UserFacingError } from '@/lib/errors'
+import { createServiceRoleClient } from '@/lib/supabase/service-role'
 
 // ── Prospect types ──────────────────────────────────────────────────────────
 
@@ -534,13 +534,9 @@ export async function convertProspectDal(
     throw new UserFacingError('Only prospects with status "offered" can be converted')
   }
 
-  let adminClient: SupabaseClient | null = null
+  let adminClient: DbClient | null = null
   const getAdmin = () => {
-    adminClient ??= createAdminClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.SUPABASE_SERVICE_ROLE_KEY!,
-      { auth: { autoRefreshToken: false, persistSession: false } }
-    )
+    adminClient ??= createServiceRoleClient()
     return adminClient
   }
 

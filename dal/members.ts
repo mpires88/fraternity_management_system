@@ -1,7 +1,7 @@
-import { createClient as createAdminClient, type SupabaseClient } from '@supabase/supabase-js'
 import { upsertSensitiveDetails } from '@/dal/person-profile'
 import type { DbClient } from '@/dal/types'
 import { UserFacingError } from '@/lib/errors'
+import { createServiceRoleClient } from '@/lib/supabase/service-role'
 import type { OrgMembership, Person, RoleType, StatusDefinition } from '@/lib/types/db'
 import type { InviteMemberInput, UpdateMemberInput } from '@/lib/validations/member'
 
@@ -98,13 +98,9 @@ export async function inviteMemberDal(
   const { school_email, full_name, role_type_id, invite_email } = input
 
   // Service-role client for person creation + claim tokens; create at most once
-  let adminClient: SupabaseClient | null = null
+  let adminClient: DbClient | null = null
   const getAdmin = () => {
-    adminClient ??= createAdminClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.SUPABASE_SERVICE_ROLE_KEY!,
-      { auth: { autoRefreshToken: false, persistSession: false } }
-    )
+    adminClient ??= createServiceRoleClient()
     return adminClient
   }
 

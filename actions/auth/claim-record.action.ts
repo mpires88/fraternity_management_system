@@ -1,15 +1,7 @@
 'use server'
 
-import { createClient as createAdminClient } from '@supabase/supabase-js'
 import { createOptionalAuthAction } from '@/actions/utils/action-helpers'
-
-function makeAdminClient() {
-  return createAdminClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!,
-    { auth: { autoRefreshToken: false, persistSession: false } }
-  )
-}
+import { createServiceRoleClient as makeAdminClient } from '@/lib/supabase/service-role'
 
 export type ClaimTokenInfo = {
   personName: string

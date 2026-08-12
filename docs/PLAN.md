@@ -16,8 +16,25 @@ this document wins.
   the base status on slug='active' not display name; data_change_log's action
   CHECK admits 'INSERT' and platform_admins gains a grant logger (group-NULL
   rows, changed_by = acting person). types.ts unchanged by these (no shape
-  changes); schema-reference re-dumped. App-side fixes land in the following
-  commits; this entry is extended as they do.
+  changes); schema-reference re-dumped. App-side fixes (three commits):
+  (a) platform-admin surface — invite matches email with wildcard-escaped
+  ilike (`lib/utils/like-pattern.ts`, unit-tested) + rejects ambiguous
+  matches; the onboarding wizard keeps a created national in state so a
+  failed provision retries WITHOUT re-creating it (no more orphan+wedge);
+  the org-slug 23505 message states platform-wide uniqueness; both action
+  files + the onboarding page now go through dal/platform-admin
+  (findAccountsByEmail/insert/delete admin, createParentOrg,
+  provisionChapter, listUniversities) and share `assertPlatformAdmin` in
+  lib/auth/org-context. (b) settings path — getPlatformSettingsDal logs
+  read errors instead of silently serving FALLBACK;
+  buildEffectiveSettingsDal takes the parent-org settings it already had
+  in hand (no re-query) and group-context resolves it in parallel with the
+  module-role lookup. (c) the nine copy-pasted service-role factories
+  consolidated into `lib/supabase/service-role.ts` (throws on missing env;
+  call sites keep their local rationale comments). Not fixed, logged only:
+  the six superseded provisioning migrations (BOM/mojibake + grants only in
+  early versions — squashing would need care), national features_default
+  scaffolding (16.5 will consume it), minor UI polish items.
 - **Verification debt cleared after DB unpause (2026-08-12):** RLS suite 43/43
   green live (incl. the rewritten prospects update/delete probe and the 16.x
   second-tenant fixture); the 20260720000002 open-insert policy positively

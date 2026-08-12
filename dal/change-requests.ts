@@ -1,5 +1,5 @@
-import { createClient as createAdminClient } from '@supabase/supabase-js'
-import type { DbClient } from '@/dal/types'
+import type { Database, DbClient } from '@/dal/types'
+import { createServiceRoleClient } from '@/lib/supabase/service-role'
 import type { SubmitChangeRequestInput } from '@/lib/validations/change-request'
 
 export type ChangeRequest = {
@@ -103,21 +103,23 @@ export async function reviewChangeRequest(
   if (updateError) throw new Error(updateError.message)
 
   if (decision === 'approved') {
-    const admin = createAdminClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL ?? '',
-      process.env.SUPABASE_SERVICE_ROLE_KEY ?? '',
-      { auth: { autoRefreshToken: false, persistSession: false } }
-    )
+    const admin = createServiceRoleClient()
 
+    // Dynamic column keys widen to an index signature the typed client
+    // rejects; PERSON_FIELDS / the explicit comparisons bound the key set
     if (PERSON_FIELDS.includes(request.field_name)) {
       await admin
         .from('persons')
-        .update({ [request.field_name]: request.requested_value })
+        .update({
+          [request.field_name]: request.requested_value,
+        } as Database['public']['Tables']['persons']['Update'])
         .eq('id', request.person_id)
     } else if (request.field_name === 'role_type_id' || request.field_name === 'status_id') {
       await admin
         .from('group_memberships')
-        .update({ [request.field_name]: request.requested_value })
+        .update({
+          [request.field_name]: request.requested_value,
+        } as Database['public']['Tables']['group_memberships']['Update'])
         .eq('person_id', request.person_id)
         .eq('group_id', request.group_id)
         .is('ended_at', null)
