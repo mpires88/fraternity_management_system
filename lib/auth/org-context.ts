@@ -1,5 +1,6 @@
 import { cookies } from 'next/headers'
 import type { DbClient } from '@/dal/types'
+import { UserFacingError } from '@/lib/errors'
 
 /**
  * Reads the current org ID from the cookie and validates the user
@@ -31,6 +32,15 @@ export async function getCurrentOrgId(supabase?: DbClient): Promise<string | nul
   if (sd?.slug === 'expelled') return null
 
   return data ? groupId : null
+}
+
+/**
+ * Assert the current user is a platform admin — for actions, where RLS alone
+ * would surface as a silent 0-row no-op (recurring finding #5).
+ */
+export async function assertPlatformAdmin(supabase: DbClient): Promise<void> {
+  const { data } = await supabase.rpc('is_platform_admin')
+  if (data !== true) throw new UserFacingError('Only platform admins can do this')
 }
 
 /**

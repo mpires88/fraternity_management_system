@@ -1,12 +1,13 @@
 import { OnboardingWizard } from '@/components/platform-admin/onboarding-wizard'
+import { listParentOrgs, listUniversitiesDal } from '@/dal/platform-admin'
 import { createClient } from '@/lib/supabase/server'
 
 export default async function OnboardingPage() {
   const supabase = await createClient()
 
-  const [{ data: nationals }, { data: universities }] = await Promise.all([
-    supabase.from('parent_organizations').select('id, name, slug').order('name'),
-    supabase.from('universities').select('id, name').order('name'),
+  const [nationals, universities] = await Promise.all([
+    listParentOrgs(supabase),
+    listUniversitiesDal(supabase),
   ])
 
   return (
@@ -20,8 +21,8 @@ export default async function OnboardingPage() {
         </p>
       </div>
       <OnboardingWizard
-        nationals={(nationals ?? []).map((n) => ({ id: n.id, name: n.name, slug: n.slug }))}
-        universities={(universities ?? []).map((u) => ({ id: u.id, name: u.name }))}
+        nationals={nationals.map((n) => ({ id: n.id, name: n.name, slug: n.slug }))}
+        universities={universities}
       />
     </div>
   )

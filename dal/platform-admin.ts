@@ -1,4 +1,5 @@
-import type { DbClient } from '@/dal/types'
+import type { DbClient, MutationResult } from '@/dal/types'
+import { escapeLikePattern } from '@/lib/utils/like-pattern'
 
 export type ParentOrgRow = {
   id: string
@@ -73,6 +74,151 @@ export async function listOrganizations(supabase: DbClient): Promise<OrgRow[]> {
 export async function listPlatformAdmins(supabase: DbClient): Promise<PlatformAdminRow[]> {
   const { data } = await supabase.from('platform_admins').select('*').order('email')
   return (data ?? []) as PlatformAdminRow[]
+}
+
+export type AccountMatch = { auth_user_id: string; full_name: string }
+
+/**
+ * Accounts whose personal or school email equals `email` (case-insensitive,
+ * wildcards escaped — an ilike with a raw `_` matched the WRONG person).
+ * Returns up to 2 rows so the caller can detect ambiguity. Callers pass the
+ * service-role client: an actor's RLS can't read arbitrary persons rows.
+ */
+export async function findAccountsByEmailDal(
+  supabase: DbClient,
+  email: string
+): Promise<AccountMatch[]> {
+  // PostgREST parses .or() on commas/parens — a value containing them could
+  // splice in extra filter branches. Zod validates upstream; guard anyway.
+  if (/[,()\s]/.test(email)) return []
+  const pattern = escapeLikePattern(email)
+  const { data } = await supabase
+    .from('persons')
+    .select('auth_user_id, full_name')
+    .not('auth_user_id', 'is', null)
+    .or(`personal_email.ilike.${pattern},school_email.ilike.${pattern}`)
+    .limit(2)
+  return (data ?? []) as AccountMatch[]
+}
+
+export async function insertPlatformAdminDal(
+  supabase: DbClient,
+  authUserId: string,
+  email: string
+): Promise<MutationResult<void>> {
+  const { error } = await supabase.from('platform_admins').insert({ id: authUserId, email })
+  if (error) {
+    if (error.code === '23505')
+      return { success: false, error: 'That person is already a platform admin' }
+    return { success: false, error: error.message }
+  }
+  return { success: true }
+}
+
+export async function deletePlatformAdminDal(
+  supabase: DbClient,
+  adminId: string
+): Promise<MutationResult<void>> {
+  const { data, error } = await supabase
+    .from('platform_admins')
+    .delete()
+    .eq('id', adminId)
+    .select('id')
+  if (error) return { success: false, error: error.message }
+  if (!data?.length) return { success: false, error: 'Admin not found, or not yours to remove' }
+  return { success: true }
+}
+
+// ── Tenant onboarding (16.4) ──────────────────────────────────────────────
+
+export type CreateParentOrgInput = {
+  name: string
+  slug: string
+  primary_color?: string | null
+  secondary_color?: string | null
+}
+
+export async function createParentOrgDal(
+  supabase: DbClient,
+  input: CreateParentOrgInput
+): Promise<MutationResult<{ id: string }>> {
+  const { data, error } = await supabase
+    .from('parent_organizations')
+    .insert({
+      name: input.name.trim(),
+      slug: input.slug,
+      org_type: 'fraternity',
+      primary_color: input.primary_color ?? null,
+      secondary_color: input.secondary_color ?? null,
+    })
+    .select('id')
+    .single()
+  if (error) {
+    if (error.code === '23505') return { success: false, error: 'That slug is already taken' }
+    return { success: false, error: error.message }
+  }
+  return { success: true, data: { id: data.id } }
+}
+
+export type ProvisionChapterInput = {
+  parent_org_id: string
+  org_name: string
+  org_slug: string
+  university_id: string | null
+  group_name: string
+  group_slug: string
+  term_name: string
+  term_starts: string
+  term_ends: string
+  admin_email: string
+  admin_name: string
+}
+
+export type ProvisionResult = {
+  organization_id: string
+  group_id: string
+  term_id: string
+  claim_token: string
+}
+
+export async function provisionChapterDal(
+  supabase: DbClient,
+  input: ProvisionChapterInput
+): Promise<MutationResult<ProvisionResult>> {
+  const { data, error } = await supabase.rpc('provision_chapter', {
+    p_parent_org_id: input.parent_org_id,
+    p_org_name: input.org_name,
+    p_org_slug: input.org_slug,
+    // Must be an explicit null — an omitted key changes the RPC signature
+    // PostgREST looks up. The generated arg type is non-nullable (the SQL
+    // param is a plain uuid); the function handles null fine.
+    p_university_id: (input.university_id ?? null) as string,
+    p_group_name: input.group_name,
+    p_group_slug: input.group_slug,
+    p_term_name: input.term_name,
+    p_term_starts: input.term_starts,
+    p_term_ends: input.term_ends,
+    p_admin_email: input.admin_email,
+    p_admin_name: input.admin_name,
+  })
+  if (error) {
+    // organizations.slug is globally unique — do not claim the conflict is
+    // scoped to this national (a cross-national collision reads the same)
+    if (error.code === '23505')
+      return {
+        success: false,
+        error: 'That organization slug is already taken (slugs are unique platform-wide)',
+      }
+    return { success: false, error: error.message }
+  }
+  return { success: true, data: data as unknown as ProvisionResult }
+}
+
+export async function listUniversitiesDal(
+  supabase: DbClient
+): Promise<{ id: string; name: string }[]> {
+  const { data } = await supabase.from('universities').select('id, name').order('name')
+  return data ?? []
 }
 
 // ── Facilities ────────────────────────────────────────────────────────────

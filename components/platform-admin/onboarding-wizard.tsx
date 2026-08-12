@@ -26,6 +26,9 @@ export function OnboardingWizard({
   const [creatingNational, setCreatingNational] = useState(nationals.length === 0)
   const [nationalName, setNationalName] = useState('')
   const [nationalSlug, setNationalSlug] = useState('')
+  // Survives a failed provision step: the national is NOT re-created on
+  // retry (re-creating died on the duplicate slug and wedged the form)
+  const [createdNational, setCreatedNational] = useState<{ id: string; name: string } | null>(null)
 
   // Chapter details
   const [orgName, setOrgName] = useState('')
@@ -51,15 +54,20 @@ export function OnboardingWizard({
     try {
       let parentId = nationalId
       if (creatingNational) {
-        const created = await createNationalOrg({
-          name: nationalName.trim(),
-          slug: nationalSlug || slugify(nationalName),
-        })
-        if (!created.success || !created.data) {
-          setError(created.error ?? 'Could not create the national organization')
-          return
+        if (createdNational) {
+          parentId = createdNational.id
+        } else {
+          const created = await createNationalOrg({
+            name: nationalName.trim(),
+            slug: nationalSlug || slugify(nationalName),
+          })
+          if (!created.success || !created.data) {
+            setError(created.error ?? 'Could not create the national organization')
+            return
+          }
+          setCreatedNational({ id: created.data.id, name: nationalName.trim() })
+          parentId = created.data.id
         }
-        parentId = created.data.id
       }
       if (!parentId) {
         setError('Pick or create a national organization first')
@@ -131,7 +139,12 @@ export function OnboardingWizard({
 
       <fieldset className="space-y-2">
         <legend className="text-sm font-semibold">1. National organization</legend>
-        {!creatingNational && nationals.length > 0 ? (
+        {createdNational ? (
+          <p className="text-sm rounded-md border border-border bg-muted/40 px-3 py-2">
+            ✓ <span className="font-medium">{createdNational.name}</span> was created — provisioning
+            will use it. Reload the page to start over with a different national.
+          </p>
+        ) : !creatingNational && nationals.length > 0 ? (
           <div className="flex items-center gap-2">
             <select
               value={nationalId}
