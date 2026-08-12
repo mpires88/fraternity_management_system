@@ -6,6 +6,18 @@ this document wins.
 
 ## Progress
 
+- **Phase 16 review fix pass (2026-08-12, user-approved).** SQL fixes in
+  migration 20260812000001 (pushed; RLS suite 45/45 incl. two new regression
+  tests — a platform admin CAN update platform_settings, and granting an
+  admin writes an INSERT audit row): dedicated sentinel-uuid audit logger for
+  the boolean-PK singleton (the shared log_data_change cast the boolean id to
+  record_id uuid and aborted every UPDATE); advisory-xact-lock added to the
+  last-admin guard (unlocked count(*) raced); provision_chapter now matches
+  the base status on slug='active' not display name; data_change_log's action
+  CHECK admits 'INSERT' and platform_admins gains a grant logger (group-NULL
+  rows, changed_by = acting person). types.ts unchanged by these (no shape
+  changes); schema-reference re-dumped. App-side fixes land in the following
+  commits; this entry is extended as they do.
 - **Verification debt cleared after DB unpause (2026-08-12):** RLS suite 43/43
   green live (incl. the rewritten prospects update/delete probe and the 16.x
   second-tenant fixture); the 20260720000002 open-insert policy positively

@@ -666,6 +666,34 @@ describe('tenant provisioning + isolation (16.4)', () => {
     expect(tokenCount).toBe(1)
   })
 
+  it('a platform admin CAN update platform_settings (audit-trigger regression)', async () => {
+    // 20260812000001: the original audit trigger inserted the boolean
+    // singleton PK into data_change_log.record_id uuid, so EVERY update
+    // failed. Value-neutral write: rewrite product_name with itself.
+    const { data: current } = await outsider
+      .from('platform_settings')
+      .select('product_name')
+      .single()
+    const { data: updated, error } = await outsider
+      .from('platform_settings')
+      .update({ product_name: current!.product_name, updated_by: outsiderUid })
+      .eq('id', true)
+      .select('id')
+    expect(error).toBeNull()
+    expect(updated).toHaveLength(1)
+  })
+
+  it('granting platform admin writes an INSERT audit row (16.3 fix)', async () => {
+    // The beforeAll grant of the outsider is the INSERT under test
+    const { data: rows } = await service()
+      .from('data_change_log')
+      .select('id, action, new_data')
+      .eq('table_name', 'platform_admins')
+      .eq('record_id', outsiderUid)
+      .eq('action', 'INSERT')
+    expect(rows?.length ?? 0).toBeGreaterThanOrEqual(1)
+  })
+
   it('members of the existing tenant are blind to the new one', async () => {
     expect(groupId).toBeTruthy()
     for (const client of [member, officer]) {

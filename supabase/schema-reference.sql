@@ -1038,6 +1038,46 @@ $$;
 ALTER FUNCTION "public"."log_data_change"() OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."log_platform_admin_grant"() RETURNS "trigger"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+BEGIN
+  INSERT INTO data_change_log (table_name, record_id, group_id, action, new_data, changed_by)
+  VALUES (TG_TABLE_NAME, new.id, NULL, 'INSERT', to_jsonb(new), (SELECT get_my_person_id()));
+  RETURN new;
+END;
+$$;
+
+
+ALTER FUNCTION "public"."log_platform_admin_grant"() OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."log_platform_settings_change"() RETURNS "trigger"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+BEGIN
+  -- The PK is the boolean singleton guard, not a uuid; record_id gets a
+  -- fixed sentinel so the shared log table needs no schema change.
+  IF TG_OP = 'DELETE' THEN
+    INSERT INTO data_change_log (table_name, record_id, group_id, action, old_data, changed_by)
+    VALUES (TG_TABLE_NAME, '00000000-0000-0000-0000-000000000001'::uuid, NULL,
+            'DELETE', to_jsonb(old), (SELECT get_my_person_id()));
+    RETURN old;
+  ELSE
+    INSERT INTO data_change_log (table_name, record_id, group_id, action, old_data, new_data, changed_by)
+    VALUES (TG_TABLE_NAME, '00000000-0000-0000-0000-000000000001'::uuid, NULL,
+            'UPDATE', to_jsonb(old), to_jsonb(new), (SELECT get_my_person_id()));
+    RETURN new;
+  END IF;
+END;
+$$;
+
+
+ALTER FUNCTION "public"."log_platform_settings_change"() OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."lottery_turn_open"("p_entrant_id" "uuid") RETURNS boolean
     LANGUAGE "plpgsql" STABLE SECURITY DEFINER
     SET "search_path" TO 'public'
@@ -1111,6 +1151,11 @@ CREATE OR REPLACE FUNCTION "public"."prevent_last_platform_admin"() RETURNS "tri
     SET "search_path" TO 'public'
     AS $$
 BEGIN
+  -- Without the lock, two concurrent single-row deletes at admin-count 2
+  -- each see count=2 and together empty the table. The advisory xact lock
+  -- makes the second delete wait for the first to commit, so it recounts
+  -- and raises. Released automatically at transaction end.
+  PERFORM pg_advisory_xact_lock(hashtext('platform_admins_last_guard'));
   IF (SELECT count(*) FROM platform_admins) <= 1 THEN
     RAISE EXCEPTION 'Cannot remove the last platform admin';
   END IF;
@@ -1180,8 +1225,9 @@ BEGIN
   VALUES (v_group, 'Member', 'member', 'limited', true,
           true, true, true, true, false, true, true, true, false);
 
+  -- Review fix: match the codebase's stable key (slug), not the display name
   SELECT id INTO v_status FROM status_definitions
-  WHERE group_id IS NULL AND lower(name) = 'active' AND COALESCE(is_base, false)
+  WHERE group_id IS NULL AND slug = 'active' AND COALESCE(is_base, false)
   LIMIT 1;
   IF v_status IS NULL THEN
     INSERT INTO status_definitions (group_id, name, slug, is_base)
@@ -1521,7 +1567,7 @@ CREATE TABLE IF NOT EXISTS "public"."data_change_log" (
     "new_data" "jsonb",
     "changed_by" "uuid" DEFAULT "public"."get_my_person_id"(),
     "changed_at" timestamp with time zone DEFAULT "now"() NOT NULL,
-    CONSTRAINT "data_change_log_action_check" CHECK (("action" = ANY (ARRAY['UPDATE'::"text", 'DELETE'::"text"])))
+    CONSTRAINT "data_change_log_action_check" CHECK (("action" = ANY (ARRAY['INSERT'::"text", 'UPDATE'::"text", 'DELETE'::"text"])))
 );
 
 
@@ -3141,11 +3187,15 @@ CREATE OR REPLACE TRIGGER "platform_admins_audit" AFTER DELETE OR UPDATE ON "pub
 
 
 
+CREATE OR REPLACE TRIGGER "platform_admins_grant_audit" AFTER INSERT ON "public"."platform_admins" FOR EACH ROW EXECUTE FUNCTION "public"."log_platform_admin_grant"();
+
+
+
 CREATE OR REPLACE TRIGGER "platform_admins_last_guard" BEFORE DELETE ON "public"."platform_admins" FOR EACH ROW EXECUTE FUNCTION "public"."prevent_last_platform_admin"();
 
 
 
-CREATE OR REPLACE TRIGGER "platform_settings_audit" AFTER DELETE OR UPDATE ON "public"."platform_settings" FOR EACH ROW EXECUTE FUNCTION "public"."log_data_change"();
+CREATE OR REPLACE TRIGGER "platform_settings_audit" AFTER DELETE OR UPDATE ON "public"."platform_settings" FOR EACH ROW EXECUTE FUNCTION "public"."log_platform_settings_change"();
 
 
 
@@ -5185,6 +5235,18 @@ GRANT ALL ON FUNCTION "public"."lock_signed_document"() TO "service_role";
 GRANT ALL ON FUNCTION "public"."log_data_change"() TO "anon";
 GRANT ALL ON FUNCTION "public"."log_data_change"() TO "authenticated";
 GRANT ALL ON FUNCTION "public"."log_data_change"() TO "service_role";
+
+
+
+GRANT ALL ON FUNCTION "public"."log_platform_admin_grant"() TO "anon";
+GRANT ALL ON FUNCTION "public"."log_platform_admin_grant"() TO "authenticated";
+GRANT ALL ON FUNCTION "public"."log_platform_admin_grant"() TO "service_role";
+
+
+
+GRANT ALL ON FUNCTION "public"."log_platform_settings_change"() TO "anon";
+GRANT ALL ON FUNCTION "public"."log_platform_settings_change"() TO "authenticated";
+GRANT ALL ON FUNCTION "public"."log_platform_settings_change"() TO "service_role";
 
 
 
