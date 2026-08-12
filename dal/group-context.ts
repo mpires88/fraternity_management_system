@@ -133,7 +133,7 @@ async function loadGroupContext(
   const [parentOrgRes, personRes, adminRes] = await Promise.all([
     supabase
       .from('parent_organizations')
-      .select('id, name, slug, logo_url, primary_color, secondary_color')
+      .select('id, name, slug, logo_url, primary_color, secondary_color, settings')
       .eq('slug', slugs.parentSlug)
       .maybeSingle(),
     // Person (platform-level) — resolve via auth_user_id, not id
@@ -208,6 +208,15 @@ async function loadGroupContext(
 
   if (roles.length === 0 && !isAdmin) return null
 
+  // All three settings tiers are in hand — resolve in parallel with the
+  // module-role lookup below (no early returns may occur after this line,
+  // or the promise would float)
+  const settingsPromise = buildEffectiveSettingsDal(supabase, {
+    groupSettings: (group.settings as Record<string, unknown> | null) ?? null,
+    groupTerminology: (group.terminology as Record<string, unknown> | null) ?? null,
+    parentSettings: (parentOrg?.settings as Record<string, unknown> | null) ?? null,
+  })
+
   // Platform-admin affordances: browse any group; preview as officer/member.
   // Display + UI-permission preview only — RLS still governs data access.
   if (isAdmin) {
@@ -250,11 +259,7 @@ async function loadGroupContext(
       }
     })
 
-  const effectiveSettings = await buildEffectiveSettingsDal(supabase, {
-    groupSettings: (group.settings as Record<string, unknown> | null) ?? null,
-    groupTerminology: (group.terminology as Record<string, unknown> | null) ?? null,
-    parentOrgId: parentOrg?.id ?? null,
-  })
+  const effectiveSettings = await settingsPromise
 
   return {
     parentOrg: parentOrgInfo,

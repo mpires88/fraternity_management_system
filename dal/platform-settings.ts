@@ -1,5 +1,6 @@
 import { cache } from 'react'
 import type { DbClient } from '@/dal/types'
+import { logger } from '@/lib/logging'
 import {
   type EffectiveSettings,
   extractLockedJson,
@@ -40,7 +41,16 @@ const FALLBACK: PlatformSettingsRow = {
  */
 export const getPlatformSettingsDal = cache(
   async (supabase: DbClient): Promise<PlatformSettingsRow> => {
-    const { data } = await supabase.from('platform_settings').select('*').maybeSingle()
+    const { data, error } = await supabase.from('platform_settings').select('*').maybeSingle()
+    if (error) {
+      // A failed read is NOT "row missing" — surface it before falling back,
+      // or a transient error silently blanks every platform default
+      logger.error(new Error(`platform_settings read failed: ${error.message}`), {
+        scope: 'getPlatformSettingsDal',
+        code: error.code,
+      })
+      return FALLBACK
+    }
     if (!data) return FALLBACK
     return {
       product_name: data.product_name,
@@ -87,34 +97,25 @@ function groupTier(
 }
 
 /**
- * Effective settings from already-loaded group data — the group-context path,
- * which has the group row in hand and must not re-read it.
+ * Effective settings from already-loaded tier data — the group-context path,
+ * which has the group AND parent-org rows in hand and must not re-read
+ * either. Only the platform singleton is fetched (request-cached).
  */
 export async function buildEffectiveSettingsDal(
   supabase: DbClient,
   input: {
     groupSettings: Record<string, unknown> | null
     groupTerminology: Record<string, unknown> | null
-    parentOrgId: string | null
+    parentSettings: Record<string, unknown> | null
   }
 ): Promise<EffectiveSettings> {
-  const [platformRow, parentSettings] = await Promise.all([
-    getPlatformSettingsDal(supabase),
-    input.parentOrgId
-      ? supabase
-          .from('parent_organizations')
-          .select('settings')
-          .eq('id', input.parentOrgId)
-          .maybeSingle()
-          .then((r) => (r.data?.settings as Record<string, unknown> | null) ?? null)
-      : Promise.resolve(null),
-  ])
+  const platformRow = await getPlatformSettingsDal(supabase)
 
   return resolveSettings(
     SETTINGS_REGISTRY.map((d) => d.key),
     {
       platform: platformTier(platformRow),
-      national: nationalTier(parentSettings),
+      national: nationalTier(input.parentSettings),
       group: groupTier(input.groupSettings, input.groupTerminology),
     }
   )
@@ -142,9 +143,18 @@ export async function resolveGroupSettingsDal(
     .eq('id', group.organization_id)
     .single()
 
+  const parentSettings = org?.parent_organization_id
+    ? await supabase
+        .from('parent_organizations')
+        .select('settings')
+        .eq('id', org.parent_organization_id)
+        .maybeSingle()
+        .then((r) => (r.data?.settings as Record<string, unknown> | null) ?? null)
+    : null
+
   return buildEffectiveSettingsDal(supabase, {
     groupSettings: (group.settings as Record<string, unknown> | null) ?? null,
     groupTerminology: (group.terminology as Record<string, unknown> | null) ?? null,
-    parentOrgId: org?.parent_organization_id ?? null,
+    parentSettings,
   })
 }
