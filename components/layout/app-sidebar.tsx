@@ -8,6 +8,7 @@ import {
   FileText,
   GitBranch,
   Home,
+  LayoutDashboard,
   Lock,
   LogOut,
   Menu,
@@ -73,7 +74,9 @@ export function AppSidebar() {
   const sections: NavSection[] = [
     {
       label: 'Overview',
-      items: [{ label: 'Dashboard', href: `${base}/dashboard`, icon: <Vote size={16} /> }],
+      items: [
+        { label: 'Dashboard', href: `${base}/dashboard`, icon: <LayoutDashboard size={16} /> },
+      ],
     },
     {
       label: 'Chapter',
