@@ -15,9 +15,10 @@ import {
   updateParentOrgDal,
   updateParentOrgSettingsDal,
 } from '@/dal/platform-admin'
+import { updatePlatformSettingsDal } from '@/dal/platform-settings'
 import { assertPlatformAdmin, isPlatformAdmin } from '@/lib/auth/org-context'
 import { UserFacingError } from '@/lib/errors'
-import { updateNationalSettingsSchema } from '@/lib/validations/settings'
+import { platformSettingsSchema, updateNationalSettingsSchema } from '@/lib/validations/settings'
 
 export const getParentOrgs = createNoInputQueryAction(async (supabase) => {
   const isAdmin = await isPlatformAdmin(supabase)
@@ -54,6 +55,17 @@ export const updateParentOrgSettings = createValidatedAction(
   async (supabase, _actor, input) => {
     await assertPlatformAdmin(supabase)
     const result = await updateParentOrgSettingsDal(supabase, input.id, input.settings)
+    if (!result.success) throw new UserFacingError(result.error)
+  }
+)
+
+/** 16.7: platform_settings product identity + platform-tier defaults.
+ * plan_defaults is not writable — billing stays read-only groundwork. */
+export const updatePlatformSettings = createValidatedAction(
+  platformSettingsSchema,
+  async (supabase, actor, input) => {
+    await assertPlatformAdmin(supabase)
+    const result = await updatePlatformSettingsDal(supabase, input, actor.user.id)
     if (!result.success) throw new UserFacingError(result.error)
   }
 )

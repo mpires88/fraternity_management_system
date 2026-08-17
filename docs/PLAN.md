@@ -6,6 +6,24 @@ this document wins.
 
 ## Progress
 
+- **Task 16.7 COMPLETE (2026-08-17) — PHASE 16 DONE.** `/platform-admin/settings`
+  (new nav entry) edits the `platform_settings` singleton: product identity
+  (name, logo + preview, support email, primary domain), the default-on
+  feature set for new groups (explicit toggle per `FEATURE_CATALOG` key), and
+  platform-tier terminology/governance defaults (registry-driven; non-registry
+  jsonb entries survive a save untouched). Billing = a read-only card over
+  `plan_defaults` with the §12 guardrail stated; nothing writes it —
+  `updatePlatformSettingsDal` deliberately excludes the column. Write path:
+  `updatePlatformSettings` (Zod `platformSettingsSchema`, tightening #5) →
+  assertPlatformAdmin → singleton UPDATE stamping `updated_by`/`updated_at`
+  (no trigger exists) with a row-changed check (finding #1). The edit page
+  loads via a new STRICT read (`getPlatformSettingsForEditDal`, throws on
+  error) — prefilling from the cached fallback-serving loader could have let
+  a save wipe the real row after a transient read failure. Accept verified
+  live: the RLS provisioning probe now also stamps a platform-tier probe
+  feature and asserts it reaches the newly provisioned group (suite 45/45);
+  `npm run check` + production build green. No schema change. In-app
+  click-through of the page still pending (same debt as 16.5/16.6 surfaces).
 - **Task 16.5 COMPLETE (2026-08-17): national settings surface + group
   inheritance affordances.** `/platform-admin/national-orgs/[id]` gains
   Branding/Settings tabs: terminology + governance defaults with per-key lock

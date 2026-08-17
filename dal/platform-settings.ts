@@ -1,6 +1,7 @@
 import { cache } from 'react'
-import type { DbClient } from '@/dal/types'
+import type { DbClient, MutationResult } from '@/dal/types'
 import { logger } from '@/lib/logging'
+import type { Json } from '@/lib/supabase/types'
 import {
   type EffectiveSettings,
   flattenSettingsJson,
@@ -65,6 +66,76 @@ export const getPlatformSettingsDal = cache(
     }
   }
 )
+
+/**
+ * Strict read for the 16.7 edit surface — unlike the cached read-path
+ * loader, this throws instead of serving FALLBACK: prefilling an edit form
+ * with fallback values after a failed read would let a save silently wipe
+ * the real row.
+ */
+export async function getPlatformSettingsForEditDal(
+  supabase: DbClient
+): Promise<PlatformSettingsRow> {
+  const { data, error } = await supabase.from('platform_settings').select('*').single()
+  if (error) throw new Error(`Failed to load platform settings: ${error.message}`)
+  return {
+    product_name: data.product_name,
+    logo_url: data.logo_url,
+    support_email: data.support_email,
+    primary_domain: data.primary_domain,
+    default_features: (data.default_features as Record<string, boolean>) ?? {},
+    default_terminology: (data.default_terminology as Record<string, unknown>) ?? {},
+    default_governance: (data.default_governance as Record<string, unknown>) ?? {},
+    plan_defaults: (data.plan_defaults as Record<string, unknown> | null) ?? null,
+    updated_at: data.updated_at,
+  }
+}
+
+export type UpdatePlatformSettingsInput = {
+  product_name: string
+  logo_url?: string | null
+  support_email?: string | null
+  primary_domain?: string | null
+  default_features?: Record<string, boolean>
+  default_terminology?: Record<string, string>
+  default_governance?: Record<string, number | undefined>
+}
+
+/**
+ * Updates the singleton row (16.7). The jsonb defaults are wholly owned by
+ * this surface, so they replace outright — plan_defaults is deliberately
+ * NOT writable here (billing is read-only groundwork, §12 guardrail). No
+ * updated_at trigger exists; stamped explicitly alongside updated_by.
+ */
+export async function updatePlatformSettingsDal(
+  supabase: DbClient,
+  input: UpdatePlatformSettingsInput,
+  updatedBy: string
+): Promise<MutationResult<void>> {
+  const { data, error } = await supabase
+    .from('platform_settings')
+    .update({
+      product_name: input.product_name.trim(),
+      logo_url: input.logo_url ?? null,
+      support_email: input.support_email ?? null,
+      primary_domain: input.primary_domain ?? null,
+      default_features: (input.default_features ?? {}) as Json,
+      default_terminology: (input.default_terminology ?? {}) as Json,
+      default_governance: dropUndefined(input.default_governance ?? {}) as Json,
+      updated_by: updatedBy,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', true)
+    .select('id')
+  if (error) return { success: false, error: error.message }
+  // RLS matching 0 rows is silent (recurring finding #1)
+  if (!data?.length)
+    return { success: false, error: 'Settings not saved — platform admin required' }
+  return { success: true }
+}
+
+const dropUndefined = (r: Record<string, number | undefined>): Record<string, number> =>
+  Object.fromEntries(Object.entries(r).filter((e): e is [string, number] => e[1] !== undefined))
 
 function platformTier(row: PlatformSettingsRow): TierValues {
   return {

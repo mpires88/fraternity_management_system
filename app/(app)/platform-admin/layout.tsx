@@ -11,6 +11,7 @@ const NAV_ITEMS = [
   { label: 'Facilities', href: '/platform-admin/facilities' },
   { label: 'Admins', href: '/platform-admin/admins' },
   { label: 'Integrations', href: '/platform-admin/integrations' },
+  { label: 'Settings', href: '/platform-admin/settings' },
   { label: 'Progress', href: '/platform-admin/progress' },
 ]
 
