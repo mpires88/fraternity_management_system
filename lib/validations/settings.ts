@@ -44,6 +44,25 @@ export const groupSettingsSchema = z
   })
   .strict()
 
+/** 16.5 national settings save (full-form; sections merge over what's stored). */
+export const updateNationalSettingsSchema = z.object({
+  id: z.string().uuid(),
+  settings: nationalSettingsSchema,
+})
+
+/** 16.5 per-key group override write: set values and/or clear overrides.
+ * Value types per section are enforced after the merge via
+ * groupSettingsSchema — this shape only bounds the envelope. */
+export const groupSettingsWriteSchema = z
+  .object({
+    set: z.record(dotKey, z.union([z.string().min(1).max(60), z.number(), z.boolean()])).optional(),
+    clear: z.array(dotKey).max(80).optional(),
+  })
+  .strict()
+  .refine((w) => Object.keys(w.set ?? {}).length > 0 || (w.clear ?? []).length > 0, {
+    message: 'Nothing to change',
+  })
+
 /** platform_settings editable fields (16.7). */
 export const platformSettingsSchema = z.object({
   product_name: z.string().min(1).max(120),

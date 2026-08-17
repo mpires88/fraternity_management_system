@@ -1,5 +1,7 @@
 import type { DbClient, MutationResult } from '@/dal/types'
+import type { Json } from '@/lib/supabase/types'
 import { escapeLikePattern } from '@/lib/utils/like-pattern'
+import { mergeNationalSettingsSections, type NationalSettingsSections } from '@/lib/utils/settings'
 
 export type ParentOrgRow = {
   id: string
@@ -13,6 +15,7 @@ export type ParentOrgRow = {
   primary_color: string | null
   secondary_color: string | null
   status: string | null
+  settings: Record<string, unknown> | null
 }
 
 export type OrgRow = {
@@ -61,6 +64,61 @@ export async function updateParentOrgDal(
     .select()
     .single()
   return (data as ParentOrgRow) ?? null
+}
+
+/**
+ * Replaces the managed settings sections (terminology / governance /
+ * features_default / locked) on a national org, preserving unmanaged
+ * top-level keys (rush's legacy bid_vote_threshold). Read-merge-write: no
+ * server-side jsonb merge without a dedicated RPC; concurrent edits of the
+ * SAME national's settings are a platform-admin-only surface, last save
+ * wins. The row-changed check catches RLS no-ops (recurring finding #1).
+ */
+export async function updateParentOrgSettingsDal(
+  supabase: DbClient,
+  id: string,
+  sections: NationalSettingsSections
+): Promise<MutationResult<void>> {
+  const { data: current, error: readError } = await supabase
+    .from('parent_organizations')
+    .select('settings')
+    .eq('id', id)
+    .single()
+  if (readError) return { success: false, error: readError.message }
+
+  const merged = mergeNationalSettingsSections(
+    (current.settings as Record<string, unknown> | null) ?? null,
+    sections
+  )
+
+  const { data, error } = await supabase
+    .from('parent_organizations')
+    .update({ settings: merged as Json })
+    .eq('id', id)
+    .select('id')
+  if (error) return { success: false, error: error.message }
+  if (!data?.length) return { success: false, error: 'Organization not found' }
+  return { success: true }
+}
+
+export type NationalOrgTemplateRow = {
+  id: string
+  display_name: string
+  chapter_type: string
+  is_default: boolean | null
+  term_structure: string | null
+}
+
+export async function listNationalOrgTemplatesDal(
+  supabase: DbClient,
+  parentOrgId: string
+): Promise<NationalOrgTemplateRow[]> {
+  const { data } = await supabase
+    .from('national_org_templates')
+    .select('id, display_name, chapter_type, is_default, term_structure')
+    .eq('parent_organization_id', parentOrgId)
+    .order('display_name')
+  return (data ?? []) as NationalOrgTemplateRow[]
 }
 
 export async function listOrganizations(supabase: DbClient): Promise<OrgRow[]> {

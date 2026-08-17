@@ -5,34 +5,7 @@ import { useState, useTransition } from 'react'
 import { updateOrgDetails } from '@/actions/admin/update-settings.action'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import type { AdminSettingsData } from '@/dal/admin'
-
-// Keys MUST match the sidebar's feature gates (components/layout/app-sidebar).
-// Dashboard, Requirements, Polls, and Documents are always on and not listed.
-const ALL_FEATURES = [
-  { key: 'members', label: 'Members', description: 'Roster and member directory' },
-  {
-    key: 'subgroups',
-    label: 'Subgroups',
-    description: 'Committees, candidate classes, and family lines',
-  },
-  { key: 'events', label: 'Events', description: 'Group event calendar' },
-  {
-    key: 'recruitment',
-    label: 'Recruitment',
-    description: 'Prospect pipeline, rush events, and bid votes',
-  },
-  {
-    key: 'budget',
-    label: 'Budget & Reimbursements',
-    description: 'Budget proposals and member reimbursements',
-  },
-  { key: 'house', label: 'Housing', description: 'Rooms, occupancy, and the housing lottery' },
-  {
-    key: 'issues',
-    label: 'Issues',
-    description: 'Report and triage maintenance and other problems',
-  },
-]
+import { FEATURE_CATALOG } from '@/lib/constants/features'
 
 export function FeatureFlagsTab({ settings }: { settings: AdminSettingsData }) {
   const router = useRouter()
@@ -69,7 +42,7 @@ export function FeatureFlagsTab({ settings }: { settings: AdminSettingsData }) {
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-1">
-        {ALL_FEATURES.map((f) => (
+        {FEATURE_CATALOG.map((f) => (
           <label
             key={f.key}
             className="flex items-center justify-between py-2.5 cursor-pointer hover:bg-accent/50 -mx-4 px-4 rounded transition-colors"

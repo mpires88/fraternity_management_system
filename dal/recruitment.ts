@@ -1,3 +1,4 @@
+import { buildEffectiveSettingsDal } from '@/dal/platform-settings'
 import type { DbClient, MutationResult } from '@/dal/types'
 import { UserFacingError } from '@/lib/errors'
 import { createServiceRoleClient } from '@/lib/supabase/service-role'
@@ -453,28 +454,32 @@ export async function getBidVoteThresholdDal(
   groupId: string,
   isLegacy: boolean
 ): Promise<number> {
-  // One round trip for both the group's own settings and the national ones.
-  // Deliberate fallback chain: legacy override → national threshold → 2/3.
+  // One round trip for the group's settings and the national ones; the
+  // platform row is request-cached. Chain: legacy-prospect override →
+  // resolved governance.bid_vote_threshold (group ?? national ?? platform,
+  // honoring higher-tier locks; the pre-16.5 top-level national key is
+  // back-compat-mapped inside the resolver) → 2/3.
   const { data: group } = await supabase
     .from('groups')
-    .select('settings, organizations(parent_organizations(settings))')
+    .select('settings, terminology, organizations(parent_organizations(settings))')
     .eq('id', groupId)
     .single()
 
-  if (isLegacy) {
-    const settings = (group?.settings ?? {}) as Record<string, unknown>
-    if (typeof settings.legacy_bid_vote_threshold === 'number') {
-      return settings.legacy_bid_vote_threshold
-    }
+  const groupSettings = (group?.settings ?? {}) as Record<string, unknown>
+  if (isLegacy && typeof groupSettings.legacy_bid_vote_threshold === 'number') {
+    return groupSettings.legacy_bid_vote_threshold
   }
 
   const org = group?.organizations as unknown as {
     parent_organizations: { settings: Record<string, unknown> } | null
   } | null
-  const natSettings = org?.parent_organizations?.settings ?? {}
-  if (typeof natSettings.bid_vote_threshold === 'number') {
-    return natSettings.bid_vote_threshold
-  }
+  const effective = await buildEffectiveSettingsDal(supabase, {
+    groupSettings,
+    groupTerminology: (group?.terminology as Record<string, unknown> | null) ?? null,
+    parentSettings: org?.parent_organizations?.settings ?? null,
+  })
+  const resolved = effective['governance.bid_vote_threshold']?.value
+  if (typeof resolved === 'number') return resolved
 
   return 2 / 3
 }

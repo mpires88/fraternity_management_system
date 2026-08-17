@@ -1,6 +1,9 @@
 'use server'
 
-import { createOrgAuthenticatedAction } from '@/actions/utils/action-helpers'
+import {
+  createOrgAuthenticatedAction,
+  createValidatedOrgAction,
+} from '@/actions/utils/action-helpers'
 import {
   activateTermDal,
   createTermDal,
@@ -8,12 +11,17 @@ import {
   deleteRoleTypeDal,
   deleteStatusDefinitionDal,
   deleteTermDefinitionDal,
+  updateGroupSettingsDal,
   updateOrgDetailsDal,
   upsertPositionDal,
   upsertRoleTypeDal,
   upsertStatusDefinitionDal,
   upsertTermDefinitionDal,
 } from '@/dal/admin'
+import { resolveGroupSettingsDal } from '@/dal/platform-settings'
+import { UserFacingError } from '@/lib/errors'
+import { applyGroupSettingsWrite } from '@/lib/utils/settings'
+import { groupSettingsSchema, groupSettingsWriteSchema } from '@/lib/validations/settings'
 
 // ── Org Details ─────────────────────────────────────────────────────────────
 
@@ -24,6 +32,38 @@ type OrgDetailsInput = {
 
 export const updateOrgDetails = createOrgAuthenticatedAction<OrgDetailsInput, void>(
   async (supabase, _actor, groupId, input) => updateOrgDetailsDal(supabase, groupId, input)
+)
+
+// ── Group settings overrides (16.5) ─────────────────────────────────────────
+
+export const updateGroupSettings = createValidatedOrgAction(
+  groupSettingsWriteSchema,
+  async (supabase, _actor, groupId, input) => {
+    // Re-resolve at write time — the lock is enforced HERE, not by the
+    // disabled UI control (review tightening #4). RLS (groups_update →
+    // organization_admins) is the access boundary; the DAL's row-changed
+    // check surfaces a silent no-op.
+    const { effective, columns } = await resolveGroupSettingsDal(supabase, groupId)
+    const applied = applyGroupSettingsWrite(columns, effective, input)
+    if (!applied.ok) throw new UserFacingError(applied.error)
+
+    // Tightening #5: the managed sections must leave here schema-valid
+    // (per-key value types — terminology strings, governance 0..1 numbers)
+    const managed: Record<string, unknown> = {}
+    if (applied.settings.terminology !== undefined)
+      managed.terminology = applied.settings.terminology
+    if (applied.settings.governance !== undefined) managed.governance = applied.settings.governance
+    const parsed = groupSettingsSchema.safeParse(managed)
+    if (!parsed.success) {
+      const detail = parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')
+      throw new UserFacingError(`Invalid setting value — ${detail}`)
+    }
+
+    await updateGroupSettingsDal(supabase, groupId, {
+      settings: applied.settings,
+      terminology: applied.terminology,
+    })
+  }
 )
 
 // ── Role Types ───────────────────────────────────────────────────────

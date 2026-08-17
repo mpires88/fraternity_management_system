@@ -49,6 +49,8 @@ export default async function AdminPage({
         changeRequests={changeRequests}
         positions={positions}
         members={members}
+        effectiveSettings={ctx.effectiveSettings}
+        nationalName={ctx.parentOrg?.name ?? null}
       />
     </div>
   )

@@ -1,7 +1,6 @@
 'use client'
 
-import { ArrowLeft, Save } from 'lucide-react'
-import Link from 'next/link'
+import { Save } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useState, useTransition } from 'react'
 import { updateParentOrg } from '@/actions/platform-admin.action'
@@ -44,21 +43,6 @@ export function OrgBrandingForm({ org }: Props) {
 
   return (
     <div className="space-y-8">
-      <div className="flex items-center gap-3">
-        <Link href="/platform-admin/national-orgs">
-          <Button variant="ghost" size="icon-xs">
-            <ArrowLeft size={14} />
-          </Button>
-        </Link>
-        <div>
-          <h2 className="text-xl font-semibold text-foreground">{org.name}</h2>
-          <p className="text-sm text-muted-foreground">
-            {org.org_type ?? 'organization'}
-            {org.founded_year && ` · Founded ${org.founded_year}`}
-          </p>
-        </div>
-      </div>
-
       <div className="space-y-6">
         <div className="grid grid-cols-2 gap-4">
           <div className="space-y-2">

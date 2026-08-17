@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
+  applyGroupSettingsWrite,
+  type EffectiveSettings,
   extractLockedJson,
   flattenSettingsJson,
+  mergeNationalSettingsSections,
+  nationalTierFromJson,
   resolveSetting,
   resolveSettings,
   type SettingsTiers,
@@ -140,5 +144,151 @@ describe('extractLockedJson', () => {
   it('tolerates garbage shapes', () => {
     expect(extractLockedJson(null)).toEqual({})
     expect(extractLockedJson({ locked: 'all' })).toEqual({})
+  })
+})
+
+describe('nationalTierFromJson', () => {
+  it('returns null for missing settings', () => {
+    expect(nationalTierFromJson(null)).toBeNull()
+    expect(nationalTierFromJson(undefined)).toBeNull()
+  })
+
+  it('flattens sections and extracts locks', () => {
+    const tier = nationalTierFromJson({
+      terminology: { new_member_label: 'candidate' },
+      locked: { 'terminology.new_member_label': true },
+    })
+    expect(tier?.values).toEqual({ 'terminology.new_member_label': 'candidate' })
+    expect(tier?.locked).toEqual({ 'terminology.new_member_label': true })
+  })
+
+  it('surfaces the legacy top-level bid threshold as governance.bid_vote_threshold', () => {
+    const tier = nationalTierFromJson({ bid_vote_threshold: 0.75 })
+    expect(tier?.values['governance.bid_vote_threshold']).toBe(0.75)
+  })
+
+  it('prefers the sectioned key over the legacy top-level one', () => {
+    const tier = nationalTierFromJson({
+      bid_vote_threshold: 0.75,
+      governance: { bid_vote_threshold: 0.8 },
+    })
+    expect(tier?.values['governance.bid_vote_threshold']).toBe(0.8)
+  })
+
+  it('ignores a non-numeric legacy value', () => {
+    const tier = nationalTierFromJson({ bid_vote_threshold: 'most' })
+    expect(tier?.values['governance.bid_vote_threshold']).toBeUndefined()
+  })
+})
+
+describe('mergeNationalSettingsSections', () => {
+  it('replaces managed sections while preserving unknown top-level keys', () => {
+    const merged = mergeNationalSettingsSections(
+      { bid_vote_threshold: 0.75, terminology: { new_member_label: 'pledge' } },
+      { terminology: { new_member_label: 'candidate' } }
+    )
+    expect(merged).toEqual({
+      bid_vote_threshold: 0.75,
+      terminology: { new_member_label: 'candidate' },
+    })
+  })
+
+  it('leaves omitted sections untouched and removes emptied ones', () => {
+    const merged = mergeNationalSettingsSections(
+      { terminology: { a: 'x' }, governance: { quorum: 0.5 } },
+      { governance: {} }
+    )
+    expect(merged).toEqual({ terminology: { a: 'x' } })
+  })
+
+  it('drops nullish values and keeps only true locks', () => {
+    const merged = mergeNationalSettingsSections(null, {
+      governance: { quorum: 0.6, bid_vote_threshold: undefined },
+      locked: { 'governance.quorum': true, 'terminology.chapter_label': false },
+      features_default: { house: false, budget: true },
+    })
+    expect(merged).toEqual({
+      governance: { quorum: 0.6 },
+      locked: { 'governance.quorum': true },
+      features_default: { house: false, budget: true },
+    })
+  })
+})
+
+describe('applyGroupSettingsWrite', () => {
+  const KEY = 'terminology.new_member_label'
+  const unlocked: EffectiveSettings = {
+    [KEY]: { value: 'candidate', source: 'national', locked: false },
+    'governance.quorum': { value: 0.5, source: 'platform', locked: false },
+  }
+  const current = { settings: {}, terminology: {} }
+
+  it('writes an unlocked override into the sectioned settings shape', () => {
+    const r = applyGroupSettingsWrite(current, unlocked, { set: { [KEY]: 'pledge' } })
+    expect(r).toEqual({
+      ok: true,
+      settings: { terminology: { new_member_label: 'pledge' } },
+      terminology: {},
+    })
+  })
+
+  it('removes the legacy groups.terminology entry that would shadow the write', () => {
+    const r = applyGroupSettingsWrite(
+      { settings: {}, terminology: { new_member_label: 'old', other: 'kept' } },
+      unlocked,
+      { set: { [KEY]: 'pledge' } }
+    )
+    expect(r.ok && r.terminology).toEqual({ other: 'kept' })
+  })
+
+  it('REJECTS a write to a key locked at a higher tier', () => {
+    const locked: EffectiveSettings = {
+      [KEY]: { value: 'candidate', source: 'national', locked: true },
+    }
+    const r = applyGroupSettingsWrite(current, locked, { set: { [KEY]: 'pledge' } })
+    expect(r.ok).toBe(false)
+    expect(!r.ok && r.error).toMatch(/locked by the national organization/)
+  })
+
+  it('rejects keys outside the registry', () => {
+    const r = applyGroupSettingsWrite(current, unlocked, { set: { 'governance.evil': 1 } })
+    expect(r.ok).toBe(false)
+    expect(!r.ok && r.error).toMatch(/Unknown setting/)
+  })
+
+  it('clear removes the override from both columns, even under a lock', () => {
+    const locked: EffectiveSettings = {
+      [KEY]: { value: 'candidate', source: 'national', locked: true },
+    }
+    const r = applyGroupSettingsWrite(
+      {
+        settings: { terminology: { new_member_label: 'pledge' }, governance: { quorum: 0.4 } },
+        terminology: { new_member_label: 'pledge' },
+      },
+      locked,
+      { clear: [KEY] }
+    )
+    expect(r).toEqual({
+      ok: true,
+      settings: { governance: { quorum: 0.4 } },
+      terminology: {},
+    })
+  })
+
+  it('preserves unmanaged top-level keys like legacy_bid_vote_threshold', () => {
+    const r = applyGroupSettingsWrite(
+      { settings: { legacy_bid_vote_threshold: 1 }, terminology: {} },
+      unlocked,
+      { set: { 'governance.quorum': 0.6 } }
+    )
+    expect(r.ok && r.settings).toEqual({
+      legacy_bid_vote_threshold: 1,
+      governance: { quorum: 0.6 },
+    })
+  })
+
+  it('rejects an empty write', () => {
+    const r = applyGroupSettingsWrite(current, unlocked, {})
+    expect(r.ok).toBe(false)
   })
 })

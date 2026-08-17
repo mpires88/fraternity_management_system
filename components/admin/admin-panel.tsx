@@ -7,6 +7,7 @@ import {
   RefreshCw,
   Settings,
   Shield,
+  SlidersHorizontal,
   ToggleLeft,
   Users,
 } from 'lucide-react'
@@ -14,6 +15,7 @@ import { useMemo, useState } from 'react'
 import type { AdminSettingsData } from '@/dal/admin'
 import type { ChangeRequest } from '@/dal/change-requests'
 import type { PositionRow } from '@/dal/positions'
+import type { EffectiveSettings } from '@/lib/utils/settings'
 import { ChangeRequestsTab } from './tabs/change-requests-tab'
 import { FeatureFlagsTab } from './tabs/feature-flags-tab'
 import { OrgDetailsTab } from './tabs/org-details-tab'
@@ -22,10 +24,17 @@ import { RoleTypesTab } from './tabs/role-types-tab'
 import { RolloverTab } from './tabs/rollover-tab'
 import { StatusDefinitionsTab } from './tabs/status-definitions-tab'
 import { TermDefinitionsTab } from './tabs/term-definitions-tab'
+import { TerminologyTab } from './tabs/terminology-tab'
 
 const ALL_TABS = [
   { id: 'org', label: 'Org Details', icon: <Settings size={15} />, superOnly: false },
   { id: 'features', label: 'Features', icon: <ToggleLeft size={15} />, superOnly: true },
+  {
+    id: 'terminology',
+    label: 'Terminology',
+    icon: <SlidersHorizontal size={15} />,
+    superOnly: false,
+  },
   { id: 'roles', label: 'Roles', icon: <Users size={15} />, superOnly: false },
   { id: 'statuses', label: 'Statuses', icon: <Shield size={15} />, superOnly: false },
   { id: 'positions', label: 'Positions', icon: <Briefcase size={15} />, superOnly: false },
@@ -47,12 +56,16 @@ export function AdminPanel({
   changeRequests,
   positions,
   members,
+  effectiveSettings,
+  nationalName,
 }: {
   settings: AdminSettingsData
   isSuperUser: boolean
   changeRequests: ChangeRequest[]
   positions: PositionRow[]
   members: Array<{ id: string; name: string }>
+  effectiveSettings: EffectiveSettings
+  nationalName: string | null
 }) {
   const tabs = useMemo(() => ALL_TABS.filter((t) => !t.superOnly || isSuperUser), [isSuperUser])
   const [activeTab, setActiveTab] = useState<TabId>(tabs[0].id)
@@ -84,6 +97,9 @@ export function AdminPanel({
       <div className="flex-1 min-w-0">
         {activeTab === 'org' && <OrgDetailsTab settings={settings} />}
         {activeTab === 'features' && isSuperUser && <FeatureFlagsTab settings={settings} />}
+        {activeTab === 'terminology' && (
+          <TerminologyTab effectiveSettings={effectiveSettings} nationalName={nationalName} />
+        )}
         {activeTab === 'roles' && <RoleTypesTab settings={settings} />}
         {activeTab === 'statuses' && <StatusDefinitionsTab settings={settings} />}
         {activeTab === 'positions' && <PositionsTab settings={settings} />}

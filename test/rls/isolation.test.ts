@@ -625,6 +625,33 @@ describe('tenant provisioning + isolation (16.4)', () => {
   })
 
   it('a platform admin provisions a full tenant in one call', async () => {
+    // 16.5: the national tier's features_default overlays the platform
+    // default-on set for new groups. Stamp a temporary overlay on the parent
+    // (novel probe key + a flip of an existing platform key), provision, and
+    // restore the parent's settings right after the RPC.
+    const s = service()
+    const { data: platform } = await s
+      .from('platform_settings')
+      .select('default_features')
+      .single()
+    const platformHouse =
+      ((platform?.default_features as Record<string, boolean> | null) ?? {}).house === true
+    const { data: parentBefore } = await s
+      .from('parent_organizations')
+      .select('settings')
+      .eq('id', parentId)
+      .single()
+    const originalSettings = (parentBefore?.settings as Record<string, unknown> | null) ?? {}
+    await s
+      .from('parent_organizations')
+      .update({
+        settings: {
+          ...originalSettings,
+          features_default: { rls_probe_feature: true, house: !platformHouse },
+        },
+      })
+      .eq('id', parentId)
+
     const { data, error } = await outsider.rpc('provision_chapter', {
       p_parent_org_id: parentId,
       p_org_name: `RLS Iso Chapter ${RUN}`,
@@ -638,6 +665,7 @@ describe('tenant provisioning + isolation (16.4)', () => {
       p_admin_email: `rls-iso-admin-${RUN}@test.com`,
       p_admin_name: 'Iso Admin',
     })
+    await s.from('parent_organizations').update({ settings: originalSettings }).eq('id', parentId)
     expect(error).toBeNull()
     const result = data as unknown as {
       organization_id: string
@@ -653,7 +681,6 @@ describe('tenant provisioning + isolation (16.4)', () => {
     expect(result.claim_token).toBeTruthy()
 
     // Provisioning is complete: roles + membership + token all landed
-    const s = service()
     const { count: roleCount } = await s
       .from('role_types')
       .select('id', { count: 'exact', head: true })
@@ -664,6 +691,17 @@ describe('tenant provisioning + isolation (16.4)', () => {
       .select('id', { count: 'exact', head: true })
       .eq('group_id', result.group_id)
     expect(tokenCount).toBe(1)
+
+    // 16.5 overlay: the novel key arrived and the national flip beat the
+    // platform default
+    const { data: newGroup } = await s
+      .from('groups')
+      .select('features')
+      .eq('id', result.group_id)
+      .single()
+    const features = (newGroup?.features as Record<string, boolean> | null) ?? {}
+    expect(features.rls_probe_feature).toBe(true)
+    expect(features.house).toBe(!platformHouse)
   })
 
   it('a platform admin CAN update platform_settings (audit-trigger regression)', async () => {

@@ -125,3 +125,141 @@ export function extractLockedJson(
   }
   return out
 }
+
+// ── Write-surface helpers (16.5) ──────────────────────────────────────────
+
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+  v != null && typeof v === 'object' && !Array.isArray(v)
+
+/**
+ * National tier from `parent_organizations.settings`. Includes pre-16.5
+ * back-compat: rush stored the national bid threshold at the TOP level
+ * (`settings.bid_vote_threshold`, migration 20260720000001) — surface it as
+ * `governance.bid_vote_threshold` unless the sectioned key is set, so old
+ * configs keep resolving instead of being masked by the platform default.
+ */
+export function nationalTierFromJson(
+  raw: Record<string, unknown> | null | undefined
+): TierValues | null {
+  if (!isRecord(raw)) return null
+  const values = flattenSettingsJson(raw)
+  if (
+    values['governance.bid_vote_threshold'] === undefined &&
+    typeof raw.bid_vote_threshold === 'number'
+  ) {
+    values['governance.bid_vote_threshold'] = raw.bid_vote_threshold
+  }
+  return { values, locked: extractLockedJson(raw) }
+}
+
+export type NationalSettingsSections = {
+  terminology?: Record<string, string>
+  governance?: Record<string, number | undefined>
+  features_default?: Record<string, boolean>
+  locked?: Record<string, boolean>
+}
+
+/**
+ * Replaces the managed sections of `parent_organizations.settings` from a
+ * full-form save, preserving every OTHER top-level key (rush's legacy
+ * `bid_vote_threshold` lives there — see getBidVoteThresholdDal). A section
+ * that comes back empty is removed; `locked` keeps only literal `true`
+ * entries. An omitted (undefined) section is left untouched.
+ */
+export function mergeNationalSettingsSections(
+  current: Record<string, unknown> | null | undefined,
+  sections: NationalSettingsSections
+): Record<string, unknown> {
+  const out: Record<string, unknown> = isRecord(current) ? { ...current } : {}
+  const setSection = (name: string, entries: Record<string, unknown> | undefined) => {
+    if (entries === undefined) return
+    const clean = Object.fromEntries(
+      Object.entries(entries).filter(([, v]) => v !== undefined && v !== null)
+    )
+    if (Object.keys(clean).length === 0) delete out[name]
+    else out[name] = clean
+  }
+  setSection('terminology', sections.terminology)
+  setSection('governance', sections.governance)
+  setSection('features_default', sections.features_default)
+  setSection(
+    'locked',
+    sections.locked === undefined
+      ? undefined
+      : Object.fromEntries(Object.entries(sections.locked).filter(([, v]) => v === true))
+  )
+  return out
+}
+
+export type GroupSettingsWrite = {
+  set?: Record<string, string | number | boolean>
+  clear?: string[]
+}
+
+export type ApplyGroupWriteResult =
+  | { ok: true; settings: Record<string, unknown>; terminology: Record<string, unknown> }
+  | { ok: false; error: string }
+
+/**
+ * Applies a per-key override write to the group's two settings columns.
+ * Rejects keys outside SETTINGS_REGISTRY and — the review-tightening-#4
+ * enforcement boundary; the disabled UI control is presentation only — keys
+ * locked at a higher tier (caller re-resolves `effective` at write time).
+ * Clearing a locked key stays allowed: the override is inert under a lock,
+ * removing it is hygiene. Terminology writes also drop the key from the
+ * legacy `groups.terminology` column, which otherwise shadows
+ * `groups.settings` in the resolver. Unmanaged top-level keys (e.g.
+ * `legacy_bid_vote_threshold`) pass through untouched.
+ */
+export function applyGroupSettingsWrite(
+  current: { settings: Record<string, unknown>; terminology: Record<string, unknown> },
+  effective: EffectiveSettings,
+  write: GroupSettingsWrite
+): ApplyGroupWriteResult {
+  const registry = new Map(SETTINGS_REGISTRY.map((d) => [d.key, d]))
+  const setEntries = Object.entries(write.set ?? {})
+  const clearKeys = write.clear ?? []
+  if (setEntries.length === 0 && clearKeys.length === 0) {
+    return { ok: false, error: 'Nothing to change' }
+  }
+
+  for (const key of [...setEntries.map(([k]) => k), ...clearKeys]) {
+    if (!registry.has(key)) return { ok: false, error: `Unknown setting: ${key}` }
+  }
+  for (const [key] of setEntries) {
+    const resolved = effective[key]
+    if (resolved?.locked) {
+      const tier = resolved.source === 'national' ? 'the national organization' : 'the platform'
+      return {
+        ok: false,
+        error: `"${registry.get(key)?.label}" is locked by ${tier} and cannot be overridden`,
+      }
+    }
+  }
+
+  const settings: Record<string, unknown> = isRecord(current.settings)
+    ? { ...current.settings }
+    : {}
+  const terminology: Record<string, unknown> = isRecord(current.terminology)
+    ? { ...current.terminology }
+    : {}
+
+  for (const [key, value] of setEntries) {
+    const [section, sub] = key.split('.')
+    const existing = settings[section]
+    settings[section] = { ...(isRecord(existing) ? existing : {}), [sub]: value }
+    if (section === 'terminology') delete terminology[sub]
+  }
+  for (const key of clearKeys) {
+    const [section, sub] = key.split('.')
+    const existing = settings[section]
+    if (isRecord(existing)) {
+      const { [sub]: _removed, ...rest } = existing
+      if (Object.keys(rest).length === 0) delete settings[section]
+      else settings[section] = rest
+    }
+    if (section === 'terminology') delete terminology[sub]
+  }
+
+  return { ok: true, settings, terminology }
+}

@@ -3,7 +3,7 @@
 -- This file is NOT a migration and is never applied. Regenerate after schema
 -- changes per docs/DEV.md; if it disagrees with lib/supabase/types.ts,
 -- types.ts wins.
--- Last regenerated: 2026-08-12
+-- Last regenerated: 2026-08-17
 -- ============================================================================
 SET statement_timeout = 0;
 SET lock_timeout = 0;
@@ -1205,7 +1205,16 @@ BEGIN
   VALUES (p_parent_org_id, btrim(p_org_name), p_org_slug, 'chapter', p_university_id)
   RETURNING id INTO v_org;
 
+  -- 16.5: platform default-on set, overlaid per-key by the national tier's
+  -- features_default (set in /platform-admin/national-orgs/[id] → Settings)
   SELECT default_features INTO v_features FROM platform_settings;
+  SELECT COALESCE(v_features, '{}'::jsonb) ||
+         CASE WHEN jsonb_typeof(settings->'features_default') = 'object'
+              THEN settings->'features_default'
+              ELSE '{}'::jsonb END
+    INTO v_features
+    FROM parent_organizations WHERE id = p_parent_org_id;
+
   INSERT INTO groups (organization_id, name, slug, group_type, is_primary, features)
   VALUES (v_org, btrim(p_group_name), p_group_slug, 'chapter', true, COALESCE(v_features, '{}'))
   RETURNING id INTO v_group;
@@ -1225,7 +1234,6 @@ BEGIN
   VALUES (v_group, 'Member', 'member', 'limited', true,
           true, true, true, true, false, true, true, true, false);
 
-  -- Review fix: match the codebase's stable key (slug), not the display name
   SELECT id INTO v_status FROM status_definitions
   WHERE group_id IS NULL AND slug = 'active' AND COALESCE(is_base, false)
   LIMIT 1;

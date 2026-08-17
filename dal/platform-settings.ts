@@ -3,8 +3,8 @@ import type { DbClient } from '@/dal/types'
 import { logger } from '@/lib/logging'
 import {
   type EffectiveSettings,
-  extractLockedJson,
   flattenSettingsJson,
+  nationalTierFromJson,
   resolveSettings,
   SETTINGS_REGISTRY,
   type TierValues,
@@ -75,14 +75,6 @@ function platformTier(row: PlatformSettingsRow): TierValues {
   }
 }
 
-function nationalTier(settings: Record<string, unknown> | null): TierValues | null {
-  if (!settings) return null
-  return {
-    values: flattenSettingsJson(settings),
-    locked: extractLockedJson(settings),
-  }
-}
-
 function groupTier(
   settings: Record<string, unknown> | null,
   terminology: Record<string, unknown> | null
@@ -115,21 +107,28 @@ export async function buildEffectiveSettingsDal(
     SETTINGS_REGISTRY.map((d) => d.key),
     {
       platform: platformTier(platformRow),
-      national: nationalTier(input.parentSettings),
+      // nationalTierFromJson also maps the pre-16.5 top-level national
+      // bid_vote_threshold into governance.* (rush back-compat)
+      national: nationalTierFromJson(input.parentSettings),
       group: groupTier(input.groupSettings, input.groupTerminology),
     }
   )
 }
 
 /**
- * Standalone resolution by group id — for write-surface enforcement (a group
- * settings action re-resolves to reject overrides of locked keys) and any
- * caller without a loaded context.
+ * Standalone resolution by group id — for write-surface enforcement (the
+ * group settings action re-resolves to reject overrides of locked keys) and
+ * any caller without a loaded context. Also hands back the raw stored
+ * columns so the write path applies its changes to exactly the state that
+ * was resolved against.
  */
 export async function resolveGroupSettingsDal(
   supabase: DbClient,
   groupId: string
-): Promise<EffectiveSettings> {
+): Promise<{
+  effective: EffectiveSettings
+  columns: { settings: Record<string, unknown>; terminology: Record<string, unknown> }
+}> {
   const { data: group, error } = await supabase
     .from('groups')
     .select('settings, terminology, organization_id')
@@ -152,9 +151,14 @@ export async function resolveGroupSettingsDal(
         .then((r) => (r.data?.settings as Record<string, unknown> | null) ?? null)
     : null
 
-  return buildEffectiveSettingsDal(supabase, {
-    groupSettings: (group.settings as Record<string, unknown> | null) ?? null,
-    groupTerminology: (group.terminology as Record<string, unknown> | null) ?? null,
+  const columns = {
+    settings: (group.settings as Record<string, unknown> | null) ?? {},
+    terminology: (group.terminology as Record<string, unknown> | null) ?? {},
+  }
+  const effective = await buildEffectiveSettingsDal(supabase, {
+    groupSettings: columns.settings,
+    groupTerminology: columns.terminology,
     parentSettings,
   })
+  return { effective, columns }
 }

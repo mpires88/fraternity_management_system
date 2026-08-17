@@ -1,5 +1,6 @@
 import type { DbClient } from '@/dal/types'
 import { UserFacingError } from '@/lib/errors'
+import type { Json } from '@/lib/supabase/types'
 
 export type AdminSettingsData = {
   org: {
@@ -131,6 +132,22 @@ export async function getAdminSettings(
 }
 
 // ── Mutations ──────────────────────────────────────────────────────────────────
+
+export async function updateGroupSettingsDal(
+  supabase: DbClient,
+  groupId: string,
+  columns: { settings: Record<string, unknown>; terminology: Record<string, unknown> }
+): Promise<void> {
+  const { data, error } = await supabase
+    .from('groups')
+    .update({ settings: columns.settings as Json, terminology: columns.terminology as Json })
+    .eq('id', groupId)
+    .select('id')
+  if (error) throw new UserFacingError(error.message)
+  // RLS matching 0 rows is silent — without this, a non-admin write would
+  // report success (recurring finding #1)
+  if (!data?.length) throw new UserFacingError('Settings not saved — admin access required')
+}
 
 export async function updateOrgDetailsDal(
   supabase: DbClient,

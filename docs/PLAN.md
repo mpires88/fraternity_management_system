@@ -6,6 +6,34 @@ this document wins.
 
 ## Progress
 
+- **Task 16.5 COMPLETE (2026-08-17): national settings surface + group
+  inheritance affordances.** `/platform-admin/national-orgs/[id]` gains
+  Branding/Settings tabs: terminology + governance defaults with per-key lock
+  toggles (a lock without a value is inert and is dropped with it), a
+  tri-state default-features overlay for new chapters (inherit/on/off over the
+  platform set), and a read-only chapter-templates card. Writes go
+  `updateParentOrgSettings` → `updateParentOrgSettingsDal`, which replaces
+  ONLY the managed sections and preserves unmanaged top-level keys (rush's
+  legacy national `bid_vote_threshold` lives there). Group `/admin` gains a
+  Terminology tab reading `ctx.effectiveSettings`: per-key effective value +
+  source badge (overridden here / inherited from [national] / platform
+  default); locked rows render value-only. `updateGroupSettings` re-resolves
+  at write time and REJECTS locked keys server-side (tightening #4 —
+  `applyGroupSettingsWrite`, unit-tested), validates the managed sections
+  with `groupSettingsSchema` (tightening #5), strips shadowing
+  `groups.terminology` entries on write, and row-checks the update (recurring
+  finding #1). Consumers wired so the surface isn't phantom: migration
+  20260817000001 (pushed; types.ts unchanged) makes `provision_chapter`
+  overlay national `settings->features_default` onto platform
+  `default_features` per-key (jsonb_typeof-guarded `||`) — verified live by a
+  new RLS-suite probe (novel key arrives, flipped key beats the platform
+  default; suite 45/45) — and `getBidVoteThresholdDal` now resolves
+  `governance.bid_vote_threshold` through the three-tier resolver, with
+  `nationalTierFromJson` back-compat-mapping the pre-16.5 top-level national
+  key. `FEATURE_CATALOG` extracted to `lib/constants/features` so the group
+  Features tab and the national surface can't drift. Verified: unit matrix +
+  live RLS suite + production build; in-app click-through of the two surfaces
+  still pending. Remaining in phase 16: 16.7.
 - **Phase 16 review fix pass (2026-08-12, user-approved).** SQL fixes in
   migration 20260812000001 (pushed; RLS suite 45/45 incl. two new regression
   tests — a platform admin CAN update platform_settings, and granting an
