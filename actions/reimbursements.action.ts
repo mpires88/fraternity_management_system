@@ -5,6 +5,11 @@ import {
   createOrgQueryAction,
   createValidatedOrgAction,
 } from '@/actions/utils/action-helpers'
+import {
+  notifyReimbursementResolved,
+  notifyReimbursementSubmitted,
+  notifyReimbursementToTreasurer,
+} from '@/dal/notification-triggers'
 import { getTreasurerPersonIdsDal } from '@/dal/positions'
 import type { ReimbursementWithDetails } from '@/dal/reimbursements'
 import {
@@ -31,11 +36,6 @@ import {
 import { createProgressEntryDal } from '@/dal/requirements'
 import type { DbClient } from '@/dal/types'
 import { UserFacingError } from '@/lib/errors'
-import {
-  notifyReimbursementResolved,
-  notifyReimbursementSubmitted,
-  notifyReimbursementToTreasurer,
-} from '@/lib/notifications/triggers'
 import {
   applyCreditSchema,
   approveReimbursementSchema,

@@ -355,3 +355,33 @@ export async function getPlatformStats(supabase: DbClient) {
     persons: persons.count ?? 0,
   }
 }
+
+export type OrgSwitcherOrg = {
+  id: string
+  name: string
+  slug: string
+  parentSlug: string | null
+  groups: { id: string; name: string; slug: string }[]
+}
+
+/** Every organization with its groups (primary first) for the admin switcher. */
+export async function getOrgSwitcherDataDal(supabase: DbClient): Promise<OrgSwitcherOrg[]> {
+  const [{ data: orgs }, { data: groups }] = await Promise.all([
+    supabase
+      .from('organizations')
+      .select('id, name, slug, parent_organizations(slug)')
+      .order('name'),
+    supabase.from('groups').select('id, name, slug, organization_id, is_primary'),
+  ])
+
+  return (orgs ?? []).map((o) => ({
+    id: o.id,
+    name: o.name,
+    slug: o.slug,
+    parentSlug: (o.parent_organizations as { slug: string } | null)?.slug ?? null,
+    groups: (groups ?? [])
+      .filter((g) => g.organization_id === o.id)
+      .sort((a, b) => Number(b.is_primary ?? false) - Number(a.is_primary ?? false))
+      .map((g) => ({ id: g.id, name: g.name, slug: g.slug })),
+  }))
+}

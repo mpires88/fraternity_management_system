@@ -24,7 +24,7 @@ import {
   updateDocumentDal,
 } from '@/dal/documents'
 import { getActiveMemberPersonIdsDal } from '@/dal/members'
-import { notifyDocumentInReview } from '@/lib/notifications/triggers'
+import { notifyDocumentInReview } from '@/dal/notification-triggers'
 
 // -- Document actions --
 

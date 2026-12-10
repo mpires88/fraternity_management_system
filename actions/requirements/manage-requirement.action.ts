@@ -6,6 +6,11 @@ import {
 } from '@/actions/utils/action-helpers'
 import { getFullAccessPersonIdsDal } from '@/dal/members'
 import {
+  notifyProgressApproved,
+  notifyRequirementAssigned,
+  notifySubmissionToVerify,
+} from '@/dal/notification-triggers'
+import {
   approveProgressEntryDal,
   archiveRequirementDal,
   bulkMarkAttendanceDal,
@@ -23,11 +28,6 @@ import {
   updateAssignmentStatusDal,
   updateRequirementDal,
 } from '@/dal/requirements'
-import {
-  notifyProgressApproved,
-  notifyRequirementAssigned,
-  notifySubmissionToVerify,
-} from '@/lib/notifications/triggers'
 import { expandAudience } from '@/lib/utils/requirements'
 import type { CreateRequirementInput, UpdateRequirementInput } from '@/lib/validations/requirement'
 

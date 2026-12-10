@@ -1,6 +1,12 @@
 'use server'
 
 import { createOptionalAuthAction } from '@/actions/utils/action-helpers'
+import {
+  getClaimTokenDal,
+  isAuthUserLinkedDal,
+  linkPersonToAuthUserDal,
+  markClaimTokenClaimedDal,
+} from '@/dal/claims'
 import { createServiceRoleClient as makeAdminClient } from '@/lib/supabase/service-role'
 
 export type ClaimTokenInfo = {
@@ -20,21 +26,14 @@ export const getClaimTokenInfo = createOptionalAuthAction(
   async (_supabase, _user, input: { token: string }) => {
     const admin = makeAdminClient()
 
-    const { data, error } = await admin
-      .from('claim_tokens')
-      .select('expires_at, claimed_at, persons(full_name), groups(name)')
-      .eq('token', input.token)
-      .single()
+    const row = await getClaimTokenDal(admin, input.token)
+    if (!row) return null
 
-    if (error || !data) return null
-
-    const persons = data.persons as unknown as { full_name: string } | null
-    const groups = data.groups as unknown as { name: string } | null
     return {
-      personName: persons?.full_name ?? 'Unknown',
-      groupName: groups?.name ?? 'Unknown',
-      expired: new Date(data.expires_at) < new Date(),
-      claimed: data.claimed_at != null,
+      personName: row.personName ?? 'Unknown',
+      groupName: row.groupName ?? 'Unknown',
+      expired: new Date(row.expires_at) < new Date(),
+      claimed: row.claimed_at != null,
     } satisfies ClaimTokenInfo
   }
 )
@@ -49,13 +48,8 @@ export const claimRecord = createOptionalAuthAction(
 
     const admin = makeAdminClient()
 
-    const { data: tokenRow, error: tokenError } = await admin
-      .from('claim_tokens')
-      .select('id, person_id, email, expires_at, claimed_at, persons(full_name)')
-      .eq('token', input.token)
-      .single()
-
-    if (tokenError || !tokenRow) {
+    const tokenRow = await getClaimTokenDal(admin, input.token)
+    if (!tokenRow) {
       return { error: 'Invalid or expired invite link' }
     }
 
@@ -76,30 +70,16 @@ export const claimRecord = createOptionalAuthAction(
       }
     }
 
-    const { data: existingPerson } = await admin
-      .from('persons')
-      .select('id')
-      .eq('auth_user_id', user.id)
-      .maybeSingle()
-
-    if (existingPerson) {
+    if (await isAuthUserLinkedDal(admin, user.id)) {
       return { error: 'Your account is already linked to a member record' }
     }
 
-    const { error: updateError } = await admin
-      .from('persons')
-      .update({ auth_user_id: user.id })
-      .eq('id', tokenRow.person_id)
-      .is('auth_user_id', null)
-
-    if (updateError) {
+    const linked = await linkPersonToAuthUserDal(admin, tokenRow.person_id, user.id)
+    if (!linked) {
       return { error: 'Failed to claim record. It may have already been claimed.' }
     }
 
-    await admin
-      .from('claim_tokens')
-      .update({ claimed_at: new Date().toISOString() })
-      .eq('id', tokenRow.id)
+    await markClaimTokenClaimedDal(admin, tokenRow.id)
 
     return { success: true }
   }

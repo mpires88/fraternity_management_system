@@ -6,6 +6,23 @@ this document wins.
 
 ## Progress
 
+- **Task 17.3 COMPLETE (2026-12-10): actions and lib stop querying Supabase.**
+  Inline queries moved to the DAL with the same selects/filters:
+  `dal/claims.ts` (invite-claim token read, link, mark), `getOrgSwitcherDataDal`
+  (platform-admin), `getSignatureSignerDal` (signing), group/facility/term
+  lookups in dal/housing-contracts (the contract document insert now reuses
+  `createDocumentDal`), `findMemberGroupAmongDal`/`getGroupNameDal` (issues).
+  `lib/notifications/triggers.ts` → `dal/notification-triggers.ts` and the
+  DB half of `lib/templates/contract.ts` → `dal/contract-variables.ts` (the
+  pure render functions stay in lib). ONE deliberate behaviour change, flagged
+  because it is in the invite-claim flow: `linkPersonToAuthUserDal` now
+  verifies a row changed (recurring finding #1) — a lost race used to report
+  success. Notification inserts now go through one `insertNotifications`
+  that logs a failed insert (previously 20 unchecked inserts). Remaining
+  `.from(` outside dal/: the action core and lib/auth/org-context (auth
+  plumbing, see 17.9), app/api routes, and four client components that call
+  `supabase.storage.from(...)` for browser uploads (storage, not tables —
+  accepted). Typecheck + unit suite green; not clicked through.
 - **Task 17.2 COMPLETE (2026-12-10): pages stop querying Supabase.** The
   seven page/layout files with inline reads now call the DAL: new
   `dal/lookups.ts` (role-type, status, subgroup, other-term and parent-group
@@ -1850,7 +1867,7 @@ features, no schema changes, no behaviour changes unless a task says so.
   housing-contracts,issues}.action.ts` move to the DAL;
   `lib/notifications/triggers.ts` and `lib/templates/contract.ts` (DB access
   living under `lib/`) move to `dal/`. Accept: `.from(` appears only in
-  `dal/`, `app/api`, and the action core.
+  `dal/`, `app/api`, and the action core. DONE.
 - **17.4 Best-effort notifications log instead of swallowing.** The 19
   `try {} catch {}` blocks around notification sends become one
   `bestEffort()` helper that logs the failure (recurring finding #3 was

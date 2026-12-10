@@ -5,8 +5,9 @@ import {
   createNoInputQueryAction,
   createValidatedAction,
 } from '@/actions/utils/action-helpers'
-import type { UpdateParentOrgInput } from '@/dal/platform-admin'
+import type { OrgSwitcherOrg, UpdateParentOrgInput } from '@/dal/platform-admin'
 import {
+  getOrgSwitcherDataDal,
   getParentOrg,
   getPlatformStats,
   listOrganizations,
@@ -82,37 +83,12 @@ export const getPlatformAdmins = createNoInputQueryAction(async (supabase) => {
   return listPlatformAdmins(supabase)
 }, 'Failed to load admins')
 
-export type OrgSwitcherOrg = {
-  id: string
-  name: string
-  slug: string
-  parentSlug: string | null
-  groups: { id: string; name: string; slug: string }[]
-}
-
 /** Data for the platform-admin org/group switchers in the sidebar. */
 export const getOrgSwitcherData = createNoInputQueryAction<OrgSwitcherOrg[]>(async (supabase) => {
   const isAdmin = await isPlatformAdmin(supabase)
   if (!isAdmin) return []
 
-  const [{ data: orgs }, { data: groups }] = await Promise.all([
-    supabase
-      .from('organizations')
-      .select('id, name, slug, parent_organizations(slug)')
-      .order('name'),
-    supabase.from('groups').select('id, name, slug, organization_id, is_primary'),
-  ])
-
-  return (orgs ?? []).map((o) => ({
-    id: o.id,
-    name: o.name,
-    slug: o.slug,
-    parentSlug: (o.parent_organizations as { slug: string } | null)?.slug ?? null,
-    groups: (groups ?? [])
-      .filter((g) => g.organization_id === o.id)
-      .sort((a, b) => Number(b.is_primary ?? false) - Number(a.is_primary ?? false))
-      .map((g) => ({ id: g.id, name: g.name, slug: g.slug })),
-  }))
+  return getOrgSwitcherDataDal(supabase)
 }, 'Failed to load organizations')
 
 export const getStats = createNoInputQueryAction(async (supabase) => {

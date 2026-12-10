@@ -25,15 +25,15 @@ import {
   updateProposalDal,
 } from '@/dal/budgets'
 import { getActiveMemberPersonIdsDal } from '@/dal/members'
-import { addParticipantsDal, createPollDal, publishPollDal } from '@/dal/polls'
-import { getTreasurerPersonIdsDal } from '@/dal/positions'
-import type { DbClient } from '@/dal/types'
-import { UserFacingError } from '@/lib/errors'
 import {
   notifyBudgetProposalSubmitted,
   notifyBudgetRatified,
   notifyBudgetReturned,
-} from '@/lib/notifications/triggers'
+} from '@/dal/notification-triggers'
+import { addParticipantsDal, createPollDal, publishPollDal } from '@/dal/polls'
+import { getTreasurerPersonIdsDal } from '@/dal/positions'
+import type { DbClient } from '@/dal/types'
+import { UserFacingError } from '@/lib/errors'
 import { createServiceRoleClient } from '@/lib/supabase/service-role'
 import type { ApprovalMode, BudgetStatus } from '@/lib/utils/budgets'
 import { canCompile, canCreateRatificationPoll, canManuallyRatify } from '@/lib/utils/budgets'

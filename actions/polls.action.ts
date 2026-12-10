@@ -7,6 +7,11 @@ import {
 } from '@/actions/utils/action-helpers'
 import { getBudgetByPollIdDal, ratifyBudgetDal } from '@/dal/budgets'
 import { getActiveMemberPersonIdsDal } from '@/dal/members'
+import {
+  notifyBudgetRatified,
+  notifyPollClosed,
+  notifyPollPublished,
+} from '@/dal/notification-triggers'
 import type { CreatePollInput, PollRow } from '@/dal/polls'
 import {
   addParticipantsDal,
@@ -25,11 +30,6 @@ import {
 } from '@/dal/polls'
 import { getProspectByPollIdDal, setProspectStatusDal } from '@/dal/recruitment'
 import type { DbClient } from '@/dal/types'
-import {
-  notifyBudgetRatified,
-  notifyPollClosed,
-  notifyPollPublished,
-} from '@/lib/notifications/triggers'
 import { createServiceRoleClient } from '@/lib/supabase/service-role'
 import type { ApprovalMode } from '@/lib/utils/budgets'
 import { pollRatifiesFrom } from '@/lib/utils/budgets'

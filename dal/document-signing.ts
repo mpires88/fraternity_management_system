@@ -452,3 +452,16 @@ export async function getNextSequentialSignerDal(
 
   return data?.signer_person_id ?? null
 }
+
+/** Who a signature row belongs to, for app-side signer checks. */
+export async function getSignatureSignerDal(
+  supabase: DbClient,
+  signatureId: string
+): Promise<{ package_id: string; signer_person_id: string; signer_name: string | null } | null> {
+  const { data } = await supabase
+    .from('document_signatures')
+    .select('package_id, signer_person_id, signer_name')
+    .eq('id', signatureId)
+    .maybeSingle()
+  return data
+}
