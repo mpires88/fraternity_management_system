@@ -6,6 +6,18 @@ this document wins.
 
 ## Progress
 
+- **Task 17.6 COMPLETE (2026-12-10): offline action + DAL tests.**
+  `test/fake-db.ts` is a scripted stand-in for the Supabase client (replies
+  per table + operation, records payloads and filters). New suites: the
+  action engine (auth, person/group requirements, Zod validation, null →
+  error, error mapping incl. no-leak of unexpected errors, revalidation —
+  15 tests) and the compare-and-set paths that have bitten before:
+  reimbursement approval, budget approve/ratify, document signing (signer
+  identity, sealed-hash match, 0-row no-op, package completion), invite
+  claim linking (19 tests). Unit suite 153 → 194, still offline and in CI.
+  Limits, by design: the fake checks the code's own logic (which filters it
+  sends, how it reads replies), not RLS or SQL — `npm run test:rls` remains
+  the only proof of those. Next up in Phase 17: 17.7 (needs the user).
 - **Task 17.5 COMPLETE (2026-12-10): revalidation targets real routes.**
   Actions keep declaring feature paths (`/budget`); the action core now
   resolves them through `lib/utils/revalidate-targets` (unit-tested): group
@@ -1897,7 +1909,7 @@ features, no schema changes, no behaviour changes unless a task says so.
 - **17.6 Offline action/DAL tests.** A fake `DbClient` harness so the action
   engine (auth, validation, null→error, error mapping) and the
   highest-risk DAL compare-and-set paths (reimbursements, budgets, signing)
-  are unit-tested without a database.
+  are unit-tested without a database. DONE.
 - **17.7 Synthetic dev dataset.** Replace the real roster in the dev project
   with seeded personas so RLS/e2e runs never touch real people. NEEDS USER:
   database access + a decision on the existing dev project.
