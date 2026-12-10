@@ -10,7 +10,6 @@ import { getActiveMemberPersonIdsDal } from '@/dal/members'
 import { getPositionsForGroupDal } from '@/dal/positions'
 import type { RolloverStatus } from '@/dal/term-rollover'
 import { getRolloverStatusDal, turnoverPositionsDal } from '@/dal/term-rollover'
-import type { DbClient } from '@/dal/types'
 import { UserFacingError } from '@/lib/errors'
 import { turnoverPositionsSchema } from '@/lib/validations/term-rollover'
 
