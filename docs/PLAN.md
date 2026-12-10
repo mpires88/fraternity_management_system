@@ -6,6 +6,21 @@ this document wins.
 
 ## Progress
 
+- **UI direction + chore visibility decided (2026-12-10, user).** Mockup
+  (artifact "Rho Call home screens mockup", not code): everyone opens to
+  their OWN checklist; officers get a second "Chapter" tab (waiting on me +
+  who's behind); phone-first with a four-item bottom bar; switched-off
+  modules hidden, not shown locked; feel borrowed from Venmo/Signal.
+  Officers use both laptop and phone. NOT built — no task approved yet.
+  **Chores sit under the house manager:** a member sees only their own;
+  who has/hasn't done a chore is visible ONLY to house managers, and
+  several people may hold that role (all see the same). Design consequence
+  for recurring requirements: a requirement needs an owning module (e.g.
+  `house_manager`) and assignment visibility must use
+  `get_my_module_admin_group_ids(<module>)` — today
+  `requirement_assignments_select` admits only the assignee and full
+  admins, so a house manager who is not a full admin sees nothing. Schema +
+  RLS change; comes back for approval with the recurring-requirements task.
 - **Findings #2 and #3 fixed (user, 2026-12-10: "fix it" / "yes admins can
   edit").** Proposed SQL, locally proven, NOT applied to any database:
   `requirement_write_hardening.sql` — guard triggers so the assignee may
