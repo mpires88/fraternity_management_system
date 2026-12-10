@@ -1,8 +1,9 @@
-import { createClient } from '@supabase/supabase-js'
 import { NextResponse } from 'next/server'
 import { Resend } from 'resend'
 import { EMAIL_FROM, NOTIFICATION_TYPES } from '@/lib/constants/notifications'
+import { createServiceRoleClient } from '@/lib/supabase/service-role'
 import { dateInTimeZone } from '@/lib/utils/dates'
+import { escapeHtml } from '@/lib/utils/escape-html'
 import { buildGroupHref } from '@/lib/utils/hrefs'
 
 export async function GET(request: Request) {
@@ -17,10 +18,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
-  const supabase = createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!
-  )
+  const supabase = createServiceRoleClient()
 
   const now = new Date()
   // due_at is a timestamptz — compare instants, not UTC date strings.
@@ -148,14 +146,14 @@ export async function GET(request: Request) {
           const email = person?.personal_email ?? person?.school_email
           if (!person || !email) continue
 
-          const listHtml = titles.map((t) => `<li>${t}</li>`).join('')
+          const listHtml = titles.map((t) => `<li>${escapeHtml(t)}</li>`).join('')
           const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'https://app.example.com'
 
           await resend.emails.send({
             from: EMAIL_FROM,
             to: email,
             subject: `${titles.length} requirement${titles.length > 1 ? 's' : ''} due soon`,
-            html: `<p>Hi ${person.full_name},</p>
+            html: `<p>Hi ${escapeHtml(person.full_name ?? '')},</p>
 <p>You have upcoming requirements:</p>
 <ul>${listHtml}</ul>
 <p><a href="${appUrl}">Open the app to view your requirements</a></p>`,

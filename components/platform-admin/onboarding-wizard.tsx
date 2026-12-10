@@ -3,11 +3,10 @@
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { createNationalOrg, provisionChapter } from '@/actions/tenant-onboarding.action'
+import { todayLocal } from '@/lib/utils/dates'
 
 type National = { id: string; name: string; slug: string }
 type University = { id: string; name: string }
-
-const todayLocal = () => new Date().toLocaleDateString('en-CA')
 
 export function OnboardingWizard({
   nationals,

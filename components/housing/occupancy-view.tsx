@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation'
 import { useState, useTransition } from 'react'
 import { assignRoom, endAssignment, swapResidents } from '@/actions/housing.action'
 import type { FacilityWithRooms, RoomAssignment, RoomWithOccupants } from '@/dal/housing'
+import { todayLocal } from '@/lib/utils/dates'
 
 type Member = { id: string; name: string }
 type Term = { id: string; name: string }
@@ -19,7 +20,6 @@ type Props = {
 
 /** Today in the user's local timezone (toISOString shifts evening US dates
  * to tomorrow). */
-const todayLocal = () => new Date().toLocaleDateString('en-CA')
 
 /** The DB's capacity rule (see enforce_lottery_pick): ideal_capacity wins,
  * plain capacity is the fallback, both NULL means unlimited. */

@@ -1,4 +1,5 @@
 import type { DbClient, MutationResult } from '@/dal/types'
+import { dateInTimeZone } from '@/lib/utils/dates'
 
 export type ResidentContractStatus = {
   package_id: string
@@ -21,8 +22,6 @@ export type ContractPacketRollup = {
   fully_signed_count: number
   residents: ResidentContractStatus[]
 }
-
-const todayIso = () => new Date().toLocaleDateString('en-CA')
 
 /**
  * All active (non-canceled) per-resident contract packages for a
@@ -70,7 +69,7 @@ export async function getContractPacketsDal(
         .select('member_id, room_id')
         .in('room_id', roomIds)
         .eq('term_id', termId)
-        .or(`ends_on.is.null,ends_on.gte.${todayIso()}`)
+        .or(`ends_on.is.null,ends_on.gte.${dateInTimeZone()}`)
     : { data: [] }
 
   const roomByPerson = new Map<string, string>()
@@ -138,7 +137,7 @@ export async function getResidentsForFacilityTermDal(
     )
     .in('room_id', roomIds)
     .eq('term_id', termId)
-    .or(`ends_on.is.null,ends_on.gte.${todayIso()}`)
+    .or(`ends_on.is.null,ends_on.gte.${dateInTimeZone()}`)
   if (aErr) throw new Error(`Failed to load residents: ${aErr.message}`)
 
   const seen = new Set<string>()

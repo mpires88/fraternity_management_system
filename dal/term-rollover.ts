@@ -1,4 +1,5 @@
 import type { DbClient, MutationResult } from '@/dal/types'
+import { dateInTimeZone } from '@/lib/utils/dates'
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -25,8 +26,6 @@ export type PositionTurnoverEntry = {
   person_id: string
   is_acting?: boolean
 }
-
-const todayLocal = () => new Date().toLocaleDateString('en-CA')
 
 async function countRows(
   query: PromiseLike<{ count: number | null; error: { message: string } | null }>,
@@ -233,7 +232,7 @@ export async function turnoverPositionsDal(
   assignedBy: string,
   newHolders: PositionTurnoverEntry[]
 ): Promise<MutationResult<{ created: number; skipped: number; ended: number }>> {
-  const today = todayLocal()
+  const today = dateInTimeZone()
 
   const { data: existing, error: existingErr } = await supabase
     .from('position_assignments')

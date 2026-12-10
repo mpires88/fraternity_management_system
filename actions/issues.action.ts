@@ -26,7 +26,6 @@ import {
   notifyIssueStatusChanged,
 } from '@/lib/notifications/triggers'
 import { createServiceRoleClient } from '@/lib/supabase/service-role'
-import type { Database } from '@/lib/supabase/types'
 import {
   assignIssueSchema,
   deleteIssueSchema,

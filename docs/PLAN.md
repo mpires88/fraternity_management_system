@@ -6,6 +6,17 @@ this document wins.
 
 ## Progress
 
+- **Task 17.1 COMPLETE (2026-12-10): CI + housekeeping.** Pilot (4.3) is ON
+  HOLD by user decision; Phase 17 (§14, cleanup + testing) is the active
+  phase. `.github/workflows/ci.yml` runs `npm run check` + a production build
+  on every PR and push to main (offline; RLS/e2e stay manual). Lint: unused
+  imports and two auto-fixables cleared, `noNonNullAssertion` off for
+  tests/e2e only — 103 warnings → 23, all in app plumbing. The five private
+  `todayLocal`/`todayIso` copies now import `lib/utils/dates`. The cron and
+  calendar-feed routes use `createServiceRoleClient` (the last two inline
+  service-role constructions). Reminder emails HTML-escape titles and names
+  (`lib/utils/escape-html`, unit-tested). README rewritten (was
+  create-next-app boilerplate). No schema change.
 - **Project-review fix pass (2026-12-10, user-directed).** Four findings from a
   whole-repo review. (1) Open redirect: `/api/auth/callback` appended the
   unvalidated `next` param to the origin (`?next=@evil.com` resolved to
@@ -1813,6 +1824,46 @@ no plan tables) — explicitly groundwork.
   `C:\Users\pires\Projects\Git Clones\business-data-platform\supabase\migrations\00050_documents_extensions.sql`
   (lines 223–411: `document_packages`, `document_signatures`, immutability triggers)
   and `src\dal\documents\document-signatures.ts` (DAL pattern for 14.3)
+
+### Phase 17 — Cleanup & testing (user-directed 2026-12-10; pilot 4.3 on hold)
+
+Goal: pay down the drift from CLAUDE.md that accumulated across phases 9–16
+and make regressions catchable offline, BEFORE real users arrive. No new
+features, no schema changes, no behaviour changes unless a task says so.
+
+- **17.1 CI + housekeeping.** GitHub Action (`check` + build), lint triage,
+  shared date helper, README. DONE.
+- **17.2 Pages stop querying Supabase.** The seven page/layout files with
+  inline `.from(...)` reads call DAL functions instead. Accept: no
+  `supabase.from` under `app/` outside `app/api`.
+- **17.3 Actions and lib stop querying Supabase.** Inline queries in
+  `actions/{platform-admin,auth/claim-record,document-signing,
+  housing-contracts,issues}.action.ts` move to the DAL;
+  `lib/notifications/triggers.ts` and `lib/templates/contract.ts` (DB access
+  living under `lib/`) move to `dal/`. Accept: `.from(` appears only in
+  `dal/`, `app/api`, and the action core.
+- **17.4 Best-effort notifications log instead of swallowing.** The 19
+  `try {} catch {}` blocks around notification sends become one
+  `bestEffort()` helper that logs the failure (recurring finding #3 was
+  hidden by exactly these catches); notification inserts check `error`.
+- **17.5 Revalidation paths.** 57 `revalidatePaths` entries name
+  `/budget`, `/members`, … — paths that do not exist (real routes are
+  `/[parent]/[org]/[group]/…`). It works today only because every page is
+  dynamic. Resolve group-relative paths in the action core.
+- **17.6 Offline action/DAL tests.** A fake `DbClient` harness so the action
+  engine (auth, validation, null→error, error mapping) and the
+  highest-risk DAL compare-and-set paths (reimbursements, budgets, signing)
+  are unit-tested without a database.
+- **17.7 Synthetic dev dataset.** Replace the real roster in the dev project
+  with seeded personas so RLS/e2e runs never touch real people. NEEDS USER:
+  database access + a decision on the existing dev project.
+- **17.8 Split the largest client components** (`events-panel`,
+  `budget-detail`, `issue-list`, `reimbursement-list`; 700–1,000 lines each).
+  Do AFTER 17.6/17.7 — these need in-browser verification.
+- **17.9 Auth-check consolidation (ASK FIRST — touches the auth flow).**
+  `isPlatformAdmin` vs `assertPlatformAdmin` are two implementations;
+  `getCurrentOrgId` rejects only expelled members while `get_my_group_ids()`
+  also requires active status.
 
 ## 15. Future considerations (beyond the approved 9–16 roadmap; captured 2026-07-23)
 

@@ -321,9 +321,7 @@ export const DEFAULT_RECRUITMENT_CALENDAR_HOURS: RecruitmentCalendarHours = {
 export function readRecruitmentCalendarHours(
   settings: Record<string, unknown> | null | undefined
 ): RecruitmentCalendarHours {
-  const cal = (settings ?? {})?.recruitment_calendar as
-    | Partial<RecruitmentCalendarHours>
-    | undefined
+  const cal = settings?.recruitment_calendar as Partial<RecruitmentCalendarHours> | undefined
   const start = typeof cal?.start_hour === 'number' ? cal.start_hour : null
   const end = typeof cal?.end_hour === 'number' ? cal.end_hour : null
   if (start === null || end === null || end <= start) return DEFAULT_RECRUITMENT_CALENDAR_HOURS

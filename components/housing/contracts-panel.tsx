@@ -8,6 +8,7 @@ import {
   getResidentsForContract,
 } from '@/actions/housing-contracts.action'
 import type { ContractPacketRollup } from '@/dal/housing-contracts'
+import { todayLocal } from '@/lib/utils/dates'
 
 type Facility = { id: string; name: string; address: string | null }
 type Term = { id: string; name: string }
@@ -20,8 +21,6 @@ type Props = {
 
 const DEFAULT_CONSENT =
   'I have read and understand the terms and conditions of this housing contract. I agree to abide by all provisions stated herein.'
-
-const todayLocal = () => new Date().toLocaleDateString('en-CA')
 
 const STATUS_ICONS: Record<string, { icon: typeof Check; className: string; label: string }> = {
   signed: { icon: Check, className: 'text-green-600 dark:text-green-400', label: 'Signed' },

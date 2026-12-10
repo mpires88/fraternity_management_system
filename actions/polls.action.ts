@@ -31,7 +31,6 @@ import {
   notifyPollPublished,
 } from '@/lib/notifications/triggers'
 import { createServiceRoleClient } from '@/lib/supabase/service-role'
-import type { Database } from '@/lib/supabase/types'
 import type { ApprovalMode } from '@/lib/utils/budgets'
 import { pollRatifiesFrom } from '@/lib/utils/budgets'
 import { calculateResults } from '@/lib/utils/voting/calculator'

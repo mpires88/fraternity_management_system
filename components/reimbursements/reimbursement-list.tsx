@@ -15,6 +15,7 @@ import {
 } from '@/actions/reimbursements.action'
 import type { ReimbursementWithDetails } from '@/dal/reimbursements'
 import { createClient } from '@/lib/supabase/client'
+import { todayLocal } from '@/lib/utils/dates'
 
 const STATUS_COLORS: Record<string, string> = {
   submitted: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300',
@@ -36,7 +37,6 @@ const MAX_RECEIPT_BYTES = 10 * 1024 * 1024 // matches the bucket's file_size_lim
 
 /** Today in the user's local timezone (toISOString would shift to UTC and
  * date-stamp an evening US expense as tomorrow). */
-const todayLocal = () => new Date().toLocaleDateString('en-CA')
 
 type Proposal = { id: string; budget_title: string; label: string }
 
