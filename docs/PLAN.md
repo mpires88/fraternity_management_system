@@ -6,6 +6,21 @@ this document wins.
 
 ## Progress
 
+- **Roadmap decisions recorded (2026-12-10, user).** Target: MVP for ONE
+  chapter, designed to extend to other MIT chapters and beyond. Launch:
+  officers AND the housing corporation go live mid-January 2027; members are
+  invited before classes start in February. Staged module set — mid-January:
+  members, requirements, notifications, dashboard, settings, subgroups,
+  housing, housing contracts, alumni oversight view; 1 February:
+  reimbursements, documents; during the pilot: budget approval, recurring
+  requirements (chores, weekly meetings), review-and-approval on tasks
+  (user's generalization: any task can name a reviewer/approver incl. the
+  other group — covers rush budget → report → feedback → approval),
+  attendance check-in. Housing contracts are issued by whichever group the
+  organization chooses (pilot: the chapter's house manager). Dev database:
+  will be a fresh project with synthetic people — ON HOLD by user ("nothing
+  is production yet"); 17.7 waits on it. Product name: undecided. Phase 18
+  (group oversight, §14) is PROPOSED and awaits approval.
 - **Task 17.6 COMPLETE (2026-12-10): offline action + DAL tests.**
   `test/fake-db.ts` is a scripted stand-in for the Supabase client (replies
   per table + operation, records payloads and filters). New suites: the
@@ -1920,6 +1935,101 @@ features, no schema changes, no behaviour changes unless a task says so.
   `isPlatformAdmin` vs `assertPlatformAdmin` are two implementations;
   `getCurrentOrgId` rejects only expelled members while `get_my_group_ids()`
   also requires active status.
+
+### Phase 18 — Group oversight (PROPOSED 2026-12-10 — NOT APPROVED; do not build until the user says so)
+
+**Why.** The app has two purposes, not one: (1) the chapter runs its own
+semester; (2) the alumni bodies get transparency into membership and housing
+without asking. Purpose 2 is not built. The schema anticipated it —
+`org_relationship_types` carries per-type visibility flags
+(`can_view_members/leadership/financials/events/documents/housing/roster_count`)
+for `oversees / governs / advises / supports` — but no policy or app code
+reads the flags. Today a person sees only groups they are a member of; the
+relationship is used only by budgets (`approver_group_id`) and issue
+escalation.
+
+**The user's model (2026-12-10), which this phase must fit:**
+- The chapter is the primary group of every organization. Members carry
+  statuses (active, alumni, …).
+- The chapter has relationships outward: a national fraternity
+  (`parent_organizations`), a school (`universities`; some fraternities span
+  several schools — one `university_id` per organization today), and advisory
+  groups, each with a DIFFERENT relationship.
+- The pilot chapter's three advisory groups:
+  | Group | What it does | Relationship |
+  |---|---|---|
+  | SNHC, Inc. (formal state entity) | Manages the house, long-term financial planning, formal minutes, approves budgets | `oversees` — may also LOCK chapter settings |
+  | Alumni Chapter (informal) | Plans alumni events | `supports` |
+  | Alumni Advisory Group (dormant) | Guidance to chapter officers | `advises`, relationship row kept `pending` until revived |
+- Whoever sets up a chapter designates its national, its school and its
+  advisory group; the overseeing group controls those designations long-term
+  by locking them (user: "they can lock certain settings").
+- Housing contracts: which group issues them is the ORGANIZATION's choice
+  (pilot: the chapter's house manager). Already works — the creating group
+  owns the packet.
+
+**Security finding to fix first (exists today, becomes serious once a
+relationship grants access).** `group_relationships` insert/update/delete
+policies admit ANY member of either group, with no WITH CHECK. A chapter
+member could create an `oversees` edge to a group they belong to, or delete
+the housing corp's edge. Tighten: writes only by full-access admins; an
+`oversees`/`governs` edge can be created or removed only from the parent
+side (or platform admin); freeze `parent_group_id`/`child_group_id`/type on
+update (recurring finding #2).
+
+**Tasks (each schema/RLS item needs explicit approval — this touches the
+frozen RLS helpers, PLAN §0):**
+- **18.1 Relationship write-policy hardening** (the finding above) + RLS
+  tests.
+- **18.2 `get_my_overseen_group_ids(p_permission text)`** — SECURITY DEFINER
+  helper returning child groups reachable from my groups through an ACTIVE
+  relationship whose type grants `p_permission`. Same shape as
+  `get_my_module_admin_group_ids`. No policy queries `group_memberships`
+  directly.
+- **18.3 Read-only SELECT widening**, one flag per surface, never a write
+  path: roster (`group_memberships`, `persons` display fields — NOT
+  `person_sensitive_details`) ← `can_view_members`; `positions` /
+  `position_assignments` ← `can_view_leadership`; contract packets,
+  signature status and contract documents ← `can_view_housing`; `documents`
+  ← `can_view_documents`; budgets already covered. RLS suite gains three
+  personas (overseer, adviser, supporter — none a chapter member) proving
+  each sees exactly its flags and none can write.
+- **18.4 Oversight pages** under the overseeing group
+  (`/[parent]/[org]/[group]/oversight/...`): chapter roster, current
+  officers, rooms, contract status (signed / unsigned). Read-only, reusing
+  existing components against the child group id. Needs an "oversight
+  context" loader — `getGroupContext` requires membership.
+- **18.5 Current-officers list** visible to the group's own members and to
+  overseers (today officers appear only in admin settings). Officers change
+  every semester; this is a named user need.
+- **18.6 Overseer lock tier.** Settings resolution becomes
+  platform → national → overseer → group; a lock set by the overseeing group
+  wins over the chapter. Needs ONE schema addition (a jsonb `settings`
+  column on `group_relationships`, values + locked, same shape as the
+  national tier) and new lockable registry keys for the structural
+  designations (national, school, advisory relationships). Which keys are
+  lockable is a user decision.
+- **18.7 Setup step** for advisory groups and relationships in the
+  onboarding flow.
+
+**Sequencing against the mid-January launch:** 18.1–18.5 before officers and
+the housing corp go live; 18.6 in February; 18.7 before a second chapter.
+All of it needs a dev database to apply and prove — required by ~20 Dec.
+
+**Deferred, not in this phase:** multi-school fraternities (link table);
+requirements pushed down from national/school; per-group legal name and a
+"keeps formal minutes" setting for formal entities.
+
+**Open questions for the user:**
+1. Does an overseeing group see individual requirement progress (who is
+   behind on what), or only roster/officers/housing/contracts? (No flag
+   exists for it — would add `can_view_requirements`.)
+2. Which settings may an overseer lock?
+3. Does visibility go to every member of the overseeing group, or only its
+   admins? (Proposed: every active member — the board IS the group.)
+4. The Alumni Chapter plans alumni events but `supports` cannot view
+   members — does it need the list of alumni-status members and their
+   contact details?
 
 ## 15. Future considerations (beyond the approved 9–16 roadmap; captured 2026-07-23)
 
