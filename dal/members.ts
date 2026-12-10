@@ -213,8 +213,13 @@ export async function updateMemberDal(
   }
 
   if (Object.keys(personUpdate).length > 0) {
-    const { error } = await supabase.from('persons').update(personUpdate).eq('id', personId)
+    const { data, error } = await supabase
+      .from('persons')
+      .update(personUpdate)
+      .eq('id', personId)
+      .select('id')
     if (error) throw new UserFacingError(error.message)
+    if (!data?.length) throw new UserFacingError('Could not update this profile')
   }
 
   const membershipUpdate: Record<string, unknown> = {}

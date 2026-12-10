@@ -14,3 +14,5 @@ it becomes a migration.
 |---|---|
 | `phase18_oversight.sql` | Phase 18.1–18.3 + the 18.6 column. Approved in principle 2026-12-10. |
 | `membership_write_hardening.sql` | Fix for a confirmed privilege-escalation hole. Approved 2026-12-10. |
+| `requirement_write_hardening.sql` | Members can no longer complete verified requirements, verify themselves or record their own payments. Approved 2026-12-10. |
+| `person_admin_edit.sql` | Group admins can edit their members' profile rows; login link frozen. Approved 2026-12-10. |

@@ -4,6 +4,7 @@ import {
   createAuthenticatedAction,
   createOrgAuthenticatedAction,
 } from '@/actions/utils/action-helpers'
+import { assertGroupAdmin } from '@/actions/utils/assert-group-admin'
 import { getFullAccessPersonIdsDal } from '@/dal/members'
 import {
   notifyProgressApproved,
@@ -33,6 +34,7 @@ import type { CreateRequirementInput, UpdateRequirementInput } from '@/lib/valid
 
 export const createRequirement = createOrgAuthenticatedAction<CreateRequirementInput, void>(
   async (supabase, actor, groupId, input) => {
+    await assertGroupAdmin(supabase, groupId, 'Only group admins can manage requirements')
     const requirementId = await createRequirementDal(supabase, groupId, actor.personId, input)
 
     const ctx = await getAudienceContext(supabase, groupId, input.term_id)
@@ -61,7 +63,8 @@ export const createRequirement = createOrgAuthenticatedAction<CreateRequirementI
 )
 
 export const updateRequirement = createOrgAuthenticatedAction<UpdateRequirementInput, void>(
-  async (supabase, _actor, _groupId, input) => {
+  async (supabase, _actor, groupId, input) => {
+    await assertGroupAdmin(supabase, groupId, 'Only group admins can manage requirements')
     const { id, ...fields } = input
     await updateRequirementDal(supabase, id, fields)
   }
@@ -70,7 +73,10 @@ export const updateRequirement = createOrgAuthenticatedAction<UpdateRequirementI
 type ArchiveInput = { id: string }
 
 export const archiveRequirement = createOrgAuthenticatedAction<ArchiveInput, void>(
-  async (supabase, _actor, _groupId, input) => archiveRequirementDal(supabase, input.id)
+  async (supabase, _actor, groupId, input) => {
+    await assertGroupAdmin(supabase, groupId, 'Only group admins can manage requirements')
+    return archiveRequirementDal(supabase, input.id)
+  }
 )
 
 type AssignmentStatusInput = { assignmentId: string; status: string; progress?: number }
@@ -102,7 +108,8 @@ export const updateAssignmentStatus = createAuthenticatedAction<AssignmentStatus
 type WaiveInput = { assignmentId: string; note: string }
 
 export const waiveAssignment = createOrgAuthenticatedAction<WaiveInput, void>(
-  async (supabase, _actor, _groupId, input) => {
+  async (supabase, _actor, groupId, input) => {
+    await assertGroupAdmin(supabase, groupId, 'Only group admins can manage requirements')
     await updateAssignmentOfficerDal(supabase, input.assignmentId, {
       status: 'waived',
       note: input.note,
@@ -113,7 +120,8 @@ export const waiveAssignment = createOrgAuthenticatedAction<WaiveInput, void>(
 type VerifyInput = { assignmentId: string }
 
 export const verifyAssignment = createOrgAuthenticatedAction<VerifyInput, void>(
-  async (supabase, actor, _groupId, input) => {
+  async (supabase, actor, groupId, input) => {
+    await assertGroupAdmin(supabase, groupId, 'Only group admins can manage requirements')
     await updateAssignmentOfficerDal(supabase, input.assignmentId, {
       status: 'complete',
       verified_by: actor.personId,
@@ -124,7 +132,8 @@ export const verifyAssignment = createOrgAuthenticatedAction<VerifyInput, void>(
 type BulkAttendanceInput = { assignmentIds: string[] }
 
 export const bulkMarkAttendance = createOrgAuthenticatedAction<BulkAttendanceInput, void>(
-  async (supabase, _actor, _groupId, input) => {
+  async (supabase, _actor, groupId, input) => {
+    await assertGroupAdmin(supabase, groupId, 'Only group admins can manage requirements')
     await bulkMarkAttendanceDal(supabase, input.assignmentIds)
   }
 )
@@ -133,6 +142,7 @@ type SyncInput = { requirementId: string; termId: string }
 
 export const syncRequirementAssignments = createOrgAuthenticatedAction<SyncInput, void>(
   async (supabase, _actor, groupId, input) => {
+    await assertGroupAdmin(supabase, groupId, 'Only group admins can manage requirements')
     const req = await getRequirementById(supabase, input.requirementId)
     if (!req) return
 
@@ -155,6 +165,7 @@ type CloneInput = { sourceTermId: string; targetTermId: string }
 
 export const cloneRequirementsFromTerm = createOrgAuthenticatedAction<CloneInput, number>(
   async (supabase, actor, groupId, input) => {
+    await assertGroupAdmin(supabase, groupId, 'Only group admins can manage requirements')
     const sourceReqs = await getRequirementsForClone(supabase, groupId, input.sourceTermId)
     if (sourceReqs.length === 0) return 0
 
@@ -221,7 +232,8 @@ type RecordProgressInput = {
 }
 
 export const recordPayment = createOrgAuthenticatedAction<RecordProgressInput, void>(
-  async (supabase, actor, _groupId, input) => {
+  async (supabase, actor, groupId, input) => {
+    await assertGroupAdmin(supabase, groupId, 'Only group admins can manage requirements')
     await createProgressEntryDal(supabase, {
       assignmentId: input.assignmentId,
       amount: input.amount,
@@ -250,6 +262,7 @@ type ApproveEntryInput = { entryId: string }
 
 export const approveProgressEntry = createOrgAuthenticatedAction<ApproveEntryInput, void>(
   async (supabase, actor, groupId, input) => {
+    await assertGroupAdmin(supabase, groupId, 'Only group admins can manage requirements')
     await approveProgressEntryDal(supabase, input.entryId, actor.personId)
 
     const entry = await getProgressEntryMetaDal(supabase, input.entryId)
@@ -268,7 +281,8 @@ export const approveProgressEntry = createOrgAuthenticatedAction<ApproveEntryInp
 type RejectEntryInput = { entryId: string }
 
 export const rejectProgressEntry = createOrgAuthenticatedAction<RejectEntryInput, void>(
-  async (supabase, _actor, _groupId, input) => {
+  async (supabase, _actor, groupId, input) => {
+    await assertGroupAdmin(supabase, groupId, 'Only group admins can manage requirements')
     await rejectProgressEntryDal(supabase, input.entryId)
   }
 )

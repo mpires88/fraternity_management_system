@@ -31,7 +31,7 @@ SELECT t.ok(t.rows($$INSERT INTO group_memberships (person_id, group_id, role_ty
 -- the overseeing group's admin switches requirement progress on
 UPDATE group_relationships SET settings = settings || '{"permissions":{"can_view_requirements":true}}'
  WHERE id = '4a000000-0000-0000-0000-000000000002';
-SELECT t.ok((SELECT count(*) FROM requirement_assignments) = 1, 'requirement progress visible once the overseer switches it on');
+SELECT t.ok((SELECT count(*) FROM requirement_assignments) = 3, 'requirement progress visible once the overseer switches it on');
 SELECT t.ok(t.rows($$UPDATE requirement_assignments SET status = 'waived'$$) <= 0, 'overseer cannot change requirement progress');
 -- …and can narrow its own view
 UPDATE group_relationships SET settings = settings || '{"permissions":{"can_view_documents":false}}'

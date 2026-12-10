@@ -6,6 +6,24 @@ this document wins.
 
 ## Progress
 
+- **Findings #2 and #3 fixed (user, 2026-12-10: "fix it" / "yes admins can
+  edit").** Proposed SQL, locally proven, NOT applied to any database:
+  `requirement_write_hardening.sql` — guard triggers so the assignee may
+  only submit a verified requirement, complete a no-verification `task`,
+  and log UNAPPROVED non-payment progress; verify/waive/note/progress/
+  payments are officer-only; assignment identity frozen. Also closed while
+  there: a member could insert a pre-approved progress entry or record
+  their own payment. `person_admin_edit.sql` — `persons_update` now admits
+  admins of a group the person belongs to (`can_admin_view_person`), and a
+  trigger freezes `id`/`auth_user_id` for end users.
+  `test/rls-local/proposed/requirements.test.sql`: 21 checks; whole
+  proposed suite 84 pass. App side (live now): every org-scoped mutation in
+  `actions/requirements/manage-requirement.action.ts` asserts group admin
+  (waive, verify, bulk attendance, record payment, approve/reject entry had
+  no gate); the assignment and person updates in the DAL verify a row
+  changed. Until the SQL is applied, a member calling the database directly
+  can still do these things in the current dev project. NOT verified in the
+  running app (no database in this session).
 - **Membership fix APPROVED by the user (2026-12-10); app side done.**
   `supabase/proposed/membership_write_hardening.sql` is approved and becomes
   a migration with the first dev-database push (still NOT applied anywhere —
