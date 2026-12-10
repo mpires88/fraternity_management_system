@@ -6,6 +6,15 @@ this document wins.
 
 ## Progress
 
+- **Task 17.4 COMPLETE (2026-12-10): best-effort notifications log.** The 17
+  silent `try {} catch {}` blocks around notification sends (budgets,
+  reimbursements, issues, signing, polls, housing contracts) are now
+  `bestEffort('notify:<action>', …)` (`lib/utils/best-effort`, unit-tested):
+  same never-fail behaviour, but the error reaches the logs/Sentry. The two
+  remaining try/catch blocks in actions are real control flow (credit
+  rollback; per-resident failure collection) and stay. Housing-contract
+  per-resident failures now report the database message for non-Error
+  throws instead of "unknown error".
 - **Task 17.3 COMPLETE (2026-12-10): actions and lib stop querying Supabase.**
   Inline queries moved to the DAL with the same selects/filters:
   `dal/claims.ts` (invite-claim token read, link, mark), `getOrgSwitcherDataDal`
@@ -1871,7 +1880,7 @@ features, no schema changes, no behaviour changes unless a task says so.
 - **17.4 Best-effort notifications log instead of swallowing.** The 19
   `try {} catch {}` blocks around notification sends become one
   `bestEffort()` helper that logs the failure (recurring finding #3 was
-  hidden by exactly these catches); notification inserts check `error`.
+  hidden by exactly these catches); notification inserts check `error`. DONE.
 - **17.5 Revalidation paths.** 57 `revalidatePaths` entries name
   `/budget`, `/members`, … — paths that do not exist (real routes are
   `/[parent]/[org]/[group]/…`). It works today only because every page is

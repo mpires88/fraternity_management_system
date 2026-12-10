@@ -36,6 +36,7 @@ import {
 import { createProgressEntryDal } from '@/dal/requirements'
 import type { DbClient } from '@/dal/types'
 import { UserFacingError } from '@/lib/errors'
+import { bestEffort } from '@/lib/utils/best-effort'
 import {
   applyCreditSchema,
   approveReimbursementSchema,
@@ -119,7 +120,7 @@ export const submitReimbursement = createValidatedOrgAction(
   async (supabase, actor, groupId, input) => {
     const id = await createReimbursementDal(supabase, groupId, actor.personId, input)
 
-    try {
+    await bestEffort('notify:submitReimbursement', async () => {
       const name = await getPersonNameDal(supabase, actor.personId)
       const holders = input.proposal_id
         ? await getProposalPositionHoldersDal(supabase, input.proposal_id, groupId)
@@ -129,9 +130,7 @@ export const submitReimbursement = createValidatedOrgAction(
       if (audience.length > 0) {
         await notifyReimbursementSubmitted(supabase, groupId, name, '/reimbursements', audience)
       }
-    } catch {
-      // Notifications are best-effort
-    }
+    })
 
     return id
   },
@@ -170,7 +169,7 @@ export const approveReimbursement = createValidatedOrgAction(
     )
     if (!result.success) throw new UserFacingError(result.error ?? 'Approve failed')
 
-    try {
+    await bestEffort('notify:approveReimbursement', async () => {
       const submitterName = await getPersonNameDal(supabase, owner.submitted_by)
       const treasurerIds = await getTreasurerPersonIdsDal(supabase, groupId)
       if (treasurerIds.length > 0) {
@@ -182,9 +181,7 @@ export const approveReimbursement = createValidatedOrgAction(
           treasurerIds
         )
       }
-    } catch {
-      // Notifications are best-effort
-    }
+    })
   },
   { revalidatePaths: ['/reimbursements'] }
 )
@@ -205,7 +202,7 @@ export const rejectReimbursement = createValidatedOrgAction(
     const result = await rejectReimbursementDal(supabase, input.id, actor.personId, input.note)
     if (!result.success) throw new UserFacingError(result.error ?? 'Reject failed')
 
-    try {
+    await bestEffort('notify:rejectReimbursement', async () => {
       await notifyReimbursementResolved(
         supabase,
         groupId,
@@ -213,9 +210,7 @@ export const rejectReimbursement = createValidatedOrgAction(
         '/reimbursements',
         owner.submitted_by
       )
-    } catch {
-      // Notifications are best-effort
-    }
+    })
   },
   { revalidatePaths: ['/reimbursements'] }
 )
@@ -241,7 +236,7 @@ export const reimburse = createValidatedOrgAction(
     )
     if (!result.success) throw new UserFacingError(result.error ?? 'Reimburse failed')
 
-    try {
+    await bestEffort('notify:reimburse', async () => {
       await notifyReimbursementResolved(
         supabase,
         groupId,
@@ -249,9 +244,7 @@ export const reimburse = createValidatedOrgAction(
         '/reimbursements',
         owner.submitted_by
       )
-    } catch {
-      // Notifications are best-effort
-    }
+    })
   },
   { revalidatePaths: ['/reimbursements'] }
 )
@@ -307,7 +300,7 @@ export const applyCredit = createValidatedOrgAction(
 
     await linkCreditEntryDal(supabase, input.id, entryId)
 
-    try {
+    await bestEffort('notify:applyCredit', async () => {
       await notifyReimbursementResolved(
         supabase,
         groupId,
@@ -315,9 +308,7 @@ export const applyCredit = createValidatedOrgAction(
         '/reimbursements',
         owner.submitted_by
       )
-    } catch {
-      // Notifications are best-effort
-    }
+    })
   },
   { revalidatePaths: ['/reimbursements'] }
 )

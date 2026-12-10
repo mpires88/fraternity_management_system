@@ -27,6 +27,7 @@ import { createRequirementDal } from '@/dal/requirements'
 import type { DbClient } from '@/dal/types'
 import { UserFacingError } from '@/lib/errors'
 import { findUnresolvedTokens, renderTemplate } from '@/lib/templates/contract'
+import { bestEffort } from '@/lib/utils/best-effort'
 import { createContractPacketSchema } from '@/lib/validations/housing-contracts'
 
 async function assertHouseManager(supabase: DbClient, groupId: string): Promise<void> {
@@ -171,16 +172,14 @@ export const createContractPacket = createValidatedOrgAction(
 
         created += 1
 
-        try {
+        await bestEffort('notify:createContractPacket', async () => {
           await notifySignatureRequested(supabase, groupId, `Housing Contract — ${termName}`, [
             resident.person_id,
           ])
-        } catch {
-          // Notifications are best-effort
-        }
+        })
       } catch (err) {
         failures.push(
-          `${resident.person_name}: ${err instanceof Error ? err.message : 'unknown error'}`
+          `${resident.person_name}: ${(err as { message?: string } | null)?.message ?? 'unknown error'}`
         )
         // Template errors will repeat for every resident — stop early
         if (err instanceof UserFacingError) throw err

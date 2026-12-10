@@ -35,6 +35,7 @@ import { getTreasurerPersonIdsDal } from '@/dal/positions'
 import type { DbClient } from '@/dal/types'
 import { UserFacingError } from '@/lib/errors'
 import { createServiceRoleClient } from '@/lib/supabase/service-role'
+import { bestEffort } from '@/lib/utils/best-effort'
 import type { ApprovalMode, BudgetStatus } from '@/lib/utils/budgets'
 import { canCompile, canCreateRatificationPoll, canManuallyRatify } from '@/lib/utils/budgets'
 import {
@@ -241,14 +242,12 @@ export const ratifyBudget = createValidatedOrgAction(
     const result = await ratifyBudgetDal(supabase, input.id, 'approved')
     if (!result.success) throw new UserFacingError(result.error ?? 'Operation failed')
 
-    try {
+    await bestEffort('notify:ratifyBudget', async () => {
       // The audience is the budget's OWNING group — the chapter whose budget
       // was just ratified — not whichever group's context the click came from
       const memberIds = await getActiveMemberPersonIdsDal(supabase, detail.group_id)
       await notifyBudgetRatified(supabase, detail.group_id, detail.title, '/budget', memberIds)
-    } catch {
-      // Notifications are best-effort
-    }
+    })
   },
   { revalidatePaths: ['/budget'] }
 )
@@ -285,7 +284,7 @@ export const submitProposal = createValidatedOrgAction(
     const result = await submitProposalDal(supabase, input.id)
     if (!result.success) throw new UserFacingError(result.error ?? 'Submit failed')
 
-    try {
+    await bestEffort('notify:submitProposal', async () => {
       const detail = await getBudgetDetailDal(supabase, owner.budget_id)
       if (detail) {
         const proposal = detail.proposals.find((p) => p.id === input.id)
@@ -301,9 +300,7 @@ export const submitProposal = createValidatedOrgAction(
           )
         }
       }
-    } catch {
-      // Notifications are best-effort — don't fail the submit
-    }
+    })
   },
   { revalidatePaths: ['/budget'] }
 )
@@ -329,7 +326,7 @@ export const returnProposal = createValidatedOrgAction(
       if (!reopened.success) throw new UserFacingError(reopened.error ?? 'Operation failed')
     }
 
-    try {
+    await bestEffort('notify:returnProposal', async () => {
       await notifyBudgetReturned(
         supabase,
         detail.group_id,
@@ -337,9 +334,7 @@ export const returnProposal = createValidatedOrgAction(
         '/budget',
         owner.submitted_by
       )
-    } catch {
-      // Notifications are best-effort
-    }
+    })
   },
   { revalidatePaths: ['/budget'] }
 )

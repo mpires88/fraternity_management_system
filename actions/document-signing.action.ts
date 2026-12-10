@@ -26,6 +26,7 @@ import {
 } from '@/dal/notification-triggers'
 import type { DbClient } from '@/dal/types'
 import { UserFacingError } from '@/lib/errors'
+import { bestEffort } from '@/lib/utils/best-effort'
 import {
   cancelPackageSchema,
   createSigningPackageSchema,
@@ -130,7 +131,7 @@ export const sealForSigning = createValidatedOrgAction(
     const result = await sealPackageDal(supabase, input.package_id, actor.personId, hash)
     if (!result.success) throw new UserFacingError(result.error)
 
-    try {
+    await bestEffort('notify:sealForSigning', async () => {
       // Sequential: only the first signer hears now; parallel: everyone
       const audience =
         pkg.signing_order === 'sequential'
@@ -141,9 +142,7 @@ export const sealForSigning = createValidatedOrgAction(
               .map((s) => s.signer_person_id)
           : pkg.signatures.map((s) => s.signer_person_id)
       await notifySignatureRequested(supabase, groupId, pkg.document_title, audience)
-    } catch {
-      // Notifications are best-effort
-    }
+    })
   },
   { revalidatePaths: ['/documents'] }
 )
@@ -198,7 +197,7 @@ export const signDocument = createValidatedOrgAction(
     })
     if (!result.success) throw new UserFacingError(result.error)
 
-    try {
+    await bestEffort('notify:signDocument', async () => {
       const mySig = pkg.signatures.find((s) => s.id === input.signature_id)
       const signerName = mySig?.signer_name ?? 'A signer'
       if (result.data?.package_fully_signed) {
@@ -223,9 +222,7 @@ export const signDocument = createValidatedOrgAction(
           }
         }
       }
-    } catch {
-      // Notifications are best-effort
-    }
+    })
 
     return result.data
   },
@@ -245,7 +242,7 @@ export const declineDocument = createValidatedOrgAction(
     const result = await declineSignatureDal(supabase, input.signature_id, actor.personId)
     if (!result.success) throw new UserFacingError(result.error)
 
-    try {
+    await bestEffort('notify:declineDocument', async () => {
       const pkg = await getPackageStatusDal(supabase, sig.package_id)
       if (pkg && pkg.created_by !== actor.personId) {
         await notifySignatureDeclined(
@@ -256,9 +253,7 @@ export const declineDocument = createValidatedOrgAction(
           pkg.created_by
         )
       }
-    } catch {
-      // Notifications are best-effort
-    }
+    })
   },
   { revalidatePaths: ['/documents'] }
 )

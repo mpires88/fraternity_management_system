@@ -28,6 +28,7 @@ import { getHouseManagerPersonIdsDal } from '@/dal/positions'
 import type { DbClient } from '@/dal/types'
 import { UserFacingError } from '@/lib/errors'
 import { createServiceRoleClient } from '@/lib/supabase/service-role'
+import { bestEffort } from '@/lib/utils/best-effort'
 import {
   assignIssueSchema,
   deleteIssueSchema,
@@ -129,7 +130,7 @@ export const reportIssue = createValidatedOrgAction(
 
     const id = await createIssueDal(supabase, groupId, actor.personId, input)
 
-    try {
+    await bestEffort('notify:reportIssue', async () => {
       const managerIds = await findManagerIds(supabase, groupId)
       if (managerIds.length > 0) {
         await notifyIssueReported(
@@ -141,9 +142,7 @@ export const reportIssue = createValidatedOrgAction(
           managerIds
         )
       }
-    } catch {
-      // Notifications are best-effort
-    }
+    })
 
     return id
   },
@@ -168,7 +167,7 @@ export const updateIssueStatus = createValidatedOrgAction(
     )
     if (!result.success) throw new UserFacingError(result.error ?? 'Update failed')
 
-    try {
+    await bestEffort('notify:updateIssueStatus', async () => {
       const issue = await getIssueByIdDal(supabase, input.id)
       if (issue) {
         // The reporter lives in the issue's REPORTING group — when the
@@ -183,9 +182,7 @@ export const updateIssueStatus = createValidatedOrgAction(
           owner.reported_by
         )
       }
-    } catch {
-      // Notifications are best-effort
-    }
+    })
   },
   { revalidatePaths: ['/issues'] }
 )
@@ -203,7 +200,7 @@ export const assignIssue = createValidatedOrgAction(
     const result = await assignIssueDal(supabase, input.id, input.assigned_to)
     if (!result.success) throw new UserFacingError(result.error ?? 'Assign failed')
 
-    try {
+    await bestEffort('notify:assignIssue', async () => {
       if (input.assigned_to) {
         const issue = await getIssueByIdDal(supabase, input.id)
         if (issue) {
@@ -223,9 +220,7 @@ export const assignIssue = createValidatedOrgAction(
           )
         }
       }
-    } catch {
-      // Notifications are best-effort
-    }
+    })
   },
   { revalidatePaths: ['/issues'] }
 )
@@ -249,7 +244,7 @@ export const escalateIssue = createValidatedOrgAction(
     const result = await escalateIssueDal(supabase, input.id, oversight.id, actor.personId)
     if (!result.success) throw new UserFacingError(result.error ?? 'Escalate failed')
 
-    try {
+    await bestEffort('notify:escalateIssue', async () => {
       const issue = await getIssueByIdDal(supabase, input.id)
       if (issue) {
         const fromGroupName = await getGroupNameDal(supabase, groupId)
@@ -268,9 +263,7 @@ export const escalateIssue = createValidatedOrgAction(
           )
         }
       }
-    } catch {
-      // Notifications are best-effort
-    }
+    })
   },
   { revalidatePaths: ['/issues'] }
 )
