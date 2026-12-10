@@ -230,3 +230,19 @@ export async function updateMemberDal(
     if (error) throw new UserFacingError(error.message)
   }
 }
+
+/** Everyone with a membership row in the group, as id + name (poll participant picker). */
+export async function getGroupPersonNamesDal(
+  supabase: DbClient,
+  groupId: string
+): Promise<{ id: string; full_name: string }[]> {
+  const { data } = await supabase
+    .from('group_memberships')
+    .select('person_id, persons!org_memberships_person_id_fkey(full_name)')
+    .eq('group_id', groupId)
+
+  return (data ?? []).map((m) => ({
+    id: m.person_id,
+    full_name: (m.persons as unknown as { full_name: string })?.full_name ?? '',
+  }))
+}

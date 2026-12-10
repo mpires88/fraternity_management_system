@@ -3,6 +3,7 @@ import { BudgetList } from '@/components/budget/budget-list'
 import { PageHeader } from '@/components/ui/page-header'
 import { getBudgetsForGroupDal } from '@/dal/budgets'
 import { getGroupContext } from '@/dal/group-context'
+import { getParentGroupsDal } from '@/dal/lookups'
 import { getActiveTermDal } from '@/dal/recruitment'
 import { createClient, getAuthUser } from '@/lib/supabase/server'
 import { canManageFromContext } from '@/lib/utils/resolve-permissions'
@@ -37,20 +38,7 @@ export default async function BudgetPage({
 
   const budgets = await getBudgetsForGroupDal(supabase, ctx.group.id, activeTerm.id)
 
-  const { data: groupsData } = await supabase
-    .from('group_relationships')
-    .select(
-      'parent_group_id, parent_group:groups!group_relationships_parent_group_id_fkey(id, name)'
-    )
-    .eq('child_group_id', ctx.group.id)
-    .eq('status', 'active')
-
-  const relatedGroups = (groupsData ?? [])
-    .map((r) => {
-      const g = r.parent_group as unknown as { id: string; name: string } | null
-      return g ? { id: g.id, name: g.name } : null
-    })
-    .filter(Boolean) as Array<{ id: string; name: string }>
+  const relatedGroups = await getParentGroupsDal(supabase, ctx.group.id)
 
   const basePath = `/${parentSlug}/${orgSlug}/${groupSlug}`
 

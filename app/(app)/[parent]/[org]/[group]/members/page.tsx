@@ -3,6 +3,7 @@ import { InviteMemberButton } from '@/components/members/invite-member-dialog'
 import { MembersTable } from '@/components/members/members-table'
 import { PageHeader } from '@/components/ui/page-header'
 import { getGroupContext } from '@/dal/group-context'
+import { getRoleTypeOptionsDal } from '@/dal/lookups'
 import { getMembersByOrg } from '@/dal/members'
 import { createClient, getAuthUser } from '@/lib/supabase/server'
 import { resolvePermissionsFromContext } from '@/lib/utils/resolve-permissions'
@@ -33,11 +34,7 @@ export default async function MembersPage({
 
   const members = await getMembersByOrg(supabase, ctx.group.id)
 
-  const { data: roleTypes } = await supabase
-    .from('role_types')
-    .select('id, name, slug, is_default')
-    .eq('group_id', ctx.group.id)
-    .order('display_order')
+  const roleTypes = await getRoleTypeOptionsDal(supabase, ctx.group.id)
 
   const canInvite = perms.access_level === 'full'
 

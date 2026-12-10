@@ -3,6 +3,9 @@ import { ManageRequirements } from '@/components/requirements/manage-requirement
 import { MyRequirements } from '@/components/requirements/my-requirements'
 import { PageHeader } from '@/components/ui/page-header'
 import { getGroupContext } from '@/dal/group-context'
+import { getOtherTermsDal, getRoleTypeOptionsDal, getSubgroupOptionsDal } from '@/dal/lookups'
+import { getPositionsForGroupDal } from '@/dal/positions'
+import { getActiveTermDal } from '@/dal/recruitment'
 import { getMyAssignments, getRequirementsForGroup } from '@/dal/requirements'
 import { createClient, getAuthUser } from '@/lib/supabase/server'
 import { resolvePermissionsFromContext } from '@/lib/utils/resolve-permissions'
@@ -21,13 +24,7 @@ export default async function RequirementsPage({
   if (!ctx) redirect('/login')
   const perms = resolvePermissionsFromContext(ctx)
 
-  const { data: activeTerm } = await supabase
-    .from('terms')
-    .select('id, name')
-    .eq('group_id', ctx.group.id)
-    .eq('status', 'active')
-    .limit(1)
-    .single()
+  const activeTerm = await getActiveTermDal(supabase, ctx.group.id)
 
   if (!activeTerm) {
     return (
@@ -53,30 +50,17 @@ export default async function RequirementsPage({
   if (isAdmin) {
     requirements = await getRequirementsForGroup(supabase, ctx.group.id, activeTerm.id)
 
-    const [rtRes, posRes, sgRes, termsRes] = await Promise.all([
-      supabase
-        .from('role_types')
-        .select('id, name')
-        .eq('group_id', ctx.group.id)
-        .order('display_order'),
-      supabase
-        .from('positions')
-        .select('id, title')
-        .eq('group_id', ctx.group.id)
-        .order('display_order'),
-      supabase.from('subgroups').select('id, name').eq('group_id', ctx.group.id).order('name'),
-      supabase
-        .from('terms')
-        .select('id, name')
-        .eq('group_id', ctx.group.id)
-        .neq('id', activeTerm.id)
-        .order('year', { ascending: false }),
+    const [roleTypeRows, positionRows, subgroupRows, otherTermRows] = await Promise.all([
+      getRoleTypeOptionsDal(supabase, ctx.group.id),
+      getPositionsForGroupDal(supabase, ctx.group.id),
+      getSubgroupOptionsDal(supabase, ctx.group.id),
+      getOtherTermsDal(supabase, ctx.group.id, activeTerm.id),
     ])
 
-    roleTypes = (rtRes.data ?? []).map((r) => ({ id: r.id, name: r.name }))
-    positionsList = (posRes.data ?? []).map((p) => ({ id: p.id, name: p.title }))
-    subgroupsList = (sgRes.data ?? []).map((s) => ({ id: s.id, name: s.name }))
-    otherTerms = (termsRes.data ?? []).map((t) => ({ id: t.id, name: t.name }))
+    roleTypes = roleTypeRows.map((r) => ({ id: r.id, name: r.name }))
+    positionsList = positionRows.map((p) => ({ id: p.id, name: p.title }))
+    subgroupsList = subgroupRows
+    otherTerms = otherTermRows
   }
 
   return (

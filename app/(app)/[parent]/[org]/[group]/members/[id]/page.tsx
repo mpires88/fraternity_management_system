@@ -18,6 +18,7 @@ import { MemberAvatar } from '@/components/shared/member-avatar'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { getGroupContext } from '@/dal/group-context'
+import { getRoleTypeOptionsDal, getStatusOptionsDal } from '@/dal/lookups'
 import { getPersonProfile } from '@/dal/person-profile'
 import { createClient, getAuthUser } from '@/lib/supabase/server'
 import { resolvePermissionsFromContext } from '@/lib/utils/resolve-permissions'
@@ -40,17 +41,9 @@ export default async function MemberProfilePage({
   const profile = await getPersonProfile(supabase, id, ctx.group.id)
   if (!profile) notFound()
 
-  const [{ data: roleTypes }, { data: statusDefs }] = await Promise.all([
-    supabase
-      .from('role_types')
-      .select('id, name, slug')
-      .eq('group_id', ctx.group.id)
-      .order('display_order'),
-    supabase
-      .from('status_definitions')
-      .select('id, name, slug, is_base')
-      .or(`group_id.eq.${ctx.group.id},group_id.is.null`)
-      .order('display_order'),
+  const [roleTypes, statusDefs] = await Promise.all([
+    getRoleTypeOptionsDal(supabase, ctx.group.id),
+    getStatusOptionsDal(supabase, ctx.group.id),
   ])
 
   const base = `/${parentSlug}/${orgSlug}/${groupSlug}`

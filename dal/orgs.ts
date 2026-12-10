@@ -264,3 +264,28 @@ export async function resolvePostLoginRedirect(
   // Multiple groups → landing page to choose
   return basePath
 }
+
+/** A national (parent) organization by URL slug. */
+export async function getParentOrgBySlugDal(
+  supabase: DbClient,
+  slug: string
+): Promise<{ id: string; name: string; slug: string } | null> {
+  const { data } = await supabase
+    .from('parent_organizations')
+    .select('id, name, slug')
+    .eq('slug', slug)
+    .maybeSingle()
+  return data
+}
+
+/** True when the slug names an organization that has no parent organization. */
+export async function isStandaloneOrgSlugDal(supabase: DbClient, slug: string): Promise<boolean> {
+  const { data } = await supabase
+    .from('organizations')
+    .select('id')
+    .eq('slug', slug)
+    .is('parent_organization_id', null)
+    .limit(1)
+    .maybeSingle()
+  return !!data
+}

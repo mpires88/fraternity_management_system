@@ -6,6 +6,15 @@ this document wins.
 
 ## Progress
 
+- **Task 17.2 COMPLETE (2026-12-10): pages stop querying Supabase.** The
+  seven page/layout files with inline reads now call the DAL: new
+  `dal/lookups.ts` (role-type, status, subgroup, other-term and parent-group
+  option lists), `getParentOrgBySlugDal`/`isStandaloneOrgSlugDal` in
+  dal/orgs, `getGroupPersonNamesDal` in dal/members; the requirements page
+  reuses `getActiveTermDal` and `getPositionsForGroupDal`. Queries are
+  byte-for-byte the same selects/filters — no behaviour change intended.
+  Accept met: no `.from(` under `app/` outside `app/api`. Typecheck + unit
+  suite green; NOT clicked through (no DB access in that session).
 - **Task 17.1 COMPLETE (2026-12-10): CI + housekeeping.** Pilot (4.3) is ON
   HOLD by user decision; Phase 17 (§14, cleanup + testing) is the active
   phase. `.github/workflows/ci.yml` runs `npm run check` + a production build
@@ -1835,7 +1844,7 @@ features, no schema changes, no behaviour changes unless a task says so.
   shared date helper, README. DONE.
 - **17.2 Pages stop querying Supabase.** The seven page/layout files with
   inline `.from(...)` reads call DAL functions instead. Accept: no
-  `supabase.from` under `app/` outside `app/api`.
+  `supabase.from` under `app/` outside `app/api`. DONE.
 - **17.3 Actions and lib stop querying Supabase.** Inline queries in
   `actions/{platform-admin,auth/claim-record,document-signing,
   housing-contracts,issues}.action.ts` move to the DAL;
