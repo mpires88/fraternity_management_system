@@ -2021,9 +2021,13 @@ requirements pushed down from national/school; per-group legal name and a
 "keeps formal minutes" setting for formal entities.
 
 **Open questions for the user:**
-1. Does an overseeing group see individual requirement progress (who is
-   behind on what), or only roster/officers/housing/contracts? (No flag
-   exists for it — would add `can_view_requirements`.)
+1. ~~Does an overseeing group see individual requirement progress?~~
+   ANSWERED (user, 2026-12-10): make it a SETTING. Design consequence: a
+   new `can_view_requirements` permission that is configurable PER
+   RELATIONSHIP (not only a type default), default off — so the visibility
+   flags need a per-relationship override, which the 18.6 `settings` column
+   on `group_relationships` can carry. Still open: who may switch it on
+   (proposed: the overseeing group's admins, and it is lockable).
 2. Which settings may an overseer lock?
 3. Does visibility go to every member of the overseeing group, or only its
    admins? (Proposed: every active member — the board IS the group.)
