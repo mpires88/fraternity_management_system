@@ -6,6 +6,25 @@ this document wins.
 
 ## Progress
 
+- **UI task B COMPLETE (2026-12-10): checklist-first home with an officer
+  "Chapter" view.** `/dashboard` now opens to the person's own checklist:
+  progress bar; "Needs your signature" (pending document signatures);
+  Overdue / This week / Later / Waiting for an officer, each row with one
+  action (Mark done / Submit in one tap for tasks; Log / Details link for
+  quotas and payments — mirrors what the proposed requirement guard lets a
+  member do). Group admins get a Mine | Chapter switch (`?view=chapter`):
+  % complete, submissions to verify, receipts to review (when budget is
+  on), and "Who's behind" per requirement with counts. Logic in
+  `lib/utils/home.ts` (13 tests, local-date bucketing, whole-cent sums);
+  data in `dal/home-screen.ts`; presentational `components/home/*`. The
+  desktop rail (membership, officers, documents) is kept. From the mockup
+  NOT built (need schema/approval): chores, meeting check-in, Remind
+  button, activity feed, per-member grid, contract counts on the Chapter
+  tab. Chapter view is full-admin only — treasurers/house managers who are
+  not full admins do not get it yet. Verified by render at 390px and
+  1180px with made-up data, production build passes; NOT run against a
+  database, so the three new queries in `dal/home-screen.ts` are untested
+  against PostgREST.
 - **UI task A COMPLETE (2026-12-10): phone navigation + rush tab.**
   `lib/utils/navigation.ts` (13 tests) is the single source for both the
   desktop sidebar and the new phone bars: switched-off modules are HIDDEN
