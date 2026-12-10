@@ -6,6 +6,30 @@ this document wins.
 
 ## Progress
 
+- **SECURITY FINDINGS (2026-12-10) — confirmed on local Postgres against the
+  schema dump; NOT FIXED in any database. Fixes need user approval (RLS).**
+  1. **Any group member can rewrite memberships.** `org_memberships_insert`
+     / `_update` admit every member: a plain member promoted themselves to
+     the full-access role, expelled the officer, and could add people. Also
+     reachable through the app: `actions/members/update-member.action.ts`
+     has no admin gate. Fix drafted and proven (9 checks):
+     `supabase/proposed/membership_write_hardening.sql` — admin-only
+     policies + guard trigger (frozen group/person, role and status must
+     belong to the group). AWAITING APPROVAL. The action still needs an
+     admin assertion (recurring finding #5).
+  2. **A member can mark their own verified requirement complete.**
+     `requirement_assignments_update` lets the assignee update their row,
+     any column. No fix drafted — member-side progress recompute writes the
+     same row, so the fix needs a design (move self-updates behind a
+     SECURITY DEFINER function, or a guard trigger on status/verified_by).
+  3. **Officer edits to another member's profile silently do nothing.**
+     `persons_update` is own-row only; `updateMemberDal` does not check rows
+     changed (recurring finding #1), so the form reports success. Needs a
+     decision: may admins edit members' person fields at all (persons are
+     platform-level)?
+  4. Relationship writes by any member — fixed in the proposed Phase 18 SQL.
+  5. `persons_select` queries `group_memberships` directly and does not
+     exclude expelled members — low severity, unconfirmed impact.
 - **Task 18.6 (logic only) COMPLETE (2026-12-10): overseer settings tier.**
   `lib/utils/settings.ts` resolves platform → national → overseer → group;
   an overseer lock beats the group, a national lock beats the overseer.
