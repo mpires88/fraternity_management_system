@@ -6,6 +6,20 @@ this document wins.
 
 ## Progress
 
+- **Offline RLS harness added (2026-12-10) — `test/rls-local/`.** Loads
+  `supabase/schema-reference.sql` plus Supabase stand-ins (`auth.uid()`,
+  roles) and a synthetic tenant (chapter, housing corp, alumni chapter,
+  advisory group, an unrelated org; nine personas) into any local Postgres
+  and runs SQL assertions as signed-in personas. `npm run test:rls:local`
+  (needs PGHOST/PGPORT/PGUSER; drops and recreates database `rls_local`);
+  CI job `rls-local` runs it against a postgres:16 service (job written but
+  NOT yet seen green on GitHub). `baseline.test.sql` = today's schema, 13
+  checks pass. `proposed` mode also loads `supabase/proposed/*.sql` — SQL
+  that is written and locally proven but NOT a migration (see that folder's
+  README; adopt by moving into `supabase/migrations/` once a dev database
+  exists). Limits: it is plain Postgres, so storage policies, PostgREST
+  behaviour and auth flows are not covered — `npm run test:rls` against the
+  hosted project remains the final proof.
 - **Working title chosen (2026-12-10, user): "Rho Call".** One constant,
   `lib/constants/product.ts`, now feeds the page title, landing and login
   pages, the email sender display name and the platform-settings fallback;

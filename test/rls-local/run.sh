@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Offline RLS suite: loads the schema dump + a synthetic tenant into a local
+# Postgres and runs SQL assertions as different signed-in personas.
+#
+#   test/rls-local/run.sh                 # schema as it is today (baseline.test.sql)
+#   test/rls-local/run.sh proposed        # + supabase/proposed/*.sql and their tests
+#
+# Needs a Postgres 15+ superuser connection; set PGHOST/PGPORT/PGUSER (libpq
+# env vars). Uses and DROPS the database named by RLS_DB (default rls_local).
+# Never point this at a Supabase project.
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+DB="${RLS_DB:-rls_local}"
+MODE="${1:-baseline}"
+P=(psql -q -v ON_ERROR_STOP=1)
+
+"${P[@]}" -d postgres -c "DROP DATABASE IF EXISTS $DB" -c "CREATE DATABASE $DB" >/dev/null
+load() { "${P[@]}" -d "$DB" -f "$1" >/dev/null 2>"$ROOT/test/rls-local/.last-error" || { echo "FAILED loading $1"; cat "$ROOT/test/rls-local/.last-error"; exit 1; }; }
+
+load "$ROOT/test/rls-local/bootstrap.sql"
+load "$ROOT/supabase/schema-reference.sql"
+load "$ROOT/test/rls-local/fixture.sql"
+if [ "$MODE" = proposed ]; then
+  for f in "$ROOT"/supabase/proposed/*.sql; do load "$f"; done
+  TESTS=("$ROOT"/test/rls-local/proposed/*.test.sql)
+else
+  TESTS=("$ROOT"/test/rls-local/baseline.test.sql)
+fi
+OUT=""
+for f in "${TESTS[@]}"; do
+  OUT+=$(psql -At -q -v ON_ERROR_STOP=1 -d "$DB" -f "$f" 2>&1 | grep -E '^(ok   |FAIL |psql:)' || true)$'\n'
+done
+rm -f "$ROOT/test/rls-local/.last-error"
+
+printf '%s' "$OUT" | grep -v '^$' || true
+FAILS=$(printf '%s' "$OUT" | grep -cE '^(FAIL |psql:)' || true)
+TOTAL=$(printf '%s' "$OUT" | grep -cE '^(ok   |FAIL )' || true)
+echo "$((TOTAL - FAILS)) passed, $FAILS failed"
+[ "$FAILS" = 0 ] && [ "$TOTAL" != 0 ]
