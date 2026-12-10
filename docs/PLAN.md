@@ -6,6 +6,17 @@ this document wins.
 
 ## Progress
 
+- **Task 18.6 (logic only) COMPLETE (2026-12-10): overseer settings tier.**
+  `lib/utils/settings.ts` resolves platform → national → overseer → group;
+  an overseer lock beats the group, a national lock beats the overseer.
+  `overseerTierFromJson` reads the tier from `group_relationships.settings`
+  (same sectioned shape as the national tier); `describeSettingsTier` names
+  the locking tier in the write error and the settings tab. 6 new tests.
+  NOT wired: `dal/platform-settings.ts` does not load the tier (the column
+  exists only in the proposed SQL), there is no UI for an overseer to set
+  or lock values, and the structural locks the user asked for (national,
+  school, advisory relationships) are not registry keys yet — they are
+  columns/rows, not settings, so they need a guard design (next session).
 - **Phase 18 approved in principle; 18.1–18.3 written and locally proven
   (2026-12-10).** User answers recorded in the Phase 18 section.
   `supabase/proposed/phase18_oversight.sql`: `group_relationships.settings`

@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import {
   applyGroupSettingsWrite,
+  describeSettingsTier,
   type EffectiveSettings,
   extractLockedJson,
   flattenSettingsJson,
   mergeNationalSettingsSections,
   nationalTierFromJson,
+  overseerTierFromJson,
   resolveSetting,
   resolveSettings,
   type SettingsTiers,
@@ -100,6 +102,87 @@ describe('resolveSetting', () => {
     )
     expect(r.value).toBe('candidate')
     expect(r.locked).toBe(false)
+  })
+})
+
+describe('overseer tier (18.6)', () => {
+  it('an overseer value beats national and platform, and yields to the group', () => {
+    const base = {
+      national: { values: { [KEY]: 'associate' } },
+      overseer: { values: { [KEY]: 'candidate' } },
+    }
+    expect(resolveSetting(KEY, tiers(base))).toEqual({
+      value: 'candidate',
+      source: 'overseer',
+      locked: false,
+    })
+    expect(resolveSetting(KEY, tiers({ ...base, group: { values: { [KEY]: 'pledge' } } }))).toEqual(
+      { value: 'pledge', source: 'group', locked: false }
+    )
+  })
+
+  it('an overseer LOCK beats a group override', () => {
+    const r = resolveSetting(
+      KEY,
+      tiers({
+        overseer: { values: { [KEY]: 'candidate' }, locked: { [KEY]: true } },
+        group: { values: { [KEY]: 'pledge' } },
+      })
+    )
+    expect(r).toEqual({ value: 'candidate', source: 'overseer', locked: true })
+  })
+
+  it('a national lock beats an overseer lock', () => {
+    const r = resolveSetting(
+      KEY,
+      tiers({
+        national: { values: { [KEY]: 'associate' }, locked: { [KEY]: true } },
+        overseer: { values: { [KEY]: 'candidate' }, locked: { [KEY]: true } },
+      })
+    )
+    expect(r).toEqual({ value: 'associate', source: 'national', locked: true })
+  })
+
+  it('an overseer lock without a value does not swallow the key', () => {
+    const r = resolveSetting(
+      KEY,
+      tiers({
+        overseer: { values: {}, locked: { [KEY]: true } },
+        group: { values: { [KEY]: 'x' } },
+      })
+    )
+    expect(r).toEqual({ value: 'x', source: 'group', locked: false })
+  })
+
+  it('reads the tier from relationship settings, ignoring the permission keys', () => {
+    expect(overseerTierFromJson(null)).toBeNull()
+    expect(
+      overseerTierFromJson({
+        proposed_by: 'parent',
+        permissions: { can_view_requirements: true },
+        terminology: { new_member_label: 'candidate' },
+        locked: { 'terminology.new_member_label': true, 'governance.quorum': 'yes' },
+      })
+    ).toEqual({
+      values: { 'terminology.new_member_label': 'candidate' },
+      locked: { 'terminology.new_member_label': true },
+    })
+  })
+
+  it('names the locking tier in the write error', () => {
+    const effective = resolveSettings(
+      [KEY],
+      tiers({ overseer: { values: { [KEY]: 'candidate' }, locked: { [KEY]: true } } })
+    )
+    const result = applyGroupSettingsWrite({ settings: {}, terminology: {} }, effective, {
+      set: { [KEY]: 'pledge' },
+    })
+    expect(result).toEqual({
+      ok: false,
+      error: '"New-member label" is locked by the overseeing group and cannot be overridden',
+    })
+    expect(describeSettingsTier('overseer', { overseer: 'SNHC, Inc.' })).toBe('SNHC, Inc.')
+    expect(describeSettingsTier('national')).toBe('the national organization')
   })
 })
 

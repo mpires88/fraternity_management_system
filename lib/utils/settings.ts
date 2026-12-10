@@ -1,7 +1,11 @@
 /**
- * Three-tier settings resolution (Phase 16.2):
+ * Tiered settings resolution (Phase 16.2; overseer tier added in 18.6):
  *
- *   effective = group override ?? national override ?? platform default
+ *   effective = group override ?? overseer ?? national override ?? platform default
+ *
+ * The overseer tier is the group that `oversees` this one (for the pilot, the
+ * housing corporation over the chapter). It sits between national and group:
+ * national can lock it, it can lock the group.
  *
  * …except that a HIGHER tier may mark a key `locked`, which forces its value
  * on every tier below (e.g. the national org locks the new-member label to
@@ -9,17 +13,17 @@
  * status-overrides-role in lib/utils/permissions.ts: a higher tier can only
  * restrict, never be overridden from below.
  *
- * Pure module — no DB access. dal/platform-settings.ts loads the three
- * tiers; this file decides.
+ * Pure module — no DB access. dal/platform-settings.ts loads the tiers;
+ * this file decides.
  */
 
-export type SettingsTier = 'platform' | 'national' | 'group'
+export type SettingsTier = 'platform' | 'national' | 'overseer' | 'group'
 
 export type SettingDefinition = {
   /** Dot-path key, e.g. 'terminology.new_member_label' */
   key: string
   label: string
-  /** Whether national/platform may lock this key against lower overrides */
+  /** Whether a higher tier may lock this key against lower overrides */
   lockable: boolean
 }
 
@@ -55,6 +59,8 @@ export type ResolvedSetting = {
 export type SettingsTiers = {
   platform: TierValues
   national?: TierValues | null
+  /** The overseeing group's tier (`group_relationships.settings`), if any */
+  overseer?: TierValues | null
   group?: TierValues | null
 }
 
@@ -62,17 +68,21 @@ const has = (tier: TierValues | null | undefined, key: string) =>
   tier != null && tier.values[key] !== undefined
 
 export function resolveSetting(key: string, tiers: SettingsTiers): ResolvedSetting {
-  const { platform, national, group } = tiers
+  const { platform, national, overseer, group } = tiers
 
-  // A higher tier's lock wins outright — platform above national above group
+  // A higher tier's lock wins outright — platform, then national, then overseer
   if (platform.locked?.[key] && has(platform, key)) {
     return { value: platform.values[key], source: 'platform', locked: true }
   }
   if (national?.locked?.[key] && has(national, key)) {
     return { value: national.values[key], source: 'national', locked: true }
   }
+  if (overseer?.locked?.[key] && has(overseer, key)) {
+    return { value: overseer.values[key], source: 'overseer', locked: true }
+  }
 
   if (has(group, key)) return { value: group!.values[key], source: 'group', locked: false }
+  if (has(overseer, key)) return { value: overseer!.values[key], source: 'overseer', locked: false }
   if (has(national, key)) return { value: national!.values[key], source: 'national', locked: false }
   if (has(platform, key)) return { value: platform.values[key], source: 'platform', locked: false }
   return { value: undefined, source: 'none', locked: false }
@@ -152,6 +162,29 @@ export function nationalTierFromJson(
   return { values, locked: extractLockedJson(raw) }
 }
 
+/**
+ * Overseer tier from `group_relationships.settings` — the same sectioned
+ * shape as the national tier ({ terminology, governance, locked }), living
+ * beside the relationship's `permissions` / `proposed_by` keys.
+ */
+export function overseerTierFromJson(
+  raw: Record<string, unknown> | null | undefined
+): TierValues | null {
+  if (!isRecord(raw)) return null
+  return { values: flattenSettingsJson(raw), locked: extractLockedJson(raw) }
+}
+
+/** Who a locked or inherited value comes from, for messages and badges. */
+export function describeSettingsTier(
+  source: SettingsTier | 'none',
+  names: { national?: string | null; overseer?: string | null } = {}
+): string {
+  if (source === 'national') return names.national ?? 'the national organization'
+  if (source === 'overseer') return names.overseer ?? 'the overseeing group'
+  if (source === 'group') return 'this group'
+  return 'the platform'
+}
+
 export type NationalSettingsSections = {
   terminology?: Record<string, string>
   governance?: Record<string, number | undefined>
@@ -229,10 +262,9 @@ export function applyGroupSettingsWrite(
   for (const [key] of setEntries) {
     const resolved = effective[key]
     if (resolved?.locked) {
-      const tier = resolved.source === 'national' ? 'the national organization' : 'the platform'
       return {
         ok: false,
-        error: `"${registry.get(key)?.label}" is locked by ${tier} and cannot be overridden`,
+        error: `"${registry.get(key)?.label}" is locked by ${describeSettingsTier(resolved.source)} and cannot be overridden`,
       }
     }
   }

@@ -6,7 +6,7 @@ import { useState, useTransition } from 'react'
 import { updateGroupSettings } from '@/actions/admin/update-settings.action'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import type { EffectiveSettings } from '@/lib/utils/settings'
-import { SETTINGS_REGISTRY } from '@/lib/utils/settings'
+import { describeSettingsTier, SETTINGS_REGISTRY } from '@/lib/utils/settings'
 
 type Props = {
   effectiveSettings: EffectiveSettings
@@ -28,6 +28,7 @@ export function TerminologyTab({ effectiveSettings, nationalName }: Props) {
   function sourceLabel(source: string) {
     if (source === 'group') return 'Overridden here'
     if (source === 'national') return `Inherited from ${nationalName ?? 'national'}`
+    if (source === 'overseer') return 'Set by the overseeing group'
     if (source === 'platform') return 'Platform default'
     return 'Not set'
   }
@@ -91,7 +92,7 @@ export function TerminologyTab({ effectiveSettings, nationalName }: Props) {
                 <p className="text-xs text-muted-foreground flex items-center gap-1.5">
                   {resolved.locked && <Lock size={11} className="shrink-0" />}
                   {resolved.locked
-                    ? `Locked by ${resolved.source === 'national' ? (nationalName ?? 'national') : 'the platform'}`
+                    ? `Locked by ${describeSettingsTier(resolved.source, { national: nationalName })}`
                     : sourceLabel(resolved.source)}
                   {savedKey === def.key && <span className="text-success">· Saved</span>}
                 </p>
