@@ -6,6 +6,27 @@ this document wins.
 
 ## Progress
 
+- **Project-review fix pass (2026-12-10, user-directed).** Four findings from a
+  whole-repo review. (1) Open redirect: `/api/auth/callback` appended the
+  unvalidated `next` param to the origin (`?next=@evil.com` resolved to
+  evil.com) — now goes through `safeRedirectPath` (`lib/utils/safe-redirect`,
+  unit-tested). (2) `/api/cron/reminders` accepted `Bearer undefined` when
+  `CRON_SECRET` was unset — now fails closed with 503. (3) Recurring finding
+  #6: the remaining UTC-date sites use `lib/utils/dates` (`todayLocal` in the
+  two requirements components; `dateInTimeZone` in dal/members, recruitment,
+  subgroups — `DEFAULT_TIME_ZONE`, env `APP_TIME_ZONE`, default
+  America/New_York, because there is no per-group time zone yet); the cron
+  compares `due_at` as instants (it string-compared a timestamptz against a
+  UTC date) and prints the due date in that zone. (4) CSP: script-src dropped
+  `'unsafe-inline'`/`'unsafe-eval'` for a per-request nonce +
+  `'strict-dynamic'`, minted in middleware (`lib/utils/csp`, unit-tested) and
+  passed to next-themes via the root layout; adds frame-ancestors,
+  form-action, worker-src. Dev still sends no CSP. Verified on a production
+  build of /login in Chromium: page hydrates, zero CSP violations, injected
+  inline handlers blocked. NOT verified: authenticated pages under the new
+  CSP (no DB access in that session) — click through after deploy. Also
+  corrected the stale x-org-id comment in `lib/supabase/server.ts`. No schema
+  change.
 - **Task 16.7 COMPLETE (2026-08-17) — PHASE 16 DONE.** `/platform-admin/settings`
   (new nav entry) edits the `platform_settings` singleton: product identity
   (name, logo + preview, support email, primary domain), the default-on

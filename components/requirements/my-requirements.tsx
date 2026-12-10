@@ -21,6 +21,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { PageHeader } from '@/components/ui/page-header'
 import type { AssignmentRow } from '@/dal/requirements'
+import { todayLocal } from '@/lib/utils/dates'
 
 type Props = {
   assignments: AssignmentRow[]
@@ -156,7 +157,7 @@ function AssignmentCard({ assignment: a }: { assignment: AssignmentRow }) {
       await logQuotaProgress({
         assignmentId: a.id,
         amount,
-        occurredOn: new Date().toISOString().slice(0, 10),
+        occurredOn: todayLocal(),
         note: logNote || null,
       })
       setLogOpen(false)

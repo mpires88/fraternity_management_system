@@ -2,6 +2,7 @@ import { buildEffectiveSettingsDal } from '@/dal/platform-settings'
 import type { DbClient, MutationResult } from '@/dal/types'
 import { UserFacingError } from '@/lib/errors'
 import { createServiceRoleClient } from '@/lib/supabase/service-role'
+import { dateInTimeZone } from '@/lib/utils/dates'
 
 // ── Prospect types ──────────────────────────────────────────────────────────
 
@@ -615,7 +616,7 @@ export async function convertProspectDal(
     group_id: groupId,
     role_type_id: input.role_type_id,
     status_id: input.status_id,
-    joined_at: new Date().toISOString().split('T')[0],
+    joined_at: dateInTimeZone(),
   })
   if (membershipError) {
     throw new UserFacingError(`Failed to create membership: ${membershipError.message}`)

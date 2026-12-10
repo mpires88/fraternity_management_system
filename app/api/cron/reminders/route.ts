@@ -2,11 +2,18 @@ import { createClient } from '@supabase/supabase-js'
 import { NextResponse } from 'next/server'
 import { Resend } from 'resend'
 import { EMAIL_FROM, NOTIFICATION_TYPES } from '@/lib/constants/notifications'
+import { dateInTimeZone } from '@/lib/utils/dates'
 import { buildGroupHref } from '@/lib/utils/hrefs'
 
 export async function GET(request: Request) {
+  // Fail closed: with CRON_SECRET unset the comparison below would accept the
+  // literal header "Bearer undefined".
+  const cronSecret = process.env.CRON_SECRET
+  if (!cronSecret) {
+    return NextResponse.json({ error: 'Cron is not configured' }, { status: 503 })
+  }
   const authHeader = request.headers.get('authorization')
-  if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+  if (authHeader !== `Bearer ${cronSecret}`) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
@@ -16,8 +23,8 @@ export async function GET(request: Request) {
   )
 
   const now = new Date()
-  const threeDaysOut = new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
-  const today = now.toISOString().slice(0, 10)
+  // due_at is a timestamptz — compare instants, not UTC date strings.
+  const threeDaysOut = new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000).toISOString()
 
   const { data: dueSoon } = await supabase
     .from('requirement_assignments')
@@ -75,15 +82,17 @@ export async function GET(request: Request) {
 
     const rows = toNotify.map((a) => {
       const req = a.requirements as unknown as ReqData
-      const isPast = req.due_at < today
+      const dueAt = new Date(req.due_at)
+      const isPast = dueAt < now
+      const dueOn = dateInTimeZone(dueAt)
       return {
         person_id: a.person_id,
         group_id: req.group_id,
         type: NOTIFICATION_TYPES.DUE_SOON,
         group_key: `${NOTIFICATION_TYPES.DUE_SOON}:${a.id}`,
         title: isPast
-          ? `Overdue: "${req.title}" was due ${req.due_at}`
-          : `Due soon: "${req.title}" is due ${req.due_at}`,
+          ? `Overdue: "${req.title}" was due ${dueOn}`
+          : `Due soon: "${req.title}" is due ${dueOn}`,
         href: hrefByGroup.get(req.group_id) ?? '/',
       }
     })

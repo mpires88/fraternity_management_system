@@ -24,6 +24,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import type { ProgressEntryRow, RequirementDetailRow } from '@/dal/requirements'
+import { todayLocal } from '@/lib/utils/dates'
 
 type Requirement = {
   id: string
@@ -151,7 +152,7 @@ export function RequirementDetailView({ requirement: req, assignees, pendingEntr
       await recordPayment({
         assignmentId: paymentTarget,
         amount: cents,
-        occurredOn: new Date().toISOString().slice(0, 10),
+        occurredOn: todayLocal(),
         note: paymentNote || null,
       })
       setPaymentTarget(null)

@@ -1,5 +1,6 @@
 import type { DbClient } from '@/dal/types'
 import { UserFacingError } from '@/lib/errors'
+import { dateInTimeZone } from '@/lib/utils/dates'
 
 export type SubgroupListItem = {
   id: string
@@ -208,7 +209,7 @@ export async function removeSubgroupMemberDal(
 ): Promise<void> {
   const { error } = await supabase
     .from('subgroup_members')
-    .update({ left_at: new Date().toISOString().split('T')[0] })
+    .update({ left_at: dateInTimeZone() })
     .eq('id', membershipId)
 
   if (error) throw new UserFacingError(error.message)

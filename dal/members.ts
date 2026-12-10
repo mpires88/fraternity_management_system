@@ -3,6 +3,7 @@ import type { DbClient } from '@/dal/types'
 import { UserFacingError } from '@/lib/errors'
 import { createServiceRoleClient } from '@/lib/supabase/service-role'
 import type { OrgMembership, Person, RoleType, StatusDefinition } from '@/lib/types/db'
+import { dateInTimeZone } from '@/lib/utils/dates'
 import type { InviteMemberInput, UpdateMemberInput } from '@/lib/validations/member'
 
 export type InviteResult = { personId: string; claimToken: string }
@@ -153,7 +154,7 @@ export async function inviteMemberDal(
     group_id: groupId,
     role_type_id,
     status_id: activeStatus?.id,
-    joined_at: new Date().toISOString().split('T')[0],
+    joined_at: dateInTimeZone(),
   })
 
   if (membershipError) {

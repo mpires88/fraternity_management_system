@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { Geist_Mono, Inter } from 'next/font/google'
+import { headers } from 'next/headers'
 import { SupabaseProvider } from '@/components/providers/supabase-provider'
 import { ThemeProvider } from '@/components/providers/theme-provider'
 import './globals.css'
@@ -19,11 +20,14 @@ export const metadata: Metadata = {
   description: 'Manage your chapter',
 }
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode
 }>) {
+  // CSP nonce minted in middleware.ts; next-themes injects an inline script.
+  const nonce = (await headers()).get('x-nonce') ?? undefined
+
   return (
     <html
       lang="en"
@@ -31,7 +35,7 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <body className="min-h-full flex flex-col" suppressHydrationWarning>
-        <ThemeProvider>
+        <ThemeProvider nonce={nonce}>
           <SupabaseProvider>{children}</SupabaseProvider>
         </ThemeProvider>
       </body>
