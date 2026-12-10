@@ -6,6 +6,25 @@ this document wins.
 
 ## Progress
 
+- **Phase 18 approved in principle; 18.1–18.3 written and locally proven
+  (2026-12-10).** User answers recorded in the Phase 18 section.
+  `supabase/proposed/phase18_oversight.sql`: `group_relationships.settings`
+  jsonb; flags `can_view_requirements` (opt-in) and `can_view_alumni`;
+  helpers `get_my_overseen_group_ids(p_permission)` and
+  `get_my_overseen_person_ids()` (admin-keyed, SECURITY DEFINER);
+  relationship write hardening (admin-only policies + guard trigger: frozen
+  identity, two-sided consent, parent-only settings and dissolution);
+  read-only `*_oversight_select` policies on groups, role_types,
+  status_definitions, terms, group_memberships, persons, positions,
+  position_assignments, documents, document_packages, document_signatures,
+  requirements, requirement_assignments. `lib/utils/oversight.ts` mirrors
+  the permission rule for the UI (11 unit tests).
+  `test/rls-local/proposed/oversight.test.sql`: 44 checks as overseer admin,
+  overseer non-admin, supporter, pending adviser, chapter member/officer,
+  unrelated org and outsider — all pass on local Postgres 16. NOT applied to
+  any Supabase project; `lib/supabase/types.ts` unchanged. A bug the tests
+  caught: the first guard trigger passed on NULL (`NOT (… OR NULL)`); it now
+  uses `IS NOT TRUE` and legacy rows are backfilled `proposed_by = parent`.
 - **Offline RLS harness added (2026-12-10) — `test/rls-local/`.** Loads
   `supabase/schema-reference.sql` plus Supabase stand-ins (`auth.uid()`,
   roles) and a synthetic tenant (chapter, housing corp, alumni chapter,
@@ -44,7 +63,7 @@ this document wins.
   organization chooses (pilot: the chapter's house manager). Dev database:
   will be a fresh project with synthetic people — ON HOLD by user ("nothing
   is production yet"); 17.7 waits on it. Product name: see the working-title entry above. Phase 18
-  (group oversight, §14) is PROPOSED and awaits approval.
+  (group oversight, §14) was approved in principle the same day.
 - **Task 17.6 COMPLETE (2026-12-10): offline action + DAL tests.**
   `test/fake-db.ts` is a scripted stand-in for the Supabase client (replies
   per table + operation, records payloads and filters). New suites: the
@@ -1960,7 +1979,41 @@ features, no schema changes, no behaviour changes unless a task says so.
   `getCurrentOrgId` rejects only expelled members while `get_my_group_ids()`
   also requires active status.
 
-### Phase 18 — Group oversight (PROPOSED 2026-12-10 — NOT APPROVED; do not build until the user says so)
+### Phase 18 — Group oversight (APPROVED IN PRINCIPLE by the user 2026-12-10)
+
+**Status.** 18.1–18.3 and the 18.6 column are WRITTEN AND LOCALLY PROVEN as
+`supabase/proposed/phase18_oversight.sql` (not a migration yet — no dev
+database; see `supabase/proposed/README.md`). The 18.6 resolver tier and the
+permission logic (`lib/utils/oversight.ts`) are done. 18.4, 18.5, 18.7 and
+the 18.6 UI need a database to verify and have NOT been started.
+
+**User decisions (2026-12-10):**
+1. Approved in principle; build what does not need a database.
+2. Lockable by the overseer: the national and school designations, the
+   advisory relationships themselves, and the existing terminology and
+   voting-threshold settings.
+3. The oversight view goes to the overseeing group's ADMINS only (helpers key
+   on `get_my_admin_group_ids()`), not every member.
+4. The Alumni Chapter (`supports`) DOES get the alumni contact list — new
+   flag `can_view_alumni`: alumni-status members only.
+5. Requirement progress (`can_view_requirements`) is off by default and
+   switched on per relationship by the overseeing group's admins.
+
+**Rules the SQL encodes (keep `lib/utils/oversight.ts` in step):**
+- effective permission = the relationship TYPE allows it AND (opt-in key ?
+  the relationship switched it on : the relationship has not switched it
+  off). An override can never exceed the type.
+- A relationship is active only once both sides agreed: a one-sided insert
+  is forced to `pending`; only the side that did not propose can accept.
+  Only the parent side can end an active `oversees`/`governs` link or change
+  its settings. Parent, child and type are frozen.
+- Read-only: only SELECT policies were added, each as a separate
+  `<table>_oversight_select` policy. `person_sensitive_details` is not
+  widened. `persons` rows (name, emails, phone) are visible for people on a
+  visible roster — RLS cannot hide individual columns.
+- Not covered yet: storage objects (viewing the signed contract FILE),
+  budgets/reimbursements/events for overseers, rooms for an overseer in a
+  DIFFERENT organization (same-organization overseers already see rooms).
 
 **Why.** The app has two purposes, not one: (1) the chapter runs its own
 semester; (2) the alumni bodies get transparency into membership and housing
@@ -2044,20 +2097,7 @@ All of it needs a dev database to apply and prove — required by ~20 Dec.
 requirements pushed down from national/school; per-group legal name and a
 "keeps formal minutes" setting for formal entities.
 
-**Open questions for the user:**
-1. ~~Does an overseeing group see individual requirement progress?~~
-   ANSWERED (user, 2026-12-10): make it a SETTING. Design consequence: a
-   new `can_view_requirements` permission that is configurable PER
-   RELATIONSHIP (not only a type default), default off — so the visibility
-   flags need a per-relationship override, which the 18.6 `settings` column
-   on `group_relationships` can carry. Still open: who may switch it on
-   (proposed: the overseeing group's admins, and it is lockable).
-2. Which settings may an overseer lock?
-3. Does visibility go to every member of the overseeing group, or only its
-   admins? (Proposed: every active member — the board IS the group.)
-4. The Alumni Chapter plans alumni events but `supports` cannot view
-   members — does it need the list of alumni-status members and their
-   contact details?
+**Open questions:** none — all five answered above.
 
 ## 15. Future considerations (beyond the approved 9–16 roadmap; captured 2026-07-23)
 
