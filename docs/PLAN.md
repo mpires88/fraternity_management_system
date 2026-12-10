@@ -6,6 +6,16 @@ this document wins.
 
 ## Progress
 
+- **Rush privacy finding + proposed fix (2026-12-10).** User rule: "only brothers in
+  this chapter should be able to see prospects." Checked the schema dump: `prospects`
+  and `prospect_feedback` SELECT are already limited to `get_my_group_ids()`, and the
+  Phase 18 oversight policies do not expose prospects. Gap: `prospect_photos_select`
+  is bucket-wide for every authenticated user, with no size/MIME limits (recurring
+  finding #4). Fix written as `supabase/proposed/prospect_photo_privacy.sql`,
+  mirroring the issue-photos hardening. NOT applied (user's hold on DB changes) and
+  NOT covered by the offline harness (no storage schema). Open question for the
+  user: `get_my_group_ids()` includes any open, non-expelled membership, so an
+  alumnus whose chapter membership was never ended still sees prospects.
 - **UI task B COMPLETE (2026-12-10): checklist-first home with an officer
   "Chapter" view.** `/dashboard` now opens to the person's own checklist:
   progress bar; "Needs your signature" (pending document signatures);
