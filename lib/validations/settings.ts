@@ -78,3 +78,13 @@ export const platformSettingsSchema = z.object({
   default_terminology: terminologySchema.optional(),
   default_governance: governanceSchema.optional(),
 })
+
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date')
+
+/** Rush period on a group (groups.settings.recruitment). null clears it. */
+export const rushPeriodSchema = z
+  .object({ period: z.object({ starts_on: isoDate, ends_on: isoDate }).strict().nullable() })
+  .strict()
+  .refine((v) => v.period === null || v.period.ends_on >= v.period.starts_on, {
+    message: 'The last day cannot be before the first day',
+  })

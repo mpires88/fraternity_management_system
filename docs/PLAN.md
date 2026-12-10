@@ -6,6 +6,23 @@ this document wins.
 
 ## Progress
 
+- **UI task A COMPLETE (2026-12-10): phone navigation + rush tab.**
+  `lib/utils/navigation.ts` (13 tests) is the single source for both the
+  desktop sidebar and the new phone bars: switched-off modules are HIDDEN
+  (no more locked rows); phone bottom bar = Home, Checklist, House, More;
+  during the group's rush period the recruitment tab (group's own label)
+  joins it. `components/layout/mobile-nav.tsx`: top bar (group + bell),
+  bottom bar, More sheet (other modules, group switch, profile, sign out);
+  sidebar is `md+` only; group layout stacks on phones (`h-dvh`). Rush
+  period is stored WITHOUT a schema change in
+  `groups.settings.recruitment.{rush_starts_on,rush_ends_on}` (inclusive
+  local dates) — set in Settings › Terms (`RushPeriodCard`, action
+  `updateRushPeriod`, admin-gated). Everyone with the recruitment module
+  sees the tab (user did not narrow it). Caveats: `groups_update` RLS
+  admits organization admins only, so a group admin who is not one gets
+  "Settings not saved"; other pages still use desktop padding (`p-8`) and
+  have not had a phone pass. Verified by rendering the components with
+  made-up data at 390px in light and dark; NOT run against a database.
 - **UI decision (2026-12-10, user): Rush joins the bottom bar automatically
   during the rush period** and leaves afterwards (mockup updated; laptop
   sidebar gets the same entry; label follows the group's recruitment

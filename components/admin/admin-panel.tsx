@@ -22,6 +22,7 @@ import { OrgDetailsTab } from './tabs/org-details-tab'
 import { PositionsTab } from './tabs/positions-tab'
 import { RoleTypesTab } from './tabs/role-types-tab'
 import { RolloverTab } from './tabs/rollover-tab'
+import { RushPeriodCard } from './tabs/rush-period-card'
 import { StatusDefinitionsTab } from './tabs/status-definitions-tab'
 import { TermDefinitionsTab } from './tabs/term-definitions-tab'
 import { TerminologyTab } from './tabs/terminology-tab'
@@ -103,7 +104,12 @@ export function AdminPanel({
         {activeTab === 'roles' && <RoleTypesTab settings={settings} />}
         {activeTab === 'statuses' && <StatusDefinitionsTab settings={settings} />}
         {activeTab === 'positions' && <PositionsTab settings={settings} />}
-        {activeTab === 'terms' && <TermDefinitionsTab settings={settings} />}
+        {activeTab === 'terms' && (
+          <div className="space-y-6">
+            <TermDefinitionsTab settings={settings} />
+            <RushPeriodCard />
+          </div>
+        )}
         {activeTab === 'rollover' && <RolloverTab positions={positions} members={members} />}
         {activeTab === 'change-requests' && <ChangeRequestsTab requests={changeRequests} />}
       </div>
