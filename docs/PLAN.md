@@ -6,6 +6,15 @@ this document wins.
 
 ## Progress
 
+- **Membership fix APPROVED by the user (2026-12-10); app side done.**
+  `supabase/proposed/membership_write_hardening.sql` is approved and becomes
+  a migration with the first dev-database push (still NOT applied anywhere —
+  the hole stays open in the current dev project until then). App side:
+  shared `actions/utils/assert-group-admin.ts` (3 tests) now gates
+  `updateMember` and `inviteMember` (both had no admin check) and replaces
+  the local copy in term-rollover; `updateMemberDal` verifies the membership
+  row actually changed. Still open from the findings entry below: #2
+  self-completed verified requirements, #3 admin edits to `persons`.
 - **SECURITY FINDINGS (2026-12-10) — confirmed on local Postgres against the
   schema dump; NOT FIXED in any database. Fixes need user approval (RLS).**
   1. **Any group member can rewrite memberships.** `org_memberships_insert`

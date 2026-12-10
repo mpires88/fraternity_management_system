@@ -222,12 +222,15 @@ export async function updateMemberDal(
   if (status_id !== undefined) membershipUpdate.status_id = status_id
 
   if (Object.keys(membershipUpdate).length > 0) {
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from('group_memberships')
       .update(membershipUpdate)
       .eq('person_id', personId)
       .eq('group_id', groupId)
+      .select('id')
     if (error) throw new UserFacingError(error.message)
+    // RLS matches 0 rows silently — never report success on a no-op
+    if (!data?.length) throw new UserFacingError('Could not update this membership')
   }
 }
 

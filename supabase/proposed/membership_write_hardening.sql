@@ -1,5 +1,5 @@
--- Membership write hardening. PROPOSED — AWAITING USER APPROVAL (changes RLS on
--- a core table). Proven only in test/rls-local.
+-- Membership write hardening. APPROVED by the user 2026-12-10. Proven only in
+-- test/rls-local; becomes a migration when a dev database exists.
 --
 -- Hole (confirmed 2026-12-10 against the schema dump): the group_memberships
 -- insert/update policies admit ANY member of the group. A plain member can

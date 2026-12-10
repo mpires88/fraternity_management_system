@@ -1,12 +1,14 @@
 'use server'
 
 import { createValidatedOrgAction } from '@/actions/utils/action-helpers'
+import { assertGroupAdmin } from '@/actions/utils/assert-group-admin'
 import { inviteMemberDal } from '@/dal/members'
 import { inviteMemberSchema } from '@/lib/validations/member'
 
 export const inviteMember = createValidatedOrgAction(
   inviteMemberSchema,
   async (supabase, actor, groupId, input) => {
+    await assertGroupAdmin(supabase, groupId, 'Only group admins can invite members')
     const result = await inviteMemberDal(supabase, groupId, actor.personId, input)
 
     if (result.claimToken) {

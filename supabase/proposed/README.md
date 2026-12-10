@@ -13,4 +13,4 @@ it becomes a migration.
 | File | Status |
 |---|---|
 | `phase18_oversight.sql` | Phase 18.1–18.3 + the 18.6 column. Approved in principle 2026-12-10. |
-| `membership_write_hardening.sql` | Fix for a confirmed privilege-escalation hole. AWAITING USER APPROVAL. |
+| `membership_write_hardening.sql` | Fix for a confirmed privilege-escalation hole. Approved 2026-12-10. |
