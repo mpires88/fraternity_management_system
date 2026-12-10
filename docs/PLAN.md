@@ -6,6 +6,15 @@ this document wins.
 
 ## Progress
 
+- **Task 17.5 COMPLETE (2026-12-10): revalidation targets real routes.**
+  Actions keep declaring feature paths (`/budget`); the action core now
+  resolves them through `lib/utils/revalidate-targets` (unit-tested): group
+  features revalidate the group layout route
+  `/(app)/[parent]/[org]/[group]` (type `layout`, so detail pages and the
+  dashboard are covered), platform-admin paths pass through as the real
+  routes they are. No call site changed. Cannot be observed today — every
+  page is dynamic — so this is verified by unit test + build only; it
+  matters the day a page is cached.
 - **Task 17.4 COMPLETE (2026-12-10): best-effort notifications log.** The 17
   silent `try {} catch {}` blocks around notification sends (budgets,
   reimbursements, issues, signing, polls, housing contracts) are now
@@ -1884,7 +1893,7 @@ features, no schema changes, no behaviour changes unless a task says so.
 - **17.5 Revalidation paths.** 57 `revalidatePaths` entries name
   `/budget`, `/members`, … — paths that do not exist (real routes are
   `/[parent]/[org]/[group]/…`). It works today only because every page is
-  dynamic. Resolve group-relative paths in the action core.
+  dynamic. Resolve group-relative paths in the action core. DONE.
 - **17.6 Offline action/DAL tests.** A fake `DbClient` harness so the action
   engine (auth, validation, null→error, error mapping) and the
   highest-risk DAL compare-and-set paths (reimbursements, budgets, signing)

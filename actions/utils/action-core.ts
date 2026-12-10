@@ -14,6 +14,7 @@ import type { DbClient } from '@/dal/types'
 import { DalError, UserFacingError } from '@/lib/errors'
 import { logger } from '@/lib/logging'
 import { createClient } from '@/lib/supabase/server'
+import { resolveRevalidateTargets } from '@/lib/utils/revalidate-targets'
 import type { ActionResult } from '@/types/actions'
 
 const log = logger.child({ feature: 'action-core' })
@@ -49,7 +50,10 @@ export interface ActionConfig {
   schema?: z.ZodSchema
   /** Convert null handler result to this error message */
   nullError?: string
-  /** Paths to revalidate on success */
+  /**
+   * Paths to revalidate on success. Group features are given as feature
+   * paths ('/budget'); see lib/utils/revalidate-targets for how they resolve.
+   */
   revalidatePaths?: string[]
 }
 
@@ -73,8 +77,10 @@ function validateInput<TInput>(schema: z.ZodSchema, rawInput: TInput): ActionRes
 }
 
 function doRevalidate(paths: string[] | undefined): void {
-  if (!paths) return
-  for (const path of paths) revalidatePath(path)
+  for (const target of resolveRevalidateTargets(paths)) {
+    if (target.type) revalidatePath(target.path, target.type)
+    else revalidatePath(target.path)
+  }
 }
 
 function handleError<T>(error: unknown): ActionResult<T> {
