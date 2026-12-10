@@ -6,6 +6,14 @@ this document wins.
 
 ## Progress
 
+- **UI decision (2026-12-10, user): Rush joins the bottom bar automatically
+  during the rush period** and leaves afterwards (mockup updated; laptop
+  sidebar gets the same entry; label follows the group's recruitment
+  terminology). NOT built. Design consequence: `terms.has_rush` is only a
+  flag — there is no rush start/end date. Needs two date columns on the
+  term (or equivalent), set by an officer; comes back for schema approval
+  with the home-screen work. Open: who sees the tab — every member, or only
+  those the recruitment module already admits.
 - **UI direction + chore visibility decided (2026-12-10, user).** Mockup
   (artifact "Rho Call home screens mockup", not code): everyone opens to
   their OWN checklist; officers get a second "Chapter" tab (waiting on me +
