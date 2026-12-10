@@ -1,5 +1,6 @@
 import { cache } from 'react'
 import type { DbClient, MutationResult } from '@/dal/types'
+import { PRODUCT_NAME } from '@/lib/constants/product'
 import { logger } from '@/lib/logging'
 import type { Json } from '@/lib/supabase/types'
 import {
@@ -24,7 +25,7 @@ export type PlatformSettingsRow = {
 }
 
 const FALLBACK: PlatformSettingsRow = {
-  product_name: 'Chapter Management Platform',
+  product_name: PRODUCT_NAME,
   logo_url: null,
   support_email: null,
   primary_domain: null,

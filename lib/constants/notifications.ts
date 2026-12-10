@@ -1,3 +1,5 @@
+import { PRODUCT_NAME } from '@/lib/constants/product'
+
 export const NOTIFICATION_TYPES = {
   REQUIREMENT_ASSIGNED: 'requirement_assigned',
   SUBMISSION_TO_VERIFY: 'submission_to_verify',
@@ -25,4 +27,4 @@ export const NOTIFICATION_TYPES = {
 export type NotificationType = (typeof NOTIFICATION_TYPES)[keyof typeof NOTIFICATION_TYPES]
 
 /** Sender for outbound email — shared by the mailer and the integrations status page. */
-export const EMAIL_FROM = 'Chapter Platform <notifications@notifications.example.com>'
+export const EMAIL_FROM = `${PRODUCT_NAME} <notifications@notifications.example.com>`

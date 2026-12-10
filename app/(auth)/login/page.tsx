@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { useState } from 'react'
+import { PRODUCT_NAME } from '@/lib/constants/product'
 
 export default function LoginPage() {
   const [email, setEmail] = useState('')
@@ -40,7 +41,7 @@ export default function LoginPage() {
     <div className="min-h-screen flex items-center justify-center bg-background">
       <div className="bg-card px-8 py-10 rounded-xl shadow-sm ring-1 ring-foreground/10 w-full max-w-sm">
         <h1 className="text-xl font-semibold text-foreground mb-1">Sign in</h1>
-        <p className="text-sm text-muted-foreground mb-6">Chapter Management Platform</p>
+        <p className="text-sm text-muted-foreground mb-6">{PRODUCT_NAME}</p>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>

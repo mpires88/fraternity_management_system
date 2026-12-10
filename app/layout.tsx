@@ -4,6 +4,7 @@ import { headers } from 'next/headers'
 import { SupabaseProvider } from '@/components/providers/supabase-provider'
 import { ThemeProvider } from '@/components/providers/theme-provider'
 import './globals.css'
+import { PRODUCT_NAME } from '@/lib/constants/product'
 
 const inter = Inter({
   variable: '--font-inter',
@@ -16,7 +17,7 @@ const geistMono = Geist_Mono({
 })
 
 export const metadata: Metadata = {
-  title: 'Chapter Management Platform',
+  title: PRODUCT_NAME,
   description: 'Manage your chapter',
 }
 

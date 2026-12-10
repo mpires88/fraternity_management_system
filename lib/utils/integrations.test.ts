@@ -74,7 +74,7 @@ describe('getIntegrationStatuses', () => {
     const { resend } = byKey({ RESEND_API_KEY: 're_live_abc123' })
     expect(resend.configured).toBe(true)
     expect(resend.config).toEqual([
-      { label: 'Sender', value: 'Chapter Platform <notifications@notifications.example.com>' },
+      { label: 'Sender', value: 'Rho Call <notifications@notifications.example.com>' },
     ])
   })
 

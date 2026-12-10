@@ -6,6 +6,16 @@ this document wins.
 
 ## Progress
 
+- **Working title chosen (2026-12-10, user): "Rho Call".** One constant,
+  `lib/constants/product.ts`, now feeds the page title, landing and login
+  pages, the email sender display name and the platform-settings fallback;
+  README, CLAUDE.md and the legal drafts use it too. The pushed migration's
+  default and the dev `platform_settings` row still say "Chapter Management
+  Platform" — change the row in /platform-admin/settings once a database is
+  available (never edit the pushed migration). Shortlist kept in case the
+  title changes: Good Standing, House in Order. Rollcall was dropped — at
+  least five attendance apps use it. Domain and trademark NOT checked.
+  Sending domain still undecided.
 - **Roadmap decisions recorded (2026-12-10, user).** Target: MVP for ONE
   chapter, designed to extend to other MIT chapters and beyond. Launch:
   officers AND the housing corporation go live mid-January 2027; members are
@@ -19,7 +29,7 @@ this document wins.
   attendance check-in. Housing contracts are issued by whichever group the
   organization chooses (pilot: the chapter's house manager). Dev database:
   will be a fresh project with synthetic people — ON HOLD by user ("nothing
-  is production yet"); 17.7 waits on it. Product name: undecided. Phase 18
+  is production yet"); 17.7 waits on it. Product name: see the working-title entry above. Phase 18
   (group oversight, §14) is PROPOSED and awaits approval.
 - **Task 17.6 COMPLETE (2026-12-10): offline action + DAL tests.**
   `test/fake-db.ts` is a scripted stand-in for the Supabase client (replies
