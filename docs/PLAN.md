@@ -6,6 +6,17 @@ this document wins.
 
 ## Progress
 
+- **Desktop mockup now covers every page (2026-12-11). Design only, not built.**
+  `docs/mockups/desktop/`: each sidebar link opens its page inside the one laptop
+  window. Chapter: Checklist (mine + officer "Everyone" grid), Recruitment (list +
+  prospect detail, year-round), Members, Calendar (month, proposed events dashed),
+  Votes, Documents, House (problems / who lives where / contracts, visits, door
+  codes), Budget (whole budget + my proposal), Reimbursements, Settings (modules,
+  terms, roles, budget rules, house, recruitment dates). Housing Corp: Roster, Rooms
+  and contracts, House problems, Documents, Our members, Who we work with
+  (relationship switches incl. FCI), Settings. Content follows the phone mockups; no
+  new product decisions were made here. Not approved to build.
+
 - **Recruitment is year-round; rush is a period (user, 2026-12-11).** "Rush is a
   certain period but recruitment is year round" — brothers must be able to add an
   incoming freshman they meet in April (campus preview weekend). Desktop mockup
