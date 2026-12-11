@@ -477,8 +477,10 @@ PAGECSS = '''
 .ftree li:last-child::after {
   border-left-color: transparent;
 }
-.ftree li:only-child::before {
-  border-top-color: transparent;
+/* one little: no bar to draw, so the stem above runs straight down to him */
+.ftree li:only-child::before,
+.ftree li:only-child::after {
+  display: none;
 }
 .ftree > ul > li::before,
 .ftree > ul > li::after {
@@ -492,6 +494,9 @@ PAGECSS = '''
   left: 50%;
   height: var(--ftree-gap);
   border-left: 1.5px solid var(--ftree-line);
+}
+.ftree ul ul:has(> li:only-child)::before {
+  height: calc(var(--ftree-gap) * 2);
 }
 
 .fline { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; } .fline + .fline { margin-top: 12px; } .fline + div { margin-top: 12px; }

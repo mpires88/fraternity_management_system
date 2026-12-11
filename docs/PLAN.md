@@ -6,6 +6,11 @@ this document wins.
 
 ## Progress
 
+- **Family tree: single-little connector fixed (2026-12-11).** With one little the
+  stem and the drop were two segments a pixel apart. `.ftree` now hides the drop for
+  an only child and runs the stem straight down (`ul:has(> li:only-child)::before`).
+  Viewed at 3x zoom in the mockup, which uses the same CSS; `npm run check` passes.
+
 - **Family lines drawn as collapsible top-down trees (user, 2026-12-11).** The chapter
   has 4 or 5 lines and brothers often have several littles. Each line is now a native
   `<details>` (first one open) holding a top-down tree: big brother above, littles
