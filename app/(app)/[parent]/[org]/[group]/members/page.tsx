@@ -1,6 +1,8 @@
+import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { InviteMemberButton } from '@/components/members/invite-member-dialog'
 import { MembersTable } from '@/components/members/members-table'
+import { buttonVariants } from '@/components/ui/button'
 import { PageHeader } from '@/components/ui/page-header'
 import { getGroupContext } from '@/dal/group-context'
 import { getRoleTypeOptionsDal } from '@/dal/lookups'
@@ -45,6 +47,12 @@ export default async function MembersPage({
         description={`${members.length} member${members.length !== 1 ? 's' : ''}`}
         info="View and search the full roster. Click any member to see their profile, role history, and requirement status."
       >
+        <Link
+          href={`/${parentSlug}/${orgSlug}/${groupSlug}/members/family-lines`}
+          className={buttonVariants({ variant: 'outline' })}
+        >
+          Family lines
+        </Link>
         {canInvite && (
           <InviteMemberButton
             membershipTypes={

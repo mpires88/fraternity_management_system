@@ -17,3 +17,4 @@ it becomes a migration.
 | `requirement_write_hardening.sql` | Members can no longer complete verified requirements, verify themselves or record their own payments. Approved 2026-12-10. |
 | `person_admin_edit.sql` | Group admins can edit their members' profile rows; login link frozen. Approved 2026-12-10. |
 | `prospect_photo_privacy.sql` | Prospect photos readable only by the prospect's group (were platform-wide). Written 2026-12-10 on the user's rule "only brothers in this chapter should be able to see prospects". Not harness-tested (no storage schema locally). |
+| `founder_flag.sql` | `group_memberships.is_founder`, so family lines can tell a founder from a missing big brother. Requested 2026-12-11. Not harness-tested. Adopt after `membership_write_hardening.sql`. |

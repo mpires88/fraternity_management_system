@@ -6,6 +6,28 @@ this document wins.
 
 ## Progress
 
+- **Family lines page built; founder flag proposed (user, 2026-12-11: "Let's mark
+  founders and add a tree view").** New `lib/utils/family-lines.ts`
+  (`buildFamilyLines`, pure, 8 tests: nesting, loops, repeats, off-roster bigs) →
+  `components/members/family-lines.tsx` → page `/[group]/members/family-lines`,
+  linked from the roster header. Reads the roster through `getMembersByOrg` and
+  `persons.big_id`; no schema change. Admins (`access_level === 'full'`) also see why
+  a line starts where it does and a "Not in a family line" list. **Founders cannot be
+  marked yet:** `supabase/proposed/founder_flag.sql` adds
+  `group_memberships.is_founder` — NOT applied (DB hold); until then a founder shows
+  to officers as "No big brother on record". Verified: `npm run check` (248 tests)
+  and a one-off server render of the component. NOT verified in the running app (no
+  database in this session). (The per-profile Family Tree card already existed.)
+  **Found, not fixed:** `components/members/members-table.tsx` links rows to
+  `/${parent}/${org}/members/${id}` — the group segment is missing; needs a look in
+  the running app.
+- **More user decisions (2026-12-11), mockup only.** Alumni email is hidden from
+  chapter members along with phone and address; the Housing Corporation sees all
+  alumni contact details. Calendar events belong to the officer who plans them
+  (Commander: chapter meetings, composite photo; Lt. Commander: exec team meetings;
+  community service chair: service events; and so on) and each officer edits only his
+  own. Shift sign-up for service events is deferred.
+
 - **User decisions (2026-12-11), reflected in the desktop mockup only; nothing built.**
   (1) On a laptop a prospect shows the phone number with Copy; "Add a note" is the
   main button; no Call/Text buttons there (phone keeps them). (2) **Chapter members
