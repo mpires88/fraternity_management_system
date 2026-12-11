@@ -6,6 +6,22 @@ this document wins.
 
 ## Progress
 
+- **User decisions (2026-12-11), reflected in the desktop mockup only; nothing built.**
+  (1) On a laptop a prospect shows the phone number with Copy; "Add a note" is the
+  main button; no Call/Text buttons there (phone keeps them). (2) **Chapter members
+  must not see alumni phone numbers or addresses "for now"**; how members use the
+  alumni list is a later decision. Today's state: addresses are already limited
+  (`person_sensitive_details` = self + `can_admin_view_person`), but `persons.phone`
+  and `personal_email` are readable by anyone sharing a group (`persons_select`), so
+  an alumnus kept on the chapter roster exposes his phone to every member. A real fix
+  is a schema/RLS change (column move or a view) — needs approval, DB hold stands.
+  (3) **Family lines:** every brother has a big brother unless marked a founder.
+  `persons.big_id` and the `family_line` subgroup type exist; there is no founder
+  flag, no "missing big brother" check and no lineage view. Mockup: Members gets a
+  Big brother column, a Family lines tab (tree per line) and a "Needs a big brother"
+  list for officers. (4) Calendar shows service and philanthropy events with spots
+  and the service hours they count for (event sign-up is not built).
+
 - **Desktop mockup now covers every page (2026-12-11). Design only, not built.**
   `docs/mockups/desktop/`: each sidebar link opens its page inside the one laptop
   window. Chapter: Checklist (mine + officer "Everyone" grid), Recruitment (list +

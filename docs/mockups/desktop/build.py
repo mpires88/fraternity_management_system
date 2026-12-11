@@ -244,8 +244,8 @@ pros = [
 ]
 pro_rows = [[person(n, d), person(c), avs(m), s + f'<span class="meta">{w}</span>'] for n, d, c, m, s, w in pros]
 detail = f'''<section class="card detail"><div class="row"><span class="av xl" style="--h:265">AD</span><div class="body"><h4>Alex D.</h4><span class="meta">Baker House · freshman · Ohio</span></div></div>
-<div class="btnrow"><button class="ghost">Call</button><button class="ghost">Text</button><button class="act">Add a note</button></div>
-<dl class="kv"><dt>Primary contact</dt><dd>{person('Jordan K.')}</dd><dt>Has met</dt><dd>{avs(['Jordan K.','Eli T.','Noah B.'])} <span class="meta">3 brothers</span></dd><dt>Thinking of</dt><dd>Mechanical engineering</dd><dt>Also rushing</dt><dd>Two other houses</dd><dt>Tonight</dt><dd>Steak night · coming · pickup 6:40 pm at Baker</dd></dl>
+<div class="btnrow"><button class="act">Add a note</button></div>
+<dl class="kv"><dt>Phone</dt><dd>617-555-0142 <button class="ghost xs" data-copy>Copy</button></dd><dt>Primary contact</dt><dd>{person('Jordan K.')}</dd><dt>Has met</dt><dd>{avs(['Jordan K.','Eli T.','Noah B.'])} <span class="meta">3 brothers</span></dd><dt>Thinking of</dt><dd>Mechanical engineering</dd><dt>Also rushing</dt><dd>Two other houses</dd><dt>Tonight</dt><dd>Steak night · coming · pickup 6:40 pm at Baker</dd></dl>
 <h4>Notes</h4><ul class="feed">{feed('Eli T.','Great conversation about robotics team. Rating 4 of 5.','Yesterday')}{feed('Jordan K.','Wants to see the house again before deciding.','Mon')}</ul></section>'''
 recruitment = page('ch:recruitment','Recruitment','All year · rush period 6 to 14 Feb',
  '<a class="banner rushonly"><b>Rush week · day 3 of 9</b><span>Tonight 7:00 pm: Steak night · 14 coming, 5 maybe · 3 pickups still need a driver</span></a>' +
@@ -254,33 +254,48 @@ recruitment = page('ch:recruitment','Recruitment','All year · rush period 6 to 
 
 # Members
 mem = [('Jordan K.','Brother','Commander','2027','2A','yyyyy'),('Marcus L.','Brother','Lt. Commander','2027','2B','ynyyn'),('Ravi S.','Brother','Treasurer','2028','2A','yyyyy'),('Theo W.','Brother','House manager','2028','3A','yyyyn'),('Cal M.','Brother','Recorder','2028','Lives on campus','lyyyn'),('Sam R.','Brother','','2029','3B','lnnyn'),('Dev P.','Brother','','2029','3B','lnnyn'),('Eli T.','Brother','Rush chair','2028','2C','yyyyn'),('Owen G.','Candidate','','2030','Lives on campus','-yyyn'),('Luis M.','Candidate','','2030','Lives on campus','-n-yn')]
+BIG = {'Jordan K.':'Alex D.','Marcus L.':'Max F.','Ravi S.':'Jordan K.','Theo W.':'Marcus L.','Cal M.':None,'Sam R.':'Eli T.','Dev P.':'Theo W.','Eli T.':'Jordan K.','Owen G.':'Sam R.','Luis M.':''}
+def bigcell(n):
+    b = BIG[n]
+    if b is None: return chip('Missing','late')
+    if b == '': return '<span class="meta">Not assigned yet</span>'
+    return person(b, 'Alumnus' if b in ('Alex D.','Max F.') else '')
 def mem_rows(prog, ro=False):
     out = []
     for n, st, pos, yr, room, s in mem:
-        r = [person(n), chip(st, 'accent' if st=='Candidate' else 'idle'), pos or '<span class="meta">None</span>', yr, room]
+        r = [person(n), chip(st, 'accent' if st=='Candidate' else 'idle'), pos or '<span class="meta">None</span>', bigcell(n), yr, room]
         if prog: r.append(pbar(sum(1 for c in s if c=='y'), sum(1 for c in s if c!='-')))
         r.append('<a class="more">Open</a>')
         out.append(r)
     return out
+alum = [('Pat H.','1998','Hartwell','Founder'),('Ben A.','1999','Okafor','Founder'),('Alex D.','2005','Hartwell','Pat H.'),('Max F.','2008','Okafor','Ben A.'),('Kai N.','2024','Hartwell','Alex D.')]
+alum_rows = [[person(n), y, f'{l} line', chip('Founder','accent') if b=='Founder' else person(b), '<span class="meta">Hidden</span>'] for n,y,l,b in alum]
+def node(n, note='', kids=''):
+    return f'<li><span class="tn">{person(n, note)}</span>{f"<ul>{kids}</ul>" if kids else ""}</li>'
+tree1 = node('Pat H.','Founder · 1998', node('Alex D.','Alumnus · 2005', node('Jordan K.','Commander · 2027', node('Eli T.','2028', node('Sam R.','2029', node('Owen G.','Candidate · 2030'))) + node('Ravi S.','Treasurer · 2028')) + node('Kai N.','Alumnus · 2024')))
+tree2 = node('Ben A.','Founder · 1999', node('Max F.','Alumnus · 2008', node('Marcus L.','Lt. Commander · 2027', node('Theo W.','House manager · 2028', node('Dev P.','2029')))))
+lines = ('<div class="two wide"><div class="col">' + card('Hartwell line · 8 shown', f'<ul class="tree">{tree1}</ul>', flush=False) + '</div><div class="col">' + card('Okafor line · 5 shown', f'<ul class="tree">{tree2}</ul>', flush=False) +
+  '<div class="only-officer">' + card('Needs a big brother', '<ul class="list"><li class="it"><div class="body">' + person('Cal M.','Brother · 2028 · no big brother on record') + '</div><button class="act">Set big brother</button></li><li class="it"><div class="body">' + person('Luis M.','Candidate · assigned during candidacy') + '</div><button class="ghost">Assign</button></li></ul><p class="foot meta">Every brother has a big brother unless he is marked as a founder.</p>') + '</div></div></div>')
 def members_page(key, title, subt, ro):
-    heads = ['Name','Standing','Office','Class','Room'] + (['Checklist'] if True else []) + ['']
-    t_off = tbl(heads, mem_rows(True))
-    t_mem = tbl(['Name','Standing','Office','Class','Room',''], mem_rows(False))
-    body = tools(sub('Active · 38','Alumni · 112'), sel('Everyone','Brothers','Candidates','Officers','Lives in the house','Lives on campus'), find('Find a member'), sp(), '' if ro else '<button class="act only-officer">Invite a member</button>')
+    heads = ['Name','Standing','Office','Big brother','Class','Room']
+    t_off = tbl(heads + ['Checklist',''], mem_rows(True))
+    t_mem = tbl(heads + [''], mem_rows(False))
+    body = tools(sub('Active · 38','Alumni · 112','Family lines'), sel('Everyone','Brothers','Candidates','Officers','Lives in the house','Lives on campus'), find('Find a member'), sp(), '' if ro else '<button class="act only-officer">Invite a member</button>')
     foot = '<p class="foot meta">Showing 10 of 38. Active means a brother or candidate who is a current student.</p>'
-    if ro: body += card('Active members', t_off + foot, '<span class="chip idle">Read-only</span>')
-    else: body += '<div class="only-officer">' + card('Active members', t_off + foot) + '</div><div class="only-member">' + card('Active members', t_mem + foot) + '</div>'
-    return page(key, title, subt, body)
+    if ro: act = card('Active members', t_off + foot, '<span class="chip idle">Read-only</span>')
+    else: act = '<div class="only-officer">' + card('Active members', t_off + foot) + '</div><div class="only-member">' + card('Active members', t_mem + foot) + '</div>'
+    al = card('Alumni', tbl(['Name','Class','Family line','Big brother','Phone and address'], alum_rows) + '<p class="foot meta">Showing 5 of 112. Chapter members see names, class years and family lines only. Alumni phone numbers and addresses are hidden for now.</p>')
+    return page(key, title, subt, body + f'<div data-subpane="0">{act}</div><div data-subpane="1" hidden>{al}</div><div data-subpane="2" hidden>{lines}</div>')
 members = members_page('ch:members','Members','Epsilon Theta · 38 active', False)
 roster = members_page('hc:roster','Roster','Epsilon Theta · you can look, not change', True)
 
 # Calendar (February 2027 starts on a Monday)
-EV = {2:[('Rush kickoff','rushev')],6:[('Rush starts','rushev')],7:[('Chapter meeting','')],8:[('Steak night 7 pm','rushev')],9:[('Plumber 9 am','vis')],11:[('Kitchen cleanup due','')],12:[('Window plastic 1 pm','vis')],13:[('Bid night','rushev')],14:[('Chapter meeting','') ,('Budget vote','vote')],15:[('Dues due','')],19:[('Study break','prop')],21:[('Chapter meeting','')],26:[('Formal','prop')],28:[('Chapter meeting','')]}
+EV = {3:[('Blood drive 11 am','svc')],10:[('Tutoring 4 pm','svc')],17:[('Tutoring 4 pm','svc')],20:[('Food bank 9 am','svc')],24:[('Tutoring 4 pm','svc')],25:[('Brotherhood dinner','')],27:[('Charity 5K 10 am','svc')],2:[('Rush kickoff','rushev')],6:[('Rush starts','rushev')],7:[('Chapter meeting','')],8:[('Steak night 7 pm','rushev')],9:[('Plumber 9 am','vis')],11:[('Kitchen cleanup due','')],12:[('Window plastic 1 pm','vis')],13:[('Bid night','rushev')],14:[('Chapter meeting','') ,('Budget vote','vote')],15:[('Dues due','')],19:[('Study break','prop')],21:[('Chapter meeting','')],26:[('Formal','prop')],28:[('Chapter meeting','')]}
 cells = ''.join(f'<div class="cd{" tdy" if d==8 else ""}"><u>{d}</u>' + ''.join(f'<span class="ev {c}">{t}</span>' for t, c in EV.get(d, [])) + '</div>' for d in range(1, 29))
 calendar = page('ch:calendar','Calendar','February 2027',
- tools('<span class="seg"><button>‹</button><button class="on">February 2027</button><button>›</button></span>', sub('Month','List'), sel('Everything','Chapter events','House visits','Rush','My deadlines'), sp(), '<button class="ghost">Subscribe on your phone</button><button class="act only-officer">New event</button>') +
- '<div class="two">' + '<section class="card flush"><div class="calgrid"><b>Mon</b><b>Tue</b><b>Wed</b><b>Thu</b><b>Fri</b><b>Sat</b><b>Sun</b>' + cells + '</div><p class="foot meta"><span class="ev">Chapter</span> <span class="ev vis">House visit</span> <span class="ev rushev">Rush</span> <span class="ev vote">Vote</span> <span class="ev prop">Proposed, not final</span></p></section>' +
- '<div class="col">' + card('Today · Mon 8 Feb', '<ul class="ups">' + up('7:00 pm','Steak night','Rush event · at the house · 14 prospects coming') + '</ul>', flush=False) + card('Tomorrow · Tue 9 Feb', '<ul class="ups">' + up('9:00 am','Plumber in the house','Until noon · 2nd floor bathroom · booked by FCI','vis') + '</ul>', flush=False) + card('Proposed events', '<ul class="ups">' + up('Fri 19','Study break','Scholarship chair · $120 · waiting on the budget') + up('Fri 26','Formal','Social chair · $2,400 · waiting on the budget') + '</ul>', flush=False) + '</div></div>')
+ tools('<span class="seg"><button>‹</button><button class="on">February 2027</button><button>›</button></span>', sub('Month','List'), sel('Everything','Chapter events','Service and philanthropy','House visits','Rush','My deadlines'), sp(), '<button class="ghost">Subscribe</button><button class="act only-officer">New event</button>') +
+ '<div class="two">' + '<section class="card flush"><div class="calgrid"><b>Mon</b><b>Tue</b><b>Wed</b><b>Thu</b><b>Fri</b><b>Sat</b><b>Sun</b>' + cells + '</div><p class="foot meta"><span class="ev">Chapter</span> <span class="ev svc">Service and philanthropy</span> <span class="ev vis">House visit</span> <span class="ev rushev">Rush</span> <span class="ev vote">Vote</span> <span class="ev prop">Proposed, not final</span></p></section>' +
+ '<div class="col">' + card('Today · Mon 8 Feb', '<ul class="ups">' + up('7:00 pm','Steak night','Rush event · at the house · 14 prospects coming') + '</ul>', flush=False) + card('Tomorrow · Tue 9 Feb', '<ul class="ups">' + up('9:00 am','Plumber in the house','Until noon · 2nd floor bathroom · booked by FCI','vis') + '</ul>', flush=False) + card('Service and philanthropy', '<ul class="ups">' + up('Wed 10','Tutoring at the middle school','4 to 6 pm · 6 spots, 4 taken · counts 2 service hours') + up('Sat 20','Food bank shift','9 am to noon · 10 spots, 7 taken · counts 3 service hours') + up('Sat 27','Charity 5K','10 am · philanthropy · raising for the children\'s hospital') + '</ul><a class="more">Sign up for a shift</a>', flush=False) + card('Proposed events', '<ul class="ups">' + up('Fri 19','Study break','Scholarship chair · $120 · waiting on the budget') + up('Fri 26','Formal','Social chair · $2,400 · waiting on the budget') + '</ul>', flush=False) + '</div></div>')
 
 # Votes
 def res(label, n, total, win=False): return f'<div class="res{" lead" if win else ""}"><span>{label}</span><span class="bar"><span style="width:{round(n/total*100)}%"></span></span><b>{n}</b></div>'
@@ -382,14 +397,14 @@ PAGECSS = '''
 .tbl td { white-space: normal; } .tbl.matrix td:not(:first-child):not(:last-child), .tbl.matrix th:not(:first-child) { text-align: center; }
 .tbl.pick tbody tr:first-child { background: var(--accent-soft); }
 .dotg, .dotn, .dotl, .dotx { display: inline-block; width: 12px; height: 12px; border-radius: 50%; } .dotg { background: var(--good); } .dotn { border: 2px solid var(--line); } .dotl { background: var(--late); } .dotx { width: 10px; height: 2px; border-radius: 0; background: var(--line); }
-.detail { gap: 14px; } .av.xl { width: 56px; height: 56px; font-size: 18px; } .btnrow { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.detail { gap: 14px; } .ghost.xs { padding: 2px 9px; font-size: 12px; margin-left: 6px; } .av.xl { width: 56px; height: 56px; font-size: 18px; } .btnrow { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
 .kv { display: grid; grid-template-columns: 120px 1fr; gap: 8px 12px; margin: 0; font-size: 14px; } .kv dt { color: var(--muted); } .kv dd { margin: 0; }
 .pad { padding: 4px 16px 16px; display: flex; flex-direction: column; gap: 10px; font-size: 14.5px; } .pad hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 4px 0; }
 .calgrid { display: grid; grid-template-columns: repeat(7, 1fr); } .calgrid > b { font: 500 11px var(--mono); text-transform: uppercase; color: var(--muted); padding: 8px 10px; border-bottom: 1px solid var(--line); }
 .cd { min-height: 104px; padding: 6px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 3px; } .cd:nth-child(7n) { border-right: 0; }
 .cd u { text-decoration: none; font: 500 12px var(--mono); color: var(--muted); align-self: flex-start; padding: 1px 6px; border-radius: 9px; } .cd.tdy u { background: var(--ink); color: var(--bg); }
 .ev { display: inline-block; font-size: 11.5px; font-weight: 500; line-height: 1.3; padding: 2px 6px; border-radius: 5px; background: var(--idle-soft); color: var(--ink); }
-.ev.vis { background: var(--warn-soft); color: var(--warn); } .ev.rushev { background: var(--accent-soft); color: var(--accent); } .ev.vote { background: var(--good-soft); color: var(--good); } .ev.prop { background: none; border: 1px dashed var(--muted); color: var(--muted); }
+.ev.vis { background: var(--warn-soft); color: var(--warn); } .ev.rushev { background: var(--accent-soft); color: var(--accent); } .ev.svc { background: var(--good-soft); color: var(--good); } .ev.vote { background: var(--ink); color: var(--bg); } .ev.prop { background: none; border: 1px dashed var(--muted); color: var(--muted); }
 .up .day { flex-basis: 58px; }
 .res { display: grid; grid-template-columns: 120px 1fr 44px; gap: 10px; align-items: center; font-size: 14px; } .res .bar { margin: 0; } .res b { text-align: right; } .res:not(.lead) .bar span { background: var(--muted); }
 .codes .code { font: 500 15px var(--mono); letter-spacing: .1em; } .list.codes { border: 0; border-top: 1px solid var(--line); border-radius: 0; }
@@ -400,6 +415,9 @@ PAGECSS = '''
 .sw.on { background: var(--good); } .sw.on span { left: 21px; } .sw:disabled { opacity: .5; cursor: not-allowed; }
 .setgrid { display: grid; grid-template-columns: 200px 1fr; gap: 24px; align-items: start; } .subnav { display: flex; flex-direction: column; gap: 2px; }
 .subnav button { text-align: left; border: 0; background: none; padding: 8px 12px; border-radius: 9px; font: 500 14.5px var(--body); color: var(--ink); cursor: pointer; } .subnav button.on { background: var(--surface); font-weight: 600; box-shadow: inset 0 0 0 1px var(--line); }
+.tree, .tree ul { list-style: none; margin: 0; padding: 0; } .tree ul { margin-left: 13px; padding-left: 18px; border-left: 1.5px solid var(--line); }
+.tree li { padding: 5px 0 0; position: relative; } .tree ul > li::before { content: ''; position: absolute; left: -18px; top: 23px; width: 14px; border-top: 1.5px solid var(--line); }
+.tn { display: inline-block; padding: 4px 10px 4px 4px; border-radius: 999px; } .tn:hover { background: var(--bg); }
 .dates { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--muted); }
 .act:disabled { background: var(--idle-soft); color: var(--muted); cursor: default; }
 body:not(.p-home) .homeonly { display: none !important; }
@@ -547,6 +565,7 @@ js = '''
     if (t.hasAttribute('data-nudge')) { t.textContent = 'Reminder sent'; t.classList.add('sent'); return; }
     if (t.dataset.nav) return show((b.classList.contains('v-hc') ? 'hc' : 'ch') + ':' + t.dataset.nav);
     if (t.dataset.sub !== undefined) { seg(t); var pg = t.closest('[data-page]'); [].forEach.call(pg.querySelectorAll('[data-subpane]'), function (p) { p.hidden = p.dataset.subpane !== t.dataset.sub; }); return; }
+    if (t.hasAttribute('data-copy')) { t.textContent = 'Copied'; t.classList.add('sent'); return; }
     if (t.hasAttribute('data-sw')) { t.classList.toggle('on'); t.setAttribute('aria-pressed', t.classList.contains('on')); return; }
     if (t.hasAttribute('data-show')) { var c = t.previousElementSibling; var open = t.textContent === 'Hide'; var d = c.dataset.code; c.dataset.code = c.textContent; c.textContent = d; t.textContent = open ? 'Show' : 'Hide'; return; }
   });
