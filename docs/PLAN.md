@@ -6,6 +6,18 @@ this document wins.
 
 ## Progress
 
+- **Recruitment is year-round; rush is a period (user, 2026-12-11).** "Rush is a
+  certain period but recruitment is year round" — brothers must be able to add an
+  incoming freshman they meet in April (campus preview weekend). Desktop mockup
+  updated: the sidebar item is "Recruitment" all year and gains a "Rush" marker only
+  inside the rush dates; a "+ New" menu on every page offers Receipt / House problem /
+  Prospect. The built app already keeps Recruitment in the nav year-round (the Rush
+  tab only joins the phone bottom bar during the period). **Gap, not designed yet:**
+  `prospects.term_id` is required, so a prospect met in April is filed under the
+  spring term although he is rushed in a later one, and the "after rush" close-out in
+  the rush mockup must not clear people added for a future rush. Needs a decision
+  (carry-forward vs. a target rush) before the rush schema batch; no change made.
+
 - **Desktop frame + home mockup (2026-12-11). Design only, not built.**
   `docs/mockups/desktop/` (`python build.py`). One laptop window, switchable between
   member, officer and Housing Corp: sidebar cut from 13 links in 5 groups to 10 in 3

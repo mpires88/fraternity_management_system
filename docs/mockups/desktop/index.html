@@ -87,7 +87,10 @@ body.mini .app { grid-template-columns: 64px 1fr; }
 .ni.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; } .ni.on svg { color: var(--accent); }
 .ni i { font-style: normal; font: 500 11px var(--mono); background: var(--idle-soft); color: var(--muted); border-radius: 9px; padding: 1px 7px; }
 .ni i:empty, .ni i:has(> b[hidden]) { display: none; } .ni i b { font-weight: 500; }
-.ni.rushonly i { background: var(--accent); color: var(--surface); }
+.ni i.hot { background: var(--accent); color: var(--surface); white-space: nowrap; }
+.newwrap { position: relative; } .newmenu { position: absolute; z-index: 5; right: 0; top: 42px; width: 250px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 6px; box-shadow: 0 12px 28px rgb(0 0 0 / .16); }
+.newmenu button { display: block; width: 100%; border: 0; background: none; padding: 8px 10px; border-radius: 8px; cursor: pointer; text-align: left; color: inherit; font: inherit; } .newmenu button:hover { background: var(--bg); }
+.newmenu b { display: block; font-size: 14px; font-weight: 600; } .newmenu em { font-style: normal; font-size: 12.5px; color: var(--muted); }
 .me { margin-top: auto; display: flex; gap: 10px; align-items: center; padding: 10px 8px 4px; border-top: 1px solid var(--line); }
 body.mini .side .orgname, body.mini .side .chev, body.mini .ni span, body.mini .ni i, body.mini .side h5 { display: none; }
 body.mini .side h5 { display: block; height: 1px; background: var(--line); margin: 8px 10px; font-size: 0; }
@@ -180,7 +183,7 @@ span.only-member:has(> li), span.only-officer:has(> li) { display: contents; }
     <a class="ni  on" data-nav="home" title="Home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></a>
     <a class="ni " data-nav="checklist" title="Checklist"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l3 3 8-8M4 6h3M4 12h3M4 18h3M11 18h9"/></svg><span>Checklist</span><i class="">3</i></a>
     <h5>Chapter</h5>
-    <a class="ni rushonly" data-nav="rush" title="Rush"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 11a4 4 0 1 0-8 0 4 4 0 0 0 8 0zM4 21a8 8 0 0 1 16 0M19 4v4M17 6h4"/></svg><span>Rush</span><i class="">day 3</i></a>
+    <a class="ni " data-nav="recruitment" title="Recruitment"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 11a4 4 0 1 0-8 0 4 4 0 0 0 8 0zM4 21a8 8 0 0 1 16 0M19 4v4M17 6h4"/></svg><span>Recruitment</span><i class="rushonly hot">Rush · day 3</i></a>
     <a class="ni " data-nav="members" title="Members"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 11a3 3 0 1 0-6 0 3 3 0 0 0 6 0zM6 20a7 7 0 0 1 14 0M7 10a2.5 2.5 0 1 0-3-2.4M2 18a5 5 0 0 1 4-4"/></svg><span>Members</span></a>
     <a class="ni " data-nav="calendar" title="Calendar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/></svg><span>Calendar</span></a>
     <a class="ni " data-nav="votes" title="Votes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l4 4 10-10M4 20h16"/></svg><span>Votes</span></a>
@@ -216,8 +219,12 @@ span.only-member:has(> li), span.only-officer:has(> li) { display: contents; }
   </div>
   <div class="seg only-officer" role="tablist"><button class="on" data-tab="mine">Mine</button><button data-tab="chapter">Chapter <i data-waitn>4</i></button></div>
   <label class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l5 5"/></svg><input placeholder="Find a person or a page" aria-label="Search"></label>
-  <button class="act only-ch">+ Receipt</button>
-  <button class="ghost only-ch">Report a problem</button>
+  <div class="newwrap only-ch"><button class="act" data-new aria-haspopup="true">+ New ▾</button>
+    <div class="newmenu" hidden>
+      <button><b>Receipt</b><em>Ask to be paid back</em></button>
+      <button><b>House problem</b><em>Report something broken</em></button>
+      <button><b>Prospect</b><em>Someone you met, any time of year</em></button>
+    </div></div>
   <button class="bell" aria-label="Notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0"/></svg><i>2</i></button>
 </header>
 <div class="pane" data-pane="mine">
@@ -309,11 +316,11 @@ span.only-member:has(> li), span.only-officer:has(> li) { display: contents; }
 <section class="col">
   <h2 class="sec">What changes from today's laptop layout</h2>
   <div class="notes">
-    <div class="card"><h3>A shorter sidebar</h3><p>Today: 13 links in 5 groups. Here: 10 links in 3 groups, using the phone's words (Checklist, House, Paid back, Votes). Switched-off modules stay hidden. Rush appears only during the rush period.</p></div>
+    <div class="card"><h3>A shorter sidebar</h3><p>Today: 13 links in 5 groups. Here: 10 links in 3 groups, using the phone's words (Checklist, House, Paid back, Votes). Switched-off modules stay hidden. Recruitment is there all year; during the rush period it gains a "Rush" marker.</p></div>
     <div class="card"><h3>Group switcher at the top</h3><p>Click the chapter name to move between the groups you belong to. The Housing Corporation gets its own sidebar, built around looking at the chapter.</p></div>
     <div class="card"><h3>Home uses two columns</h3><p>Your checklist stays on the left, as on the phone. The right column shows what is coming up at the house, including vendor visits, and recent activity.</p></div>
     <div class="card"><h3>Mine and Chapter for officers</h3><p>Same switch as the phone, in the top bar. Chapter shows four numbers, a table of what is waiting on you with the action on each row, and who is behind with a remind button.</p></div>
-    <div class="card"><h3>Common actions always in reach</h3><p>"+ Receipt" and "Report a problem" sit in the top bar on every page, next to search and notifications.</p></div>
+    <div class="card"><h3>Common actions always in reach</h3><p>A "+ New" button on every page opens three choices: a receipt, a house problem, or a prospect. A brother who meets an incoming freshman in April can add him in two clicks, long before rush.</p></div>
     <div class="card"><h3>A Housing Corporation home</h3><p>Read-only: members, beds, contracts and house problems at a glance, what has been asked of the board, the current officers, and the house calendar.</p></div>
   </div>
 </section>
@@ -325,11 +332,13 @@ span.only-member:has(> li), span.only-officer:has(> li) { display: contents; }
   function view(v) { b.classList.remove('v-member', 'v-officer', 'v-hc'); b.classList.add('v-' + v); qa('[data-view]').forEach(function (x) { x.classList.toggle('on', x.dataset.view === v); }); tab('mine'); q('.orgmenu').hidden = true; q('.chrome span').textContent = 'rhocall.app/sigma-nu/epsilon-theta/' + (v === 'hc' ? 'housing-corp' : 'chapter') + '/home'; }
   function tab(t) { qa('[data-pane="mine"]').forEach(function (p) { p.hidden = t !== 'mine' || b.classList.contains('v-hc'); }); q('[data-pane="chapter"]').hidden = t !== 'chapter'; qa('.top [data-tab]').forEach(function (x) { x.classList.toggle('on', x.dataset.tab === t); }); }
   document.addEventListener('click', function (e) {
-    var t = e.target.closest('button, a'); if (!t) { q('.orgmenu').hidden = true; return; }
+    var t = e.target.closest('button, a'); if (!t) { q('.orgmenu').hidden = true; q('.newmenu').hidden = true; return; }
     if (t.dataset.view) return view(t.dataset.view);
     if (t.dataset.rush) { b.classList.toggle('rush', t.dataset.rush === 'on'); return seg(t); }
     if (t.dataset.side) { b.classList.toggle('mini', t.dataset.side === 'mini'); return seg(t); }
     if (t.dataset.tab) return tab(t.dataset.tab);
+    if (t.hasAttribute('data-new')) { q('.newmenu').hidden = !q('.newmenu').hidden; return; }
+    q('.newmenu').hidden = true;
     if (t.hasAttribute('data-org')) { q('.orgmenu').hidden = !q('.orgmenu').hidden; return; }
     if (t.dataset.group) return view(t.dataset.group === 'hc' ? 'hc' : (b.dataset.last || 'officer'));
     q('.orgmenu').hidden = true;
