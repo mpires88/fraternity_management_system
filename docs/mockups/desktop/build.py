@@ -254,11 +254,11 @@ recruitment = page('ch:recruitment','Recruitment','All year · rush period 6 to 
 
 # Members
 mem = [('Jordan K.','Brother','Commander','2027','2A','yyyyy'),('Marcus L.','Brother','Lt. Commander','2027','2B','ynyyn'),('Ravi S.','Brother','Treasurer','2028','2A','yyyyy'),('Theo W.','Brother','House manager','2028','3A','yyyyn'),('Cal M.','Brother','Recorder','2028','Lives on campus','lyyyn'),('Sam R.','Brother','','2029','3B','lnnyn'),('Dev P.','Brother','','2029','3B','lnnyn'),('Eli T.','Brother','Rush chair','2028','2C','yyyyn'),('Owen G.','Candidate','','2030','Lives on campus','-yyyn'),('Luis M.','Candidate','','2030','Lives on campus','-n-yn')]
-BIG = {'Jordan K.':'Alex D.','Marcus L.':'Max F.','Ravi S.':'Jordan K.','Theo W.':'Marcus L.','Cal M.':None,'Sam R.':'Eli T.','Dev P.':'Theo W.','Eli T.':'Jordan K.','Owen G.':'Sam R.','Luis M.':''}
+BIG = {'Jordan K.':'Alex D.','Marcus L.':'Max F.','Ravi S.':'Jordan K.','Theo W.':'Marcus L.','Cal M.':None,'Sam R.':'Eli T.','Dev P.':'Theo W.','Eli T.':'Jordan K.','Owen G.':'','Luis M.':''}
 def bigcell(n):
     b = BIG[n]
     if b is None: return chip('Missing','late')
-    if b == '': return '<span class="meta">Not assigned yet</span>'
+    if b == '': return '<span class="meta">When he becomes a brother</span>'
     return person(b, 'Alumnus' if b in ('Alex D.','Max F.') else '')
 def mem_rows(prog, ro=False):
     out = []
@@ -270,12 +270,16 @@ def mem_rows(prog, ro=False):
     return out
 alum = [('Pat H.','1998','Hartwell','Founder'),('Ben A.','1999','Okafor','Founder'),('Alex D.','2005','Hartwell','Pat H.'),('Max F.','2008','Okafor','Ben A.'),('Kai N.','2024','Hartwell','Alex D.')]
 def alum_rows(full): return [[person(n), y, f'{l} line', chip('Founder','accent') if b=='Founder' else person(b)] + ([f'617-555-01{40+i}', f'{n.split()[0].lower()}@example.com', 'Boston, MA'] if full else ['<span class="meta">Hidden</span>']) for i,(n,y,l,b) in enumerate(alum)]
+NICK = {'Pat H.':'Chief','Alex D.':'Sparky','Jordan K.':'Atlas','Eli T.':'Radar','Sam R.':'Moose','Ravi S.':'Ledger','Kai N.':'Surf','Ben A.':'Doc','Max F.':'Tank','Marcus L.':'Maestro','Theo W.':'Wrench','Dev P.':'Pixel'}
 def node(n, note='', kids=''):
-    return f'<li><span class="tn">{person(n, note)}</span>{f"<ul>{kids}</ul>" if kids else ""}</li>'
-tree1 = node('Pat H.','Founder · 1998', node('Alex D.','Alumnus · 2005', node('Jordan K.','Commander · 2027', node('Eli T.','2028', node('Sam R.','2029', node('Owen G.','Candidate · 2030'))) + node('Ravi S.','Treasurer · 2028')) + node('Kai N.','Alumnus · 2024')))
+    yr = note.split(' · ')[-1]; role = ' · '.join(note.split(' · ')[:-1])
+    nick = NICK.get(n)
+    inner = f'<span class="pn">{av(n)}<span><b>{nick or n}</b><span class="meta">{role or ("Brother" if nick else "")}</span></span></span>'
+    return f'<li><span class="tn" tabindex="0">{inner}<span class="tip">{n} · Class of {yr}</span></span>{f"<ul>{kids}</ul>" if kids else ""}</li>'
+tree1 = node('Pat H.','Founder · 1998', node('Alex D.','Alumnus · 2005', node('Jordan K.','Commander · 2027', node('Eli T.','2028', node('Sam R.','2029')) + node('Ravi S.','Treasurer · 2028')) + node('Kai N.','Alumnus · 2024')))
 tree2 = node('Ben A.','Founder · 1999', node('Max F.','Alumnus · 2008', node('Marcus L.','Lt. Commander · 2027', node('Theo W.','House manager · 2028', node('Dev P.','2029')))))
-lines = ('<div class="two wide"><div class="col">' + card('Hartwell line · 8 shown', f'<ul class="tree">{tree1}</ul>', flush=False) + '</div><div class="col">' + card('Okafor line · 5 shown', f'<ul class="tree">{tree2}</ul>', flush=False) +
-  '<div class="only-officer">' + card('Needs a big brother', '<ul class="list"><li class="it"><div class="body">' + person('Cal M.','Brother · 2028 · no big brother on record') + '</div><button class="act">Set big brother</button></li><li class="it"><div class="body">' + person('Luis M.','Candidate · assigned during candidacy') + '</div><button class="ghost">Assign</button></li></ul><p class="foot meta">Every brother has a big brother unless he is marked as a founder.</p>') + '</div></div></div>')
+lines = ('<div class="two wide"><div class="col">' + card('Chief line · 7 shown · hover for the name', f'<ul class="tree">{tree1}</ul>', flush=False) + '</div><div class="col">' + card('Doc line · 5 shown', f'<ul class="tree">{tree2}</ul>', flush=False) +
+  '<div class="only-officer">' + card('Needs a big brother', '<ul class="list"><li class="it"><div class="body">' + person('Cal M.','Brother · 2028 · no big brother on record') + '</div><button class="act">Set big brother</button></li><li class="it"><div class="body">' + person('Luis M.','Candidate · gets a nickname and big brother at initiation') + '</div></li></ul><p class="foot meta">A candidate gets a nickname and a big brother when he becomes a brother. Every brother has a big brother unless he is marked as a founder.</p>') + '</div></div></div>')
 def members_page(key, title, subt, ro):
     heads = ['Name','Standing','Office','Big brother','Class','Room']
     t_off = tbl(heads + ['Checklist',''], mem_rows(True))
@@ -418,7 +422,7 @@ PAGECSS = '''
 .subnav button { text-align: left; border: 0; background: none; padding: 8px 12px; border-radius: 9px; font: 500 14.5px var(--body); color: var(--ink); cursor: pointer; } .subnav button.on { background: var(--surface); font-weight: 600; box-shadow: inset 0 0 0 1px var(--line); }
 .tree, .tree ul { list-style: none; margin: 0; padding: 0; } .tree ul { margin-left: 13px; padding-left: 18px; border-left: 1.5px solid var(--line); }
 .tree li { padding: 5px 0 0; position: relative; } .tree ul > li::before { content: ''; position: absolute; left: -18px; top: 23px; width: 14px; border-top: 1.5px solid var(--line); }
-.tn { display: inline-block; padding: 4px 10px 4px 4px; border-radius: 999px; } .tn:hover { background: var(--bg); }
+.tn { display: inline-block; position: relative; padding: 4px 10px 4px 4px; border-radius: 999px; cursor: default; } .tip { display: none; position: absolute; left: 36px; top: 100%; z-index: 4; white-space: nowrap; background: var(--ink); color: var(--bg); font-size: 12px; padding: 3px 9px; border-radius: 6px; } .tn:hover .tip, .tn:focus .tip { display: block; } .tn:hover { background: var(--bg); }
 .dates { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--muted); }
 .act:disabled { background: var(--idle-soft); color: var(--muted); cursor: default; }
 body:not(.p-home) .homeonly { display: none !important; }

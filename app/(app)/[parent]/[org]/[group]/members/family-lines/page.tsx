@@ -39,8 +39,11 @@ export default async function FamilyLinesPage({
     id: m.person_id,
     bigId: m.person.big_id,
     full_name: m.person.full_name,
+    nickname: m.person.nickname,
     profile_photo: m.person.profile_photo,
-    detail: [m.role_type?.name, m.person.expected_grad_year].filter(Boolean).join(' · '),
+    detail: m.role_type?.name ?? '',
+    grad_year: m.person.expected_grad_year,
+    initiated: !!m.person.initiation_date,
   }))
   // Founders cannot be marked yet (needs supabase/proposed/founder_flag.sql),
   // so every line start shows as a gap to officers for now.
@@ -51,7 +54,7 @@ export default async function FamilyLinesPage({
       <PageHeader
         title="Family lines"
         description={`${data.lines.length} line${data.lines.length !== 1 ? 's' : ''}`}
-        info="Each line runs from its first big brother down through his littles. Big brothers are set on a member's profile."
+        info="Each line runs from its first big brother down through his littles, shown by nickname. Hover over someone for his name and class year. Nicknames and big brothers are set on a member's profile."
       >
         <Link href={`${base}/members`} className={buttonVariants({ variant: 'outline' })}>
           Back to the roster

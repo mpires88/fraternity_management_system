@@ -5,9 +5,14 @@ import type { FamilyLines, LineageNode, LineagePerson, LineStart } from '@/lib/u
 
 export type LinePerson = LineagePerson & {
   full_name: string
+  /** Given when a candidate becomes a brother; the tree shows it first */
+  nickname: string | null
   profile_photo: string | null
-  /** e.g. "Brother · 2028" */
+  /** e.g. "Brother" */
   detail: string
+  grad_year: number | null
+  /** False until he becomes a brother (no big brother or nickname expected yet) */
+  initiated: boolean
 }
 
 const START_LABEL: Record<LineStart, string | null> = {
@@ -18,19 +23,29 @@ const START_LABEL: Record<LineStart, string | null> = {
 }
 
 function PersonLink({ person, base, note }: { person: LinePerson; base: string; note?: string }) {
+  const hover = [person.full_name, person.grad_year ? `Class of ${person.grad_year}` : null]
+    .filter(Boolean)
+    .join(' · ')
   return (
     <Link
       href={`${base}/members/${person.id}`}
-      className="inline-flex items-center gap-2.5 rounded-full py-1 pl-1 pr-3 hover:bg-accent transition-colors"
+      aria-label={hover}
+      className="group/person relative inline-flex items-center gap-2.5 rounded-full py-1 pl-1 pr-3 hover:bg-accent transition-colors"
     >
       <MemberAvatar src={person.profile_photo} fullName={person.full_name} size="sm" />
       <span className="min-w-0">
         <span className="block text-sm font-medium text-foreground leading-tight">
-          {person.full_name}
+          {person.nickname?.trim() || person.full_name}
         </span>
         <span className="block text-xs text-muted-foreground leading-tight">
           {[person.detail, note].filter(Boolean).join(' · ')}
         </span>
+      </span>
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute left-10 top-full z-10 mt-1 hidden whitespace-nowrap rounded-md border border-border bg-popover px-2.5 py-1 text-xs text-popover-foreground shadow-md group-hover/person:block group-focus-visible/person:block"
+      >
+        {hover}
       </span>
     </Link>
   )
@@ -77,7 +92,7 @@ export function FamilyLinesView({
           <Card key={line.person.id}>
             <CardHeader>
               <CardTitle className="flex items-baseline justify-between gap-3">
-                <span>{line.person.full_name.split(' ').slice(-1)[0]} line</span>
+                <span>{line.person.nickname?.trim() || line.person.full_name} line</span>
                 <span className="text-xs font-normal text-muted-foreground">
                   {line.size} members
                 </span>
@@ -114,12 +129,17 @@ export function FamilyLinesView({
           </CardHeader>
           <CardContent>
             <p className="mb-3 text-sm text-muted-foreground">
-              Every brother has a big brother unless he is a founder. Open a profile to set one.
+              A candidate gets a nickname and a big brother when he becomes a brother. Every brother
+              has a big brother unless he is a founder. Open a profile to set one.
             </p>
             <ul className="grid gap-1 sm:grid-cols-2 lg:grid-cols-3">
               {gaps.map((u) => (
                 <li key={u.person.id}>
-                  <PersonLink person={u.person} base={base} />
+                  <PersonLink
+                    person={u.person}
+                    base={base}
+                    note={u.person.initiated ? undefined : 'Not a brother yet'}
+                  />
                 </li>
               ))}
             </ul>

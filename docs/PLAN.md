@@ -6,6 +6,16 @@ this document wins.
 
 ## Progress
 
+- **Family lines show nicknames (user, 2026-12-11).** "When a candidate becomes a
+  brother they get a nickname and a big brother"; the tree usually shows the nickname,
+  with the name and graduating year on hover. `components/members/family-lines.tsx`
+  now shows `persons.nickname` first (full name when there is none), a CSS hover/focus
+  label "Full name · Class of YYYY" (also the link's aria-label), names a line after
+  its top person's nickname, and marks people without `initiation_date` as "Not a
+  brother yet" in the officers' gap list instead of treating them as missing a big
+  brother. Verified: `npm run check` (248 tests) + one-off server render. Not seen in
+  the running app. Mockup tree updated to match (candidates are not in a line).
+
 - **Roster row link fixed (2026-12-11, user: "yes fix the member link").**
   `members-table.tsx` built `/${parent}/${org}/members/${id}` (no group segment, so
   no such route); it now uses `buildGroupHref` with the group slug passed from the
