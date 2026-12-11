@@ -184,3 +184,75 @@
     scrollbar-color: color-mix(in oklch, var(--foreground) 18%, transparent) transparent;
   }
 }
+
+/* Family lines: a top-down tree. Each <li> is a person; littles sit in a nested
+   <ul> below him and the pseudo-elements draw the branches. */
+.ftree {
+  --ftree-gap: 18px;
+  --ftree-line: var(--border);
+}
+.ftree ul {
+  display: flex;
+  justify-content: center;
+  margin: 0;
+  padding: var(--ftree-gap) 0 0;
+  position: relative;
+  list-style: none;
+}
+.ftree > ul {
+  padding-top: 0;
+  width: max-content;
+  min-width: 100%;
+}
+.ftree li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: relative;
+  padding: var(--ftree-gap) 4px 0;
+}
+.ftree > ul > li {
+  padding-top: 0;
+}
+/* the horizontal bar across siblings and the drop to each one */
+.ftree li::before,
+.ftree li::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 50%;
+  width: 50%;
+  height: var(--ftree-gap);
+  border-top: 1.5px solid var(--ftree-line);
+}
+.ftree li::after {
+  right: auto;
+  left: 50%;
+  border-left: 1.5px solid var(--ftree-line);
+}
+.ftree li:first-child::before,
+.ftree li:last-child::after {
+  border-top-color: transparent;
+}
+.ftree li:last-child::before {
+  border-right: 1.5px solid var(--ftree-line);
+}
+.ftree li:last-child::after {
+  border-left-color: transparent;
+}
+.ftree li:only-child::before {
+  border-top-color: transparent;
+}
+.ftree > ul > li::before,
+.ftree > ul > li::after {
+  display: none;
+}
+/* the stem from a big brother down to the bar */
+.ftree ul ul::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  height: var(--ftree-gap);
+  border-left: 1.5px solid var(--ftree-line);
+}

@@ -270,16 +270,18 @@ def mem_rows(prog, ro=False):
     return out
 alum = [('Pat H.','1998','Hartwell','Founder'),('Ben A.','1999','Okafor','Founder'),('Alex D.','2005','Hartwell','Pat H.'),('Max F.','2008','Okafor','Ben A.'),('Kai N.','2024','Hartwell','Alex D.')]
 def alum_rows(full): return [[person(n), y, f'{l} line', chip('Founder','accent') if b=='Founder' else person(b)] + ([f'617-555-01{40+i}', f'{n.split()[0].lower()}@example.com', 'Boston, MA'] if full else ['<span class="meta">Hidden</span>']) for i,(n,y,l,b) in enumerate(alum)]
-NICK = {'Pat H.':'Chief','Alex D.':'Sparky','Jordan K.':'Atlas','Eli T.':'Radar','Sam R.':'Moose','Ravi S.':'Ledger','Kai N.':'Surf','Ben A.':'Doc','Max F.':'Tank','Marcus L.':'Maestro','Theo W.':'Wrench','Dev P.':'Pixel'}
-def node(n, note='', kids=''):
-    yr = note.split(' · ')[-1]; role = ' · '.join(note.split(' · ')[:-1])
-    nick = NICK.get(n)
-    inner = f'<span class="pn">{av(n)}<span><b>{nick or n}</b><span class="meta">{role or ("Brother" if nick else "")}</span></span></span>'
-    return f'<li><span class="tn" tabindex="0">{inner}<span class="tip">{n} · Class of {yr}</span></span>{f"<ul>{kids}</ul>" if kids else ""}</li>'
-tree1 = node('Pat H.','Founder · 1998', node('Alex D.','Alumnus · 2005', node('Jordan K.','Commander · 2027', node('Eli T.','2028', node('Sam R.','2029')) + node('Ravi S.','Treasurer · 2028')) + node('Kai N.','Alumnus · 2024')))
-tree2 = node('Ben A.','Founder · 1999', node('Max F.','Alumnus · 2008', node('Marcus L.','Lt. Commander · 2027', node('Theo W.','House manager · 2028', node('Dev P.','2029')))))
-lines = ('<div class="two wide"><div class="col">' + card('Chief line · 7 shown · hover for the name', f'<ul class="tree">{tree1}</ul>', flush=False) + '</div><div class="col">' + card('Doc line · 5 shown', f'<ul class="tree">{tree2}</ul>', flush=False) +
-  '<div class="only-officer">' + card('Needs a big brother', '<ul class="list"><li class="it"><div class="body">' + person('Cal M.','Brother · 2028 · no big brother on record') + '</div><button class="act">Set big brother</button></li><li class="it"><div class="body">' + person('Luis M.','Candidate · gets a nickname and big brother at initiation') + '</div></li></ul><p class="foot meta">A candidate gets a nickname and a big brother when he becomes a brother. Every brother has a big brother unless he is marked as a founder.</p>') + '</div></div></div>')
+P.update({'Gus V.':15,'Hank O.':225,'Ian Q.':85,'Jay Z.':310,'Ken U.':170,'Leo X.':55,'Moe Y.':240,'Ned W.':130,'Oz T.':350,'Pip S.':190})
+NICK = {'Pat H.':'Chief','Alex D.':'Sparky','Jordan K.':'Atlas','Eli T.':'Radar','Sam R.':'Moose','Ravi S.':'Ledger','Kai N.':'Surf','Ben A.':'Doc','Max F.':'Tank','Marcus L.':'Maestro','Theo W.':'Wrench','Dev P.':'Pixel','Noah B.':'Echo','Gus V.':'Gator','Hank O.':'Hammer','Ian Q.':'Iggy','Jay Z.':'Jet','Ken U.':'Kodiak','Leo X.':'Lynx','Moe Y.':'Mojo','Ned W.':'Nomad','Oz T.':'Ozone','Pip S.':'Pip'}
+def node(n, yr, kids='', note=''):
+    return f'<li><span class="tp" tabindex="0">{av(n, True)}<b>{NICK.get(n, n)}</b>{f"<span class=meta>{note}</span>" if note else ""}<span class="tip">{n} · Class of {yr}</span></span>{f"<ul>{kids}</ul>" if kids else ""}</li>'
+def line(top, count, tree, open_=False):
+    return f'<details class="fline"{" open" if open_ else ""}><summary><span class="car">›</span>{av(top)}<b>Starts with {NICK[top]}</b><span class="meta">{count} members</span></summary><div class="ftree"><ul>{tree}</ul></div></details>'
+tree1 = node('Pat H.','1998', node('Alex D.','2005', node('Jordan K.','2027', node('Eli T.','2028', node('Sam R.','2029') + node('Noah B.','2029')) + node('Ravi S.','2028')) + node('Kai N.','2024', node('Gus V.','2026'))) + node('Hank O.','2006', node('Ian Q.','2025') + node('Jay Z.','2026') + node('Ken U.','2027')), note='Founder')
+tree2 = node('Ben A.','1999', node('Max F.','2008', node('Marcus L.','2027', node('Theo W.','2028', node('Dev P.','2029')))), note='Founder')
+tree3 = node('Leo X.','2001', node('Moe Y.','2010', node('Ned W.','2026')), note='Founder')
+tree4 = node('Oz T.','2003', node('Pip S.','2012'), note='No big brother on record')
+lines = (line('Pat H.', 14, tree1, True) + line('Ben A.', 5, tree2) + line('Leo X.', 3, tree3) + line('Oz T.', 2, tree4) +
+  '<div class="only-officer">' + card('Not in a family line', '<ul class="list"><li class="it"><div class="body">' + person('Cal M.','Brother · 2028 · no big brother on record') + '</div><button class="act">Set big brother</button></li><li class="it"><div class="body">' + person('Luis M.','Candidate · gets a nickname and big brother at initiation') + '</div></li></ul><p class="foot meta">A candidate gets a nickname and a big brother when he becomes a brother. Every brother has a big brother unless he is marked as a founder.</p>') + '</div>')
 def members_page(key, title, subt, ro):
     heads = ['Name','Standing','Office','Big brother','Class','Room']
     t_off = tbl(heads + ['Checklist',''], mem_rows(True))
@@ -420,9 +422,84 @@ PAGECSS = '''
 .sw.on { background: var(--good); } .sw.on span { left: 21px; } .sw:disabled { opacity: .5; cursor: not-allowed; }
 .setgrid { display: grid; grid-template-columns: 200px 1fr; gap: 24px; align-items: start; } .subnav { display: flex; flex-direction: column; gap: 2px; }
 .subnav button { text-align: left; border: 0; background: none; padding: 8px 12px; border-radius: 9px; font: 500 14.5px var(--body); color: var(--ink); cursor: pointer; } .subnav button.on { background: var(--surface); font-weight: 600; box-shadow: inset 0 0 0 1px var(--line); }
-.tree, .tree ul { list-style: none; margin: 0; padding: 0; } .tree ul { margin-left: 13px; padding-left: 18px; border-left: 1.5px solid var(--line); }
-.tree li { padding: 5px 0 0; position: relative; } .tree ul > li::before { content: ''; position: absolute; left: -18px; top: 23px; width: 14px; border-top: 1.5px solid var(--line); }
-.tn { display: inline-block; position: relative; padding: 4px 10px 4px 4px; border-radius: 999px; cursor: default; } .tip { display: none; position: absolute; left: 36px; top: 100%; z-index: 4; white-space: nowrap; background: var(--ink); color: var(--bg); font-size: 12px; padding: 3px 9px; border-radius: 6px; } .tn:hover .tip, .tn:focus .tip { display: block; } .tn:hover { background: var(--bg); }
+/* Family lines: a top-down tree. Each <li> is a person; littles sit in a nested
+   <ul> below him and the pseudo-elements draw the branches. */
+.ftree {
+  --ftree-gap: 18px;
+  --ftree-line: var(--line);
+}
+.ftree ul {
+  display: flex;
+  justify-content: center;
+  margin: 0;
+  padding: var(--ftree-gap) 0 0;
+  position: relative;
+  list-style: none;
+}
+.ftree > ul {
+  padding-top: 0;
+  width: max-content;
+  min-width: 100%;
+}
+.ftree li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: relative;
+  padding: var(--ftree-gap) 4px 0;
+}
+.ftree > ul > li {
+  padding-top: 0;
+}
+/* the horizontal bar across siblings and the drop to each one */
+.ftree li::before,
+.ftree li::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 50%;
+  width: 50%;
+  height: var(--ftree-gap);
+  border-top: 1.5px solid var(--ftree-line);
+}
+.ftree li::after {
+  right: auto;
+  left: 50%;
+  border-left: 1.5px solid var(--ftree-line);
+}
+.ftree li:first-child::before,
+.ftree li:last-child::after {
+  border-top-color: transparent;
+}
+.ftree li:last-child::before {
+  border-right: 1.5px solid var(--ftree-line);
+}
+.ftree li:last-child::after {
+  border-left-color: transparent;
+}
+.ftree li:only-child::before {
+  border-top-color: transparent;
+}
+.ftree > ul > li::before,
+.ftree > ul > li::after {
+  display: none;
+}
+/* the stem from a big brother down to the bar */
+.ftree ul ul::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  height: var(--ftree-gap);
+  border-left: 1.5px solid var(--ftree-line);
+}
+
+.fline { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; } .fline + .fline { margin-top: 12px; } .fline + div { margin-top: 12px; }
+.fline summary { display: flex; align-items: center; gap: 10px; padding: 12px 16px; cursor: pointer; list-style: none; } .fline summary::-webkit-details-marker { display: none; } .fline summary .meta { margin-left: auto; }
+.car { color: var(--muted); transition: transform .15s; display: inline-block; } .fline[open] .car { transform: rotate(90deg); }
+.fline .ftree { overflow-x: auto; border-top: 1px solid var(--line); padding: 20px 16px; }
+.tp { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; width: 84px; padding: 6px 2px; border-radius: 12px; text-align: center; cursor: default; } .tp:hover { background: var(--bg); } .tp b { font-size: 13.5px; font-weight: 600; } .tp .meta { font-size: 11px; line-height: 1.2; }
+.tip { display: none; position: absolute; left: 50%; top: 100%; transform: translateX(-50%); z-index: 4; white-space: nowrap; background: var(--ink); color: var(--bg); font-size: 12px; padding: 3px 9px; border-radius: 6px; } .tp:hover .tip, .tp:focus .tip { display: block; }
 .dates { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--muted); }
 .act:disabled { background: var(--idle-soft); color: var(--muted); cursor: default; }
 body:not(.p-home) .homeonly { display: none !important; }

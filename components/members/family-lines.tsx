@@ -15,48 +15,84 @@ export type LinePerson = LineagePerson & {
   initiated: boolean
 }
 
-const START_LABEL: Record<LineStart, string | null> = {
+const START_LABEL: Record<LineStart, string> = {
   founder: 'Founder',
   missing_big: 'No big brother on record',
   big_off_roster: 'Big brother is not on this roster',
   loop: 'Big brothers point at each other',
 }
 
-function PersonLink({ person, base, note }: { person: LinePerson; base: string; note?: string }) {
-  const hover = [person.full_name, person.grad_year ? `Class of ${person.grad_year}` : null]
-    .filter(Boolean)
-    .join(' · ')
+const shownName = (p: LinePerson) => p.nickname?.trim() || p.full_name
+const hoverText = (p: LinePerson) =>
+  [p.full_name, p.grad_year ? `Class of ${p.grad_year}` : null].filter(Boolean).join(' · ')
+
+function HoverLabel({ person, className }: { person: LinePerson; className: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`pointer-events-none absolute z-10 hidden whitespace-nowrap rounded-md border border-border bg-popover px-2.5 py-1 text-xs text-popover-foreground shadow-md group-hover/person:block group-focus-visible/person:block ${className}`}
+    >
+      {hoverText(person)}
+    </span>
+  )
+}
+
+/** One person on the tree: photo above the nickname. */
+function TreePerson({ person, base, note }: { person: LinePerson; base: string; note?: string }) {
   return (
     <Link
       href={`${base}/members/${person.id}`}
-      aria-label={hover}
-      className="group/person relative inline-flex items-center gap-2.5 rounded-full py-1 pl-1 pr-3 hover:bg-accent transition-colors"
+      aria-label={hoverText(person)}
+      className="group/person relative flex w-24 flex-col items-center gap-1 rounded-xl px-1 py-1.5 text-center hover:bg-accent transition-colors"
     >
-      <MemberAvatar src={person.profile_photo} fullName={person.full_name} size="sm" />
-      <span className="min-w-0">
-        <span className="block text-sm font-medium text-foreground leading-tight">
-          {person.nickname?.trim() || person.full_name}
-        </span>
-        <span className="block text-xs text-muted-foreground leading-tight">
-          {[person.detail, note].filter(Boolean).join(' · ')}
-        </span>
+      <MemberAvatar src={person.profile_photo} fullName={person.full_name} size="md" />
+      <span className="block w-full truncate text-sm font-medium leading-tight text-foreground">
+        {shownName(person)}
       </span>
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute left-10 top-full z-10 mt-1 hidden whitespace-nowrap rounded-md border border-border bg-popover px-2.5 py-1 text-xs text-popover-foreground shadow-md group-hover/person:block group-focus-visible/person:block"
-      >
-        {hover}
-      </span>
+      {note && (
+        <span className="block text-[11px] leading-tight text-muted-foreground">{note}</span>
+      )}
+      <HoverLabel person={person} className="left-1/2 top-full mt-1 -translate-x-1/2" />
     </Link>
   )
 }
 
-function Branch({ node, base }: { node: LineageNode<LinePerson>; base: string }) {
+/** One person in a list: photo beside the name. */
+function ListPerson({ person, base, note }: { person: LinePerson; base: string; note?: string }) {
   return (
-    <li className="pt-1.5">
-      <PersonLink person={node.person} base={base} />
+    <Link
+      href={`${base}/members/${person.id}`}
+      aria-label={hoverText(person)}
+      className="group/person relative inline-flex items-center gap-2.5 rounded-full py-1 pl-1 pr-3 hover:bg-accent transition-colors"
+    >
+      <MemberAvatar src={person.profile_photo} fullName={person.full_name} size="sm" />
+      <span className="min-w-0">
+        <span className="block text-sm font-medium leading-tight text-foreground">
+          {shownName(person)}
+        </span>
+        <span className="block text-xs leading-tight text-muted-foreground">
+          {[person.detail, note].filter(Boolean).join(' · ')}
+        </span>
+      </span>
+      <HoverLabel person={person} className="left-10 top-full mt-1" />
+    </Link>
+  )
+}
+
+function Branch({
+  node,
+  base,
+  note,
+}: {
+  node: LineageNode<LinePerson>
+  base: string
+  note?: string
+}) {
+  return (
+    <li>
+      <TreePerson person={node.person} base={base} note={note} />
       {node.littles.length > 0 && (
-        <ul className="ml-4 border-l border-border pl-4">
+        <ul>
           {node.littles.map((l) => (
             <Branch key={l.person.id} node={l} base={base} />
           ))}
@@ -86,41 +122,42 @@ export function FamilyLinesView({
     )
   }
   return (
-    <div className="space-y-6">
-      <div className="grid gap-4 lg:grid-cols-2">
-        {data.lines.map((line) => (
-          <Card key={line.person.id}>
-            <CardHeader>
-              <CardTitle className="flex items-baseline justify-between gap-3">
-                <span>{line.person.nickname?.trim() || line.person.full_name} line</span>
-                <span className="text-xs font-normal text-muted-foreground">
-                  {line.size} members
-                </span>
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <ul>
-                <li>
-                  <PersonLink
-                    person={line.person}
-                    base={base}
-                    note={
-                      line.start === 'founder' || showGaps
-                        ? (START_LABEL[line.start] ?? undefined)
-                        : undefined
-                    }
-                  />
-                  <ul className="ml-4 border-l border-border pl-4">
-                    {line.littles.map((l) => (
-                      <Branch key={l.person.id} node={l} base={base} />
-                    ))}
-                  </ul>
-                </li>
-              </ul>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+    <div className="space-y-4">
+      {data.lines.map((line, i) => (
+        <details
+          key={line.person.id}
+          open={i === 0}
+          className="group/line rounded-xl border border-border bg-card"
+        >
+          {/* A line has no name of its own yet; it is labelled by who starts it. */}
+          <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
+            <span
+              aria-hidden="true"
+              className="text-muted-foreground transition-transform group-open/line:rotate-90"
+            >
+              ›
+            </span>
+            <MemberAvatar
+              src={line.person.profile_photo}
+              fullName={line.person.full_name}
+              size="sm"
+            />
+            <span className="font-medium text-foreground">
+              Starts with {shownName(line.person)}
+            </span>
+            <span className="ml-auto text-xs text-muted-foreground">{line.size} members</span>
+          </summary>
+          <div className="ftree overflow-x-auto border-t border-border px-4 py-5">
+            <ul>
+              <Branch
+                node={line}
+                base={base}
+                note={line.start === 'founder' || showGaps ? START_LABEL[line.start] : undefined}
+              />
+            </ul>
+          </div>
+        </details>
+      ))}
 
       {showGaps && gaps.length > 0 && (
         <Card>
@@ -135,7 +172,7 @@ export function FamilyLinesView({
             <ul className="grid gap-1 sm:grid-cols-2 lg:grid-cols-3">
               {gaps.map((u) => (
                 <li key={u.person.id}>
-                  <PersonLink
+                  <ListPerson
                     person={u.person}
                     base={base}
                     note={u.person.initiated ? undefined : 'Not a brother yet'}

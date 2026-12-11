@@ -6,6 +6,16 @@ this document wins.
 
 ## Progress
 
+- **Family lines drawn as collapsible top-down trees (user, 2026-12-11).** The chapter
+  has 4 or 5 lines and brothers often have several littles. Each line is now a native
+  `<details>` (first one open) holding a top-down tree: big brother above, littles
+  branching side by side, wide lines scroll sideways. Tree connectors are plain CSS
+  (`.ftree` in `app/globals.css`). **Line names are deferred** (user: decide when real
+  data is imported) — a line is labelled "Starts with <nickname>" for now; the
+  `family_line` subgroup name is the likely source later. Verified: `npm run check`
+  (248 tests); the same `.ftree` CSS was viewed in the desktop mockup with a
+  three-level, multi-branch line. Not seen in the running app.
+
 - **Family lines show nicknames (user, 2026-12-11).** "When a candidate becomes a
   brother they get a nickname and a big brother"; the tree usually shows the nickname,
   with the name and graduating year on hover. `components/members/family-lines.tsx`
