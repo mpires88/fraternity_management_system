@@ -265,7 +265,7 @@ def mem_rows(prog, ro=False):
     for n, st, pos, yr, room, s in mem:
         r = [person(n), chip(st, 'accent' if st=='Candidate' else 'idle'), pos or '<span class="meta">None</span>', bigcell(n), yr, room]
         if prog: r.append(pbar(sum(1 for c in s if c=='y'), sum(1 for c in s if c!='-')))
-        r.append('<a class="more">Open</a>')
+        r.append('<a class="more"' + ('' if ro else ' data-open') + '>Open</a>')
         out.append(r)
     return out
 alum = [('Pat H.','1998','Hartwell','Founder'),('Ben A.','1999','Okafor','Founder'),('Alex D.','2005','Hartwell','Pat H.'),('Max F.','2008','Okafor','Ben A.'),('Kai N.','2024','Hartwell','Alex D.')]
@@ -388,7 +388,38 @@ partners = page('hc:partners','Who we work with','What each group can see and do
 hcsettings = page('hc:settings','Settings','Housing Corporation · admins only',
  card('Modules', '<ul class="list">' + sw('Members','Board roster') + sw('Documents','Minutes, leases, reports') + sw('Votes','Board motions') + sw('Budget and reimbursements','Housing Corporation budget', False) + '</ul><p class="foot meta">The same switches every group has. A module that is off is hidden.</p>'))
 
-PAGES = checklist + recruitment + members + calendar + votes + documents + house + budget + reimb + settings + roster + hcrooms + hcproblems + hcdocs + hcmembers + partners + hcsettings
+# Member profile (Sam Rivera). Member view = his own profile; officer view = an officer looking at him.
+def fld(label, value, kind=''):
+    # kind: 'edit' member edits directly; 'req' member asks, officer edits; 'off' officer-set; '' plain
+    btn = ''
+    if kind == 'edit': btn = '<button class="ghost xs" data-edit>Edit</button>'
+    elif kind == 'req': btn = '<button class="ghost xs only-member" data-req>Request a change</button><button class="ghost xs only-officer" data-edit>Edit</button>'
+    elif kind == 'off': btn = '<span class="meta only-member">Set by an officer</span><button class="ghost xs only-officer" data-edit>Edit</button>'
+    return f'<li class="fl"><span class="lbl">{label}</span><span class="val">{value}</span><span class="fa">{btn}</span></li>'
+def tp(n, nick, note='', me=False): return f'<span class="tp{" me" if me else ""}">{av(n, True)}<b>{nick}</b>{f"<span class=meta>{note}</span>" if note else ""}<span class="tip">{n}</span></span>'
+minitree = '<div class="ftree"><ul><li>' + tp('Jordan K.','Atlas','Grand-big') + '<ul><li>' + tp('Eli T.','Radar','Big brother') + '<ul><li>' + tp('Sam R.','Moose','', True) + '<ul><li>' + tp('Gus V.','Gator','Little') + '</li><li>' + tp('Ned W.','Nomad','Little') + '</li></ul></li></ul></li></ul></li></ul></div>'
+prof_head = ('<section class="card phead"><span class="av xxl" style="--h:210">SR</span>'
+  '<div class="body"><h3>Sam Rivera <span class="nick">&ldquo;Moose&rdquo;</span></h3>'
+  '<p class="meta">Epsilon Theta · Class of 2029 · Course 6</p>'
+  '<p class="chips">' + chip('Brother') + chip('Active','good') + chip('Social chair','accent') + chip('Room 3B · The Crow&rsquo;s Nest') + '</p></div>'
+  '<div class="btnrow"><button class="ghost only-member">Change photo</button><button class="act only-officer">Edit role and standing</button></div></section>')
+profile = page('ch:profile','Member profile','Members › Sam Rivera',
+ '<a class="more" data-nav="members">‹ Back to Members</a>' + prof_head +
+ '<div class="only-officer">' + card('Change requested', '<ul class="list"><li class="it"><div class="body"><b>Major: Course 6 → Course 6-9</b><span class="meta">Sam says: switched this term · asked 2 days ago</span></div><button class="act" data-clear2>Approve</button><button class="ghost" data-clear2>Decline</button></li></ul>') + '</div>' +
+ '<div class="two wide"><div class="col">' +
+ card('Contact', '<ul class="fls">' + fld('Phone','617-555-0108','edit') + fld('School email','sam@school.example','req') + fld('Personal email','sam.r@example.com','edit') + fld('Home','Austin, TX','edit') + '</ul><p class="foot meta only-member">Active members and officers can see your phone and emails. Your street address is seen only by you and officers.</p>') +
+ card('Chapter record', '<ul class="fls">' + fld('Full name','Samuel J. Rivera','off') + fld('Preferred name','Sam','edit') + fld('Nickname','Moose','off') + fld('Class of','2029','req') + fld('Major','Course 6','req') + fld('Badge number','1482','off') + fld('Bid date','9 Feb 2026','off') + fld('Initiation date','14 Apr 2026','off') + '</ul><p class="foot meta">A nickname and a big brother are given when a candidate becomes a brother.</p>') +
+ card('About', '<ul class="fls">' + fld('Bio','Course 6 sophomore. Runs the chapter robotics night.','edit') + '</ul>') +
+ card('Timeline', '<ul class="ups pad0">' + up('Sep 2026','Became Social chair','Elected for the 2026-27 year') + up('Apr 2026','Initiated as a brother','Nickname Moose · big brother Radar') + up('Feb 2026','Accepted a bid','Spring 2026 rush') + '</ul>', flush=False) +
+ '</div><div class="col">' +
+ card('This term', '<div class="pad"><div class="row"><b>5 of 8 done</b><span class="meta">Spring 2027 checklist</span></div><div class="bar"><span style="width:62%"></span></div><ul class="ups pad0">' + up('Overdue','Housing contract','Room 3B · was due Mon 1 Feb','vis') + up('Thu 11','Kitchen cleanup','Chore') + up('Mon 15','Spring dues','$200 of $450 paid') + '</ul><div class="btnrow only-officer"><button class="ghost" data-nudge>Send a reminder</button></div></div>', '<a class="more" data-nav="checklist">Open checklist</a>') +
+ card('Family', minitree + '<p class="foot meta"><a class="more" data-fam>See the whole line</a><span class="only-officer"> · <a class="more">Change big brother</a></span></p>') +
+ card('Membership', '<ul class="fls">' + fld('Role','Brother','off') + fld('Standing','Active','off') + fld('Member since','Spring 2026') + fld('Offices','Social chair','off') + fld('Committees','Rush committee, Class of 2029') + '</ul>') +
+ card('House', '<ul class="fls">' + fld('Room','The Crow&rsquo;s Nest · Room 3B · with Dev P.') + fld('Contract','<span class="chip late">Not signed</span>') + fld('Lottery points','41 · 12th of 36') + '</ul>') +
+ '<div class="only-officer">' + card('Officers only', '<ul class="fls">' + fld('Street address','214 Elm St, Austin, TX') + fld('Emergency contact','Maria Rivera · mother · 512-555-0147') + fld('Date of birth','3 Mar 2007') + fld('Account','Signed in yesterday') + '</ul>') + '</div>' +
+ '</div></div>')
+
+PAGES = profile + checklist + recruitment + members + calendar + votes + documents + house + budget + reimb + settings + roster + hcrooms + hcproblems + hcdocs + hcmembers + partners + hcsettings
 PAGECSS = '''
 .page > .pane { gap: 16px; }
 .chip { display: inline-block; font: 500 12px var(--mono); padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
@@ -505,6 +536,10 @@ PAGECSS = '''
 .fline .ftree { overflow-x: auto; border-top: 1px solid var(--line); padding: 20px 16px; }
 .tp { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; width: 84px; padding: 6px 2px; border-radius: 12px; text-align: center; cursor: default; } .tp:hover { background: var(--bg); } .tp b { font-size: 13.5px; font-weight: 600; } .tp .meta { font-size: 11px; line-height: 1.2; }
 .tip { display: none; position: absolute; left: 50%; top: 100%; transform: translateX(-50%); z-index: 4; white-space: nowrap; background: var(--ink); color: var(--bg); font-size: 12px; padding: 3px 9px; border-radius: 6px; } .tp:hover .tip, .tp:focus .tip { display: block; }
+.phead { flex-direction: row; align-items: center; gap: 18px; padding: 20px; } .phead .body { flex: 1; } .phead h3 { font-size: 24px; } .nick { font-weight: 500; color: var(--muted); font-size: 18px; } .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; } .av.xxl { width: 84px; height: 84px; font-size: 28px; }
+.fls { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); } .fl { display: grid; grid-template-columns: 140px 1fr auto; gap: 12px; align-items: center; padding: 9px 16px; border-bottom: 1px solid var(--line); font-size: 14.5px; } .fl:last-child { border-bottom: 0; }
+.fl .lbl { color: var(--muted); font-size: 13.5px; } .fl .val { min-width: 0; } .fl input { font: inherit; color: inherit; width: 100%; padding: 4px 8px; border: 1.5px solid var(--accent); border-radius: 7px; background: var(--surface); } .fl .ghost.xs { margin: 0; }
+.pad0 { padding: 0 !important; } .tp.me { background: var(--accent-soft); } .card .ftree { overflow-x: auto; padding: 4px 16px 16px; }
 .dates { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--muted); }
 .act:disabled { background: var(--idle-soft); color: var(--muted); cursor: default; }
 body:not(.p-home) .homeonly { display: none !important; }
@@ -633,7 +668,7 @@ js = '''
     var home = /:home$/.test(key); b.classList.toggle('p-home', home);
     var h = q('[data-pagehead]'); h.hidden = home; if (!home) { h.querySelector('h2').textContent = pg.dataset.title; h.querySelector('.meta').textContent = pg.dataset.subt; }
     var name = key.split(':')[1], scope = key.split(':')[0];
-    qa('.side nav.only-' + scope + ' .ni').forEach(function (x) { x.classList.toggle('on', x.dataset.nav === name); });
+    qa('.side nav.only-' + scope + ' .ni').forEach(function (x) { x.classList.toggle('on', x.dataset.nav === (name === 'profile' ? 'members' : name)); });
     q('.chrome span').textContent = 'rhocall.app/sigma-nu/epsilon-theta/' + (scope === 'hc' ? 'housing-corp' : 'chapter') + '/' + name;
   }
   document.addEventListener('click', function (e) {
@@ -653,6 +688,11 @@ js = '''
     if (t.dataset.nav) return show((b.classList.contains('v-hc') ? 'hc' : 'ch') + ':' + t.dataset.nav);
     if (t.dataset.sub !== undefined) { seg(t); var pg = t.closest('[data-page]'); [].forEach.call(pg.querySelectorAll('[data-subpane]'), function (p) { p.hidden = p.dataset.subpane !== t.dataset.sub; }); return; }
     if (t.hasAttribute('data-copy')) { t.textContent = 'Copied'; t.classList.add('sent'); return; }
+    if (t.hasAttribute('data-edit')) { var v = t.closest('.fl').querySelector('.val'); if (t.textContent === 'Edit') { v.innerHTML = '<input value="' + v.textContent.replace(/"/g, '&quot;') + '">'; v.firstChild.focus(); t.textContent = 'Save'; t.classList.add('sent'); } else { v.textContent = v.firstChild.value; t.textContent = 'Edit'; t.classList.remove('sent'); } return; }
+    if (t.hasAttribute('data-req')) { t.textContent = 'Requested'; t.classList.add('sent'); t.disabled = true; return; }
+    if (t.hasAttribute('data-clear2')) { var c2 = t.closest('.card'); c2.querySelector('.list').outerHTML = '<p class="empty">' + (t.textContent === 'Approve' ? 'Approved. Major is now Course 6-9.' : 'Declined. Sam has been told.') + '</p>'; return; }
+    if (t.hasAttribute('data-fam')) { show('ch:members'); q('[data-page="ch:members"] [data-sub="2"]').click(); return; }
+    if (t.hasAttribute('data-open')) return show('ch:profile');
     if (t.hasAttribute('data-sw')) { t.classList.toggle('on'); t.setAttribute('aria-pressed', t.classList.contains('on')); return; }
     if (t.hasAttribute('data-show')) { var c = t.previousElementSibling; var open = t.textContent === 'Hide'; var d = c.dataset.code; c.dataset.code = c.textContent; c.textContent = d; t.textContent = open ? 'Show' : 'Hide'; return; }
   });

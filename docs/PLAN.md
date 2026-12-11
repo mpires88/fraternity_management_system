@@ -6,6 +6,15 @@ this document wins.
 
 ## Progress
 
+- **Desktop mockup: member profile page (2026-12-11). Design only.** Reached from
+  "Open" on the Members table. Header (photo, name, nickname, standing, office, room),
+  then two columns: Contact, Chapter record, About, Timeline | This term (checklist
+  summary), Family (mini tree + link to the whole line), Membership, House, and an
+  officers-only card (street address, emergency contact, date of birth). Same edit
+  rules as the app and the phone profile mockup: a member edits personal fields
+  directly, requests a change to school email / class / major, and sees officer-set
+  fields read-only; an officer edits all and approves change requests on the page.
+
 - **Prospect carry-over rule DECIDED (user, 2026-12-11: "yes, that rule for prospects
   works").** A prospect stays on the list until he is given a bid, declines, or the
   rush chair removes him, whichever term he was added in. Consequences for the rush
