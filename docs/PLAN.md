@@ -6,6 +6,15 @@ this document wins.
 
 ## Progress
 
+- **Desktop mockup: two more profile views (2026-12-11). Design only.** (1) A brother
+  looking at another active brother: contact, about, timeline, family, membership and
+  room; no edit buttons; a card lists what he does not see (checklist, contract,
+  lottery points, badge number, street address, emergency contact, date of birth).
+  (2) The Housing Corporation opening a member from its roster: read-only; contact,
+  chapter record, room, contract and invoice; individual checklist not shown while
+  that sharing switch is off. ASSUMPTION TO CONFIRM: the Housing Corporation does not
+  see an active member's street address, emergency contact or date of birth.
+
 - **Desktop mockup: member profile page (2026-12-11). Design only.** Reached from
   "Open" on the Members table. Header (photo, name, nickname, standing, office, room),
   then two columns: Contact, Chapter record, About, Timeline | This term (checklist

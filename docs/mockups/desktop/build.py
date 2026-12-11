@@ -265,7 +265,8 @@ def mem_rows(prog, ro=False):
     for n, st, pos, yr, room, s in mem:
         r = [person(n), chip(st, 'accent' if st=='Candidate' else 'idle'), pos or '<span class="meta">None</span>', bigcell(n), yr, room]
         if prog: r.append(pbar(sum(1 for c in s if c=='y'), sum(1 for c in s if c!='-')))
-        r.append('<a class="more"' + ('' if ro else ' data-open') + '>Open</a>')
+        target = 'hc:profile' if ro else ('ch:profile' if (prog or n == 'Sam R.') else 'ch:peer')
+        r.append(f'<a class="more" data-open="{target}">Open</a>')
         out.append(r)
     return out
 alum = [('Pat H.','1998','Hartwell','Founder'),('Ben A.','1999','Okafor','Founder'),('Alex D.','2005','Hartwell','Pat H.'),('Max F.','2008','Okafor','Ben A.'),('Kai N.','2024','Hartwell','Alex D.')]
@@ -284,7 +285,7 @@ lines = (line('Pat H.', 14, tree1, True) + line('Ben A.', 5, tree2) + line('Leo 
   '<div class="only-officer">' + card('Not in a family line', '<ul class="list"><li class="it"><div class="body">' + person('Cal M.','Brother · 2028 · no big brother on record') + '</div><button class="act">Set big brother</button></li><li class="it"><div class="body">' + person('Luis M.','Candidate · gets a nickname and big brother at initiation') + '</div></li></ul><p class="foot meta">A candidate gets a nickname and a big brother when he becomes a brother. Every brother has a big brother unless he is marked as a founder.</p>') + '</div>')
 def members_page(key, title, subt, ro):
     heads = ['Name','Standing','Office','Big brother','Class','Room']
-    t_off = tbl(heads + ['Checklist',''], mem_rows(True))
+    t_off = tbl(heads + ['Checklist',''], mem_rows(True, ro))
     t_mem = tbl(heads + [''], mem_rows(False))
     body = tools(sub('Active · 38','Alumni · 112','Family lines'), sel('Everyone','Brothers','Candidates','Officers','Lives in the house','Lives on campus'), find('Find a member'), sp(), '' if ro else '<button class="act only-officer">Invite a member</button>')
     foot = '<p class="foot meta">Showing 10 of 38. Active means a brother or candidate who is a current student.</p>'
@@ -419,7 +420,40 @@ profile = page('ch:profile','Member profile','Members › Sam Rivera',
  '<div class="only-officer">' + card('Officers only', '<ul class="fls">' + fld('Street address','214 Elm St, Austin, TX') + fld('Emergency contact','Maria Rivera · mother · 512-555-0147') + fld('Date of birth','3 Mar 2007') + fld('Account','Signed in yesterday') + '</ul>') + '</div>' +
  '</div></div>')
 
-PAGES = profile + checklist + recruitment + members + calendar + votes + documents + house + budget + reimb + settings + roster + hcrooms + hcproblems + hcdocs + hcmembers + partners + hcsettings
+# Two more profile views: a brother looking at another brother, and the Housing Corporation looking at a member.
+peer_tree = '<div class="ftree"><ul><li>' + tp('Alex D.','Sparky','Grand-big') + '<ul><li>' + tp('Jordan K.','Atlas','Big brother') + '<ul><li>' + tp('Eli T.','Radar','', True) + '<ul><li>' + tp('Sam R.','Moose','Little') + '</li><li>' + tp('Noah B.','Echo','Little') + '</li></ul></li></ul></li></ul></li></ul></div>'
+peer = page('ch:peer','Member profile','Members › Eli Torres',
+ '<a class="more" data-nav="members">‹ Back to Members</a>' +
+ ('<section class="card phead"><span class="av xxl" style="--h:45">ET</span><div class="body"><h3>Eli Torres <span class="nick">&ldquo;Radar&rdquo;</span></h3>'
+  '<p class="meta">Epsilon Theta · Class of 2028 · Course 2</p><p class="chips">' + chip('Brother') + chip('Active','good') + chip('Rush chair','accent') + chip('Room 2C · Sunroom') + '</p></div></section>') +
+ '<div class="two wide"><div class="col">' +
+ card('Contact', '<ul class="fls">' + fld('Phone','617-555-0133 <button class="ghost xs" data-copy>Copy</button>') + fld('School email','eli@school.example') + fld('Personal email','eli.t@example.com') + fld('Home','Denver, CO') + '</ul><p class="foot meta">You see this because you are both active members. For an alumnus, phone, email and address are hidden.</p>') +
+ card('About', '<ul class="fls">' + fld('Nickname','Radar') + fld('Class of','2028') + fld('Major','Course 2') + fld('Bio','Mechanical engineering junior. Plays intramural soccer.') + '</ul>') +
+ card('Timeline', '<ul class="ups pad0">' + up('Sep 2026','Became Rush chair','Elected for the 2026-27 year') + up('Apr 2025','Initiated as a brother','Nickname Radar · big brother Atlas') + '</ul>', flush=False) +
+ '</div><div class="col">' +
+ card('Family', peer_tree + '<p class="foot meta"><a class="more" data-fam>See the whole line</a></p>') +
+ card('Membership', '<ul class="fls">' + fld('Role','Brother') + fld('Standing','Active') + fld('Member since','Spring 2025') + fld('Offices','Rush chair') + fld('Committees','Rush committee, Class of 2028') + '</ul>') +
+ card('House', '<ul class="fls">' + fld('Room','Sunroom · Room 2C · with Noah B.') + '</ul>') +
+ card('What you do not see', '<div class="pad meta">His checklist, contract, lottery points, badge number, street address, emergency contact and date of birth. Those are for him and the officers.</div>') +
+ '</div></div>')
+
+hcprofile = page('hc:profile','Member profile','Roster › Sam Rivera · you can look, not change',
+ '<a class="more" data-nav="roster">‹ Back to the roster</a>' +
+ ('<section class="card phead"><span class="av xxl" style="--h:210">SR</span><div class="body"><h3>Sam Rivera <span class="nick">&ldquo;Moose&rdquo;</span></h3>'
+  '<p class="meta">Epsilon Theta · Class of 2029 · Course 6</p><p class="chips">' + chip('Brother') + chip('Active','good') + chip('Social chair','accent') + chip('Room 3B') + '</p></div><span class="chip idle">Read-only</span></section>') +
+ '<div class="two wide"><div class="col">' +
+ card('Contact', '<ul class="fls">' + fld('Phone','617-555-0108 <button class="ghost xs" data-copy>Copy</button>') + fld('School email','sam@school.example') + fld('Personal email','sam.r@example.com') + fld('Home','Austin, TX') + '</ul>') +
+ card('Chapter record', '<ul class="fls">' + fld('Full name','Samuel J. Rivera') + fld('Nickname','Moose') + fld('Class of','2029') + fld('Major','Course 6') + fld('Badge number','1482') + fld('Bid date','9 Feb 2026') + fld('Initiation date','14 Apr 2026') + '</ul>') +
+ card('Timeline', '<ul class="ups pad0">' + up('Sep 2026','Became Social chair','Elected for the 2026-27 year') + up('Apr 2026','Initiated as a brother','Nickname Moose · big brother Radar') + up('Feb 2026','Accepted a bid','Spring 2026 rush') + '</ul>', flush=False) +
+ '</div><div class="col">' +
+ card('House', '<ul class="fls">' + fld('Room','Room 3B · The Crow&rsquo;s Nest · with Dev P.') + fld('Contract','<span class="chip late">Not signed</span> <span class="meta">was due Mon 1 Feb</span>') + fld('Room invoice','Not sent yet') + '</ul>') +
+ card('This term', '<div class="pad meta">Each member&rsquo;s checklist is not shared with the Housing Corporation. You see chapter totals on Home. A Housing Corporation admin can change this under Who we work with.</div>', '<a class="more" data-nav="partners">Who we work with</a>') +
+ card('Family', minitree.replace("tp('Gus V.'","tp('Gus V.'") + '<p class="foot meta">Big brother Radar (Eli Torres)</p>') +
+ card('Membership', '<ul class="fls">' + fld('Role','Brother') + fld('Standing','Active') + fld('Member since','Spring 2026') + fld('Offices','Social chair') + '</ul>') +
+ card('Kept to chapter officers', '<div class="pad meta">Street address, emergency contact and date of birth.</div>') +
+ '</div></div>')
+
+PAGES = profile + peer + hcprofile + checklist + recruitment + members + calendar + votes + documents + house + budget + reimb + settings + roster + hcrooms + hcproblems + hcdocs + hcmembers + partners + hcsettings
 PAGECSS = '''
 .page > .pane { gap: 16px; }
 .chip { display: inline-block; font: 500 12px var(--mono); padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
@@ -668,7 +702,7 @@ js = '''
     var home = /:home$/.test(key); b.classList.toggle('p-home', home);
     var h = q('[data-pagehead]'); h.hidden = home; if (!home) { h.querySelector('h2').textContent = pg.dataset.title; h.querySelector('.meta').textContent = pg.dataset.subt; }
     var name = key.split(':')[1], scope = key.split(':')[0];
-    qa('.side nav.only-' + scope + ' .ni').forEach(function (x) { x.classList.toggle('on', x.dataset.nav === (name === 'profile' ? 'members' : name)); });
+    qa('.side nav.only-' + scope + ' .ni').forEach(function (x) { x.classList.toggle('on', x.dataset.nav === (name === 'profile' ? (scope === 'hc' ? 'roster' : 'members') : name === 'peer' ? 'members' : name)); });
     q('.chrome span').textContent = 'rhocall.app/sigma-nu/epsilon-theta/' + (scope === 'hc' ? 'housing-corp' : 'chapter') + '/' + name;
   }
   document.addEventListener('click', function (e) {
@@ -692,7 +726,7 @@ js = '''
     if (t.hasAttribute('data-req')) { t.textContent = 'Requested'; t.classList.add('sent'); t.disabled = true; return; }
     if (t.hasAttribute('data-clear2')) { var c2 = t.closest('.card'); c2.querySelector('.list').outerHTML = '<p class="empty">' + (t.textContent === 'Approve' ? 'Approved. Major is now Course 6-9.' : 'Declined. Sam has been told.') + '</p>'; return; }
     if (t.hasAttribute('data-fam')) { show('ch:members'); q('[data-page="ch:members"] [data-sub="2"]').click(); return; }
-    if (t.hasAttribute('data-open')) return show('ch:profile');
+    if (t.dataset.open) return show(t.dataset.open);
     if (t.hasAttribute('data-sw')) { t.classList.toggle('on'); t.setAttribute('aria-pressed', t.classList.contains('on')); return; }
     if (t.hasAttribute('data-show')) { var c = t.previousElementSibling; var open = t.textContent === 'Hide'; var d = c.dataset.code; c.dataset.code = c.textContent; c.textContent = d; t.textContent = open ? 'Show' : 'Hide'; return; }
   });
