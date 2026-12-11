@@ -6,6 +6,11 @@ this document wins.
 
 ## Progress
 
+- **Roadmap updated with the desktop and family lines work (2026-12-11).**
+  `docs/roadmap/index.html` and the roadmap artifact: Family lines row, "Recruitment
+  all year" row, a Laptop layout module group, stage 7d, two weak-spot cards and three
+  decisions. Docs only.
+
 - **Family tree: single-little connector fixed (2026-12-11).** With one little the
   stem and the drop were two segments a pixel apart. `.ftree` now hides the drop for
   an only child and runs the stem straight down (`ul:has(> li:only-child)::before`).

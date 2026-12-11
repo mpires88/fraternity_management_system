@@ -179,6 +179,9 @@ ol.decisions span { color: var(--muted); font-size: 15px; }
       <div class="rowlabel">7c · House build</div>
       <div class="track"><div class="bar" style="grid-column: 13 / 23"></div></div>
 
+      <div class="rowlabel">7d · Laptop layout</div>
+      <div class="track"><div class="bar" style="grid-column: 9 / 23"></div></div>
+
       <div class="rowlabel">8 · Second chapter</div>
       <div class="track"><div class="bar" style="grid-column: 25 / 36"></div><div class="mile" style="grid-column: 36"></div><div class="milelabel" style="grid-column: 36 / 41">Fall term</div></div>
 
@@ -207,6 +210,7 @@ ol.decisions span { color: var(--muted); font-size: 15px; }
       <tbody>
         <tr class="group"><td colspan="4">Mid-January: officers and housing corporation</td></tr>
         <tr><td>Members</td><td>Roster, profiles, roles and standing, invites</td><td><span class="chip good">Built</span></td><td><span class="chip accent">Mid-Jan</span></td></tr>
+        <tr><td>Family lines</td><td>A page under Members that draws each line as a tree, big brother above his littles, by nickname, with the name and class year on hover. Lines collapse. Founders cannot be marked yet and line names are left for later</td><td><span class="chip warn">Built, not yet seen with real data</span></td><td><span class="chip accent">Mid-Jan</span></td></tr>
         <tr><td>Requirements</td><td>Per-term tasks, attendance, hour quotas and payments owed, with a personal checklist and an officer view</td><td><span class="chip good">Built</span></td><td><span class="chip accent">Mid-Jan</span></td></tr>
         <tr><td>Notifications</td><td>In-app alerts, due-soon reminder emails, calendar feed</td><td><span class="chip good">Built</span></td><td><span class="chip accent">Mid-Jan</span></td></tr>
         <tr><td>Dashboard and settings</td><td>What needs my attention; terms, roles, positions, feature switches</td><td><span class="chip good">Built</span></td><td><span class="chip accent">Mid-Jan</span></td></tr>
@@ -228,6 +232,7 @@ ol.decisions span { color: var(--muted); font-size: 15px; }
         <tr><td>Announcements</td><td>Message a role, committee or the whole group</td><td><span class="chip idle">Not built</span></td><td><span class="chip idle">Build Apr</span></td></tr>
         <tr><td>Term rollover</td><td>Close spring, open fall, carry people forward</td><td><span class="chip good">Built</span></td><td><span class="chip idle">May</span></td></tr>
         <tr class="group"><td colspan="4">Rush: designed in the <a href="https://claude.ai/artifact/SivpcEojZmJrL4s4ggVG34">rush mockup</a>, needed for spring 2027 rush</td></tr>
+        <tr><td>Recruitment all year</td><td>Recruitment stays in the menu all year; rush is a period inside it. A brother can add someone he meets in April. Today every prospect must belong to one term, so carrying him to a later rush needs a rule and a database change</td><td><span class="chip warn">Menu built, carry-over not designed</span></td><td><span class="chip idle">Next rush</span></td></tr>
         <tr><td>Recruitment core</td><td>Prospect list, rush events, notes with ratings, event check-in, secret bid votes with a threshold, converting an accepted prospect to a member. Laptop layout only</td><td><span class="chip good">Built</span></td><td><span class="chip idle">Next rush</span></td></tr>
         <tr><td>Rush tab</td><td>Rush joins the phone's bottom bar between two dates an admin sets, and leaves afterwards</td><td><span class="chip good">Built</span></td><td><span class="chip idle">Next rush</span></td></tr>
         <tr><td>Rush on a phone</td><td>Prospect cards, one prospect's page, a full add-a-prospect screen with a duplicate-name warning, Call and Text buttons with a confirm step</td><td><span class="chip accent">Designed</span></td><td><span class="chip idle">Next rush</span></td></tr>
@@ -265,6 +270,13 @@ ol.decisions span { color: var(--muted); font-size: 15px; }
         <tr><td>Vendor visits</td><td>FCI or the house manager schedules a vendor with a calendar and quick time picks. The house sees who is coming, when and where. A resident whose room is needed gets a notice and confirms</td><td><span class="chip accent">Designed</span></td><td><span class="chip idle">Build Mar to May</span></td></tr>
         <tr><td>Door codes</td><td>Front and back door codes shown to active members and, by default, the housing corporation. The house manager or housing corporation can grant them to FCI or one person there. A separate vendor code is included</td><td><span class="chip accent">Designed</span></td><td><span class="chip idle">Build Mar to May</span></td></tr>
         <tr><td>Who counts as an active member</td><td>A brother or candidate who is a current student, living in the house or elsewhere on campus. Alumni are not. Today an alumnus whose membership was never ended still counts</td><td><span class="chip accent">Decided, not built</span></td><td><span class="chip idle">With door codes</span></td></tr>
+        <tr class="group"><td colspan="4">Laptop layout: designed in the <a href="https://claude.ai/artifact/TieySVR27NV6d3CCuAC5BK">desktop mockup</a></td></tr>
+        <tr><td>Frame</td><td>A shorter sidebar (10 links in 3 groups, down from 13 in 5) using the phone's words, a group switcher at the top, search, and a "+ New" button on every page for a receipt, a house problem or a prospect</td><td><span class="chip accent">Designed</span></td><td><span class="chip idle">Build Feb</span></td></tr>
+        <tr><td>Home on a laptop</td><td>Checklist on the left; what is coming up at the house and recent activity on the right. Officers get the Mine and Chapter switch with a table of what is waiting on them and who is behind</td><td><span class="chip warn">Phone home built, laptop designed</span></td><td><span class="chip idle">Build Feb</span></td></tr>
+        <tr><td>Chapter pages</td><td>Laptop layouts for Checklist, Recruitment, Members, Calendar, Votes, Documents, House, Budget, Reimbursements and Settings. On a laptop a prospect shows his number with Copy; Call and Text stay on the phone</td><td><span class="chip accent">Designed</span></td><td><span class="chip idle">With each module</span></td></tr>
+        <tr><td>Calendar by officer</td><td>Each event belongs to the officer who plans it: the Commander's chapter meetings and composite photo, the Lt. Commander's exec meetings, the community service chair's service events. Service and philanthropy show in their own colour. Shift sign-up is deferred</td><td><span class="chip accent">Designed</span></td><td><span class="chip idle">Build Apr</span></td></tr>
+        <tr><td>Housing Corporation pages</td><td>Its own sidebar and home, the chapter's roster, rooms and contracts, house problems, documents, and "Who we work with" with the sharing switches for the chapter and FCI</td><td><span class="chip warn">Rules done, screens designed</span></td><td><span class="chip accent">Mid-Jan for the first four</span></td></tr>
+        <tr><td>Alumni contact details</td><td>Chapter members do not see alumni phone numbers, emails or addresses for now; the Housing Corporation sees all of them. Today addresses are already restricted but phone and email are not</td><td><span class="chip accent">Decided, not built</span></td><td><span class="chip idle">Needs a database change</span></td></tr>
         <tr class="group"><td colspan="4">Summer and after</td></tr>
         <tr><td>Chapter onboarding</td><td>Set up a new national and chapter in one flow</td><td><span class="chip good">Built</span></td><td><span class="chip idle">Summer</span></td></tr>
         <tr><td>Dues ledger</td><td>Payment plans and per-member balances. Tracks what is owed; never processes payments</td><td><span class="chip warn">Partly built</span></td><td><span class="chip idle">Summer</span></td></tr>
@@ -457,6 +469,25 @@ ol.decisions span { color: var(--muted); font-size: 15px; }
     </div>
 
     <div class="stage">
+      <div><h3>7d · Laptop layout</h3><p class="when">Feb to mid May, proposed</p></div>
+      <div>
+        <p class="goal">Officers work on a laptop as much as a phone. The desktop mockup carries the phone design across: same words, same checklist-first home, more on screen. The frame and home need no database change, so they can go first; each other page is built with its module.</p>
+        <ul>
+          <li class="x">Family lines page: collapsible trees by nickname, linked from the roster</li>
+          <li class="x">Fixed the roster link that pointed at a page that does not exist</li>
+          <li>Frame: shorter sidebar, group switcher, search, "+ New". No database change</li>
+          <li>Home in two columns, with Mine and Chapter for officers. No database change</li>
+          <li>Members: big brother column, alumni tab without contact details. Hiding alumni phone and email properly needs a database change</li>
+          <li>Mark founders, so a founder is not listed as missing a big brother. The database change is written, not applied</li>
+          <li>Calendar where each officer owns his events. Needs a database change</li>
+          <li>Laptop pages for house, budget, reimbursements, recruitment and votes, each alongside its module in 2b, 7b and 7c</li>
+          <li>Housing Corporation sidebar and home, with the screens already planned in stage 2</li>
+          <li>See the family lines page with the real roster, then decide how lines are named</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="stage">
       <div><h3>8 · Second chapter</h3><p class="when">Jun to Aug</p></div>
       <div>
         <p class="goal">Prove the platform works for a chapter that is not the first one, and finish whatever rush work did not make spring.</p>
@@ -503,7 +534,9 @@ ol.decisions span { color: var(--muted); font-size: 15px; }
     <div class="card"><h3>Lottery is designed, not built</h3><p>The lottery mockup covers eight screens and none is built. The existing lottery records assume one person per pick, so groups need a database change. Contracts are currently sent after rooms are assigned, the reverse of what the lottery needs. QuickBooks is not connected. With the lottery in January, it competes with the launch and rush work for the same five weeks, and members are not due to be invited until the end of January.</p></div>
     <div class="card"><h3>Budget redesign is not built</h3><p>The budget mockup covers twelve screens. Today's budget has lines but no events, no per-person split, no deadlines and no request step. Chapter meetings, attendance, notes and a vote limited to members present do not exist. The spring budget will be due before any of it is ready.</p></div>
     <div class="card"><h3>House redesign is not built</h3><p>The house mockup covers 17 screens. Today the housing corporation sees a problem only after it is passed along, there is no FCI, no vendor visits and no door codes. Door codes are sensitive: they need the active-member rule first, because alumni left on the roster currently count as members.</p></div>
-    <div class="card"><h3>More designed than can be built by spring</h3><p>Rush, the lottery, the budget and the house are four designs totalling about 50 screens, nearly all waiting on database changes that are on hold. Stages 7, 7b and 7c overlap from February to May and will not all finish; the order between them is yours to set.</p></div>
+    <div class="card"><h3>More designed than can be built by spring</h3><p>Rush, the lottery, the budget and the house are four phone designs totalling about 50 screens, and the desktop mockup adds 19 laptop pages. Nearly all of it waits on database changes that are on hold. Stages 7, 7b, 7c and 7d overlap from February to May and will not all finish; the order between them is yours to set.</p></div>
+    <div class="card"><h3>Alumni phone numbers are visible to members</h3><p>Any member who shares a group with an alumnus can read his phone number and personal email. Addresses are already limited to the person and admins. You decided members should see none of the three for now; closing it needs a database change.</p></div>
+    <div class="card"><h3>Family lines are unproven on real data</h3><p>The page is built and tested with sample people only. Founders cannot be marked, so they show to officers as missing a big brother. A brother whose initiation date was never entered is labelled "not a brother yet".</p></div>
     <div class="card"><h3>Oversized screens</h3><p>Four screens are 700 to 1,000 lines each, which makes every change to them slow and risky.</p></div>
   </div>
 </section>
@@ -526,6 +559,9 @@ ol.decisions span { color: var(--muted); font-size: 15px; }
     <li><b>House rules to settle</b><span>Whether FCI is told about every problem it can see or only high and emergency ones. Who sets the problem types and the photo rule: the housing corporation or the chapter. Whether members can see who viewed the door codes. How far ahead a visit reminder goes out.</span></li>
     <li><b>Budget facts from the bylaws</b><span>What share of votes passes a budget and what quorum is. Whether an open vote shows names or only totals. Which comes first, the budget or the officers' calendar meeting, since that decides when held money is released.</span></li>
     <li><b>Order of the spring builds</b><span>Budget and meetings, the house, and the stage 7 list all land between February and May. Proposed order: budget and meetings first, then the house, with chores and announcements fitted around them. Say if the house should go first.</span></li>
+    <li><b>Two small database changes for Members</b><span>Marking founders, which is written and waiting, and hiding alumni phone and email from chapter members, which is not written yet. Both wait on the hold.</span></li>
+    <li><b>Prospects met outside rush</b><span>Proposed rule: a prospect stays on the list until he is given a bid, declines, or the rush chair removes him, whichever term he was added in. Awaiting your yes or no.</span></li>
+    <li><b>Family line names</b><span>Left until the real roster is imported. Until then a line is labelled by the nickname of the brother at its top.</span></li>
     <li><b>Email sending domain</b><span>The working title is Rho Call. Invites and reminders still need a domain to send from, and its availability and the trademark have not been checked. The DNS records are yours to add.</span></li>
     <li><b>Dev database</b><span>On hold for now. The oversight screens and the click-through in stage 3 need one by about 20 December to be ready for January.</span></li>
     <li><b>Pilot officers</b><span>Which two or three officers do the dry run on 9 to 14 January. Not needed yet.</span></li>
