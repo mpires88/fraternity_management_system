@@ -6,6 +6,14 @@ this document wins.
 
 ## Progress
 
+- **Prospect carry-over rule DECIDED (user, 2026-12-11: "yes, that rule for prospects
+  works").** A prospect stays on the list until he is given a bid, declines, or the
+  rush chair removes him, whichever term he was added in. Consequences for the rush
+  schema batch (not written, DB hold stands): `prospects.term_id` can no longer mean
+  "the rush he belongs to" (make it "term added" or nullable and key rush membership
+  on status); the after-rush close-out must leave still-open prospects alone; lists
+  need a "this rush / for a later rush" filter. Roadmap updated.
+
 - **Roadmap updated with the desktop and family lines work (2026-12-11).**
   `docs/roadmap/index.html` and the roadmap artifact: Family lines row, "Recruitment
   all year" row, a Laptop layout module group, stage 7d, two weak-spot cards and three

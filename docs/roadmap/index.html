@@ -232,7 +232,7 @@ ol.decisions span { color: var(--muted); font-size: 15px; }
         <tr><td>Announcements</td><td>Message a role, committee or the whole group</td><td><span class="chip idle">Not built</span></td><td><span class="chip idle">Build Apr</span></td></tr>
         <tr><td>Term rollover</td><td>Close spring, open fall, carry people forward</td><td><span class="chip good">Built</span></td><td><span class="chip idle">May</span></td></tr>
         <tr class="group"><td colspan="4">Rush: designed in the <a href="https://claude.ai/artifact/SivpcEojZmJrL4s4ggVG34">rush mockup</a>, needed for spring 2027 rush</td></tr>
-        <tr><td>Recruitment all year</td><td>Recruitment stays in the menu all year; rush is a period inside it. A brother can add someone he meets in April. Today every prospect must belong to one term, so carrying him to a later rush needs a rule and a database change</td><td><span class="chip warn">Menu built, carry-over not designed</span></td><td><span class="chip idle">Next rush</span></td></tr>
+        <tr><td>Recruitment all year</td><td>Recruitment stays in the menu all year; rush is a period inside it. A brother can add someone he meets in April. Decided: a prospect stays on the list until he is given a bid, declines, or the rush chair removes him, whichever term he was added in. Today every prospect must belong to one term, so this needs a database change</td><td><span class="chip warn">Menu built, carry-over decided</span></td><td><span class="chip idle">Next rush</span></td></tr>
         <tr><td>Recruitment core</td><td>Prospect list, rush events, notes with ratings, event check-in, secret bid votes with a threshold, converting an accepted prospect to a member. Laptop layout only</td><td><span class="chip good">Built</span></td><td><span class="chip idle">Next rush</span></td></tr>
         <tr><td>Rush tab</td><td>Rush joins the phone's bottom bar between two dates an admin sets, and leaves afterwards</td><td><span class="chip good">Built</span></td><td><span class="chip idle">Next rush</span></td></tr>
         <tr><td>Rush on a phone</td><td>Prospect cards, one prospect's page, a full add-a-prospect screen with a duplicate-name warning, Call and Text buttons with a confirm step</td><td><span class="chip accent">Designed</span></td><td><span class="chip idle">Next rush</span></td></tr>
@@ -341,7 +341,7 @@ ol.decisions span { color: var(--muted); font-size: 15px; }
           <li>Pickups and vans, with dorms and campus locations loaded for the school. Needs database changes</li>
           <li>Bid night: roll call, discussion list, closing countdown, revotes. Needs database changes and live updates to every phone</li>
           <li>Bids: delivery plan, accepted or declined, closing date. Needs database changes</li>
-          <li>After rush: candidate hand-off, close-out, and hiding a rush from the people who joined in it. Needs database changes</li>
+          <li>After rush: candidate hand-off, close-out that leaves prospects still in play on the list, and hiding a rush from the people who joined in it. Needs database changes</li>
           <li>Lower priority: met marks, home state, majors, other fraternities, merging duplicates with undo. Needs database changes</li>
           <li>Click through the full rush cycle with test accounts before rush starts</li>
         </ul>
@@ -560,7 +560,6 @@ ol.decisions span { color: var(--muted); font-size: 15px; }
     <li><b>Budget facts from the bylaws</b><span>What share of votes passes a budget and what quorum is. Whether an open vote shows names or only totals. Which comes first, the budget or the officers' calendar meeting, since that decides when held money is released.</span></li>
     <li><b>Order of the spring builds</b><span>Budget and meetings, the house, and the stage 7 list all land between February and May. Proposed order: budget and meetings first, then the house, with chores and announcements fitted around them. Say if the house should go first.</span></li>
     <li><b>Two small database changes for Members</b><span>Marking founders, which is written and waiting, and hiding alumni phone and email from chapter members, which is not written yet. Both wait on the hold.</span></li>
-    <li><b>Prospects met outside rush</b><span>Proposed rule: a prospect stays on the list until he is given a bid, declines, or the rush chair removes him, whichever term he was added in. Awaiting your yes or no.</span></li>
     <li><b>Family line names</b><span>Left until the real roster is imported. Until then a line is labelled by the nickname of the brother at its top.</span></li>
     <li><b>Email sending domain</b><span>The working title is Rho Call. Invites and reminders still need a domain to send from, and its availability and the trademark have not been checked. The DNS records are yours to add.</span></li>
     <li><b>Dev database</b><span>On hold for now. The oversight screens and the click-through in stage 3 need one by about 20 December to be ready for January.</span></li>
