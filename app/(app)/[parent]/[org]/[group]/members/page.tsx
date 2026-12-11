@@ -67,7 +67,12 @@ export default async function MembersPage({
         )}
       </PageHeader>
 
-      <MembersTable members={members} parentSlug={parentSlug} orgSlug={orgSlug} />
+      <MembersTable
+        members={members}
+        parentSlug={parentSlug}
+        orgSlug={orgSlug}
+        groupSlug={groupSlug}
+      />
     </div>
   )
 }

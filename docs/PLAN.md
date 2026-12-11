@@ -6,6 +6,11 @@ this document wins.
 
 ## Progress
 
+- **Roster row link fixed (2026-12-11, user: "yes fix the member link").**
+  `members-table.tsx` built `/${parent}/${org}/members/${id}` (no group segment, so
+  no such route); it now uses `buildGroupHref` with the group slug passed from the
+  page. Verified by `npm run check` only, not clicked in the running app.
+
 - **Family lines page built; founder flag proposed (user, 2026-12-11: "Let's mark
   founders and add a tree view").** New `lib/utils/family-lines.ts`
   (`buildFamilyLines`, pure, 8 tests: nesting, loops, repeats, off-roster bigs) →
