@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rho Call roadmap</title>
+<meta name="claude:search" content="A product roadmap for a chapter management web app, from cleanup work through a one-chapter launch in mid-January and on to more chapters. It shows a month-by-month timeline, a table of modules with what is built and when each goes live, the stages with their tasks, known weaknesses, and open decisions. A planning page with a Gantt-style chart and status chips.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: one column, summary first — timeline chart, then modules, then stage detail. */
+:root {
+  --bg: #f4f5f8;
+  --surface: #ffffff;
+  --ink: #171b26;
+  --muted: #5b6375;
+  --line: #d9dde6;
+  --accent: #2b4acb;
+  --accent-soft: #e4e9fb;
+  --good: #1f7a4d;
+  --good-soft: #dff2e7;
+  --warn: #9a5b00;
+  --warn-soft: #fbecd0;
+  --idle: #5b6375;
+  --idle-soft: #e8eaf0;
+  --display: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --body: "IBM Plex Sans", "Segoe UI", Helvetica, Arial, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #11141c; --surface: #1a1e29; --ink: #e9ecf3; --muted: #9aa3b5; --line: #2d3342;
+    --accent: #8ea4ff; --accent-soft: #232c52;
+    --good: #6fd3a0; --good-soft: #17382a;
+    --warn: #f0b85a; --warn-soft: #3d2e10;
+    --idle: #9aa3b5; --idle-soft: #262b38;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #11141c; --surface: #1a1e29; --ink: #e9ecf3; --muted: #9aa3b5; --line: #2d3342;
+  --accent: #8ea4ff; --accent-soft: #232c52;
+  --good: #6fd3a0; --good-soft: #17382a;
+  --warn: #f0b85a; --warn-soft: #3d2e10;
+  --idle: #9aa3b5; --idle-soft: #262b38;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 16px; line-height: 1.55; }
+main { max-width: 1040px; margin: 0 auto; padding: 40px 20px 72px; display: flex; flex-direction: column; gap: 48px; }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; margin: 0; line-height: 1.15; }
+h1 { font-size: clamp(30px, 5vw, 44px); font-weight: 800; letter-spacing: -0.01em; }
+h2 { font-size: 24px; font-weight: 700; }
+h3 { font-size: 17px; font-weight: 700; }
+p { margin: 0; }
+.lede { max-width: 65ch; font-size: 18px; color: var(--ink); margin-top: 14px; }
+.note { color: var(--muted); font-size: 14px; max-width: 70ch; }
+.eyebrow { font-family: var(--mono); font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-bottom: 10px; }
+section { display: flex; flex-direction: column; gap: 16px; }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-top: 8px; }
+.fact { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; }
+.fact b { display: block; font-family: var(--display); font-size: 20px; font-weight: 700; }
+.fact span { color: var(--muted); font-size: 14px; }
+
+/* timeline */
+.scroll { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+.gantt { min-width: 860px; padding: 16px 18px 18px; display: grid; grid-template-columns: 236px 1fr; row-gap: 8px; align-items: center; }
+.months, .track { display: grid; grid-template-columns: repeat(40, 1fr); }
+.months span { grid-column: span 4; font-family: var(--mono); font-size: 12px; color: var(--muted); border-left: 1px solid var(--line); padding: 0 0 6px 6px; }
+.rowlabel { font-size: 14px; font-weight: 500; padding-right: 12px; }
+.track > * { grid-row: 1; }
+.track { position: relative; height: 26px; background-image: linear-gradient(to right, var(--line) 1px, transparent 1px); background-size: 10% 100%; }
+.bar { height: 18px; align-self: center; border-radius: 4px; background: var(--accent); }
+.bar.done { background: var(--good); }
+.bar.later { background: var(--idle-soft); border: 1px dashed var(--idle); }
+.mile { align-self: center; justify-self: start; width: 14px; height: 14px; background: var(--ink); transform: translateX(-7px) rotate(45deg); }
+.milelabel { align-self: center; font-family: var(--mono); font-size: 12px; white-space: nowrap; padding-left: 12px; }
+.today { position: absolute; z-index: 1; top: -4px; bottom: -4px; left: 3.4%; width: 2px; background: var(--warn); }
+.legend { display: flex; flex-wrap: wrap; gap: 16px; font-size: 13px; color: var(--muted); }
+.legend i { display: inline-block; width: 14px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: baseline; }
+
+/* chips */
+.chip { display: inline-block; font-family: var(--mono); font-size: 12px; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+.chip.good { background: var(--good-soft); color: var(--good); }
+.chip.warn { background: var(--warn-soft); color: var(--warn); }
+.chip.idle { background: var(--idle-soft); color: var(--idle); }
+.chip.accent { background: var(--accent-soft); color: var(--accent); }
+
+/* table */
+.tablewrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+table { border-collapse: collapse; width: 100%; min-width: 720px; font-size: 14.5px; }
+th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--mono); font-size: 12px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+tr:last-child td { border-bottom: 0; }
+td:first-child { font-weight: 600; white-space: nowrap; }
+tr.group td { background: var(--bg); font-family: var(--display); font-weight: 700; font-size: 14px; }
+
+/* stages */
+.stages { display: grid; gap: 14px; }
+.stage { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 8px; padding: 18px 20px; display: grid; grid-template-columns: 170px 1fr; gap: 8px 24px; }
+.stage.done { border-left-color: var(--good); }
+.stage.later { border-left-color: var(--idle); }
+.stage .when { font-family: var(--mono); font-size: 13px; color: var(--muted); }
+.stage .goal { color: var(--muted); font-size: 15px; margin-top: 4px; max-width: 62ch; }
+.stage ul { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; font-size: 15px; }
+.stage li { padding-left: 24px; position: relative; max-width: 68ch; }
+.stage li::before { content: ""; position: absolute; left: 0; top: 5px; width: 13px; height: 13px; border: 1.5px solid var(--muted); border-radius: 3px; }
+.stage li.x::before { background: var(--good); border-color: var(--good); }
+.stage li.x { color: var(--muted); }
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 14px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 16px 18px; display: flex; flex-direction: column; gap: 6px; }
+.card p { font-size: 15px; color: var(--muted); }
+ol.decisions { margin: 0; padding: 0; list-style: none; counter-reset: d; display: grid; gap: 10px; }
+ol.decisions li { counter-increment: d; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px 18px 14px 54px; position: relative; }
+ol.decisions li::before { content: counter(d); position: absolute; left: 18px; top: 13px; font-family: var(--display); font-weight: 800; font-size: 20px; color: var(--accent); }
+ol.decisions b { display: block; }
+ol.decisions span { color: var(--muted); font-size: 15px; }
+@media (max-width: 640px) {
+  .stage { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<main>
+
+<header>
+  <p class="eyebrow">Roadmap · updated 11 Dec 2026</p>
+  <h1>Rho Call roadmap</h1>
+  <p class="lede">Rho Call (working title) exists so a chapter can run its own semester without a housing-corp volunteer chasing people. Officers set what every member owes each term, members see their own checklist, officers see who is behind, and the system sends the reminders. Alumni can see who is in the chapter, who the officers are, who lives in each room and whether contracts are signed, without having to ask.</p>
+  <div class="facts">
+    <div class="fact"><b>Chapter and alumni</b><span>One MIT chapter and its housing corporation, both from day one</span></div>
+    <div class="fact"><b>Mid-January 2027</b><span>Officers start setting up the term; members are invited before classes begin in February</span></div>
+    <div class="fact"><b>Built for many</b><span>Tenancy already supports other chapters and nationals; no redesign needed</span></div>
+    <div class="fact"><b>Not live yet</b><span>All 16 build phases are coded; nothing has been used by real members</span></div>
+  </div>
+</header>
+
+<section>
+  <div>
+    <p class="eyebrow">Timeline</p>
+    <h2>Dec 2026 to Sep 2027</h2>
+  </div>
+  <div class="scroll">
+    <div class="gantt">
+      <div></div>
+      <div class="months"><span>Dec</span><span>Jan</span><span>Feb</span><span>Mar</span><span>Apr</span><span>May</span><span>Jun</span><span>Jul</span><span>Aug</span><span>Sep</span></div>
+
+      <div class="rowlabel">1 · Cleanup and tests</div>
+      <div class="track"><div class="today" title="Today"></div><div class="bar done" style="grid-column: 1 / 3"></div></div>
+
+      <div class="rowlabel">2 · Launch foundations</div>
+      <div class="track"><div class="bar" style="grid-column: 2 / 5"></div></div>
+
+      <div class="rowlabel">2b · Spring rush build</div>
+      <div class="track"><div class="bar" style="grid-column: 2 / 9"></div><div class="mile" style="grid-column: 9"></div><div class="milelabel" style="grid-column: 9 / 30">Spring rush, dates to confirm</div></div>
+
+      <div class="rowlabel">2c · Housing lottery build</div>
+      <div class="track"><div class="bar" style="grid-column: 2 / 8"></div><div class="mile" style="grid-column: 8"></div><div class="milelabel" style="grid-column: 8 / 30">Spring room lottery, about 24 Jan</div></div>
+
+      <div class="rowlabel">3 · Verify core flows</div>
+      <div class="track"><div class="bar" style="grid-column: 4 / 6"></div></div>
+
+      <div class="rowlabel">4 · Load data, officer dry run</div>
+      <div class="track"><div class="bar" style="grid-column: 6 / 7"></div><div class="mile" style="grid-column: 7"></div><div class="milelabel" style="grid-column: 7 / 24">Officers live, mid-January</div></div>
+
+      <div class="rowlabel">5 · Officers set up, invite members</div>
+      <div class="track"><div class="bar" style="grid-column: 7 / 9"></div><div class="mile" style="grid-column: 9"></div><div class="milelabel" style="grid-column: 9 / 24">Members in, classes start</div></div>
+
+      <div class="rowlabel">6 · Pilot term</div>
+      <div class="track"><div class="bar" style="grid-column: 9 / 25"></div></div>
+
+      <div class="rowlabel">7 · Build during pilot</div>
+      <div class="track"><div class="bar" style="grid-column: 11 / 23"></div></div>
+
+      <div class="rowlabel">7b · Budget and meetings build</div>
+      <div class="track"><div class="bar" style="grid-column: 9 / 19"></div></div>
+
+      <div class="rowlabel">7c · House build</div>
+      <div class="track"><div class="bar" style="grid-column: 13 / 23"></div></div>
+
+      <div class="rowlabel">8 · Second chapter</div>
+      <div class="track"><div class="bar" style="grid-column: 25 / 36"></div><div class="mile" style="grid-column: 36"></div><div class="milelabel" style="grid-column: 36 / 41">Fall term</div></div>
+
+      <div class="rowlabel">9 · Beyond MIT</div>
+      <div class="track"><div class="bar later" style="grid-column: 37 / 41"></div></div>
+    </div>
+  </div>
+  <div class="legend">
+    <span><i style="background: var(--good)"></i>Done</span>
+    <span><i style="background: var(--accent)"></i>Planned work</span>
+    <span><i style="background: var(--idle-soft); border: 1px dashed var(--idle)"></i>Not yet scoped</span>
+    <span><i style="background: var(--warn); width: 3px; height: 12px"></i>Today</span>
+    <span><i style="background: var(--ink); transform: rotate(45deg); width: 10px; border-radius: 0"></i>Milestone</span>
+  </div>
+</section>
+
+<section>
+  <div>
+    <p class="eyebrow">Modules</p>
+    <h2>What goes live when</h2>
+    <p class="note" style="margin-top: 8px">"Built" means the code exists and passes automated checks. Every module still needs a click-through with test accounts before real members use it.</p>
+  </div>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>Module</th><th>What it does</th><th>State</th><th>Goes live</th></tr></thead>
+      <tbody>
+        <tr class="group"><td colspan="4">Mid-January: officers and housing corporation</td></tr>
+        <tr><td>Members</td><td>Roster, profiles, roles and standing, invites</td><td><span class="chip good">Built</span></td><td><span class="chip accent">Mid-Jan</span></td></tr>
+        <tr><td>Requirements</td><td>Per-term tasks, attendance, hour quotas and payments owed, with a personal checklist and an officer view</td><td><span class="chip good">Built</span></td><td><span class="chip accent">Mid-Jan</span></td></tr>
+        <tr><td>Notifications</td><td>In-app alerts, due-soon reminder emails, calendar feed</td><td><span class="chip good">Built</span></td><td><span class="chip accent">Mid-Jan</span></td></tr>
+        <tr><td>Dashboard and settings</td><td>What needs my attention; terms, roles, positions, feature switches</td><td><span class="chip good">Built</span></td><td><span class="chip accent">Mid-Jan</span></td></tr>
+        <tr><td>Subgroups</td><td>Committees, classes, family lines; used to target requirements</td><td><span class="chip good">Built</span></td><td><span class="chip accent">Mid-Jan</span></td></tr>
+        <tr><td>Housing</td><td>Who lives in each room, by term; house manager assigns rooms</td><td><span class="chip good">Built</span></td><td><span class="chip accent">Mid-Jan</span></td></tr>
+        <tr><td>Housing contracts</td><td>One contract per resident, signed in the app, with a view of who has not signed</td><td><span class="chip good">Built</span></td><td><span class="chip accent">Mid-Jan</span></td></tr>
+        <tr><td>Alumni oversight</td><td>Housing corporation sees the chapter roster, current officers, rooms and contract status without asking</td><td><span class="chip warn">Rules done, screens not</span></td><td><span class="chip accent">Mid-Jan</span></td></tr>
+        <tr class="group"><td colspan="4">1 February: members arrive</td></tr>
+        <tr><td>Reimbursements</td><td>Members submit receipts, treasurer approves; ends the receipt chase</td><td><span class="chip good">Built</span></td><td><span class="chip idle">1 Feb</span></td></tr>
+        <tr><td>Documents</td><td>Minutes and bylaws with review comments and approval, for both groups</td><td><span class="chip good">Built</span></td><td><span class="chip idle">1 Feb</span></td></tr>
+        <tr class="group"><td colspan="4">During the pilot</td></tr>
+        <tr><td>Budget</td><td>The version built today, on a laptop. The new design is in its own group below</td><td><span class="chip good">Built</span></td><td><span class="chip idle">Feb</span></td></tr>
+        <tr><td>Recurring requirements</td><td>Weekly chores and meetings, with rotation</td><td><span class="chip idle">Not built</span></td><td><span class="chip idle">Build Feb</span></td></tr>
+        <tr><td>Review and approval on tasks</td><td>Any task can name a reviewer or approver, including the other group. Covers the rush budget, its report and feedback</td><td><span class="chip idle">Not built</span></td><td><span class="chip idle">Build Mar</span></td></tr>
+        <tr><td>Attendance check-in</td><td>Check in at meetings and events; feeds requirements</td><td><span class="chip idle">Not built</span></td><td><span class="chip idle">Build Mar</span></td></tr>
+        <tr><td>Polls</td><td>Motions and elections, including ranked choice and secret ballots</td><td><span class="chip good">Built</span></td><td><span class="chip idle">Mar</span></td></tr>
+        <tr><td>Issues</td><td>The version built today, on a laptop. The new design is in the House group below</td><td><span class="chip good">Built</span></td><td><span class="chip idle">Mar</span></td></tr>
+        <tr><td>Events</td><td>Group calendar. No RSVP yet</td><td><span class="chip warn">Partly built</span></td><td><span class="chip idle">Apr</span></td></tr>
+        <tr><td>Announcements</td><td>Message a role, committee or the whole group</td><td><span class="chip idle">Not built</span></td><td><span class="chip idle">Build Apr</span></td></tr>
+        <tr><td>Term rollover</td><td>Close spring, open fall, carry people forward</td><td><span class="chip good">Built</span></td><td><span class="chip idle">May</span></td></tr>
+        <tr class="group"><td colspan="4">Rush: designed in the <a href="https://claude.ai/artifact/SivpcEojZmJrL4s4ggVG34">rush mockup</a>, needed for spring 2027 rush</td></tr>
+        <tr><td>Recruitment core</td><td>Prospect list, rush events, notes with ratings, event check-in, secret bid votes with a threshold, converting an accepted prospect to a member. Laptop layout only</td><td><span class="chip good">Built</span></td><td><span class="chip idle">Next rush</span></td></tr>
+        <tr><td>Rush tab</td><td>Rush joins the phone's bottom bar between two dates an admin sets, and leaves afterwards</td><td><span class="chip good">Built</span></td><td><span class="chip idle">Next rush</span></td></tr>
+        <tr><td>Rush on a phone</td><td>Prospect cards, one prospect's page, a full add-a-prospect screen with a duplicate-name warning, Call and Text buttons with a confirm step</td><td><span class="chip accent">Designed</span></td><td><span class="chip idle">Next rush</span></td></tr>
+        <tr><td>Prospect details</td><td>Photo added by any brother, dorm, home state, possible majors, other fraternities being rushed, a primary contact who is an active brother, and a mark for each brother who has met them</td><td><span class="chip accent">Designed</span></td><td><span class="chip idle">Next rush</span></td></tr>
+        <tr><td>Merge duplicates</td><td>Rush chair merges two profiles, choosing between conflicting details or keeping both; a merge can be undone</td><td><span class="chip accent">Designed</span></td><td><span class="chip idle">Next rush</span></td></tr>
+        <tr><td>Pickups and vans</td><td>Brothers ask for a pickup with quick-pick times and places. Van drivers add pickups to a van; anyone can cover one by another ride or on foot. Campus locations are stored once per school with addresses for maps</td><td><span class="chip accent">Designed</span></td><td><span class="chip idle">Next rush</span></td></tr>
+        <tr><td>Who's coming</td><td>For each upcoming event, the primary contact asks their prospects and records coming, maybe or can't. Off-site events carry a travel time and a leave-the-house time</td><td><span class="chip accent">Designed</span></td><td><span class="chip idle">Next rush</span></td></tr>
+        <tr><td>Bid night</td><td>Roll call so only brothers present vote, a discussion list per prospect, a five-second countdown when a vote closes, and unlimited revotes after more discussion</td><td><span class="chip warn">Votes built, rest designed</span></td><td><span class="chip idle">Next rush</span></td></tr>
+        <tr><td>Bids</td><td>A time and a brother assigned to give each bid, only that brother marks it delivered, anyone records accepted or declined, and unanswered bids are canceled on a closing date</td><td><span class="chip warn">Statuses built, rest designed</span></td><td><span class="chip idle">Next rush</span></td></tr>
+        <tr><td>After rush</td><td>An accepted prospect becomes a candidate with core details and events kept, notes and individual votes cleared. Rush chair keeps or deletes the rest. Anyone who joined in a rush never sees that rush's prospects or notes</td><td><span class="chip warn">Partly built</span></td><td><span class="chip idle">Next rush</span></td></tr>
+        <tr class="group"><td colspan="4">Housing lottery: designed in the <a href="https://claude.ai/artifact/UaN1uHHoG5EKZZEij3va8K">lottery mockup</a>. The next lottery is in January, for spring 2027 rooms</td></tr>
+        <tr><td>Lottery records</td><td>The database can already hold a lottery, who is in it, their picks and point adjustments, one person per pick. There are no screens and nothing calculates points</td><td><span class="chip warn">Database only</span></td><td><span class="chip idle">Spring lottery</span></td></tr>
+        <tr><td>Contract, then entry</td><td>A brother signs next term's housing contract, then enters the lottery by a deadline. The house manager sees who has signed and entered. Today a contract can only go to someone who already has a room</td><td><span class="chip accent">Designed</span></td><td><span class="chip idle">Spring lottery</span></td></tr>
+        <tr><td>Set the rooms</td><td>After entries close, the house manager sets how many people go in each room so beds equal the people entered, or allows empty beds as a setting</td><td><span class="chip accent">Designed</span></td><td><span class="chip idle">Spring lottery</span></td></tr>
+        <tr><td>Groups</td><td>Brothers form a group for a double or triple by invite. A group's points are its members' average. If too many groups of one size form, the lowest average is split when groups lock</td><td><span class="chip accent">Designed</span></td><td><span class="chip idle">Spring lottery</span></td></tr>
+        <tr><td>Points and pick order</td><td>Points from service hours, attendance, requirements done and seniority, plus adjustments with a reason. Each brother sees his own breakdown and the order</td><td><span class="chip accent">Designed</span></td><td><span class="chip idle">Spring lottery</span></td></tr>
+        <tr><td>Draft night</td><td>Groups pick in order from rooms of their size, shown by the names brothers use. A timer skips a slow group; the house manager can skip, pause or pick for a group</td><td><span class="chip accent">Designed</span></td><td><span class="chip idle">Spring lottery</span></td></tr>
+        <tr><td>Confirm rooms and invoices</td><td>The house manager confirms the results before they are final. The treasurer then approves invoices if QuickBooks is connected, or works through a list of brothers to invoice by hand</td><td><span class="chip accent">Designed</span></td><td><span class="chip idle">Spring lottery</span></td></tr>
+        <tr class="group"><td colspan="4">Budget and chapter meetings: designed in the <a href="https://claude.ai/artifact/MxQaxTroXBJnShKTj7irrr">budget mockup</a></td></tr>
+        <tr><td>Budget core</td><td>Each officer drafts lines, the treasurer sees the total, the budget is approved by a person or a poll, and receipts are charged to a line. Laptop layout only</td><td><span class="chip good">Built</span></td><td><span class="chip idle">Feb</span></td></tr>
+        <tr><td>Budget settings</td><td>Set once by an admin and changed only when the bylaws change: who the budget is split between (all active members including candidates, or house residents only), who can vote, quorum, what passes, and whether the vote must happen at a meeting</td><td><span class="chip accent">Designed</span></td><td><span class="chip idle">Build Feb to Apr</span></td></tr>
+        <tr><td>Request proposals</td><td>The treasurer starts the budget by asking every officer for a proposal, with deadlines</td><td><span class="chip accent">Designed</span></td><td><span class="chip idle">Build Feb to Apr</span></td></tr>
+        <tr><td>Events in a proposal</td><td>Officers propose events and attach costs by type, such as food, entertainment or supplies, in $10 steps. A proposed event shows on the calendar as proposed. Money for an event that is not yet approved is held</td><td><span class="chip accent">Designed</span></td><td><span class="chip idle">Build Feb to Apr</span></td></tr>
+        <tr><td>The whole budget</td><td>Every office and the national fees in one view, with the cost per person worked out from the split setting</td><td><span class="chip warn">Total built, rest designed</span></td><td><span class="chip idle">Build Feb to Apr</span></td></tr>
+        <tr><td>Chapter meetings</td><td>The president sets the meeting. The clerk records which active members are present and takes notes; the app checks quorum. The budget is on that meeting's agenda and in its notes</td><td><span class="chip accent">Designed</span></td><td><span class="chip idle">Build Feb to Apr</span></td></tr>
+        <tr><td>Vote at the meeting</td><td>The presiding officer or treasurer starts and closes the vote. Only members marked present vote, and a late arrival can vote until it closes. A failed vote can be retaken, or the treasurer sends the budget back to officers and picks the next meeting</td><td><span class="chip warn">Polls built, rest designed</span></td><td><span class="chip idle">Build Feb to Apr</span></td></tr>
+        <tr><td>Paying people back</td><td>A brother submits a receipt and picks the office. That officer approves it and charges it to one of their lines. The treasurer pays the brother back or credits his account. On a phone</td><td><span class="chip warn">Built on laptop, phone designed</span></td><td><span class="chip idle">Build Feb to Apr</span></td></tr>
+        <tr><td>QuickBooks for the budget</td><td>Credit the brother and charge the expense account automatically. Needs budget categories matched to accounts and brothers matched to customers first</td><td><span class="chip idle">Not built</span></td><td><span class="chip idle">Later</span></td></tr>
+        <tr class="group"><td colspan="4">House: designed in the <a href="https://claude.ai/artifact/Nux4gu5hAJozVFLGaZeZsb">house mockup</a></td></tr>
+        <tr><td>Issues core</td><td>Report a problem with photos, set priority and status, assign it, pass it to the housing corporation. Laptop layout only</td><td><span class="chip good">Built</span></td><td><span class="chip idle">Mar</span></td></tr>
+        <tr><td>Report a problem on a phone</td><td>Quick picks for common problems and for the likely place, with a dropdown for everything else. Some problem types need a photo before sending</td><td><span class="chip accent">Designed</span></td><td><span class="chip idle">Build Mar to May</span></td></tr>
+        <tr><td>House screen</td><td>A member's room, a report button, what is coming up at the house, open problems, and who lives where</td><td><span class="chip accent">Designed</span></td><td><span class="chip idle">Build Mar to May</span></td></tr>
+        <tr><td>Housing corporation sees problems</td><td>A switch on the relationship lets the housing corporation see the house's problems without waiting to be asked. Today it sees only what is passed to it</td><td><span class="chip accent">Designed</span></td><td><span class="chip idle">Build Mar to May</span></td></tr>
+        <tr><td>FCI, the facilities contractor</td><td>A new kind of group, contracted by the housing corporation. It sees and responds to the problem types chosen for it, such as leaks and electrical but not supplies, across several houses and schools. It sees room numbers, not nicknames</td><td><span class="chip warn">Designed, needs your sign-off</span></td><td><span class="chip idle">Build Mar to May</span></td></tr>
+        <tr><td>Vendor visits</td><td>FCI or the house manager schedules a vendor with a calendar and quick time picks. The house sees who is coming, when and where. A resident whose room is needed gets a notice and confirms</td><td><span class="chip accent">Designed</span></td><td><span class="chip idle">Build Mar to May</span></td></tr>
+        <tr><td>Door codes</td><td>Front and back door codes shown to active members and, by default, the housing corporation. The house manager or housing corporation can grant them to FCI or one person there. A separate vendor code is included</td><td><span class="chip accent">Designed</span></td><td><span class="chip idle">Build Mar to May</span></td></tr>
+        <tr><td>Who counts as an active member</td><td>A brother or candidate who is a current student, living in the house or elsewhere on campus. Alumni are not. Today an alumnus whose membership was never ended still counts</td><td><span class="chip accent">Decided, not built</span></td><td><span class="chip idle">With door codes</span></td></tr>
+        <tr class="group"><td colspan="4">Summer and after</td></tr>
+        <tr><td>Chapter onboarding</td><td>Set up a new national and chapter in one flow</td><td><span class="chip good">Built</span></td><td><span class="chip idle">Summer</span></td></tr>
+        <tr><td>Dues ledger</td><td>Payment plans and per-member balances. Tracks what is owed; never processes payments</td><td><span class="chip warn">Partly built</span></td><td><span class="chip idle">Summer</span></td></tr>
+        <tr><td>Points and standards</td><td>Earn and lose points across the chapter, not only for housing</td><td><span class="chip warn">Partly built</span></td><td><span class="chip idle">Summer</span></td></tr>
+        <tr><td>Elections, compliance reporting, billing</td><td>Nominations, action items from meetings, national dashboards, paid plans</td><td><span class="chip idle">Not built</span></td><td><span class="chip idle">Later</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section>
+  <div>
+    <p class="eyebrow">Stages</p>
+    <h2>What happens in each stage</h2>
+  </div>
+  <div class="stages">
+
+    <div class="stage done">
+      <div><h3>1 · Cleanup and tests</h3><p class="when">Done 10 Dec</p></div>
+      <div>
+        <p class="goal">Make the code match its own rules and make regressions catchable without a database. No new features.</p>
+        <ul>
+          <li class="x">Fix four security and date bugs found in review</li>
+          <li class="x">Automated checks on every pull request; README; lint cleanup</li>
+          <li class="x">Pages, actions and helpers read through the data layer</li>
+          <li class="x">Notification failures are logged, not silently dropped</li>
+          <li class="x">Page-refresh paths point at real routes</li>
+          <li class="x">Offline tests for the action engine and the money paths (214 tests, up from 144)</li>
+          <li class="x">A local test database that proves security rules without touching real data (97 checks)</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="stage">
+      <div><h3>2 · Launch foundations</h3><p class="when">Now to 24 Dec</p></div>
+      <div>
+        <p class="goal">Everything a real launch depends on that is not a feature.</p>
+        <ul>
+          <li>A fresh dev database with made-up people; the current one is kept as a backup</li>
+          <li>Confirm the production database and hosting are current with all migrations</li>
+          <li>A real email sender for invites and password resets. The built-in one allows only a handful per hour, far too few to invite a whole chapter</li>
+          <li class="x">Oversight security rules written and tested locally: who in each alumni group can see what, read-only</li>
+          <li class="x">Three security holes found and fixed in the app: members changing memberships, completing their own verified requirements, recording their own payments</li>
+          <li class="x">Officer actions on members and requirements now check for a group admin; edits that save nothing now say so</li>
+          <li class="x">Settings can be locked by the overseeing group (logic only, no screen yet)</li>
+          <li>Apply the four tested database rule files. On hold at your request</li>
+          <li>Build the housing corporation's screens: roster, current officers, rooms, contract status. Needs a database</li>
+          <li>Switch off every module that is not in the January or February set</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="stage">
+      <div><h3>2b · Spring rush build</h3><p class="when">Now until rush starts</p></div>
+      <div>
+        <p class="goal">Rush is in spring 2027, so this work runs alongside the launch instead of over the summer. It is listed in the order to build it; how far down the list we get depends on the rush dates and on when database changes are allowed. The January lottery now comes first, so most of this list moves to after 24 January.</p>
+        <ul>
+          <li class="x">Rush tab that appears in the phone's bottom bar during the rush period</li>
+          <li>First, with no database change: prospect cards, prospect page, add screen with duplicate warning and a photo, Call and Text</li>
+          <li>Lock prospect photos to the chapter. The fix is written, not applied</li>
+          <li>Primary contact and who's coming for each event, with travel time on off-site events. Needs database changes</li>
+          <li>Pickups and vans, with dorms and campus locations loaded for the school. Needs database changes</li>
+          <li>Bid night: roll call, discussion list, closing countdown, revotes. Needs database changes and live updates to every phone</li>
+          <li>Bids: delivery plan, accepted or declined, closing date. Needs database changes</li>
+          <li>After rush: candidate hand-off, close-out, and hiding a rush from the people who joined in it. Needs database changes</li>
+          <li>Lower priority: met marks, home state, majors, other fraternities, merging duplicates with undo. Needs database changes</li>
+          <li>Click through the full rush cycle with test accounts before rush starts</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="stage">
+      <div><h3>2c · Housing lottery build</h3><p class="when">Now to about 24 Jan</p></div>
+      <div>
+        <p class="goal">The lottery for spring 2027 rooms runs in the app in January, before the term starts. This is now the first priority after the launch foundations, ahead of the rush build. The dates below are proposed, working back from a draft night around 24 January. If a piece slips, the house manager can still assign rooms by hand, which works today.</p>
+        <ul>
+          <li>By 18 Dec: database changes for the lottery approved and applied to a dev database. Groups, the entry deadline, people per room and the confirm step all need them</li>
+          <li>By 20 Dec: points calculation and the pick order, with adjustments</li>
+          <li>By 27 Dec: send a housing contract to a chosen list before they have a room; entry open only to those who have signed</li>
+          <li>By 30 Dec: set the rooms screen and groups with averaged points</li>
+          <li>By 3 Jan: draft night with live updates, timer and skips; confirm rooms; the treasurer's list of brothers to invoice</li>
+          <li>4 to 8 Jan: practice lottery with test accounts, then fixes. House manager and treasurer signed in</li>
+          <li>By 8 Jan: room rate set, contract ready, residents invited</li>
+          <li>15 Jan: entries close. Then the house manager sets the rooms</li>
+          <li>22 Jan: groups lock. About 24 Jan: draft night, then confirm rooms</li>
+          <li>Later, once QuickBooks is connected: invoices created on the treasurer's approval</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="stage">
+      <div><h3>3 · Verify core flows</h3><p class="when">26 Dec to 8 Jan</p></div>
+      <div>
+        <p class="goal">Click through every launch module as an officer, a member and an outsider, on a laptop and a phone. Fix what breaks.</p>
+        <ul>
+          <li>Invite, claim account, sign in, reset password</li>
+          <li>Officer creates a term and requirements; member completes each kind; officer verifies</li>
+          <li>House manager assigns rooms; contracts go out; resident and manager sign; unsigned list is correct</li>
+          <li>An alumni account sees the roster, officers and rooms, and cannot change them</li>
+          <li>Reimbursement with a receipt, start to finish; minutes uploaded, commented and approved</li>
+          <li>Reminder emails and the calendar feed arrive and link correctly</li>
+          <li>Phone layout pass on the member-facing pages</li>
+          <li>Browser tests that replay the core loop automatically</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="stage">
+      <div><h3>4 · Load data, officer dry run</h3><p class="when">4 to 14 Jan</p></div>
+      <div>
+        <p class="goal">Production holds the real roster and two or three officers have tried it.</p>
+        <ul>
+          <li>Import the roster into production by 4 Jan, a week earlier, so the lottery can run on it</li>
+          <li>Officers sign in, look around and report friction</li>
+          <li>Fix what blocks them before the wider officer group joins</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="stage">
+      <div><h3>5 · Officers set up, invite members</h3><p class="when">15 to 31 Jan</p></div>
+      <div>
+        <p class="goal">Officers build the spring term while members are still away. Members arrive to a checklist that is already filled in.</p>
+        <ul>
+          <li>Officers enter the spring requirements, committees and due dates</li>
+          <li>Invite residents entering the lottery by 8 Jan; everyone else in the last week of January</li>
+          <li>Watch the first sign-ins and fix account problems the same day</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="stage">
+      <div><h3>6 · Pilot term</h3><p class="when">Feb to May</p></div>
+      <div>
+        <p class="goal">One chapter uses the core loop for a full term. Add modules only when the chapter asks and each has been clicked through.</p>
+        <ul>
+          <li>Weekly check-in with officers; fix the top complaint each week</li>
+          <li>Switch on budget, then polls and issues, then events</li>
+          <li>Run the first real term rollover in late May</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="stage">
+      <div><h3>7 · Build during pilot</h3><p class="when">Mid Feb to mid May</p></div>
+      <div>
+        <p class="goal">The gaps behind what officers chase today: chores, meeting attendance, and sign-off between the chapter and the housing corporation. Each needs a schema change, so each comes back to you for approval first.</p>
+        <ul>
+          <li>Recurring requirements with rotation, which covers chores and weekly meetings</li>
+          <li>Review and approval on tasks: name a reviewer or approver, including the overseeing group</li>
+          <li>Attendance check-in on meetings and events</li>
+          <li>Announcements to a role, committee or the whole group</li>
+          <li>A time zone setting per group, needed before a chapter outside US Eastern joins</li>
+          <li>Split the four largest screens into smaller parts</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="stage">
+      <div><h3>7b · Budget and meetings build</h3><p class="when">Feb to mid Apr, proposed</p></div>
+      <div>
+        <p class="goal">The budget is built from officers' events, voted on by the active members at a chapter meeting, and tied to paying people back. The spring 2027 budget is due before this can be ready, so it would run on the version built today or outside the app. The dates are proposed and start after the lottery.</p>
+        <ul>
+          <li>First, with no database change: phone layouts for a proposal, the whole budget and the three payback steps</li>
+          <li>Budget settings: the split, who votes, quorum and what passes. Needs the bylaws and a database change</li>
+          <li>Request proposals with deadlines. Needs a database change</li>
+          <li>Events with costs by type, shown on the calendar as proposed; held money for unapproved events. Needs database changes</li>
+          <li>Chapter meetings: set by the president, attendance and notes by the clerk, quorum check. Needs database changes. This also gives stage 7 its meeting attendance</li>
+          <li>Vote at the meeting: present members only, retake, send back. Needs database changes and live updates to every phone</li>
+          <li>Click through one full budget cycle with test accounts</li>
+          <li>Later: QuickBooks, after categories and brothers are matched to its accounts</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="stage">
+      <div><h3>7c · House build</h3><p class="when">Mar to mid May, proposed</p></div>
+      <div>
+        <p class="goal">Any member can report a house problem from a phone, the right people see it, and the house knows when a vendor is coming. Bringing in FCI adds a fourth kind of group, which changes the group design that is otherwise frozen, so that part waits for your sign-off.</p>
+        <ul>
+          <li>First, with no database change: the House screen, reporting on a phone using today's problem types, and handling a problem</li>
+          <li>Problem types with quick picks and the photo rule. Needs a database change</li>
+          <li>The switch that lets the housing corporation see house problems. Needs a database change and a new security rule</li>
+          <li>FCI as a group with its own relationship settings and its own screens across houses and schools. Needs your sign-off, then database changes</li>
+          <li>Vendor visits with notices to the house and to the residents whose rooms are needed. Needs database changes</li>
+          <li>Door codes with grants and the active-member rule. Needs database changes</li>
+          <li>Click through as a member, house manager, housing corporation and FCI before switching it on</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="stage">
+      <div><h3>8 · Second chapter</h3><p class="when">Jun to Aug</p></div>
+      <div>
+        <p class="goal">Prove the platform works for a chapter that is not the first one, and finish whatever rush work did not make spring.</p>
+        <ul>
+          <li>Rush features that did not make spring, improved by what spring rush taught us</li>
+          <li>Run the rush budget, report and feedback cycle on the review and approval feature</li>
+          <li>Onboard a second MIT chapter using the built-in flow and note every manual step</li>
+          <li>A starter template so a new chapter begins with sensible roles, statuses and terms</li>
+          <li>Dues ledger and a chapter-wide points system</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="stage later">
+      <div><h3>9 · Beyond MIT</h3><p class="when">Sep 2027 onward</p></div>
+      <div>
+        <p class="goal">Only worth scoping once two chapters are running.</p>
+        <ul>
+          <li>Action items from meetings; elections with nominations</li>
+          <li>National and university compliance reporting</li>
+          <li>Billing, custom domains, accounting integration</li>
+        </ul>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<section>
+  <div>
+    <p class="eyebrow">Weak spots</p>
+    <h2>What needs improving</h2>
+  </div>
+  <div class="cols">
+    <div class="card"><h3>Built faster than verified</h3><p>Phases 9 to 16 were mostly checked by automated tests and builds. Several are marked in the plan as still waiting for an in-app walkthrough.</p></div>
+    <div class="card"><h3>Real people in the dev database</h3><p>Tests and experiments run against a database holding about 100 real members. One mistake could email or alter them.</p></div>
+    <div class="card"><h3>Invite email capacity</h3><p>Sign-up and reset emails use a sender limited to a few per hour. Launch day needs about 100.</p></div>
+    <div class="card"><h3>Few browser tests</h3><p>Logic, actions and the riskiest database paths now have offline tests. Only three browser tests exist, and none covers the core loop.</p></div>
+    <div class="card"><h3>Phone use is unchecked</h3><p>Members will mostly open this on a phone. No page has been reviewed at phone width.</p></div>
+    <div class="card"><h3>One time zone</h3><p>Server-side dates assume US Eastern. Fine for MIT, wrong for a chapter elsewhere.</p></div>
+    <div class="card"><h3>Security fixes not yet in the database</h3><p>The app now refuses members who try to change memberships, complete their own verified requirements or record their own payments. The matching database rules are written and tested but not applied, so a direct call to the database still gets through.</p></div>
+    <div class="card"><h3>Prospect privacy</h3><p>Prospect photos can be viewed by any logged-in user of the platform, not only the chapter. A new candidate can read the notes on people they rushed with. The photo fix is written but not applied; the second needs a new rule.</p></div>
+    <div class="card"><h3>Rush is designed, not built</h3><p>The rush mockup covers 15 screens. Apart from the Rush tab and the existing recruitment page, none of it is built, and most of it needs database changes that are on hold. With rush in spring 2027, it now competes with the launch work for the same weeks.</p></div>
+    <div class="card"><h3>Lottery is designed, not built</h3><p>The lottery mockup covers eight screens and none is built. The existing lottery records assume one person per pick, so groups need a database change. Contracts are currently sent after rooms are assigned, the reverse of what the lottery needs. QuickBooks is not connected. With the lottery in January, it competes with the launch and rush work for the same five weeks, and members are not due to be invited until the end of January.</p></div>
+    <div class="card"><h3>Budget redesign is not built</h3><p>The budget mockup covers twelve screens. Today's budget has lines but no events, no per-person split, no deadlines and no request step. Chapter meetings, attendance, notes and a vote limited to members present do not exist. The spring budget will be due before any of it is ready.</p></div>
+    <div class="card"><h3>House redesign is not built</h3><p>The house mockup covers 17 screens. Today the housing corporation sees a problem only after it is passed along, there is no FCI, no vendor visits and no door codes. Door codes are sensitive: they need the active-member rule first, because alumni left on the roster currently count as members.</p></div>
+    <div class="card"><h3>More designed than can be built by spring</h3><p>Rush, the lottery, the budget and the house are four designs totalling about 50 screens, nearly all waiting on database changes that are on hold. Stages 7, 7b and 7c overlap from February to May and will not all finish; the order between them is yours to set.</p></div>
+    <div class="card"><h3>Oversized screens</h3><p>Four screens are 700 to 1,000 lines each, which makes every change to them slow and risky.</p></div>
+  </div>
+</section>
+
+<section>
+  <div>
+    <p class="eyebrow">Needs you</p>
+    <h2>Decisions that shape this plan</h2>
+    <p class="note" style="margin-top: 8px">Settled: officers and the housing corporation go live in mid-January; members are invited before classes start; housing contracts are issued by the group each organization chooses, which for the pilot is the chapter house manager. Oversight is approved: the overseeing group's admins get a read-only view, requirement progress is a switch they control, the Alumni Chapter sees alumni contacts only, and an overseer can lock the national, school, advisory-group, terminology and voting settings. The security rules for it are written and tested locally; the screens wait for a database.</p>
+  </div>
+  <ol class="decisions">
+    <li><b>Database changes for the lottery, by 18 Dec</b><span>The January lottery cannot be built on the current database: groups, the entry deadline, people per room and the confirm step all need changes, and a dev database to test them on. This means lifting the hold for the lottery at least.</span></li>
+    <li><b>When to apply the database changes</b><span>Four rule files are approved, tested locally and waiting: oversight, memberships, requirements and admin profile edits. You asked to hold off. Until they go in, the holes stay open at the database level and officers cannot edit another member's profile.</span></li>
+    <li><b>Spring rush dates</b><span>Rush is in spring 2027. The exact start and end dates decide how much of the rush list can be ready. Only the phone layout can be built while the database hold stays in place.</span></li>
+    <li><b>Rush database changes</b><span>Almost every designed rush feature needs one: prospect details, primary contact, met marks, merges, pickups and vans, campus locations, who's coming, roll call, the bid delivery plan, the closing date and the privacy rules. They can be approved as one batch.</span></li>
+    <li><b>Rush facts to supply</b><span>The school's rule on when unanswered bids are canceled; the list of dorms and general campus spots with addresses; the list of majors; the other fraternities on campus; the chapter's bid-night discussion items; and whether alumni still on the roster should see prospects.</span></li>
+    <li><b>Housing lottery dates and rules</b><span>The January dates for the spring 2027 lottery: entry deadline, group lock and draft night. Decided: it runs in the app, so residents are invited early. Whether the four points sources and their weights are right. What the penalty is for dropping after the lottery, which the chapter needs to decide.</span></li>
+    <li><b>Room rates before the lottery</b><span>The contract is signed before entering, so the rate, or an addendum listing every room's rate, needs to be set before entries open. That has not usually happened in time and is for the organization to fix.</span></li>
+    <li><b>FCI as a new kind of group</b><span>The group design is frozen at three kinds: chapter, housing corporation, advisory board. FCI is a fourth, with a contract relationship to the housing corporation and reach across several houses and schools. This needs your explicit sign-off before any of it is built.</span></li>
+    <li><b>House rules to settle</b><span>Whether FCI is told about every problem it can see or only high and emergency ones. Who sets the problem types and the photo rule: the housing corporation or the chapter. Whether members can see who viewed the door codes. How far ahead a visit reminder goes out.</span></li>
+    <li><b>Budget facts from the bylaws</b><span>What share of votes passes a budget and what quorum is. Whether an open vote shows names or only totals. Which comes first, the budget or the officers' calendar meeting, since that decides when held money is released.</span></li>
+    <li><b>Order of the spring builds</b><span>Budget and meetings, the house, and the stage 7 list all land between February and May. Proposed order: budget and meetings first, then the house, with chores and announcements fitted around them. Say if the house should go first.</span></li>
+    <li><b>Email sending domain</b><span>The working title is Rho Call. Invites and reminders still need a domain to send from, and its availability and the trademark have not been checked. The DNS records are yours to add.</span></li>
+    <li><b>Dev database</b><span>On hold for now. The oversight screens and the click-through in stage 3 need one by about 20 December to be ready for January.</span></li>
+    <li><b>Pilot officers</b><span>Which two or three officers do the dry run on 9 to 14 January. Not needed yet.</span></li>
+  </ol>
+</section>
+
+</main>
+</body>
+</html>
+

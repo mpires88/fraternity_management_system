@@ -6,6 +6,26 @@ this document wins.
 
 ## Progress
 
+- **Roadmap + design mockups saved to the repo (2026-12-11). Docs only, no code or
+  database change.** `docs/roadmap/index.html` is the current roadmap page (open it in
+  a browser). `docs/mockups/{home,rush,profile,lottery,budget,house}/` each hold the
+  phone mockup (`index.html`) and the script that generates it (`python build.py`, run
+  from inside that folder; each script borrows its CSS from a sibling folder's
+  `index.html`). These are static designs, not app code. What they cover and what is
+  already built vs. only designed is in the roadmap's module table. New since the last
+  entry: housing lottery (groups with averaged points, contract before entry, set
+  rooms, confirm rooms, treasurer invoice list), budget (events in proposals, per-person
+  split, chapter meeting with attendance/quorum/notes, vote by members present,
+  payback on a phone), house (report a problem with quick picks, FCI contractor,
+  vendor visits, door codes). **Nothing here is approved to build that needs a schema
+  change: the user's hold on database changes stands, and FCI is a fourth group type
+  that touches the frozen tenancy model and needs explicit sign-off (stop-and-ask
+  rule, §0).** User-decided definition to apply when built: an active member is a
+  brother or candidate who is a current student (in the house or elsewhere on campus);
+  alumni are not, so `get_my_group_ids()` is too wide for door codes. Agreed build
+  order for spring: lottery (January), then budget and meetings, then house. Open
+  decisions are listed at the bottom of the roadmap page.
+
 - **Rush privacy finding + proposed fix (2026-12-10).** User rule: "only brothers in
   this chapter should be able to see prospects." Checked the schema dump: `prospects`
   and `prospect_feedback` SELECT are already limited to `get_my_group_ids()`, and the

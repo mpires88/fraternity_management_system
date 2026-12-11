@@ -6,7 +6,7 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!lib/supabase/types.ts", "!public"]
+    "includes": ["**", "!lib/supabase/types.ts", "!public", "!docs/mockups", "!docs/roadmap"]
   },
   "formatter": {
     "enabled": true,
