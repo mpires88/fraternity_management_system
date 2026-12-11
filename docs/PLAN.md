@@ -21,7 +21,7 @@ this document wins.
 - **Desktop frame + home mockup (2026-12-11). Design only, not built.**
   `docs/mockups/desktop/` (`python build.py`). One laptop window, switchable between
   member, officer and Housing Corp: sidebar cut from 13 links in 5 groups to 10 in 3
-  using the phone's words (Checklist, House, Paid back, Votes); group switcher at the
+  using the phone's words (Checklist, House, Votes; "Reimbursements" kept, user 2026-12-11); group switcher at the
   top; two-column home (checklist left, "Coming up" + recent right); officers get the
   Mine / Chapter switch in the top bar; "+ Receipt" and "Report a problem" on every
   page; a read-only Housing Corp home. Awaiting the user's reaction before any app

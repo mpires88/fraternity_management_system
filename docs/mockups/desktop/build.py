@@ -66,7 +66,7 @@ side = f'''
     <h5>House and money</h5>
     {nav('house','House','house')}
     {nav('budget','Budget','money')}
-    {nav('payback','Paid back','back',badge='2',bcls='only-officer')}
+    {nav('payback','Reimbursements','back',badge='2',bcls='only-officer')}
     <div class="only-officer"><h5>Officers</h5>{nav('settings','Settings','gear')}</div>
   </nav>
   <nav class="only-hc">
@@ -98,7 +98,7 @@ top = f'''
   <label class="search">{ic('search')}<input placeholder="Find a person or a page" aria-label="Search"></label>
   <div class="newwrap only-ch"><button class="act" data-new aria-haspopup="true">+ New ▾</button>
     <div class="newmenu" hidden>
-      <button><b>Receipt</b><em>Ask to be paid back</em></button>
+      <button><b>Receipt</b><em>Submit it for reimbursement</em></button>
       <button><b>House problem</b><em>Report something broken</em></button>
       <button><b>Prospect</b><em>Someone you met, any time of year</em></button>
     </div></div>
@@ -359,7 +359,7 @@ html = f'''<!DOCTYPE html>
 <section class="col">
   <h2 class="sec">What changes from today's laptop layout</h2>
   <div class="notes">
-    <div class="card"><h3>A shorter sidebar</h3><p>Today: 13 links in 5 groups. Here: 10 links in 3 groups, using the phone's words (Checklist, House, Paid back, Votes). Switched-off modules stay hidden. Recruitment is there all year; during the rush period it gains a "Rush" marker.</p></div>
+    <div class="card"><h3>A shorter sidebar</h3><p>Today: 13 links in 5 groups. Here: 10 links in 3 groups, using the phone's words (Checklist, House, Votes). Switched-off modules stay hidden. Recruitment is there all year; during the rush period it gains a "Rush" marker.</p></div>
     <div class="card"><h3>Group switcher at the top</h3><p>Click the chapter name to move between the groups you belong to. The Housing Corporation gets its own sidebar, built around looking at the chapter.</p></div>
     <div class="card"><h3>Home uses two columns</h3><p>Your checklist stays on the left, as on the phone. The right column shows what is coming up at the house, including vendor visits, and recent activity.</p></div>
     <div class="card"><h3>Mine and Chapter for officers</h3><p>Same switch as the phone, in the top bar. Chapter shows four numbers, a table of what is waiting on you with the action on each row, and who is behind with a remind button.</p></div>
