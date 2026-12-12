@@ -6,6 +6,16 @@ this document wins.
 
 ## Progress
 
+- **Who owns which setting, decided (2026-12-12, user); admin mockup updated.**
+  NATIONAL settings, inherited by the chapter (chapter cannot change): what a new
+  member is called; what a bid passes with. CHAPTER settings: what choosing rooms is
+  called; quorum. This differs from today's three-tier "group ?? national ?? platform"
+  model, where every key can be set at any level with a lock - when built, these four
+  keys need a fixed owning level. **Chapters can have several addresses over time**
+  (the user's chapter has had 4): the mockup adds an address history to Chapter
+  details and to the platform Houses list; facilities already carry acquired/vacated
+  dates. Ownership of "a chapter is called" / "the house is called" not yet stated.
+
 - **Admin mockup: platform admin and chapter admin (2026-12-12). Design only.**
   `docs/mockups/admin/` (artifact "Rho Call admin mockup"). Laptop frame with a
   two-way switch. Platform admin: Overview, Chapters, one chapter, National
