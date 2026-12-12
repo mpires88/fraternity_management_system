@@ -6,6 +6,11 @@ this document wins.
 
 ## Progress
 
+- **Chore rules decided, part 2 (2026-12-12, user); mockup updated. Design only.**
+  (4) Swapping is a house-level setting owned by the house manager: brothers ask and a
+  house manager OKs it / brothers trade freely / no swapping. (5) On a shared chore
+  each person marks his own part done. STILL OPEN: where a fine lands.
+
 - **Chore rules decided (2026-12-12, user); mockup updated. Design only.** (1) Each
   chore is set, when created, to count either as soon as the brother marks it or only
   after a house manager checks it. (2) When a photo is required it must be taken live
