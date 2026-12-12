@@ -6,6 +6,16 @@ this document wins.
 
 ## Progress
 
+- **Requirement noted: members need more than one address (2026-12-12, user).** A
+  member may have a current address (e.g. the chapter house) AND a secondary mailing
+  address (e.g. a parent's house). Today `person_sensitive_details` holds one
+  unlabelled address per person; there is no address table (chapter addresses are
+  `facilities` rows with acquired/vacated dates). Direction suggested, NOT approved,
+  nothing written: a per-person addresses table with a kind (current / mailing), with
+  "current" derived from `room_assignments` for house residents; same visibility as
+  today (self + `can_admin_view_person`). OPEN: more than two kinds; keep history.
+  Needs a schema change -> on hold with the rest.
+
 - **Who owns which setting, decided (2026-12-12, user); admin mockup updated.**
   NATIONAL settings, inherited by the chapter (chapter cannot change): what a new
   member is called; what a bid passes with. CHAPTER settings: what choosing rooms is
