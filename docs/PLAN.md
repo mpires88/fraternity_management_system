@@ -6,6 +6,19 @@ this document wins.
 
 ## Progress
 
+- **Desktop mockup: Chores tab on the House page (2026-12-12). Design only, nothing
+  built, no schema.** House manager: this week's turns (who, due, status; Check off /
+  Send back / Remind / Mark missed), the chore list with a New chore form (how often,
+  due day, people per turn, who takes turns, photo, checked-before-it-counts switch,
+  what happens on a miss), and a "who is up next" rotation with Swap and Excuse.
+  Brother: sees only his own chore with a "what done looks like" list; Mark done ->
+  optional photo and note -> Send to the house manager -> waiting -> Checked or Sent
+  back with a reason. Consistent with the §11 chores note (requirements engine +
+  recurring template; that table still needs approval). ASSUMPTIONS TO CONFIRM: a
+  house manager checks most chores before they count; photo optional by default; a
+  miss costs 2 lottery points; swaps go through the house manager; each person in a
+  two-person chore marks done separately.
+
 - **Desktop mockup: two more profile views (2026-12-11). Design only.** (1) A brother
   looking at another active brother: contact, about, timeline, family, membership and
   room; no edit buttons; a card lists what he does not see (checklist, contract,
