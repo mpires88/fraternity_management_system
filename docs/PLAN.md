@@ -6,6 +6,16 @@ this document wins.
 
 ## Progress
 
+- **Phone mockup: chores (2026-12-12). Design only.** `docs/mockups/chores/` (artifact
+  "Rho Call chores mockup"). Brother: Chores under the House tab, one chore and its
+  rules, the in-app live camera with a time stamp, sent back, a no-photo chore that
+  counts when marked, swap a turn. House manager: the week, check a photo (check off
+  or send back with a reason), an overdue chore (remind / reassign / mark missed ->
+  fine on the bill), new chore from a preset, chore rules (swapping, trash pickup
+  days, night-before deadline, reminder time), the rotation and swaps to OK. Same
+  rules as the desktop Chores tab. STILL OPEN: who can excuse a turn; late-but-done
+  vs missed; whether an "ask" swap needs the other brother's yes first (assumed yes).
+
 - **Chore rules decided, part 3 (2026-12-12, user); mockup updated. Design only.**
   A chore fine goes on the member's bill (ties chores to dues/billing when built).
   Photos are either required or not asked for (no "optional"). The system ships
