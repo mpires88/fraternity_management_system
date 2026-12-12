@@ -6,6 +6,13 @@ this document wins.
 
 ## Progress
 
+- **Desktop Chores tab brought up to the current chore rules (2026-12-12). Design
+  only.** Now matches the phone mockup: time windows, house-level fines-or-points
+  with an end-of-term tally (new Term tally card), missed chores opening to anyone
+  (reward < penalty, 1 hour to finish once taken, closes-for-good time), no opening
+  while waiting for a check, extra time when sent back, miss recorded by the app with
+  Excuse for the house manager.
+
 - **Chore rules, part 6 (2026-12-12, user); phone mockup updated.** Whoever picks up
   an opened chore has a set time to complete and mark it done (default 1 hour,
   configurable); otherwise it returns to the group, until it is completed or time
