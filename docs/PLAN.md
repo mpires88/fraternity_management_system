@@ -6,6 +6,20 @@ this document wins.
 
 ## Progress
 
+- **Admin mockup: platform admin and chapter admin (2026-12-12). Design only.**
+  `docs/mockups/admin/` (artifact "Rho Call admin mockup"). Laptop frame with a
+  two-way switch. Platform admin: Overview, Chapters, one chapter, National
+  organizations (+ detail), Onboard a chapter, Houses, Platform admins, Integrations,
+  Settings, Activity log. Chapter admin: Settings with 12 tabs. Items that do not
+  exist in the app are tagged New: needs-attention list, per-chapter page (groups,
+  admins, new claim link, pause), richer chapter list, add-a-national button,
+  waiting-to-be-claimed list, activity logs, People and access (invite / import /
+  admins), "can manage" per office, Who we work with. The internal Progress page is
+  left out of the sidebar. OPEN (user): may a chapter admin toggle modules (today
+  platform-admin only); should pausing a chapter exist; should "look in" stay a
+  preview or become a recorded support sign-in. Phase 16 review faults (PLAN L601-606)
+  are still unfixed and are listed on the mockup page.
+
 - **Desktop Chores tab brought up to the current chore rules (2026-12-12). Design
   only.** Now matches the phone mockup: time windows, house-level fines-or-points
   with an end-of-term tally (new Term tally card), missed chores opening to anyone
