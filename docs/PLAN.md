@@ -6,6 +6,20 @@ this document wins.
 
 ## Progress
 
+- **Chore rules decided, part 4 (2026-12-12, user); phone mockup updated (desktop
+  Chores tab NOT yet updated). Design only.** (a) A chore may have a time window
+  (e.g. 6 pm to midnight); Mark done and the camera are locked until it opens.
+  (b) A house uses fines OR points; amounts tally over the term and are applied once
+  at the end (fines to the bill, points to the lottery total). (c) House setting: a
+  chore not done by the end of its window opens to anyone, including the person who
+  missed it, to claim for a reward (e.g. miss = -1 pt / -$10, pick-up = +0.5 pt /
+  +$5). The reward MUST be less than the penalty; reject otherwise. Points therefore
+  need decimals. (d) A chore marked done but not yet checked by the house manager is
+  never offered to the group. Mockup assumes a miss is recorded automatically when
+  the window closes and the house manager can excuse it. OPEN: manual "mark missed"
+  for chores with no window; how long a missed chore stays open; nobody picks it up;
+  a chore sent back after its window closed.
+
 - **Phone mockup: chores (2026-12-12). Design only.** `docs/mockups/chores/` (artifact
   "Rho Call chores mockup"). Brother: Chores under the House tab, one chore and its
   rules, the in-app live camera with a time stamp, sent back, a no-photo chore that
