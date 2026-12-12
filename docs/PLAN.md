@@ -6,6 +6,12 @@ this document wins.
 
 ## Progress
 
+- **Chore rules decided, part 3 (2026-12-12, user); mockup updated. Design only.**
+  A chore fine goes on the member's bill (ties chores to dues/billing when built).
+  Photos are either required or not asked for (no "optional"). The system ships
+  preset chores; the Trash and recycling preset reads the house's pickup days (a house
+  setting) and is due the night before each pickup, by a house-set time.
+
 - **Chore rules decided, part 2 (2026-12-12, user); mockup updated. Design only.**
   (4) Swapping is a house-level setting owned by the house manager: brothers ask and a
   house manager OKs it / brothers trade freely / no swapping. (5) On a shared chore
