@@ -6,6 +6,15 @@ this document wins.
 
 ## Progress
 
+- **Chore rules, part 6 (2026-12-12, user); phone mockup updated.** Whoever picks up
+  an opened chore has a set time to complete and mark it done (default 1 hour,
+  configurable); otherwise it returns to the group, until it is completed or time
+  runs out. EVERY chore, opened to the group or not, has a drop-dead time after which
+  it is no longer available and is marked missed. This answers the saved question
+  "nobody picks it up": it closes at the drop-dead time and stays missed (original
+  penalty stands). OPEN: does a claimant who lets the hour lapse lose anything
+  (mockup: no); manual "mark missed" for chores with no window.
+
 - **Chore rules, part 5 (2026-12-12, user); phone mockup updated.** A chore the house
   manager sends back gets ADDITIONAL TIME to fix (house manager picks the new
   deadline when sending back); it is not a miss and is not offered to the group

@@ -33,7 +33,7 @@ b_home = f"""<h3 class="sheet-title">Chores</h3>
 <h4>Coming up</h4>
 <ul class="list">{it('Trash and recycling','Mon 15 Feb, 6 pm to midnight','<span class="meta">›</span>')}{it('3rd floor bathroom','Wed 3 Mar','<span class="meta">›</span>')}{it('Kitchen cleanup','Thu 25 Mar · with Dev P.','<span class="meta">›</span>')}</ul>
 <h4>Up for grabs · 1</h4>
-<ul class="list">{it('Trash and recycling','Open until 7 am Tue', chip('Earn ' + w('h:fine','$5','span') + w('h:pts','+0.5','span'),'prospect'))}</ul>
+<ul class="list">{it('Trash and recycling','Closes for good 7 am Tue', chip('Earn ' + w('h:fine','$5','span') + w('h:pts','+0.5','span'),'prospect'))}</ul>
 <h4>This term</h4>
 <div class="card2"><div class="row"><span class="meta">Turns done</span><b>4</b></div><div class="row"><span class="meta">Missed</span><b>0</b></div><div class="row"><span class="meta">Picked up</span><b>1</b></div><div class="row"><span class="meta">Running tally</span><b>{w('h:fine','+$5','span')}{w('h:pts','+0.5 point','span')}</b></div></div>
 <p class="meta mt10">{w('h:fine','Comes off your bill at the end of the term.','span')}{w('h:pts','Added to your room lottery points at the end of the term.','span')}</p>
@@ -67,16 +67,16 @@ b_trash = f"""<h3 class="sheet-title">Trash and recycling</h3>
 <div class="card2"><div class="row"><span class="meta">Tonight, Mon 15 Feb</span>{w('t:early',chip('Opens 6 pm'),'span')}{w('t:todo',chip('Open now','prospect'),'span')}{w('t:done',chip('Done','accepted'),'span')}</div><div class="row"><b>Between 6 pm and midnight</b></div><span class="meta">Pickup is tomorrow morning. On your own.</span></div>
 <h4>What done looks like</h4>{tick(['All kitchen and bathroom bins emptied','Bins at the curb','New bags in every bin'])}
 <h4>The rules for this chore</h4>
-<ul class="list">{it('Only between 6 pm and midnight','You cannot mark it done before 6 pm')}{it('No photo needed','Counts as soon as you mark it')}{it('If you miss it', penword + '. ' + tally_when)}{it('Then anyone can take it','Open to the house until 7 am, for a smaller reward')}</ul>
+<ul class="list">{it('Only between 6 pm and midnight','You cannot mark it done before 6 pm')}{it('No photo needed','Counts as soon as you mark it')}{it('If you miss it', penword + '. ' + tally_when)}{it('Then anyone can take it','For a smaller reward, until it closes for good at 7 am')}</ul>
 {w('t:early','<button class="act wide mt10" disabled>Mark done · opens at 6 pm</button><p class="meta mt10">You will get a reminder at 6 pm when it opens.</p>')}
 {w('t:todo','<button class="act wide mt10" data-set="t:done">Mark done</button><p class="meta mt10">3 hours 45 minutes left.</p>')}
 {w('t:done','<div class="leave upbox mt10"><b>Done · Mon 15 Feb, 8:15 pm</b><span class="meta">Counts as done on time.</span></div><div class="btnrow mt10"><button class="ghost" data-set="t:todo">Undo</button></div>')}"""
 
 b_grab = f"""<h3 class="sheet-title">Up for grabs</h3>
 <p class="meta">Chores that were not done in time. Anyone living in the house can take one.</p>
-<ul class="list mt10">{it('Trash and recycling','Missed at midnight · open until 7 am Tue', w('g:open',chip('Earn ' + bon.replace('half a point','+0.5'),'prospect'),'span') + w('g:claimed',chip('Yours','prospect'),'span') + w('g:done',chip('Done','accepted'),'span'), 'mine')}</ul>
-{w('g:open','<button class="act wide mt10" data-set="g:claimed">I will do it</button><p class="meta mt10">Once you take it, it is yours. Nobody else can claim it.</p>')}
-{w('g:claimed','<div class="leave upbox mt10"><b>It is yours until 7 am</b><span class="meta">Mark it done when the bins are at the curb.</span></div><button class="act wide mt10" data-set="g:done">Mark done</button><div class="btnrow mt10"><button class="ghost" data-set="g:open">Give it back</button></div>')}
+<ul class="list mt10">{it('Trash and recycling','Missed at midnight · closes for good 7 am Tue', w('g:open',chip('Earn ' + bon.replace('half a point','+0.5'),'prospect'),'span') + w('g:claimed',chip('Yours','prospect'),'span') + w('g:done',chip('Done','accepted'),'span'), 'mine')}</ul>
+{w('g:open','<button class="act wide mt10" data-set="g:claimed">I will do it</button><p class="meta mt10">Once you take it you have 1 hour to finish. Nobody else can claim it during that hour. At 7 am it closes for good.</p>')}
+{w('g:claimed','<div class="leave upbox mt10"><b>It is yours for 1 hour · until 1:20 am</b><span class="meta">Mark it done by then. If you do not, it goes back to the group for someone else to take.</span></div><button class="act wide mt10" data-set="g:done">Mark done</button><div class="btnrow mt10"><button class="ghost" data-set="g:open">Give it back</button></div>')}
 {w('g:done', '<div class="leave upbox mt10"><b>Done · Tue 16 Feb, 12:20 am</b><span class="meta">You earned ' + bon + '. It goes on your term tally.</span></div>')}
 <h4>If you were the one who missed it</h4>
 <div class="card2"><div class="row"><span class="meta">Missing it</span><b>{w('h:fine','−$10','span')}{w('h:pts','−1 point','span')}</b></div><div class="row"><span class="meta">Doing it now</span><b>{w('h:fine','+$5','span')}{w('h:pts','+0.5 point','span')}</b></div><div class="row"><span class="meta">You still end up</span><b>{w('h:fine','−$5','span')}{w('h:pts','−0.5 point','span')}</b></div></div>
@@ -122,7 +122,7 @@ m_check = f"""<h3 class="sheet-title">Check a chore</h3>
 m_missed = f"""<h3 class="sheet-title">Trash and recycling</h3>
 <div class="card2"><div class="row"><b>Owen G.</b>{w('o:late',chip('Missed','late'),'span')}{w('o:excused',chip('Excused'),'span')}</div><span class="meta">Mon 8 Feb, between 6 pm and midnight</span></div>
 <h4>What has happened</h4>
-<ul class="list">{it('Opened, reminder sent','Mon 6 pm')}{it('Window closed, not done','Mon midnight · ' + pen + ' on his term tally, by the app')}{it('Opened to the house','Until 7 am Tue · reward ' + bon)}{it('Taken by Noah B.','Tue 12:20 am')}{it('Done by Noah B.','Tue 12:41 am · ' + bon + ' on his term tally', chip('Done','accepted'))}</ul>
+<ul class="list">{it('Opened, reminder sent','Mon 6 pm')}{it('Window closed, not done','Mon midnight · ' + pen + ' on his term tally, by the app')}{it('Opened to the house','Closes for good 7 am Tue · reward ' + bon)}{it('Taken by Noah B.','Tue 12:20 am · 1 hour to finish')}{it('Done by Noah B.','Tue 12:41 am · ' + bon + ' on his term tally', chip('Done','accepted'))}</ul>
 {w('o:late','<div class="btnrow mt10"><button class="ghost" data-set="o:excused">Excuse the miss</button></div><p class="meta mt10">The app does this on its own when the window closes. You only step in to excuse someone.</p>')}
 {w('o:excused','<div class="leave upbox mt10"><b>Excused</b><span class="meta">The penalty is taken off his tally. Noah keeps his reward.</span></div><div class="btnrow mt10"><button class="ghost" data-set="o:late">Undo</button></div>')}
 <h4>Owen&rsquo;s term so far</h4>
@@ -151,7 +151,7 @@ m_new = f"""<h3 class="sheet-title">New chore</h3>
 {w('tw:win','<div class="trow mt10"><div class="inp">6:00 pm</div><span class="meta">to</span><div class="inp">Midnight</div></div><small>Mark done, and the camera, stay locked until the start time.</small>')}</div>
 <div class="fld"><span>If it is missed</span><div class="picks"><button class="pick on" data-one data-set="f:pen">A penalty</button><button class="pick" data-one data-set="f:none">Nothing</button></div>
 {w('f:pen','<div class="trow mt10"><div class="inp">' + w('h:fine','$10','span') + w('h:pts','1 point','span') + '</div><span class="meta">' + w('h:fine','fine','span') + w('h:pts','lost','span') + ' · on his term tally</span></div>')}</div>
-{w('f:pen', '<div class="fld"><span>Then open it to anyone</span><div class="picks"><button class="pick on" data-one data-set="op:on">Yes</button><button class="pick" data-one data-set="op:off">No</button></div>' + w('op:on','<div class="trow mt10"><span class="meta">Open until</span><div class="inp">7:00 am</div></div><div class="trow mt10"><span class="meta">Whoever does it earns</span><div class="inp">' + w('h:fine','$5','span') + w('h:pts','0.5 point','span') + '</div></div><small>Must be less than the penalty (' + w('h:fine','$10','span') + w('h:pts','1 point','span') + '), so someone who misses a chore cannot get back to zero by picking it up. The app will not save it otherwise. A chore that is marked done and waiting for a house manager&rsquo;s check is never opened up.</small>') + '</div>')}
+{w('f:pen', '<div class="fld"><span>Then open it to anyone</span><div class="picks"><button class="pick on" data-one data-set="op:on">Yes</button><button class="pick" data-one data-set="op:off">No</button></div>' + w('op:on','<div class="trow mt10"><span class="meta">Time to finish once taken</span><div class="inp">1 hour</div></div><small>If he has not marked it done by then, it goes back to the group.</small><div class="trow mt10"><span class="meta">Closes for good at</span><div class="inp">7:00 am</div></div><small>After this nobody can do it and it stays missed.</small><div class="trow mt10"><span class="meta">Whoever does it earns</span><div class="inp">' + w('h:fine','$5','span') + w('h:pts','0.5 point','span') + '</div></div><small>Must be less than the penalty (' + w('h:fine','$10','span') + w('h:pts','1 point','span') + '), so someone who misses a chore cannot get back to zero by picking it up. The app will not save it otherwise. A chore that is marked done and waiting for a house manager&rsquo;s check is never opened up.</small>') + '</div>')}
 <button class="act wide mt10">Add chore</button>"""
 
 def days(name, on):
@@ -212,6 +212,8 @@ html=f'''<!DOCTYPE html>
 <tr><td>Missing a chore</td><td>The house uses fines or points. Each chore sets its own amount, or nothing</td></tr>
 <tr><td>When penalties land</td><td>They are added up over the term and applied once at the end: fines on the member&rsquo;s bill, points on his room lottery total</td></tr>
 <tr><td>Missed chores open up</td><td>If the house allows it, a missed chore opens to anyone, including the person who missed it, for a reward that must be smaller than the penalty. A chore marked done and waiting for the house manager&rsquo;s check is not opened up</td></tr>
+<tr><td>Picking one up</td><td>Whoever takes it has a set time to finish, one hour unless the house manager changes it. If he does not, it goes back to the group</td></tr>
+<tr><td>Closing for good</td><td>Every chore has a final time. After it the chore is no longer available to anyone and stays missed</td></tr>
 <tr><td>Sent back</td><td>The brother gets extra time to fix it, set by the house manager. It is not a miss in the meantime</td></tr>
 <tr><td>Swapping</td><td>A house setting: ask and a house manager OKs it, trade freely, or no swapping</td></tr>
 <tr><td>Shared chores</td><td>Each person marks his own part done</td></tr>
@@ -224,7 +226,7 @@ html=f'''<!DOCTYPE html>
 <div class="card"><h3>The live photo</h3><p>The app can open the phone&rsquo;s camera inside the page and offer no way to pick a file, and the time comes from the server, not the phone&rsquo;s clock. That stops old photos and uploads. It cannot prove the photo shows the right room.</p></div>
 <div class="card"><h3>Fines on the bill</h3><p>Member billing is not built yet. Until it is, the end-of-term tally can be handed to the treasurer as a list, but it will not appear on an invoice.</p></div>
 <div class="card"><h3>Lottery points</h3><p>The room lottery design already allows point adjustments, so a missed chore can feed it. That database proposal is written but not applied.</p></div>
-<div class="card"><h3>Still to decide</h3><p>Whether a house manager can still mark a miss by hand for chores with no time window, how long a missed chore stays open (the mockup uses 7 am), what happens if nobody picks it up, and whether a swap in &ldquo;ask&rdquo; mode needs the other brother&rsquo;s yes before it reaches the house manager (the mockup assumes it does).</p></div>
+<div class="card"><h3>Still to decide</h3><p>Whether a house manager can still mark a miss by hand for chores with no time window, whether someone who takes a chore and lets the hour run out should lose anything (the mockup says no), and whether a swap in &ldquo;ask&rdquo; mode needs the other brother&rsquo;s yes before it reaches the house manager (the mockup assumes it does).</p></div>
 </div></section>
 </main>
 <script>
