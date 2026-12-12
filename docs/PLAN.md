@@ -6,6 +6,15 @@ this document wins.
 
 ## Progress
 
+- **Chore rules decided (2026-12-12, user); mockup updated. Design only.** (1) Each
+  chore is set, when created, to count either as soon as the brother marks it or only
+  after a house manager checks it. (2) When a photo is required it must be taken live
+  in the app on a phone and time-stamped: no upload, no picking from the photo
+  library, so a photo-required chore cannot be completed from a laptop. (3) Not every
+  house uses points: the consequence for a miss is per chore and is lottery points OR
+  a money fine (or nothing). OPEN: where a fine lands (the member's bill via the
+  treasurer?), swaps, and per-person marking on shared chores are still assumptions.
+
 - **Desktop mockup: Chores tab on the House page (2026-12-12). Design only, nothing
   built, no schema.** House manager: this week's turns (who, due, status; Check off /
   Send back / Remind / Mark missed), the chore list with a New chore form (how often,

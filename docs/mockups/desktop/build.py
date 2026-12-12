@@ -336,30 +336,30 @@ done_list = '<ul class="ticks"><li>Counters and stove wiped down</li><li>Dishes 
 my_chore = card('Your chore this week',
  '<div class="pad"><div class="row"><b class="big">Kitchen cleanup</b>' +
    ck('todo mark', chip('To do','warn')) + ck('sent', chip('Waiting for the house manager','accent')) + ck('ok', chip('Done','good')) + ck('back', chip('Sent back','late')) + '</div>' +
- '<p class="meta">Due Thu 11 Feb by 9 pm · your turn with Dev P. · comes round about every 6 weeks</p>' +
+ '<p class="meta">Due Thu 11 Feb by 9 pm · your turn with Dev P. · comes round about every 6 weeks</p><p class="meta">Needs a photo from your phone · a house manager checks it · $10 fine if missed</p>' +
  '<div><b>What done looks like</b>' + done_list + '</div>' +
  ck('todo', '<div class="btnrow"><button class="act" data-ck="mark">Mark done</button><button class="ghost" data-say="Swap requested">Ask to swap</button></div>', 'div') +
- ck('mark', '<div class="markbox"><b>Tell the house manager it is done</b><div class="btnrow"><button class="ghost" data-say="kitchen.jpg attached">Add a photo</button><span class="meta">Optional for this chore</span></div><input class="inp" placeholder="Add a note (optional)"><div class="btnrow"><button class="act" data-ck="sent">Send to the house manager</button><button class="ghost" data-ck="todo">Cancel</button></div></div>', 'div') +
- ck('sent', '<div class="markbox"><b>Sent just now</b><span class="meta">A house manager checks it and it then counts as done. You will get a notice either way.</span><div class="btnrow"><button class="ghost" data-ck="todo">Undo</button></div></div>', 'div') +
+ ck('mark', '<div class="markbox"><b>This chore needs a photo taken on your phone</b><span class="meta">The photo has to be taken in the app, right then, and is stamped with the time. You cannot pick one from your photo library or upload one from a laptop.</span><div class="phonerow"><div class="miniphone"><div class="shot"><span class="stamp">Thu 11 Feb · 8:42 pm</span></div><button class="act" data-ck="sent">Take photo and send</button></div><div class="col"><b>On your phone</b><ol class="steps"><li>Open Kitchen cleanup on your checklist</li><li>Tap Mark done. The camera opens</li><li>Take the photo. It goes to the house manager with the time on it</li></ol><div class="btnrow"><button class="ghost" data-say="Link sent to your phone">Send a link to my phone</button><button class="ghost" data-ck="todo">Cancel</button></div><span class="meta">Chores that need no photo can be marked done right here.</span></div></div></div>', 'div') +
+ ck('sent', '<div class="markbox"><b>Sent · photo taken Thu 11 Feb, 8:42 pm</b><span class="meta">A house manager checks it and it then counts as done. You will get a notice either way.</span><div class="btnrow"><button class="ghost" data-ck="todo">Undo</button></div></div>', 'div') +
  ck('ok', '<div class="markbox good"><b>Checked by Theo W.</b><span class="meta">Counts as done on time. Your next turn is Trash and recycling on Tue 16 Feb.</span></div>', 'div') +
  ck('back', '<div class="markbox late"><b>Theo W. sent it back</b><span class="meta">&ldquo;The floor still needs sweeping.&rdquo; Fix it and mark it done again by Thu 9 pm.</span><div class="btnrow"><button class="act" data-ck="mark">Mark done again</button></div></div>', 'div') +
  '</div>')
 my_side = (card('Your turns coming up', '<ul class="ups">' + up('Tue 16','Trash and recycling','On your own · out by 7 am') + up('Wed 3','3rd floor bathroom','On your own · March') + up('Thu 25','Kitchen cleanup','With Dev P. · March') + '</ul>', flush=False) +
- card('This term', '<div class="pad"><div class="row"><b>4 turns done</b><span class="meta">0 missed</span></div><div class="bar"><span style="width:100%"></span></div><p class="meta">Only you and the house managers see your chores. A missed chore takes 2 points off your room lottery total.</p></div>'))
+ card('This term', '<div class="pad"><div class="row"><b>4 turns done</b><span class="meta">0 missed · $0 in fines</span></div><div class="bar"><span style="width:100%"></span></div><p class="meta">Only you and the house managers see your chores. If you miss Kitchen cleanup it is a $10 fine. The house manager sets this for each chore.</p></div>'))
 
 def wk(chore, who, due, status, act): return [f'<b>{chore}</b>', person(who), due, status, act]
 week_rows = [
  wk('Kitchen cleanup','Sam R.','Thu 11',
-    ck('todo mark', chip('To do','warn')) + ck('sent', chip('Marked done','accent') + '<span class="meta">Just now · photo attached</span>') + ck('ok', chip('Checked','good')) + ck('back', chip('Sent back','late')),
+    ck('todo mark', chip('To do','warn')) + ck('sent', chip('Marked done','accent') + '<span class="meta">Photo taken Thu 8:42 pm · <a class="more">View</a></span>') + ck('ok', chip('Checked','good')) + ck('back', chip('Sent back','late')),
     ck('todo mark back', '<button class="ghost xs" data-nudge>Remind</button>') + ck('sent', '<button class="act xs" data-ck="ok">Check off</button> <button class="ghost xs" data-ck="back">Send back</button>')),
  wk('Kitchen cleanup','Dev P.','Thu 11', chip('To do','warn'), '<button class="ghost xs" data-nudge>Remind</button>'),
  wk('2nd floor bathroom','Marcus L.','Wed 10', chip('Marked done','accent') + '<span class="meta">Today 8:10 am</span>', '<button class="act xs" data-okrow="Checked">Check off</button> <button class="ghost xs" data-okrow="Sent back">Send back</button>'),
- wk('Trash and recycling','Owen G.','<span class="latetx">Tue 9 · overdue</span>', chip('Not done','late'), '<button class="ghost xs" data-nudge>Remind</button> <button class="ghost xs" data-okrow="Missed">Mark missed</button>'),
+ wk('Trash and recycling','Owen G.','<span class="latetx">Tue 9 · overdue</span>', chip('Not done','late'), '<button class="ghost xs" data-nudge>Remind</button> <button class="ghost xs" data-okrow="Missed · 2 points">Mark missed</button>'),
  wk('Common room','Jordan K.','Wed 10', chip('Checked','good'), ''),
  wk('3rd floor bathroom','Noah B.','Wed 10', chip('Checked','good'), ''),
  wk('Stairs and halls','Eli T.','Sun 14', chip('To do','warn'), '<button class="ghost xs" data-nudge>Remind</button>'),
 ]
-chore_defs = [('Kitchen cleanup','Every week · due Thu 9 pm','2','Everyone living in the house, in turn','Yes'),('2nd floor bathroom','Every week · due Wed','1','2nd floor residents, in turn','Yes'),('3rd floor bathroom','Every week · due Wed','1','3rd floor residents, in turn','Yes'),('Trash and recycling','Tue and Fri · out by 7 am','1','Everyone living in the house, in turn','No'),('Common room','Every week · due Wed','1','Everyone living in the house, in turn','Yes'),('Stairs and halls','Every week · due Sun','1','Everyone living in the house, in turn','No')]
+chore_defs = [('Kitchen cleanup','Every week · due Thu 9 pm','2','Whole house, in turn','After a check','Phone photo','$10 fine'),('2nd floor bathroom','Every week · due Wed','1','2nd floor, in turn','After a check','Phone photo','$10 fine'),('3rd floor bathroom','Every week · due Wed','1','3rd floor, in turn','After a check','Phone photo','$10 fine'),('Trash and recycling','Tue and Fri · out by 7 am','1','Whole house, in turn','When marked','None','2 points'),('Common room','Every week · due Wed','1','Whole house, in turn','After a check','None','2 points'),('Stairs and halls','Every week · due Sun','1','Whole house, in turn','When marked','None','Nothing')]
 rot = [('Kitchen cleanup','Sam R., Dev P.','Jordan K., Ravi S.','Marcus L., Owen G.','Eli T., Noah B.'),('2nd floor bathroom','Marcus L.','Eli T.','Noah B.','Jordan K.'),('3rd floor bathroom','Noah B.','Theo W.','Sam R.','Dev P.'),('Trash and recycling','Owen G.','Sam R.','Theo W.','Ravi S.'),('Common room','Jordan K.','Dev P.','Eli T.','Marcus L.')]
 def opt(label, *o): return f'<label class="ff"><span>{label}</span>{sel(*o)}</label>'
 chore_form = ('<section class="card choreform" hidden><div class="cardhead"><h4>New chore</h4></div><div class="pad"><div class="formgrid">'
@@ -367,14 +367,15 @@ chore_form = ('<section class="card choreform" hidden><div class="cardhead"><h4>
  '<label class="ff wide2"><span>What done looks like</span><textarea class="inp" rows="3">Floor swept\nRecycling bins emptied\nLaundry lint traps cleared</textarea></label>' +
  opt('How often','Every week','Twice a week','Every day','Every two weeks','Just once') + opt('Due','Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday') +
  opt('People each turn','1','2','3') + opt('Who does it','Everyone living in the house, in turn','One floor, in turn','The same people every time','I will pick each week') +
- opt('Photo','Optional','Required','Not asked for') + opt('If it is missed','Take 2 lottery points','Make it up next week','Nothing') +
- '</div><ul class="list">' + sw('A house manager checks it before it counts','Off means it counts as soon as the brother marks it done') + '</ul>'
+ opt('It counts as done','After a house manager checks it','As soon as the brother marks it') + opt('Photo','Not needed','Required: taken live on a phone, time-stamped') +
+ opt('If it is missed','A fine','Lottery points','Nothing') + '<label class="ff"><span>How much</span><input class="inp" value="$10"></label>' +
+ '</div><p class="meta">A required photo can only be taken in the app on a phone at that moment. Brothers cannot upload one or pick an old one.</p>'
  '<div class="btnrow"><button class="act" data-addchore>Add chore</button><button class="ghost" data-newchore>Cancel</button></div>'
  '<p class="meta">The app works out whose turn it is each week, so nobody gets the same chore twice before everyone has had it once.</p></div></section>')
 chores_mgr = ('<div class="stats">' + stat('9 of 14','turns done this week','Mon 8 to Sun 14 Feb') + stat('1','overdue','Owen G. · Trash and recycling') + stat('94%','done on time this term','3 missed of 52') + stat('36','residents taking turns','2 excused this term') + '</div>' +
  card('This week', tbl(['Chore','Who','Due','Status',''], week_rows) + '<p class="foot meta">Showing 7 of 14 turns. Only house managers see who has and has not done a chore.</p>', '<span class="btnrow">' + sel('This week','Last week','Next week') + sel('Everyone','Waiting for my check','Overdue') + '</span>') +
  chore_form +
- card('The chore list', tbl(['Chore','How often','People','Who does it','You check'], [[f'<b>{a}</b>', b, c, f'<span class="meta">{d}</span>', e] for a,b,c,d,e in chore_defs], 'choredefs'), '<button class="act" data-newchore>New chore</button>') +
+ card('The chore list', tbl(['Chore','How often','People','Who does it','Counts','Photo','If missed'], [[f'<b>{a}</b>', b, c, f'<span class="meta">{d}</span>', e, f, g] for a,b,c,d,e,f,g in chore_defs], 'choredefs'), '<button class="act" data-newchore>New chore</button>') +
  card('Who is up next', tbl(['Chore','This week','15 Feb','22 Feb','1 Mar'], [[f'<b>{r[0]}</b>'] + [f'<span class="meta">{x}</span>' for x in r[1:]] for r in rot]) + '<p class="foot meta">Filled in by the app. Use Swap to trade two turns, or Excuse to skip someone for a week.</p>', '<span class="btnrow"><button class="ghost">Swap</button><button class="ghost">Excuse</button></span>'))
 chores_pane = ('<div data-subpane="3" hidden class="chorespane"><div class="only-officer">' + chores_mgr + '</div><div class="only-member"><div class="two">' + '<div class="col">' + my_chore + '</div><div class="col rail">' + my_side + '</div></div></div></div>')
 
@@ -730,6 +731,9 @@ body.mini .ni, body.mini .org, body.mini .me { justify-content: center; padding-
 .markbox { display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); } .markbox.good { border-color: var(--good); } .markbox.late { border-color: var(--late); }
 .inp { font: inherit; color: inherit; width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); resize: vertical; }
 .choreform .pad { max-width: 760px; padding-top: 12px; } .formgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; } .ff { display: flex; flex-direction: column; gap: 5px; font-size: 13.5px; color: var(--muted); } .ff.wide2 { grid-column: span 2; } .ff .sel { width: 100%; }
+.phonerow { display: flex; gap: 20px; align-items: flex-start; flex-wrap: wrap; } .phonerow .col { flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 10px; } .steps { margin: 0; padding-left: 20px; line-height: 1.7; }
+.miniphone { width: 190px; padding: 12px; border: 2px solid var(--ink); border-radius: 26px; background: var(--surface); display: flex; flex-direction: column; gap: 10px; } .miniphone .act { width: 100%; }
+.shot { position: relative; height: 210px; border-radius: 14px; background: linear-gradient(160deg, #8a8f98, #4b5058 60%, #30343a); } .stamp { position: absolute; left: 8px; bottom: 8px; font: 600 11px var(--mono, monospace); color: #fff; background: rgba(0,0,0,.55); padding: 3px 7px; border-radius: 6px; }
 .act.xs { padding: 4px 10px; font-size: 12.5px; }
 .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
 .st { padding: 14px 16px; } .st b { display: block; font: 700 26px var(--display); } .st span { font-size: 13.5px; } .st em { display: block; font-style: normal; font-size: 12.5px; color: var(--muted); }
@@ -789,7 +793,7 @@ js = '''
     if (t.dataset.say) { t.textContent = t.dataset.say; t.classList.add('sent'); return; }
     if (t.dataset.okrow) { var r = t.closest('tr'), w = t.dataset.okrow; r.cells[3].innerHTML = '<span class="chip ' + (w === 'Checked' ? 'good' : 'late') + '">' + w + '</span>'; r.cells[4].innerHTML = ''; return; }
     if (t.hasAttribute('data-newchore')) { var f = q('.choreform'); f.hidden = !f.hidden; if (!f.hidden) f.scrollIntoView({ block: 'nearest' }); return; }
-    if (t.hasAttribute('data-addchore')) { var tb2 = q('.choredefs tbody') || q('.choredefs'); var tr = document.createElement('tr'); tr.innerHTML = '<td><b>' + q('[data-chorename]').value + '</b></td><td>Every week \u00b7 due Sun</td><td>1</td><td><span class="meta">Everyone living in the house, in turn</span></td><td>Yes</td>'; tb2.appendChild(tr); q('.choreform').hidden = true; return; }
+    if (t.hasAttribute('data-addchore')) { var tb2 = q('.choredefs tbody') || q('.choredefs'); var tr = document.createElement('tr'); tr.innerHTML = '<td><b>' + q('[data-chorename]').value + '</b></td><td>Every week \u00b7 due Sun</td><td>1</td><td><span class="meta">Whole house, in turn</span></td><td>After a check</td><td>None</td><td>$10 fine</td>'; tb2.appendChild(tr); q('.choreform').hidden = true; return; }
     if (t.hasAttribute('data-sw')) { t.classList.toggle('on'); t.setAttribute('aria-pressed', t.classList.contains('on')); return; }
     if (t.hasAttribute('data-show')) { var c = t.previousElementSibling; var open = t.textContent === 'Hide'; var d = c.dataset.code; c.dataset.code = c.textContent; c.textContent = d; t.textContent = open ? 'Show' : 'Hide'; return; }
   });
