@@ -6,6 +6,12 @@ this document wins.
 
 ## Progress
 
+- **Chore rules, part 5 (2026-12-12, user); phone mockup updated.** A chore the house
+  manager sends back gets ADDITIONAL TIME to fix (house manager picks the new
+  deadline when sending back); it is not a miss and is not offered to the group
+  meanwhile. **SAVED QUESTION, work through later (user): what happens to a missed
+  chore that nobody picks up?**
+
 - **Chore rules decided, part 4 (2026-12-12, user); phone mockup updated (desktop
   Chores tab NOT yet updated). Design only.** (a) A chore may have a time window
   (e.g. 6 pm to midnight); Mark done and the camera are locked until it opens.

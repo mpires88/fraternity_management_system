@@ -56,11 +56,11 @@ b_cam = f"""{w('k:todo|cam','<div class="cam"><span class="live">LIVE</span><spa
 
 b_back = f"""<h3 class="sheet-title">Kitchen cleanup</h3>
 <div class="card2"><div class="row"><span class="meta">Due Thu 11 Feb, 9 pm</span>{chip('Sent back','late')}</div></div>
-<div class="pending mt10"><b>Theo W. sent it back</b><span class="meta">&ldquo;The floor still needs sweeping.&rdquo;</span></div>
+<div class="pending mt10"><b>Theo W. sent it back</b><span class="meta">&ldquo;The floor still needs sweeping.&rdquo; New deadline: Fri 12 Feb, noon.</span></div>
 <h4>Your photo</h4><div class="cam shot small"><span class="stamp">Taken Thu 11 Feb · 8:42 pm</span></div>
 <h4>What done looks like</h4>{kitchen_list}
 <button class="act wide mt10">Mark done again · opens the camera</button>
-<p class="meta mt10">Fix it and send a new photo by Thu 9 pm, or it counts as missed.</p>"""
+<p class="meta mt10">You have extra time: fix it and send a new photo by Fri 12 Feb, noon. Until then it is not a miss and nobody else is offered it.</p>"""
 
 b_trash = f"""<h3 class="sheet-title">Trash and recycling</h3>
 <div class="clock"><span class="meta">Pretend the time is</span><div class="picks"><button class="pick on" data-one data-set="t:early">4:30 pm</button><button class="pick" data-one data-set="t:todo">8:15 pm</button></div></div>
@@ -115,9 +115,9 @@ m_check = f"""<h3 class="sheet-title">Check a chore</h3>
 <p class="meta mt10">Note from Marcus: &ldquo;Out of glass cleaner, used the spray under the sink.&rdquo;</p>
 <h4>What done looks like</h4>{tick(['Sinks, toilets and showers scrubbed','Mirrors wiped','Floor mopped','Bin emptied'])}
 {w('m:wait','''<div class="btnrow mt10"><button class="act" data-set="m:ok">Check off</button><button class="ghost" data-set="m:why">Send back</button></div>''')}
-{w('m:why','''<div class="fld mt10"><span>What needs fixing</span><div class="picks"><button class="pick on" data-one>Floor</button><button class="pick" data-one>Mirrors</button><button class="pick" data-one>Bin not emptied</button><button class="pick" data-one>Photo unclear</button></div><div class="inp ph mt10">Add a note</div></div><div class="btnrow mt10"><button class="act" data-set="m:back">Send back</button><button class="ghost" data-set="m:wait">Cancel</button></div>''')}
+{w('m:why','''<div class="fld mt10"><span>What needs fixing</span><div class="picks"><button class="pick on" data-one>Floor</button><button class="pick" data-one>Mirrors</button><button class="pick" data-one>Bin not emptied</button><button class="pick" data-one>Photo unclear</button></div><div class="inp ph mt10">Add a note</div></div><div class="fld"><span>Give him until</span><div class="picks"><button class="pick" data-one>2 more hours</button><button class="pick on" data-one>Tomorrow noon</button><button class="pick" data-one>Pick a time</button></div><small>He gets extra time to fix it, even if the deadline has passed. It is not a miss and is not offered to anyone else.</small></div><div class="btnrow mt10"><button class="act" data-set="m:back">Send back</button><button class="ghost" data-set="m:wait">Cancel</button></div>''')}
 {w('m:ok','<div class="leave upbox mt10"><b>Checked off</b><span class="meta">Marcus has been told. It counts as done on time.</span></div><div class="btnrow mt10"><button class="ghost" data-set="m:wait">Undo</button></div>')}
-{w('m:back','<div class="pending mt10"><b>Sent back to Marcus</b><span class="meta">He has until the deadline to fix it and send a new photo.</span></div><div class="btnrow mt10"><button class="ghost" data-set="m:wait">Undo</button></div>')}"""
+{w('m:back','<div class="pending mt10"><b>Sent back to Marcus</b><span class="meta">He has until tomorrow noon to fix it and send a new photo.</span></div><div class="btnrow mt10"><button class="ghost" data-set="m:wait">Undo</button></div>')}"""
 
 m_missed = f"""<h3 class="sheet-title">Trash and recycling</h3>
 <div class="card2"><div class="row"><b>Owen G.</b>{w('o:late',chip('Missed','late'),'span')}{w('o:excused',chip('Excused'),'span')}</div><span class="meta">Mon 8 Feb, between 6 pm and midnight</span></div>
@@ -212,6 +212,7 @@ html=f'''<!DOCTYPE html>
 <tr><td>Missing a chore</td><td>The house uses fines or points. Each chore sets its own amount, or nothing</td></tr>
 <tr><td>When penalties land</td><td>They are added up over the term and applied once at the end: fines on the member&rsquo;s bill, points on his room lottery total</td></tr>
 <tr><td>Missed chores open up</td><td>If the house allows it, a missed chore opens to anyone, including the person who missed it, for a reward that must be smaller than the penalty. A chore marked done and waiting for the house manager&rsquo;s check is not opened up</td></tr>
+<tr><td>Sent back</td><td>The brother gets extra time to fix it, set by the house manager. It is not a miss in the meantime</td></tr>
 <tr><td>Swapping</td><td>A house setting: ask and a house manager OKs it, trade freely, or no swapping</td></tr>
 <tr><td>Shared chores</td><td>Each person marks his own part done</td></tr>
 <tr><td>Trash</td><td>A preset chore. The house manager enters the vendor&rsquo;s pickup days by hand; the chore is due the night before</td></tr>
@@ -223,7 +224,7 @@ html=f'''<!DOCTYPE html>
 <div class="card"><h3>The live photo</h3><p>The app can open the phone&rsquo;s camera inside the page and offer no way to pick a file, and the time comes from the server, not the phone&rsquo;s clock. That stops old photos and uploads. It cannot prove the photo shows the right room.</p></div>
 <div class="card"><h3>Fines on the bill</h3><p>Member billing is not built yet. Until it is, the end-of-term tally can be handed to the treasurer as a list, but it will not appear on an invoice.</p></div>
 <div class="card"><h3>Lottery points</h3><p>The room lottery design already allows point adjustments, so a missed chore can feed it. That database proposal is written but not applied.</p></div>
-<div class="card"><h3>Still to decide</h3><p>Whether a house manager can still mark a miss by hand for chores with no time window, how long a missed chore stays open (the mockup uses 7 am), what happens if nobody picks it up, what happens when a house manager sends a chore back after its window has closed, and whether a swap in &ldquo;ask&rdquo; mode needs the other brother&rsquo;s yes before it reaches the house manager (the mockup assumes it does).</p></div>
+<div class="card"><h3>Still to decide</h3><p>Whether a house manager can still mark a miss by hand for chores with no time window, how long a missed chore stays open (the mockup uses 7 am), what happens if nobody picks it up, and whether a swap in &ldquo;ask&rdquo; mode needs the other brother&rsquo;s yes before it reaches the house manager (the mockup assumes it does).</p></div>
 </div></section>
 </main>
 <script>
