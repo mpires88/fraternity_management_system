@@ -2,13 +2,18 @@
 # Offline RLS suite: loads the schema dump + a synthetic tenant into a local
 # Postgres and runs SQL assertions as different signed-in personas.
 #
-#   test/rls-local/run.sh                 # schema as it is today (baseline.test.sql)
-#   test/rls-local/run.sh proposed        # + supabase/proposed/*.sql and their tests
+#   test/rls-local/run.sh                 # live schema: baseline.test.sql + applied/*.test.sql
+#   test/rls-local/run.sh proposed        # + supabase/proposed/*.sql and proposed/*.test.sql
 #
 # Needs a Postgres 15+ superuser connection; set PGHOST/PGPORT/PGUSER (libpq
 # env vars). Uses and DROPS the database named by RLS_DB (default rls_local).
 # Never point this at a Supabase project.
 set -euo pipefail
+shopt -s nullglob
+# Last migration included in supabase/schema-reference.sql. Later migrations are
+# loaded on top of the snapshot. Bump this (or drop the loop) when the snapshot
+# is regenerated with `supabase db dump` (needs Docker).
+REF_UPTO=20260817000001
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 DB="${RLS_DB:-rls_local}"
 MODE="${1:-baseline}"
@@ -20,11 +25,17 @@ load() { "${P[@]}" -d "$DB" -f "$1" >/dev/null 2>"$ROOT/test/rls-local/.last-err
 load "$ROOT/test/rls-local/bootstrap.sql"
 load "$ROOT/supabase/schema-reference.sql"
 load "$ROOT/test/rls-local/fixture.sql"
+# Same order as before the move: fixture first, then the newer migrations on top.
+for f in "$ROOT"/supabase/migrations/*.sql; do
+  v=$(basename "$f"); v=${v%%_*}
+  if [ "$v" -gt "$REF_UPTO" ]; then load "$f"; fi
+done
 if [ "$MODE" = proposed ]; then
   for f in "$ROOT"/supabase/proposed/*.sql; do load "$f"; done
-  TESTS=("$ROOT"/test/rls-local/proposed/*.test.sql)
-else
-  TESTS=("$ROOT"/test/rls-local/baseline.test.sql)
+fi
+TESTS=("$ROOT"/test/rls-local/baseline.test.sql "$ROOT"/test/rls-local/applied/*.test.sql)
+if [ "$MODE" = proposed ]; then
+  TESTS+=("$ROOT"/test/rls-local/proposed/*.test.sql)
 fi
 OUT=""
 for f in "${TESTS[@]}"; do

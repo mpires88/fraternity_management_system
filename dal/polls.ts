@@ -123,7 +123,7 @@ export async function createPollDal(
       title: input.title,
       description: input.description,
       voting_method: input.voting_method,
-      method_settings: (input.method_settings ?? {}) as Json,
+      method_settings: (input.method_settings ?? {}) as NonNullable<Json>,
       vote_privacy: input.vote_privacy ?? 'public',
       quorum: input.quorum,
       allow_proxies: input.allow_proxies ?? false,
@@ -195,6 +195,6 @@ export async function castVoteDal(
     poll_id: pollId,
     person_id: personId,
     cast_by_person_id: castByPersonId ?? null,
-    vote_data: voteData as Json,
+    vote_data: voteData as NonNullable<Json>,
   })
 }

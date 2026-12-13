@@ -6,6 +6,39 @@ this document wins.
 
 ## Progress
 
+- **Security fixes + Phase 18.1–18.3 APPLIED to the live database (2026-12-13,
+  user: "apply security fixes").** Backup first: JSON export of all 57 public
+  tables (3,669 rows) + 404 auth users, kept OUTSIDE the repo (real data) at
+  `C:\Users\pires\Documents\rho-call-db-backups\2026-12-12-before-security-fixes\`
+  (Docker Desktop is broken on this machine — `docker.exe` missing — so no
+  `supabase db dump`). Pushed one at a time, each probed as the `@test.com`
+  personas with same-value writes (no real data changed):
+  `20261212000001_membership_write_hardening` (member self-update 0 rows, officer
+  1), `…02_requirement_write_hardening` (member setting `verified_by` → 403 "Only
+  an officer can verify…", officer 1), `…03_person_admin_edit` (officer edits a
+  member 1, member edits self 1, member edits officer 0),
+  `…04_phase18_oversight` (member update of a relationship 0). Live suite
+  `npm run test:rls` 45/45 before and after. `npm run types:db` regenerated with
+  CLI 2.84.2, whose output types NOT NULL jsonb as `NonNullable<Json>`; six
+  `as Json` casts in `dal/{platform-admin,platform-settings,polls}.ts` updated.
+  Typecheck, 248 unit tests and the production build pass. **The overseeing
+  group's admins can now read the chapter's roster, officers, documents and
+  contract status** (requirement progress stays off until switched on).
+  **NOT done:** `schema-reference.sql` not regenerated (needs Docker); the
+  offline harness instead loads migrations newer than `REF_UPTO` on top of the
+  snapshot, and the three applied test files moved to `test/rls-local/applied/`
+  — this runner change is NOT run locally (no psql here) and the CI job has
+  still never been seen green. Not clicked through in the running app.
+
+- **Database decision (2026-12-12, user): "we have a database. it's just the dev and
+  prod all in one. Let's keep it that way for now."** The existing hosted project
+  (`grojox…`) is the ONLY database, holding the real roster; no fresh dev project.
+  Consequences: 17.7 is re-scoped (below) — add synthetic personas in their own
+  organization beside the real roster, never replace it; every migration is a
+  production change, so the DEV.md rules (no email to roster addresses, roster rows
+  are read-only fixtures) apply to every push. The project was auto-paused on
+  2026-12-12 (DNS gone); the user resumed it.
+
 - **Requirement noted: members need more than one address (2026-12-12, user).** A
   member may have a current address (e.g. the chapter house) AND a secondary mailing
   address (e.g. a parent's house). Today `person_sensitive_details` holds one
@@ -2364,9 +2397,10 @@ features, no schema changes, no behaviour changes unless a task says so.
   engine (auth, validation, null→error, error mapping) and the
   highest-risk DAL compare-and-set paths (reimbursements, budgets, signing)
   are unit-tested without a database. DONE.
-- **17.7 Synthetic dev dataset.** Replace the real roster in the dev project
-  with seeded personas so RLS/e2e runs never touch real people. NEEDS USER:
-  database access + a decision on the existing dev project.
+- **17.7 Synthetic test personas.** Re-scoped 2026-12-12: dev and prod are
+  one database (user decision), so the real roster STAYS. Seed idempotent
+  `@test.com` personas in their own test organization so RLS/e2e runs never
+  touch real people. NEEDS USER: the project resumed.
 - **17.8 Split the largest client components** (`events-panel`,
   `budget-detail`, `issue-list`, `reimbursement-list`; 700–1,000 lines each).
   Do AFTER 17.6/17.7 — these need in-browser verification.
@@ -2377,9 +2411,8 @@ features, no schema changes, no behaviour changes unless a task says so.
 
 ### Phase 18 — Group oversight (APPROVED IN PRINCIPLE by the user 2026-12-10)
 
-**Status.** 18.1–18.3 and the 18.6 column are WRITTEN AND LOCALLY PROVEN as
-`supabase/proposed/phase18_oversight.sql` (not a migration yet — no dev
-database; see `supabase/proposed/README.md`). The 18.6 resolver tier and the
+**Status.** 18.1–18.3 and the 18.6 column are APPLIED to the live database
+(2026-12-13) as migration `20261212000004_phase18_oversight.sql`. The 18.6 resolver tier and the
 permission logic (`lib/utils/oversight.ts`) are done. 18.4, 18.5, 18.7 and
 the 18.6 UI need a database to verify and have NOT been started.
 

@@ -120,9 +120,9 @@ export async function updatePlatformSettingsDal(
       logo_url: input.logo_url ?? null,
       support_email: input.support_email ?? null,
       primary_domain: input.primary_domain ?? null,
-      default_features: (input.default_features ?? {}) as Json,
-      default_terminology: (input.default_terminology ?? {}) as Json,
-      default_governance: dropUndefined(input.default_governance ?? {}) as Json,
+      default_features: (input.default_features ?? {}) as NonNullable<Json>,
+      default_terminology: (input.default_terminology ?? {}) as NonNullable<Json>,
+      default_governance: dropUndefined(input.default_governance ?? {}) as NonNullable<Json>,
       updated_by: updatedBy,
       updated_at: new Date().toISOString(),
     })

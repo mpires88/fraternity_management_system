@@ -21,7 +21,3 @@ SELECT t.ok((SELECT count(*) FROM person_sensitive_details) = 1, 'member sees on
 SELECT t.ok(t.rows($$UPDATE positions SET title = 'x'$$) <= 0, 'member cannot edit positions');
 SELECT t.ok(t.rows($$DELETE FROM documents$$) <= 0, 'member cannot delete documents');
 ROLLBACK;
-BEGIN;  -- housing corp admin today: no view into the chapter (Phase 18 changes this)
-SELECT t.login('aa000000-0000-0000-0000-000000000004');
-SELECT t.ok((SELECT count(*) FROM group_memberships WHERE group_id = :chapter) = 0, 'today: overseeing group has no roster view');
-ROLLBACK;

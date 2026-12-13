@@ -93,7 +93,7 @@ export async function updateParentOrgSettingsDal(
 
   const { data, error } = await supabase
     .from('parent_organizations')
-    .update({ settings: merged as Json })
+    .update({ settings: merged as NonNullable<Json> })
     .eq('id', id)
     .select('id')
   if (error) return { success: false, error: error.message }
