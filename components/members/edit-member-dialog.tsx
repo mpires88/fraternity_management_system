@@ -28,10 +28,6 @@ export function EditMemberDialog({
     nickname: profile.nickname ?? '',
     phone: profile.phone ?? '',
     personal_email: profile.personal_email ?? '',
-    street_address: profile.street_address ?? '',
-    city: profile.city ?? '',
-    state: profile.state ?? '',
-    country: profile.country ?? '',
     major: profile.major ?? '',
     bio: profile.bio ?? '',
     role_type_id: profile.membership.role_type_id ?? '',
@@ -55,10 +51,6 @@ export function EditMemberDialog({
         nickname: form.nickname || null,
         phone: form.phone || null,
         personal_email: form.personal_email || null,
-        street_address: form.street_address || null,
-        city: form.city || null,
-        state: form.state || null,
-        country: form.country || null,
         major: form.major || null,
         bio: form.bio || null,
         role_type_id: form.role_type_id,
@@ -194,24 +186,6 @@ export function EditMemberDialog({
                   value={form.personal_email}
                   onChange={(v) => update('personal_email', v)}
                   type="email"
-                />
-              </div>
-            </Section>
-
-            {/* ── Address ── */}
-            <Section title="Address">
-              <Field
-                label="Street"
-                value={form.street_address}
-                onChange={(v) => update('street_address', v)}
-              />
-              <div className="grid grid-cols-3 gap-3">
-                <Field label="City" value={form.city} onChange={(v) => update('city', v)} />
-                <Field label="State" value={form.state} onChange={(v) => update('state', v)} />
-                <Field
-                  label="Country"
-                  value={form.country}
-                  onChange={(v) => update('country', v)}
                 />
               </div>
             </Section>

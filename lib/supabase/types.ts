@@ -1883,6 +1883,63 @@ export type Database = {
           },
         ]
       }
+      person_addresses: {
+        Row: {
+          city: string | null
+          country: string | null
+          created_at: string
+          ended_on: string | null
+          id: string
+          kind: string
+          person_id: string
+          starts_on: string | null
+          state: string | null
+          street_address: string | null
+          street_address_2: string | null
+          updated_at: string
+          zip_code: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          city?: string | null
+          country?: string | null
+          created_at?: string
+          ended_on?: string | null
+          id?: string
+          kind: string
+          person_id: string
+          starts_on?: string | null
+          state?: string | null
+          street_address?: string | null
+          street_address_2?: string | null
+          updated_at?: string
+          zip_code?: string | null
+        }
+        Update: {
+          city?: string | null
+          country?: string | null
+          created_at?: string
+          ended_on?: string | null
+          id?: string
+          kind?: string
+          person_id?: string
+          starts_on?: string | null
+          state?: string | null
+          street_address?: string | null
+          street_address_2?: string | null
+          updated_at?: string
+          zip_code?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "person_addresses_person_id_fkey"
+            columns: ["person_id"]
+            isOneToOne: false
+            referencedRelation: "persons"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       person_sensitive_details: {
         Row: {
           city: string | null
@@ -3639,6 +3696,21 @@ export type Database = {
           p_university_id: string
         }
         Returns: Json
+      }
+      save_person_address: {
+        Args: {
+          p_city: string
+          p_country: string
+          p_kind: string
+          p_moved: boolean
+          p_person_id: string
+          p_state: string
+          p_street_address: string
+          p_street_address_2: string
+          p_today: string
+          p_zip_code: string
+        }
+        Returns: string
       }
     }
     Enums: {

@@ -6,6 +6,34 @@ this document wins.
 
 ## Progress
 
+- **Person addresses BUILT and applied (2026-12-14, user: "the hold is lifted, go
+  ahead with the address table").** Migration `20261214000001_person_addresses`:
+  table `person_addresses` (kind `current` | `mailing`, street + line 2, city,
+  state, ZIP, country, `starts_on`/`ended_on`), one open address per person and
+  kind (partial unique index), history kept as ended rows. RLS = self +
+  `can_admin_view_person` (same as `person_sensitive_details`; oversight not
+  widened); delete is admin-only; guard trigger freezes `person_id`/`kind`.
+  `save_person_address(...)` (SECURITY INVOKER, one transaction): correct in place,
+  or `p_moved` = end the old row and open a new one; all-blank = end it.
+  Backfill: 137 existing addresses became the open MAILING address (none matched a
+  house). App: `lib/utils/addresses.ts` (7 tests), `dal/person-addresses.ts`,
+  action `saveAddress` (self, or group admin + target in the group),
+  `components/profile/address-card.tsx` on My Profile and on a member's page
+  (self or full admin only). A house resident's CURRENT address is shown from the
+  active room assignment (not stored). Housing contracts' tenant address = mailing,
+  else current. The old address fields were removed from the profile/member forms
+  and validations; the `person_sensitive_details` address columns are marked
+  DEPRECATED but NOT dropped (scripts `import-v3`/`export-v3` still name them) —
+  drop in a later migration. Verified: RLS probes as the personas (own save /
+  correct / move, officer reads, outsider 0, cross-person write 403, kind change
+  403, member delete 0); in the running app (production build) as
+  member@test.com — residence shown from Room 102, mailing address added, then
+  "Save as a move" put the old one under Past addresses. Test rows deleted. NOT
+  clicked as an officer on another member's page. Decisions taken without asking
+  (user may veto): kinds limited to two; keep history; contract uses mailing first.
+  Dev server note: `npm run dev` (Turbopack) panicked "Input image not found" and
+  the page never hydrated; `next build` + `next start` worked.
+
 - **Security fixes + Phase 18.1–18.3 APPLIED to the live database (2026-12-13,
   user: "apply security fixes").** Backup first: JSON export of all 57 public
   tables (3,669 rows) + 404 auth users, kept OUTSIDE the repo (real data) at

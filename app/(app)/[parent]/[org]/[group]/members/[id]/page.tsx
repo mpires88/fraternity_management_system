@@ -4,7 +4,6 @@ import {
   GraduationCap,
   Hash,
   Mail,
-  MapPin,
   Phone,
   Shield,
   User,
@@ -14,13 +13,16 @@ import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { EditMemberButton } from '@/components/members/edit-member-button'
 import { FamilyTree } from '@/components/members/family-tree'
+import { AddressCard } from '@/components/profile/address-card'
 import { MemberAvatar } from '@/components/shared/member-avatar'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { getGroupContext } from '@/dal/group-context'
 import { getRoleTypeOptionsDal, getStatusOptionsDal } from '@/dal/lookups'
+import { getPersonAddressesDal } from '@/dal/person-addresses'
 import { getPersonProfile } from '@/dal/person-profile'
 import { createClient, getAuthUser } from '@/lib/supabase/server'
+import { dateInTimeZone } from '@/lib/utils/dates'
 import { resolvePermissionsFromContext } from '@/lib/utils/resolve-permissions'
 
 export default async function MemberProfilePage({
@@ -41,9 +43,16 @@ export default async function MemberProfilePage({
   const profile = await getPersonProfile(supabase, id, ctx.group.id)
   if (!profile) notFound()
 
-  const [roleTypes, statusDefs] = await Promise.all([
+  // Addresses are for the person and the group's admins (RLS returns nothing
+  // to anyone else, so the card is hidden rather than shown empty).
+  const isSelf = profile.id === ctx.person.id
+  const isAdmin = perms.access_level === 'full'
+  const showAddresses = isSelf || isAdmin
+
+  const [roleTypes, statusDefs, addresses] = await Promise.all([
     getRoleTypeOptionsDal(supabase, ctx.group.id),
     getStatusOptionsDal(supabase, ctx.group.id),
+    showAddresses ? getPersonAddressesDal(supabase, id, dateInTimeZone()) : null,
   ])
 
   const base = `/${parentSlug}/${orgSlug}/${groupSlug}`
@@ -166,23 +175,12 @@ export default async function MemberProfilePage({
                   />
                 )}
               </div>
-              {/* Address */}
-              {(profile.street_address || profile.city || profile.state || profile.country) && (
-                <div className="mt-4 pt-4 border-t border-border">
-                  <InfoRow
-                    icon={<MapPin size={15} />}
-                    label="Address"
-                    value={formatAddress(
-                      profile.street_address,
-                      profile.city,
-                      profile.state,
-                      profile.country
-                    )}
-                  />
-                </div>
-              )}
             </CardContent>
           </Card>
+
+          {addresses && (
+            <AddressCard personId={id} addresses={addresses} editable={showAddresses} />
+          )}
 
           {/* Emergency contact */}
           {profile.emergency_contact && (
@@ -434,17 +432,6 @@ function formatPhone(raw: string): string {
   const d = raw.replace(/\D/g, '')
   if (d.length === 10) return `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}`
   return raw
-}
-
-function formatAddress(
-  street: string | null,
-  city: string | null,
-  state: string | null,
-  country: string | null
-): string {
-  const cityState = [city, state].filter(Boolean).join(', ')
-  const parts = [street, cityState, country].filter(Boolean)
-  return parts.join('\n')
 }
 
 function formatDate(iso: string): string {

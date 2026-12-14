@@ -1,19 +1,10 @@
 'use client'
 
-import {
-  GitBranch,
-  GraduationCap,
-  Hash,
-  Lock,
-  Mail,
-  MapPin,
-  Phone,
-  Shield,
-  User,
-} from 'lucide-react'
+import { GitBranch, GraduationCap, Hash, Lock, Mail, Phone, Shield, User } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useState, useTransition } from 'react'
 import { updateProfile } from '@/actions/profile/update-profile.action'
+import { AddressCard } from '@/components/profile/address-card'
 import { ChangeRequestDialog } from '@/components/profile/change-request-dialog'
 import { ProfilePhotoUpload } from '@/components/profile/profile-photo-upload'
 import { MemberAvatar } from '@/components/shared/member-avatar'
@@ -21,15 +12,18 @@ import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import type { ChangeRequest } from '@/dal/change-requests'
 import type { PersonProfile } from '@/dal/person-profile'
+import type { PersonAddresses } from '@/lib/utils/addresses'
 
 export function ProfilePage({
   profile,
   groupId,
   changeRequests,
+  addresses,
 }: {
   profile: PersonProfile
   groupId: string
   changeRequests: ChangeRequest[]
+  addresses: PersonAddresses
 }) {
   const [crDialog, setCrDialog] = useState<{
     fieldName: string
@@ -141,41 +135,8 @@ export function ProfilePage({
             </CardContent>
           </Card>
 
-          {/* Address — editable */}
-          <Card>
-            <CardHeader>
-              <CardTitle>Address</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <EditableField
-                label="Street address"
-                icon={<MapPin size={15} />}
-                value={profile.street_address}
-                onSave={(v) => save({ street_address: v || null })}
-                saving={isPending}
-              />
-              <div className="grid grid-cols-2 gap-4">
-                <EditableField
-                  label="City"
-                  value={profile.city}
-                  onSave={(v) => save({ city: v || null })}
-                  saving={isPending}
-                />
-                <EditableField
-                  label="State"
-                  value={profile.state}
-                  onSave={(v) => save({ state: v || null })}
-                  saving={isPending}
-                />
-              </div>
-              <EditableField
-                label="Country"
-                value={profile.country}
-                onSave={(v) => save({ country: v || null })}
-                saving={isPending}
-              />
-            </CardContent>
-          </Card>
+          {/* Addresses — current + mailing, with history */}
+          <AddressCard personId={profile.id} addresses={addresses} editable />
 
           {/* Chapter Info — read-only with change request buttons */}
           <Card>

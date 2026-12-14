@@ -1,5 +1,6 @@
 import type { DbClient } from '@/dal/types'
 import { type ContractVariables, formatContractDate } from '@/lib/templates/contract'
+import { tenantAddress } from '@/lib/utils/addresses'
 
 /** Reads everything a housing contract template can reference. */
 export async function resolveContractVariables(
@@ -18,7 +19,7 @@ export async function resolveContractVariables(
     guest_threshold: string
   }
 ): Promise<ContractVariables> {
-  const [orgResult, facilityResult, termResult, personResult, sensitiveResult] = await Promise.all([
+  const [orgResult, facilityResult, termResult, personResult, addressResult] = await Promise.all([
     supabase
       .from('organizations')
       .select('legal_name, name, university_id')
@@ -36,10 +37,10 @@ export async function resolveContractVariables(
       .eq('id', input.person_id)
       .single(),
     supabase
-      .from('person_sensitive_details')
-      .select('street_address, city, state, zip_code')
+      .from('person_addresses')
+      .select('kind, street_address, street_address_2, city, state, zip_code, country')
       .eq('person_id', input.person_id)
-      .maybeSingle(),
+      .is('ended_on', null),
   ])
 
   const org = orgResult.data
@@ -50,7 +51,12 @@ export async function resolveContractVariables(
   const facility = facilityResult.data
   const term = termResult.data
   const person = personResult.data
-  const sensitive = sensitiveResult.data
+  // Tenant's address on the contract: mailing (permanent) first, then current.
+  const open = addressResult.data ?? []
+  const tenant = tenantAddress({
+    mailing: open.find((a) => a.kind === 'mailing') ?? null,
+    current: open.find((a) => a.kind === 'current') ?? null,
+  })
 
   return {
     chapter_legal_name: org?.legal_name ?? org?.name ?? '',
@@ -73,10 +79,10 @@ export async function resolveContractVariables(
     ac_charge: input.ac_charge,
     guest_threshold: input.guest_threshold,
     university_name: universityName,
-    tenant_address: sensitive?.street_address ?? '',
-    tenant_city: sensitive?.city ?? '',
-    tenant_state: sensitive?.state ?? '',
-    tenant_zip: sensitive?.zip_code ?? '',
+    tenant_address: [tenant?.street_address, tenant?.street_address_2].filter(Boolean).join(', '),
+    tenant_city: tenant?.city ?? '',
+    tenant_state: tenant?.state ?? '',
+    tenant_zip: tenant?.zip_code ?? '',
     tenant_email: person?.personal_email ?? '',
     tenant_phone: person?.phone ?? '',
   }
