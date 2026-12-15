@@ -6,6 +6,26 @@ this document wins.
 
 ## Progress
 
+- **Task 17.7 COMPLETE (2026-12-15): synthetic test personas in their own tenant.**
+  `scripts/seed-dev.ts` idempotently builds **Test National → Test Chapter** with
+  groups `chapter` (primary), `housing-corp` (oversees) and `alumni` (supports),
+  role types, Fall/Spring term definitions + the current term, four officer
+  positions, every module on, and a Test House (Rooms 101/102). Personas:
+  officer (chapter + alumni full; Room 101), member (chapter limited; Room 102),
+  admin (chapter + housing-corp full), outsider (nothing). `seed-features.ts` and
+  the e2e specs now target `/test-national/test-chapter/chapter`. **Production
+  cleanup (user-approved 2026-12-15):** the personas' 5 still-active memberships
+  in the real `epsilon-theta` groups (chapter, alumni, snhc) were ENDED
+  (`ended_at` = today, not deleted); the owner's account was added to
+  `platform_admins` and then `admin@test.com` removed (it had been the only
+  platform admin, with a public password). Verified: anon-key logins as each
+  persona see only test-chapter groups and 0 real-chapter memberships, none is
+  platform admin; `npm run test:rls` 45/45; seed re-run inserts nothing;
+  typecheck + 255 unit tests pass. Biome passes on the changed files; on this
+  Windows worktree `biome check .` flags every untouched file as CRLF
+  (`core.autocrlf=true` checkout, blobs are LF) — environment, not code.
+  DEV.md test-user section rewritten. NOT clicked through in the browser.
+
 - **Person addresses BUILT and applied (2026-12-14, user: "the hold is lifted, go
   ahead with the address table").** Migration `20261214000001_person_addresses`:
   table `person_addresses` (kind `current` | `mailing`, street + line 2, city,
@@ -2428,7 +2448,7 @@ features, no schema changes, no behaviour changes unless a task says so.
 - **17.7 Synthetic test personas.** Re-scoped 2026-12-12: dev and prod are
   one database (user decision), so the real roster STAYS. Seed idempotent
   `@test.com` personas in their own test organization so RLS/e2e runs never
-  touch real people. NEEDS USER: the project resumed.
+  touch real people. DONE (2026-12-15).
 - **17.8 Split the largest client components** (`events-panel`,
   `budget-detail`, `issue-list`, `reimbursement-list`; 700–1,000 lines each).
   Do AFTER 17.6/17.7 — these need in-browser verification.

@@ -18,17 +18,17 @@ async function main() {
   const { data: parentOrg } = await supabase
     .from('parent_organizations')
     .select('id')
-    .eq('slug', 'sigma-nu')
+    .eq('slug', 'test-national')
     .single()
-  if (!parentOrg) throw new Error('sigma-nu not found')
+  if (!parentOrg) throw new Error('test-national not found — run scripts/seed-dev.ts')
 
   const { data: org } = await supabase
     .from('organizations')
     .select('id')
-    .eq('slug', 'epsilon-theta')
+    .eq('slug', 'test-chapter')
     .eq('parent_organization_id', parentOrg.id)
     .single()
-  if (!org) throw new Error('epsilon-theta not found')
+  if (!org) throw new Error('test-chapter not found')
 
   const { data: group } = await supabase
     .from('groups')

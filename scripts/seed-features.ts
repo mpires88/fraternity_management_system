@@ -96,18 +96,18 @@ async function main() {
   const { data: parentOrg } = await supabase
     .from('parent_organizations')
     .select('id')
-    .eq('slug', 'sigma-nu')
+    .eq('slug', 'test-national')
     .single()
   if (!parentOrg)
-    throw new Error('parent_organizations "sigma-nu" not found — run seed-dev.ts first')
+    throw new Error('parent_organizations "test-national" not found — run seed-dev.ts first')
 
   const { data: org } = await supabase
     .from('organizations')
     .select('id')
-    .eq('slug', 'epsilon-theta')
+    .eq('slug', 'test-chapter')
     .eq('parent_organization_id', parentOrg.id)
     .single()
-  if (!org) throw new Error('organizations "epsilon-theta" not found')
+  if (!org) throw new Error('organizations "test-chapter" not found')
 
   const { data: group } = await supabase
     .from('groups')
@@ -982,7 +982,7 @@ async function main() {
   console.log('  Housing: 1 facility, 6 rooms, 2 assignments')
   console.log('  Budgets: 1 budget, 1 proposal, 10 line items')
   console.log('  Reimbursements: 3 (pending, approved, paid)')
-  console.log('\nTest at: /sigma-nu/epsilon-theta/chapter/*')
+  console.log('\nTest at: /test-national/test-chapter/chapter/*')
 }
 
 main().catch((err) => {
