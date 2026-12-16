@@ -6,6 +6,46 @@ this document wins.
 
 ## Progress
 
+- **Task 17.8 COMPLETE (2026-12-16): the four largest client components split.**
+  No behavior change intended; JSX moved verbatim, then seams wired.
+  `events-panel` 1,065 → 162 lines + `components/recruitment/events/`
+  (add-event-form, event-check-in, event-list, event-calendar,
+  calendar-hours-settings, month-grid, time-grid); the calendar math moved to
+  `lib/utils/calendar-layout.ts` (+12 unit tests: hour window, lane layout,
+  month cells, navigation). `budget-detail` 934 → ~170 + `components/budget/detail/`
+  (status bar, summary, add-proposal form, proposal card, line-items table,
+  add-line-item form); status maps shared with `budget-list` via
+  `components/budget/budget-status.ts` (they were duplicated). `issue-list` 758
+  → 127 + report form, card, photos, manage panel, labels. `reimbursement-list`
+  740 → 107 + submit form, card, receipt links, actions panel, status.
+  `FilterButton` (identical copies in issues + reimbursements) →
+  `components/shared/filter-button.tsx`. One deliberate nuance: the manage /
+  actions panels now remount when reopened, so a half-typed note is cleared on
+  reopen (previously kept). Verified in a production build (`next start`) as
+  officer@test.com in the test chapter, driving the UI with DOM events (the
+  Chrome extension's synthetic clicks did not reach React handlers on this
+  machine): events — create, list expand + check-in body, month/week/day,
+  navigation, hours settings incl. invalid range; budget — create, add
+  proposal, add/edit/delete line items, totals + by-category, submit, return
+  with note, resubmit, compile, review buttons, return to draft; issues —
+  report with facility→room lookup and a photo, signed-URL photo view,
+  acknowledge, in progress, assign, resolve with note; reimbursements — two
+  requests (one with receipt), signed-URL receipt, approve, pay out with note,
+  reject with reason. NOT exercised (they raise `confirm()` dialogs that block
+  the browser session): budget approve/ratify/start vote/delete, issue
+  escalate/delete, reimbursement withdraw/apply credit. Typecheck + 267 unit
+  tests pass. Test rows left in the test chapter (named "Split check: …").
+  **Found, NOT fixed (pre-existing, need the user):**
+  (a) recruitment event times are saved as UTC — the form sends a naive
+  `datetime-local` string, so 7:00 PM shows as 2:00 PM in EST (same likely in
+  other datetime-local forms); (b) the calendar week title within one month
+  renders "Dec 13 – 2026 (day: 19)" (Intl format with day+year only);
+  (c) **`seed-features.ts` sample data from an earlier run sits in the REAL
+  epsilon-theta chapter** under fixed `00000000-5eed-…` ids (8 events, 5 fake
+  prospects, 3 polls, 1 budget, 3 reimbursements, 4 requirements, a fake
+  facility + 6 rooms) — do NOT run seed-features against the test chapter until
+  that is cleaned up, or its upserts will rewrite those rows.
+
 - **Task 17.7 COMPLETE (2026-12-15): synthetic test personas in their own tenant.**
   `scripts/seed-dev.ts` idempotently builds **Test National → Test Chapter** with
   groups `chapter` (primary), `housing-corp` (oversees) and `alumni` (supports),
@@ -2451,7 +2491,7 @@ features, no schema changes, no behaviour changes unless a task says so.
   touch real people. DONE (2026-12-15).
 - **17.8 Split the largest client components** (`events-panel`,
   `budget-detail`, `issue-list`, `reimbursement-list`; 700–1,000 lines each).
-  Do AFTER 17.6/17.7 — these need in-browser verification.
+  Do AFTER 17.6/17.7 — these need in-browser verification. DONE (2026-12-16).
 - **17.9 Auth-check consolidation (ASK FIRST — touches the auth flow).**
   `isPlatformAdmin` vs `assertPlatformAdmin` are two implementations;
   `getCurrentOrgId` rejects only expelled members while `get_my_group_ids()`

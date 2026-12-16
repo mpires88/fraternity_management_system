@@ -5,22 +5,7 @@ import { useRouter } from 'next/navigation'
 import { useState, useTransition } from 'react'
 import { archiveBudget, createBudget } from '@/actions/budgets.action'
 import type { BudgetRow } from '@/dal/budgets'
-
-const STATUS_COLORS: Record<string, string> = {
-  drafting: 'bg-zinc-100 text-zinc-700 dark:bg-zinc-800/50 dark:text-zinc-300',
-  in_review: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300',
-  approved: 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300',
-  ratified: 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300',
-  archived: 'bg-zinc-100 text-zinc-500 dark:bg-zinc-800/30 dark:text-zinc-500',
-}
-
-const STATUS_LABELS: Record<string, string> = {
-  drafting: 'Drafting',
-  in_review: 'In Review',
-  approved: 'Approved',
-  ratified: 'Ratified',
-  archived: 'Archived',
-}
+import { STATUS_COLORS, STATUS_LABELS } from './budget-status'
 
 const APPROVAL_LABELS: Record<string, string> = {
   approver: 'Approver sign-off',
