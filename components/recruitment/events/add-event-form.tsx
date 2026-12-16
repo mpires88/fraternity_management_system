@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { localDateTimeToIso } from '@/lib/utils/dates'
 
 export type NewEventInput = {
   title: string
@@ -29,8 +30,9 @@ export function AddEventForm({
     if (newEvent.ends_at && newEvent.ends_at <= newEvent.starts_at) return
     onAdd({
       title: newEvent.title.trim(),
-      starts_at: newEvent.starts_at,
-      ends_at: newEvent.ends_at || null,
+      // The inputs are wall-clock time in the user's zone; send absolute instants
+      starts_at: localDateTimeToIso(newEvent.starts_at),
+      ends_at: newEvent.ends_at ? localDateTimeToIso(newEvent.ends_at) : null,
       description: newEvent.description.trim() || null,
       location: newEvent.location.trim() || null,
     })

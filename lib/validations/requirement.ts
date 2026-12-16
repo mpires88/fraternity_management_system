@@ -8,8 +8,14 @@ export const createRequirementSchema = z
     title: z.string().min(1, 'Title is required'),
     description: z.string().nullable().optional(),
     kind: kindEnum,
-    due_at: z.string().nullable().optional(),
-    occurs_at: z.string().nullable().optional(),
+    due_at: z.iso
+      .datetime({ offset: true, message: 'Must be a date-time with a time zone' })
+      .nullable()
+      .optional(),
+    occurs_at: z.iso
+      .datetime({ offset: true, message: 'Must be a date-time with a time zone' })
+      .nullable()
+      .optional(),
     amount_cents: z.number().int().positive().nullable().optional(),
     quota_target: z.number().positive().nullable().optional(),
     quota_unit: z.string().nullable().optional(),
@@ -36,8 +42,14 @@ export const updateRequirementSchema = z.object({
   id: z.string().uuid(),
   title: z.string().min(1).optional(),
   description: z.string().nullable().optional(),
-  due_at: z.string().nullable().optional(),
-  occurs_at: z.string().nullable().optional(),
+  due_at: z.iso
+    .datetime({ offset: true, message: 'Must be a date-time with a time zone' })
+    .nullable()
+    .optional(),
+  occurs_at: z.iso
+    .datetime({ offset: true, message: 'Must be a date-time with a time zone' })
+    .nullable()
+    .optional(),
   amount_cents: z.number().int().positive().nullable().optional(),
   quota_target: z.number().positive().nullable().optional(),
   quota_unit: z.string().nullable().optional(),

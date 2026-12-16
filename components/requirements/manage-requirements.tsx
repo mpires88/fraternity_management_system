@@ -24,6 +24,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import type { RequirementRow } from '@/dal/requirements'
+import { isoToLocalDate, localDayEndIso, localDayStartIso } from '@/lib/utils/dates'
 
 type AudienceOption = { id: string; name: string }
 
@@ -354,8 +355,8 @@ function RequirementDialog({
     title: editing?.title ?? '',
     description: editing?.description ?? '',
     kind: editing?.kind ?? 'task',
-    due_at: editing?.due_at?.slice(0, 10) ?? '',
-    occurs_at: editing?.occurs_at?.slice(0, 10) ?? '',
+    due_at: editing?.due_at ? isoToLocalDate(editing.due_at) : '',
+    occurs_at: editing?.occurs_at ? isoToLocalDate(editing.occurs_at) : '',
     amount_dollars: editing?.amount_cents ? (editing.amount_cents / 100).toString() : '',
     quota_target: editing?.quota_target?.toString() ?? '',
     quota_unit: editing?.quota_unit ?? '',
@@ -390,8 +391,9 @@ function RequirementDialog({
           id: editing.id,
           title: form.title,
           description: form.description || null,
-          due_at: form.due_at ? new Date(form.due_at).toISOString() : null,
-          occurs_at: form.occurs_at ? new Date(form.occurs_at).toISOString() : null,
+          // Due = end of that day in the user's zone; the event date = its start
+          due_at: form.due_at ? localDayEndIso(form.due_at) : null,
+          occurs_at: form.occurs_at ? localDayStartIso(form.occurs_at) : null,
           amount_cents: form.amount_dollars ? Math.round(Number(form.amount_dollars) * 100) : null,
           quota_target: form.quota_target ? Number(form.quota_target) : null,
           quota_unit: form.quota_unit || null,
@@ -406,8 +408,9 @@ function RequirementDialog({
           title: form.title,
           description: form.description || null,
           kind: form.kind as 'task',
-          due_at: form.due_at ? new Date(form.due_at).toISOString() : null,
-          occurs_at: form.occurs_at ? new Date(form.occurs_at).toISOString() : null,
+          // Due = end of that day in the user's zone; the event date = its start
+          due_at: form.due_at ? localDayEndIso(form.due_at) : null,
+          occurs_at: form.occurs_at ? localDayStartIso(form.occurs_at) : null,
           amount_cents: form.amount_dollars ? Math.round(Number(form.amount_dollars) * 100) : null,
           quota_target: form.quota_target ? Number(form.quota_target) : null,
           quota_unit: form.quota_unit || null,

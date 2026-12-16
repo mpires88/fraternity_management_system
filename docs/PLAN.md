@@ -6,6 +6,25 @@ this document wins.
 
 ## Progress
 
+- **Timezone fix for event times and requirement dates (2026-12-16, user: "fix
+  the timezone bug next").** Forms sent zone-less strings that Postgres stored
+  as UTC: a 7:00 PM recruitment event showed as 2:00 PM (EST), and a requirement
+  "due Dec 17" showed as Dec 16 and counted as overdue at 7 PM the night before.
+  New browser-side helpers in `lib/utils/dates.ts` (`localDateTimeToIso`,
+  `isoToLocalDateTime`, `localDayStartIso`, `localDayEndIso`,
+  `isoToLocalDate`) parse by parts; the recruitment add-event form and the
+  requirement create/edit dialog use them. **Adopted default (user may veto):**
+  a requirement's due date = END of that local day (23:59:59.999); its event
+  date = start of the day. Server schemas (`createRecruitmentEventSchema`,
+  `updateEventSchema`, `create/updateRequirementSchema`) now require an ISO
+  date-time WITH a zone, so a naive string is rejected instead of silently
+  stored as UTC. No data migration needed: probe found no real rows affected
+  (only the 17.8 test event). Tests: 5 helper tests (pass in UTC and Eastern) +
+  3 schema tests; 275 unit tests, typecheck pass. **NOT browser-verified:** the
+  Chrome extension's navigations to app pages failed ("error page") while an
+  in-page fetch of the same URL returned 200 — browser-side problem, left for
+  the next session. The 17.8 week-title quirk is still open.
+
 - **Task 17.8 COMPLETE (2026-12-16): the four largest client components split.**
   No behavior change intended; JSX moved verbatim, then seams wired.
   `events-panel` 1,065 → 162 lines + `components/recruitment/events/`
