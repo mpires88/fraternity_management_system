@@ -6,6 +6,17 @@ this document wins.
 
 ## Progress
 
+- **Task 19.2 COMPLETE (2026-12-17): chapter time-zone setting.** Registry key
+  `general.time_zone` (lockable; stored at `groups.settings.general.time_zone`,
+  national may set/lock it later — no national UI yet), `general` section added to
+  the flattener and to the group + national Zod schemas (IANA name validated via
+  `isValidTimeZone`), write action validates it, `chapterTimeZone(effective)`
+  falls back to `DEFAULT_TIME_ZONE` (America/New_York). `useOrg().chapterTimeZone`
+  on every page. Admin → Org Details → "Time zone" card (US zones first, all IANA
+  zones after; shows source/lock; "Use default" clears). Terminology tab now lists
+  only terminology/governance keys. No schema change. 4 new settings tests (287
+  total) + typecheck pass. Browser check deferred to after 19.4.
+
 - **Phase 19 APPROVED (2026-12-16); task 19.1 COMPLETE: zone-aware helpers.**
   `lib/utils/dates.ts`: `zonedDateTimeToIso`, `isoToZonedDateTime`,
   `zonedDayStartIso`/`zonedDayEndIso`, `isoToZonedDate`, `formatInZone`,

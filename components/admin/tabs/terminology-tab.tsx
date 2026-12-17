@@ -76,7 +76,9 @@ export function TerminologyTab({ effectiveSettings, nationalName }: Props) {
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-1">
-        {SETTINGS_REGISTRY.map((def) => {
+        {SETTINGS_REGISTRY.filter(
+          (def) => def.key.startsWith('terminology.') || def.key.startsWith('governance.')
+        ).map((def) => {
           const resolved = effectiveSettings[def.key]
           if (!resolved) return null
           const isNumeric = def.key.startsWith('governance.')

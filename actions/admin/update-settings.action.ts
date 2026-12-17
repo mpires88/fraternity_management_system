@@ -59,6 +59,7 @@ export const updateGroupSettings = createValidatedOrgAction(
     if (applied.settings.terminology !== undefined)
       managed.terminology = applied.settings.terminology
     if (applied.settings.governance !== undefined) managed.governance = applied.settings.governance
+    if (applied.settings.general !== undefined) managed.general = applied.settings.general
     const parsed = groupSettingsSchema.safeParse(managed)
     if (!parsed.success) {
       const detail = parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')

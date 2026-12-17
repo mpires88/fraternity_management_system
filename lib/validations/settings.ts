@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { isValidTimeZone } from '@/lib/utils/dates'
 
 // Review tightening #5: every jsonb settings write surface validates — three
 // tiers of free-form jsonb flow into getGroupContext on every page load.
@@ -17,6 +18,17 @@ export const governanceSchema = z
   })
   .strict()
 
+/** Phase 19: chapter-wide basics. */
+export const generalSettingsSchema = z
+  .object({
+    time_zone: z
+      .string()
+      .max(60)
+      .refine(isValidTimeZone, { message: 'Pick a time zone from the list' })
+      .optional(),
+  })
+  .strict()
+
 export const featureSetSchema = z
   .record(settingKey, z.boolean())
   .refine((r) => Object.keys(r).length <= 40, { message: 'Too many feature keys' })
@@ -30,6 +42,7 @@ export const nationalSettingsSchema = z
   .object({
     terminology: terminologySchema.optional(),
     governance: governanceSchema.optional(),
+    general: generalSettingsSchema.optional(),
     features_default: featureSetSchema.optional(),
     locked: lockedSchema.optional(),
   })
@@ -41,6 +54,7 @@ export const groupSettingsSchema = z
   .object({
     terminology: terminologySchema.optional(),
     governance: governanceSchema.optional(),
+    general: generalSettingsSchema.optional(),
   })
   .strict()
 

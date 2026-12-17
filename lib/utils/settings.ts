@@ -17,6 +17,8 @@
  * this file decides.
  */
 
+import { DEFAULT_TIME_ZONE, isValidTimeZone } from '@/lib/utils/dates'
+
 export type SettingsTier = 'platform' | 'national' | 'overseer' | 'group'
 
 export type SettingDefinition = {
@@ -39,6 +41,8 @@ export const SETTINGS_REGISTRY: SettingDefinition[] = [
   { key: 'terminology.room_draw_label', label: 'Room-draw label', lockable: true },
   { key: 'governance.bid_vote_threshold', label: 'Bid vote threshold', lockable: true },
   { key: 'governance.quorum', label: 'Voting quorum', lockable: true },
+  // Phase 19: deadlines and event times are entered in chapter time (IANA name)
+  { key: 'general.time_zone', label: 'Time zone', lockable: true },
 ]
 
 export type TierValues = {
@@ -107,7 +111,7 @@ export type EffectiveSettings = Record<string, ResolvedSetting>
  */
 export function flattenSettingsJson(
   raw: Record<string, unknown> | null | undefined,
-  sections: string[] = ['terminology', 'governance']
+  sections: string[] = ['terminology', 'governance', 'general']
 ): Record<string, unknown> {
   const out: Record<string, unknown> = {}
   if (!raw || typeof raw !== 'object') return out
@@ -294,4 +298,14 @@ export function applyGroupSettingsWrite(
   }
 
   return { ok: true, settings, terminology }
+}
+
+/**
+ * The chapter's time zone (setting `general.time_zone`), falling back to the
+ * platform default when unset or not a zone this runtime knows. Officers enter
+ * deadlines and event times in this zone (Phase 19).
+ */
+export function chapterTimeZone(effective: EffectiveSettings | null | undefined): string {
+  const value = effective?.['general.time_zone']?.value
+  return typeof value === 'string' && isValidTimeZone(value) ? value : DEFAULT_TIME_ZONE
 }

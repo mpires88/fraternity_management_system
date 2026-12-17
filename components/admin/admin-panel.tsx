@@ -26,6 +26,7 @@ import { RushPeriodCard } from './tabs/rush-period-card'
 import { StatusDefinitionsTab } from './tabs/status-definitions-tab'
 import { TermDefinitionsTab } from './tabs/term-definitions-tab'
 import { TerminologyTab } from './tabs/terminology-tab'
+import { TimeZoneCard } from './tabs/time-zone-card'
 
 const ALL_TABS = [
   { id: 'org', label: 'Org Details', icon: <Settings size={15} />, superOnly: false },
@@ -96,7 +97,12 @@ export function AdminPanel({
       </nav>
 
       <div className="flex-1 min-w-0">
-        {activeTab === 'org' && <OrgDetailsTab settings={settings} />}
+        {activeTab === 'org' && (
+          <div className="space-y-6">
+            <OrgDetailsTab settings={settings} />
+            <TimeZoneCard />
+          </div>
+        )}
         {activeTab === 'features' && isSuperUser && <FeatureFlagsTab settings={settings} />}
         {activeTab === 'terminology' && (
           <TerminologyTab effectiveSettings={effectiveSettings} nationalName={nationalName} />

@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
+import { groupSettingsSchema } from '@/lib/validations/settings'
+import { DEFAULT_TIME_ZONE } from './dates'
 import {
   applyGroupSettingsWrite,
+  chapterTimeZone,
   describeSettingsTier,
   type EffectiveSettings,
   extractLockedJson,
@@ -373,5 +376,61 @@ describe('applyGroupSettingsWrite', () => {
   it('rejects an empty write', () => {
     const r = applyGroupSettingsWrite(current, unlocked, {})
     expect(r.ok).toBe(false)
+  })
+})
+
+describe('chapter time zone (Phase 19)', () => {
+  const tiers = (
+    group?: Record<string, unknown>,
+    national?: Record<string, unknown>,
+    locked = false
+  ): SettingsTiers => ({
+    platform: { values: {} },
+    national: national
+      ? { values: national, locked: locked ? { 'general.time_zone': true } : {} }
+      : null,
+    group: group ? { values: group } : null,
+  })
+  const tz = (t: SettingsTiers) => chapterTimeZone(resolveSettings(['general.time_zone'], t))
+
+  it('falls back to the platform default when unset or invalid', () => {
+    expect(tz(tiers())).toBe(DEFAULT_TIME_ZONE)
+    expect(tz(tiers({ 'general.time_zone': 'Mars/Base' }))).toBe(DEFAULT_TIME_ZONE)
+  })
+
+  it('takes the group override, unless national locked it', () => {
+    expect(tz(tiers({ 'general.time_zone': 'America/Chicago' }))).toBe('America/Chicago')
+    expect(
+      tz(
+        tiers(
+          { 'general.time_zone': 'America/Chicago' },
+          { 'general.time_zone': 'America/Denver' },
+          true
+        )
+      )
+    ).toBe('America/Denver')
+  })
+
+  it('reads the stored general section', () => {
+    expect(flattenSettingsJson({ general: { time_zone: 'America/Los_Angeles' } })).toEqual({
+      'general.time_zone': 'America/Los_Angeles',
+    })
+  })
+
+  it('accepts a time-zone write and validates the zone name', () => {
+    const applied = applyGroupSettingsWrite(
+      { settings: {}, terminology: {} },
+      {},
+      { set: { 'general.time_zone': 'America/Los_Angeles' } }
+    )
+    expect(applied.ok && applied.settings).toEqual({
+      general: { time_zone: 'America/Los_Angeles' },
+    })
+    expect(
+      groupSettingsSchema.safeParse({ general: { time_zone: 'America/Los_Angeles' } }).success
+    ).toBe(true)
+    expect(groupSettingsSchema.safeParse({ general: { time_zone: 'Mars/Base' } }).success).toBe(
+      false
+    )
   })
 })

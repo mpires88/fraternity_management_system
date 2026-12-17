@@ -13,7 +13,7 @@ import type {
   StatusDefinition,
 } from '@/lib/types/db'
 import { canManageModule, getEffectivePermissions, mergePermissions } from '@/lib/utils/permissions'
-import type { EffectiveSettings } from '@/lib/utils/settings'
+import { chapterTimeZone, type EffectiveSettings } from '@/lib/utils/settings'
 
 export type ParentOrgInfo = {
   id: string
@@ -50,6 +50,8 @@ export type OrgContextValue = {
   /** Three-tier resolved settings (16.2): group ?? national ?? platform,
    * with higher-tier locks winning. */
   effectiveSettings: EffectiveSettings
+  /** The chapter's IANA time zone — officers enter times in it (Phase 19). */
+  chapterTimeZone: string
 }
 
 const OrgContext = createContext<OrgContextValue | null>(null)
@@ -67,6 +69,7 @@ export function OrgProvider({
     | 'roleType'
     | 'statusDefinition'
     | 'membership'
+    | 'chapterTimeZone'
   >
   children: React.ReactNode
 }) {
@@ -106,6 +109,7 @@ export function OrgProvider({
         permissions,
         canManage,
         switchGroup,
+        chapterTimeZone: chapterTimeZone(value.effectiveSettings),
       }}
     >
       {children}
