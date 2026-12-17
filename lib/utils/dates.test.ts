@@ -1,11 +1,21 @@
 import { describe, expect, it } from 'vitest'
 import {
   dateInTimeZone,
+  formatDual,
+  formatInZone,
   isoToLocalDate,
   isoToLocalDateTime,
+  isoToZonedDate,
+  isoToZonedDateTime,
+  isValidTimeZone,
   localDateTimeToIso,
   localDayEndIso,
   localDayStartIso,
+  sameWallClock,
+  zonedDateTimeToIso,
+  zonedDayEndIso,
+  zonedDayStartIso,
+  zoneShortLabel,
 } from './dates'
 
 describe('dateInTimeZone', () => {
@@ -61,5 +71,69 @@ describe('form inputs → timestamptz', () => {
   it('rejects malformed input instead of guessing', () => {
     expect(() => localDateTimeToIso('2026-12-17')).toThrow()
     expect(() => localDayEndIso('12/17/2026')).toThrow()
+  })
+})
+
+const NY = 'America/New_York'
+const LA = 'America/Los_Angeles'
+const TIME = { hour: 'numeric', minute: '2-digit' } as const
+
+describe('chapter time ↔ instants (explicit zones, any machine)', () => {
+  it("the user's example: 7 PM Eastern is 4 PM for a brother in California", () => {
+    const iso = zonedDateTimeToIso('2026-12-17T19:00', NY)
+    expect(iso).toBe('2026-12-18T00:00:00.000Z')
+    expect(formatInZone(iso, LA, TIME)).toBe('4:00 PM')
+    expect(formatDual(iso, LA, NY, TIME)).toEqual({ viewer: '4:00 PM', chapter: '7:00 PM ET' })
+  })
+
+  it('omits chapter time when the viewer is on the same clock', () => {
+    const iso = zonedDateTimeToIso('2026-12-17T19:00', NY)
+    expect(formatDual(iso, NY, NY, TIME).chapter).toBeNull()
+    expect(sameWallClock(iso, 'America/Detroit', NY)).toBe(true)
+  })
+
+  it('uses daylight time in summer', () => {
+    expect(zonedDateTimeToIso('2026-07-01T19:00', NY)).toBe('2026-07-01T23:00:00.000Z')
+  })
+
+  it('is correct on both sides of the DST changes', () => {
+    // Spring forward 2026-03-08 02:00 → 03:00
+    expect(zonedDateTimeToIso('2026-03-08T01:30', NY)).toBe('2026-03-08T06:30:00.000Z')
+    expect(zonedDateTimeToIso('2026-03-08T03:30', NY)).toBe('2026-03-08T07:30:00.000Z')
+    // Skipped 2:30 moves forward to 3:30 EDT, like JS Date
+    expect(zonedDateTimeToIso('2026-03-08T02:30', NY)).toBe('2026-03-08T07:30:00.000Z')
+    // Fall back 2026-11-01 02:00 → 01:00; a repeated 1:30 takes the first (EDT)
+    expect(zonedDateTimeToIso('2026-11-01T01:30', NY)).toBe('2026-11-01T05:30:00.000Z')
+    expect(zonedDateTimeToIso('2026-11-01T00:30', NY)).toBe('2026-11-01T04:30:00.000Z')
+    expect(zonedDateTimeToIso('2026-11-01T03:00', NY)).toBe('2026-11-01T08:00:00.000Z')
+  })
+
+  it('handles a southern-hemisphere zone in its summer', () => {
+    expect(zonedDateTimeToIso('2026-01-15T09:00', 'Australia/Sydney')).toBe(
+      '2026-01-14T22:00:00.000Z'
+    )
+  })
+
+  it('maps a deadline date to the end of that chapter day, and a day to its start', () => {
+    expect(zonedDayEndIso('2026-12-17', NY)).toBe('2026-12-18T04:59:59.999Z')
+    expect(zonedDayStartIso('2026-12-17', NY)).toBe('2026-12-17T05:00:00.000Z')
+    expect(zonedDayStartIso('2026-12-17', 'Asia/Tokyo')).toBe('2026-12-16T15:00:00.000Z')
+    // A brother in California sees an Eastern end-of-day deadline at 8:59 PM
+    expect(formatInZone(zonedDayEndIso('2026-12-17', NY), LA, TIME)).toBe('8:59 PM')
+  })
+
+  it('prefills edit forms in the given zone', () => {
+    const iso = zonedDateTimeToIso('2026-12-17T19:00', NY)
+    expect(isoToZonedDateTime(iso, NY)).toBe('2026-12-17T19:00')
+    expect(isoToZonedDateTime(iso, LA)).toBe('2026-12-17T16:00')
+    expect(isoToZonedDate(zonedDayEndIso('2026-12-17', NY), NY)).toBe('2026-12-17')
+  })
+
+  it('labels and validates zones', () => {
+    expect(zoneShortLabel(NY)).toBe('ET')
+    expect(zoneShortLabel(LA)).toBe('PT')
+    expect(isValidTimeZone(NY)).toBe(true)
+    expect(isValidTimeZone('Mars/Olympus_Mons')).toBe(false)
+    expect(isValidTimeZone('')).toBe(false)
   })
 })

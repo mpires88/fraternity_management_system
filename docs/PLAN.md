@@ -6,6 +6,16 @@ this document wins.
 
 ## Progress
 
+- **Phase 19 APPROVED (2026-12-16); task 19.1 COMPLETE: zone-aware helpers.**
+  `lib/utils/dates.ts`: `zonedDateTimeToIso`, `isoToZonedDateTime`,
+  `zonedDayStartIso`/`zonedDayEndIso`, `isoToZonedDate`, `formatInZone`,
+  `zoneShortLabel`/`zoneLongLabel`, `sameWallClock`, `formatDual`,
+  `isValidTimeZone`, `deviceTimeZone` — pure Intl, DST rule = JS Date
+  "compatible" (skipped time moves forward, repeated time takes the first). The
+  2026-12-16 browser-zone helpers are now thin shims over these until 19.4 moves
+  their call sites to chapter time. 15 date tests pass locally and with TZ=UTC
+  (the user's example: 7 PM ET → 4 PM PT; both 2026 DST changes; Sydney).
+
 - **Timezone fix for event times and requirement dates (2026-12-16, user: "fix
   the timezone bug next").** Forms sent zone-less strings that Postgres stored
   as UTC: a 7:00 PM recruitment event showed as 2:00 PM (EST), and a requirement
@@ -2634,6 +2644,54 @@ requirements pushed down from national/school; per-group legal name and a
 "keeps formal minutes" setting for formal entities.
 
 **Open questions:** none — all five answered above.
+
+### Phase 19 — Time zones: chapter time + personal time (APPROVED by the user 2026-12-16)
+
+**Why.** Brothers work over breaks from all over the country. User, 2026-12-16:
+"We should have a timezone setting per chapter and each user can have a setting
+for their own timezone. That way if a deadline is 7pm it's 7pm on the chapter's
+time which for us is EST. If a brother has to sign a housing contract while at
+home in California the deadline would be 4pm for them."
+
+**Decisions (user, 2026-12-16):**
+- Chapter zone = a group setting `general.time_zone` (IANA name) in the Phase 16
+  settings registry — platform default `America/New_York`, national may set or lock
+  it, a group may override. No schema change.
+- Personal zone = a setting on My Profile, **blank = use the device's zone** in the
+  app; server-side output (emails, reminders) uses personal ?? chapter zone. Needs
+  `persons.time_zone text` (migration — confirm before pushing).
+- Display = **viewer's time plus chapter time when they differ**:
+  "Due 4:00 PM your time (7:00 PM Eastern)".
+- Order: time zones before the officers page (user: "Time zones first").
+
+**Rules every surface follows.**
+- Officers ENTER wall-clock times in chapter time, labelled as such, even when
+  travelling. A date-only deadline = 23:59:59.999 chapter time; a date-only event
+  day = 00:00 chapter time.
+- Stored values are absolute instants (timestamptz); the server rejects zone-less
+  strings (done 2026-12-16).
+- Calendar grids (day/week/month) place events in the DEVICE zone (adopted default,
+  user may veto: zone-aware grid math is a large change for little gain).
+
+**Tasks.**
+- **19.1 Zone-aware pure helpers** in `lib/utils/dates.ts`: wall time in zone ↔
+  instant (DST-correct via Intl), day start/end in zone, format in zone, short zone
+  label, dual-zone formatter. Replace the browser-zone helpers of 2026-12-16.
+  Unit tests incl. DST transitions and a non-US zone.
+- **19.2 Chapter setting.** Registry key + IANA validation, admin control (General
+  tab), exposed via `getGroupContext` → `useOrg()`; server code resolves it for a
+  group (`DEFAULT_TIME_ZONE` stays the final fallback).
+- **19.3 Personal setting.** Migration `persons.time_zone` (nullable; app-validated
+  IANA), types regen, My Profile control, `useOrg()` exposes the viewer zone
+  (setting ?? device).
+- **19.4 Entry in chapter time.** Recruitment event form, requirement dialog, and the
+  housing-contract payment due date (today converted server-side as UTC midnight —
+  same bug) use the chapter zone; forms say "chapter time (Eastern)".
+- **19.5 Dual display** where deadlines/times are read: my requirements, requirement
+  detail + manage list, recruitment event list/card, home/dashboard deadlines,
+  housing contract + payment surfaces.
+- **19.6 Server output in the recipient's zone**: reminder cron and notification/
+  email text use personal ?? chapter zone.
 
 ## 15. Future considerations (beyond the approved 9–16 roadmap; captured 2026-07-23)
 
