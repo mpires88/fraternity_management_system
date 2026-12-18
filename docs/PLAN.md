@@ -6,6 +6,16 @@ this document wins.
 
 ## Progress
 
+- **`supabase/schema-reference.sql` regenerated (2026-12-18)** from the live
+  database, through `20261218000001`. Docker Desktop IS available on this
+  machine (the "needs Docker" notes were stale). The first `supabase db dump`
+  pulled the Postgres image and then failed at the pooler (`EAUTHQUERY
+  unsupported or invalid secret format`); an immediate retry succeeded.
+  `test/rls-local/run.sh` `REF_UPTO` bumped to `20261218000001` so migrations
+  are not loaded twice. **The offline harness was NOT run afterwards** (no
+  `psql` here): its fixture now loads AFTER the hardening triggers instead of
+  before them, so it may need adjusting the first time it runs.
+
 - **Group-settings write fix APPLIED (2026-12-18; user: "yes" to deleting the
   row and pushing).** The stale `organization_admins` row (`admin@test.com` on
   `epsilon-theta`) was deleted with the service role — the table is now empty
