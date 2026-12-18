@@ -6,6 +6,32 @@ this document wins.
 
 ## Progress
 
+- **Task 18.5 COMPLETE (2026-12-18): current-officers page.**
+  `/[parent]/[org]/[group]/officers`, open to every member of the group, in the
+  sidebar under Members ("Officers", gated on the `members` feature like the
+  roster). Positions grouped by type (exec, board, house, committee, other),
+  each with its holders (photo, name → profile when the viewer may open the
+  roster, email, "Acting"), vacancies shown. `lib/utils/officers.ts` (pure,
+  3 tests) + `dal/officers.ts` `getOfficerRosterDal(supabase, groupId)` +
+  `components/members/officer-list.tsx` — all keyed on a group id and with an
+  optional `memberBase`, so **18.4 reuses them for the overseer view** (the
+  `*_oversight_select` policies already admit `can_view_leadership`).
+  **Which term:** the ACTIVE term's assignments, else the most recent term
+  that has any, with a notice saying so. Live data (read-only probe): the real
+  chapter resolves to Spring 2025 (29 holders, 31 positions, 6 vacant) because
+  nothing is entered since — and its active term is still "Spring 2026".
+  Home's "All N officers →" link now goes here (it went to the roster).
+  Browser-verified in the test chapter as officer and as plain member with two
+  temporary assignments (since deleted). `npm run check` green, 294 tests.
+  **Finding, NOT fixed (authorization — ask first):** assignments are per
+  term, but `getActivePositionHoldersDal`, `getTreasurerPersonIdsDal`,
+  `getHouseManagerPersonIdsDal` and `getActiveSystemRolesForPersonDal`
+  (`dal/positions.ts`) treat `term_end IS NULL` as "current". All 244 imported
+  assignments in the real chapter have `term_end` NULL, so every past
+  treasurer / house manager since 2011 may count as a current one wherever
+  those helpers gate something. Home's own officers card duplicates the term
+  logic in `dal/dashboard.ts` (left as is).
+
 - **`npm run check` green again (2026-12-18).** Added `.gitattributes`
   (`* text=auto eol=lf`) and converted the 139 CRLF working files to LF — no
   content change in git. That unmasked three real formatting slips from 19.5

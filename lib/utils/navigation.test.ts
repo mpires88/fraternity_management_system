@@ -31,7 +31,7 @@ describe('buildNavigation', () => {
   it('hides switched-off modules instead of locking them', () => {
     const n = nav({ features: { members: true } })
     const all = keys(n.sections.flatMap((s) => s.items))
-    expect(all).toEqual(['home', 'requirements', 'polls', 'documents', 'members'])
+    expect(all).toEqual(['home', 'requirements', 'polls', 'documents', 'members', 'officers'])
     expect(n.sections.map((s) => s.label)).toEqual(['Overview', 'Chapter', 'Members'])
   })
 
@@ -68,6 +68,7 @@ describe('buildNavigation', () => {
       'polls',
       'documents',
       'members',
+      'officers',
       'subgroups',
       'budget',
       'reimbursements',

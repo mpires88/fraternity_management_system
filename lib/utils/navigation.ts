@@ -20,6 +20,7 @@ export type NavKey =
   | 'polls'
   | 'documents'
   | 'members'
+  | 'officers'
   | 'subgroups'
   | 'housing'
   | 'budget'
@@ -60,6 +61,7 @@ const FEATURE_OF: Partial<Record<NavKey, string>> = {
   events: 'events',
   recruitment: 'recruitment',
   members: 'members',
+  officers: 'members',
   subgroups: 'subgroups',
   housing: 'house',
   budget: 'budget',
@@ -90,6 +92,7 @@ export function buildNavigation(input: NavInput): Navigation {
       label: 'Members',
       items: [
         { key: 'members', label: 'Roster', path: '/members' },
+        { key: 'officers', label: 'Officers', path: '/officers' },
         { key: 'subgroups', label: 'Subgroups', path: '/subgroups' },
       ],
     },

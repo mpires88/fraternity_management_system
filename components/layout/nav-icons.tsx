@@ -1,4 +1,5 @@
 import {
+  BadgeCheck,
   Calendar,
   ClipboardCheck,
   FileText,
@@ -24,6 +25,7 @@ const ICONS: Record<NavKey, typeof Home> = {
   polls: Vote,
   documents: FileText,
   members: Users,
+  officers: BadgeCheck,
   subgroups: GitBranch,
   housing: Home,
   budget: Wallet,

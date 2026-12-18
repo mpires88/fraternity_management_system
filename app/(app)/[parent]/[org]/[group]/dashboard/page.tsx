@@ -284,7 +284,7 @@ export default async function DashboardPage({
                 </div>
                 {dash.currentOfficers.length > 6 && (
                   <Link
-                    href={`${base}/members`}
+                    href={`${base}/officers`}
                     className="block text-[11.5px] font-medium text-brand hover:underline pt-2"
                   >
                     All {dash.currentOfficers.length} officers →
