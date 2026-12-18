@@ -6,6 +6,31 @@ this document wins.
 
 ## Progress
 
+- **Past-officer exposure TRACED (2026-12-18, read-only; nothing changed).**
+  The design is sound — "current" = `term_end IS NULL`, and rollover closes
+  old assignments — but the 244 imported assignments (Spring 2011 – Spring
+  2025) were never closed. Live counts, real chapter: 86 people hold an open
+  assignment (70 now alumni); open treasurer 7 (6 alumni), house manager 10
+  (all alumni), rush chair 12 (11 alumni); 39 on a `has_budget` position.
+  What trusts it: `get_my_module_admin_group_ids()` (24 policies + 5 trigger
+  checks + 7 action gates: budgets, reimbursements, events, prospects,
+  housing lotteries/points, facilities, issues, documents, signing packages —
+  and it does not check membership status at all), `get_my_position_ids()`
+  (budget proposals + line items), `get_my_overseen_person_ids()` (overseers
+  see every past officer's person row), `getActiveSystemRolesForPersonDal`
+  (module UI), treasurer / house-manager notification audiences, the
+  reimbursement approver fallback, and the "holders" shown on budget and
+  reimbursement pages. **Latent today:** all 404 persons have a confirmed auth
+  account, but only 4 have ever signed in and none of the 86. It goes live the
+  moment one of them signs in (password reset works).
+  **Live today, separate issue:** the view `current_system_role_holders`
+  (2026-04 phase-1 migration; no app code uses it) is granted to `anon` and
+  bypasses RLS — 77 rows of full name + position title are readable with the
+  public anon key, no login. Verified with an unauthenticated count.
+  Fixes NOT made (data + RLS — user's call): close the imported assignments
+  (`term_end` = their term's end date), drop or lock the view, and consider a
+  membership check inside `get_my_module_admin_group_ids()`.
+
 - **Task 18.5 COMPLETE (2026-12-18): current-officers page.**
   `/[parent]/[org]/[group]/officers`, open to every member of the group, in the
   sidebar under Members ("Officers", gated on the `members` feature like the
