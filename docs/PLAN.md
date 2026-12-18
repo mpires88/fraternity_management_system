@@ -6,6 +6,25 @@ this document wins.
 
 ## Progress
 
+- **Task 19.5 COMPLETE (2026-12-18): dual display.** (Also ahead of 19.3 — see
+  19.4.) New pure formatters `dualTimeText` / `dualDeadlineText` in
+  `lib/utils/dates.ts`, a `useViewerTimeZone()` hook in `org-context.tsx`
+  (device zone today; **19.3 plugs `persons.time_zone` in here**; server render
+  and hydration use the chapter zone, so no hydration mismatch) and three client
+  components in `components/ui/zoned-time.tsx`: `DeadlineText`, `EventTimeText`,
+  `ChapterDayText`. On the chapter's clock a reader sees what they saw before
+  ("Due Dec 17", "Thu, Dec 17, 7:00 PM"); off it, "Dec 17, 8:59 PM your time
+  (11:59 PM ET)" / "Thu, Dec 17, 4:00 PM your time (7:00 PM ET)" — the chapter
+  date is repeated only when the day differs. Used in: my requirements,
+  requirement detail, manage list, recruitment event list + calendar detail.
+  A requirement's event day (`occurs_at`) shows as the chapter's calendar day,
+  no dual. **Home is server-rendered, so it shows chapter dates only** ("Due
+  Thu, Dec 17" — adopted default, user may veto): the page now buckets and
+  labels with the group's zone instead of `DEFAULT_TIME_ZONE`. Also fixed:
+  progress-entry `occurred_on` (a bare date) showed the day before in US zones
+  on requirement detail. 4 new tests (286 total); lint, typecheck pass;
+  `npm run check` still red on CRLF only (see 19.4). NOT browser-verified.
+
 - **Task 19.4 COMPLETE (2026-12-18): entry in chapter time.** (Done ahead of 19.3,
   whose migration `20261217000001_person_time_zone.sql` is written but NOT pushed
   — waiting on the user's go-ahead.) The recruitment add-event form and the

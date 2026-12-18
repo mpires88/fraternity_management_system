@@ -1,3 +1,4 @@
+import { EventTimeText } from '@/components/ui/zoned-time'
 import type { EventRow } from '@/dal/events'
 
 /** Events as expandable rows; the expanded body is supplied by the panel. */
@@ -29,13 +30,7 @@ export function EventList({
               <div>
                 <div className="font-medium text-sm">{event.title}</div>
                 <div className="text-xs text-muted-foreground mt-0.5">
-                  {eventDate.toLocaleDateString('en-US', {
-                    weekday: 'short',
-                    month: 'short',
-                    day: 'numeric',
-                    hour: 'numeric',
-                    minute: '2-digit',
-                  })}
+                  <EventTimeText iso={event.starts_at} weekday />
                   {event.location && ` · ${event.location}`}
                 </div>
               </div>

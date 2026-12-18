@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { EventTimeText } from '@/components/ui/zoned-time'
 import type { EventRow } from '@/dal/events'
 import type { RecruitmentCalendarHours } from '@/dal/recruitment'
 import {
@@ -276,13 +277,7 @@ export function EventCalendar({
             <div>
               <div className="font-medium text-sm">{selected.title}</div>
               <div className="text-xs text-muted-foreground mt-0.5">
-                {new Date(selected.starts_at).toLocaleDateString('en-US', {
-                  weekday: 'short',
-                  month: 'short',
-                  day: 'numeric',
-                  hour: 'numeric',
-                  minute: '2-digit',
-                })}
+                <EventTimeText iso={selected.starts_at} weekday />
                 {selected.location && ` · ${selected.location}`}
               </div>
             </div>

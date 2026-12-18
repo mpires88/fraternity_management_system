@@ -204,6 +204,56 @@ export function formatDual(
   return { viewer, chapter: `${formatInZone(iso, chapterZone, options)} ${label}` }
 }
 
+const DAY_OPTIONS = { month: 'short', day: 'numeric' } as const
+const CLOCK_OPTIONS = { hour: 'numeric', minute: '2-digit' } as const
+
+/** " your time (7:00 PM ET)" — the chapter date is repeated only when it differs. */
+function chapterSuffix(
+  iso: string,
+  viewerZone: string,
+  chapterZone: string,
+  dateOptions: Intl.DateTimeFormatOptions
+): string {
+  const sameDay = isoToZonedDate(iso, viewerZone) === isoToZonedDate(iso, chapterZone)
+  const chapter = formatInZone(
+    iso,
+    chapterZone,
+    sameDay ? CLOCK_OPTIONS : { ...dateOptions, ...CLOCK_OPTIONS }
+  )
+  return ` your time (${chapter} ${zoneShortLabel(chapterZone, new Date(iso))})`
+}
+
+/**
+ * A timed instant for a reader: "Dec 17, 7:00 PM" on the chapter's clock,
+ * "Dec 17, 4:00 PM your time (7:00 PM ET)" off it.
+ */
+export function dualTimeText(
+  iso: string,
+  viewerZone: string,
+  chapterZone: string,
+  dateOptions: Intl.DateTimeFormatOptions = DAY_OPTIONS
+): string {
+  const viewer = formatInZone(iso, viewerZone, { ...dateOptions, ...CLOCK_OPTIONS })
+  if (sameWallClock(iso, viewerZone, chapterZone)) return viewer
+  return viewer + chapterSuffix(iso, viewerZone, chapterZone, dateOptions)
+}
+
+/**
+ * A date-only deadline (stored as the end of that chapter day): just "Dec 17"
+ * on the chapter's clock, "Dec 17, 8:59 PM your time (11:59 PM ET)" off it.
+ */
+export function dualDeadlineText(
+  iso: string,
+  viewerZone: string,
+  chapterZone: string,
+  dateOptions: Intl.DateTimeFormatOptions = DAY_OPTIONS
+): string {
+  if (sameWallClock(iso, viewerZone, chapterZone)) {
+    return formatInZone(iso, chapterZone, dateOptions)
+  }
+  return dualTimeText(iso, viewerZone, chapterZone, dateOptions)
+}
+
 /** YYYY-MM-DD in a named time zone. Use on the server. */
 export function dateInTimeZone(date: Date = new Date(), timeZone = DEFAULT_TIME_ZONE): string {
   return date.toLocaleDateString('en-CA', { timeZone })

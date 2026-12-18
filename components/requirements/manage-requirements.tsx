@@ -23,6 +23,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { DeadlineText } from '@/components/ui/zoned-time'
 import type { RequirementRow } from '@/dal/requirements'
 import { useOrg } from '@/lib/context/org-context'
 import { isoToZonedDate, zonedDayEndIso, zonedDayStartIso, zoneLongLabel } from '@/lib/utils/dates'
@@ -214,11 +215,7 @@ export function ManageRequirements({
                       <p className="font-medium text-foreground">{req.title}</p>
                       {req.due_at && (
                         <p className="text-xs text-muted-foreground">
-                          Due{' '}
-                          {new Date(req.due_at).toLocaleDateString('en-US', {
-                            month: 'short',
-                            day: 'numeric',
-                          })}
+                          Due <DeadlineText iso={req.due_at} />
                         </p>
                       )}
                     </Link>

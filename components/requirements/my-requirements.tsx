@@ -20,6 +20,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { PageHeader } from '@/components/ui/page-header'
+import { ChapterDayText, DeadlineText } from '@/components/ui/zoned-time'
 import type { AssignmentRow } from '@/dal/requirements'
 import { todayLocal } from '@/lib/utils/dates'
 
@@ -72,11 +73,6 @@ function kindIcon(kind: string) {
     default:
       return <Circle size={14} />
   }
-}
-
-function formatDate(iso: string | null) {
-  if (!iso) return null
-  return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 }
 
 function formatCents(cents: number) {
@@ -182,13 +178,13 @@ function AssignmentCard({ assignment: a }: { assignment: AssignmentRow }) {
             {req.due_at && (
               <span className="flex items-center gap-1">
                 <Clock size={11} />
-                Due {formatDate(req.due_at)}
+                Due <DeadlineText iso={req.due_at} />
               </span>
             )}
             {req.occurs_at && (
               <span className="flex items-center gap-1">
                 <Calendar size={11} />
-                {formatDate(req.occurs_at)}
+                <ChapterDayText iso={req.occurs_at} />
               </span>
             )}
             {req.kind === 'payment' && req.amount_cents && (

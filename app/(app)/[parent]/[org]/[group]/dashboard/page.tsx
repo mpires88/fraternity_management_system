@@ -25,6 +25,7 @@ import { dateInTimeZone } from '@/lib/utils/dates'
 import { isEnabled } from '@/lib/utils/features'
 import { bucketChecklist, summarizeChapter } from '@/lib/utils/home'
 import { resolvePermissionsFromContext } from '@/lib/utils/resolve-permissions'
+import { chapterTimeZone } from '@/lib/utils/settings'
 
 const DOC_STATUS_LABELS: Record<string, string> = {
   draft: 'Draft',
@@ -63,7 +64,9 @@ export default async function DashboardPage({
   const isAdmin = resolvePermissionsFromContext(ctx).access_level === 'full'
   const view: 'mine' | 'chapter' = isAdmin && viewParam === 'chapter' ? 'chapter' : 'mine'
   const receiptsOn = isEnabled(group, 'budget')
-  const today = dateInTimeZone()
+  // Deadlines are chapter dates: bucket and label them in chapter time (Phase 19)
+  const timeZone = chapterTimeZone(ctx.effectiveSettings)
+  const today = dateInTimeZone(new Date(), timeZone)
 
   const dash = await getDashboardData(supabase, group.id)
   const termId = dash.currentTerm?.id ?? null
@@ -83,8 +86,8 @@ export default async function DashboardPage({
       isAdmin && receiptsOn ? getReceiptsToReviewDal(supabase, group.id) : Promise.resolve([]),
     ])
 
-  const buckets = bucketChecklist(assignments, today)
-  const summary = summarizeChapter(requirements, today)
+  const buckets = bucketChecklist(assignments, today, timeZone)
+  const summary = summarizeChapter(requirements, today, timeZone)
   const waitingCount = submissions.length + receipts.length
 
   const currentMemberTotal =
@@ -145,6 +148,7 @@ export default async function DashboardPage({
               receipts={receipts}
               showReceipts={receiptsOn}
               today={today}
+              timeZone={timeZone}
             />
           ) : (
             <>
@@ -182,7 +186,7 @@ export default async function DashboardPage({
                   </ul>
                 </section>
               )}
-              <MyChecklist buckets={buckets} signatures={signatures} base={base} today={today} />
+              <MyChecklist buckets={buckets} signatures={signatures} base={base} today={today} timeZone={timeZone} />
             </>
           )}
         </div>

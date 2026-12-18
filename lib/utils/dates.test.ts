@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   dateInTimeZone,
+  dualDeadlineText,
+  dualTimeText,
   formatDual,
   formatInZone,
   isoToZonedDate,
@@ -90,5 +92,35 @@ describe('chapter time ↔ instants (explicit zones, any machine)', () => {
     expect(isValidTimeZone(NY)).toBe(true)
     expect(isValidTimeZone('Mars/Olympus_Mons')).toBe(false)
     expect(isValidTimeZone('')).toBe(false)
+  })
+})
+
+describe('what a reader sees (19.5)', () => {
+  const smoker = zonedDateTimeToIso('2026-12-17T19:00', NY)
+  const due = zonedDayEndIso('2026-12-17', NY)
+
+  it('shows one time on the chapter clock', () => {
+    expect(dualTimeText(smoker, NY, NY)).toBe('Dec 17, 7:00 PM')
+    expect(dualTimeText(smoker, 'America/Detroit', NY)).toBe('Dec 17, 7:00 PM')
+  })
+
+  it('shows the viewer time, then chapter time, off the chapter clock', () => {
+    expect(dualTimeText(smoker, LA, NY)).toBe('Dec 17, 4:00 PM your time (7:00 PM ET)')
+    expect(dualTimeText(smoker, LA, NY, { weekday: 'short', month: 'short', day: 'numeric' })).toBe(
+      'Thu, Dec 17, 4:00 PM your time (7:00 PM ET)'
+    )
+  })
+
+  it('repeats the chapter date only when the day differs', () => {
+    const late = zonedDateTimeToIso('2026-12-17T01:00', NY)
+    expect(dualTimeText(late, LA, NY)).toBe('Dec 16, 10:00 PM your time (Dec 17, 1:00 AM ET)')
+  })
+
+  it('shows a date-only deadline as a date at home and a time away', () => {
+    expect(dualDeadlineText(due, NY, NY)).toBe('Dec 17')
+    expect(dualDeadlineText(due, LA, NY)).toBe('Dec 17, 8:59 PM your time (11:59 PM ET)')
+    expect(dualDeadlineText(due, 'Europe/London', NY)).toBe(
+      'Dec 18, 4:59 AM your time (Dec 17, 11:59 PM ET)'
+    )
   })
 })

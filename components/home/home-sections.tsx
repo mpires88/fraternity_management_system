@@ -104,15 +104,17 @@ function ChecklistRow({
   a,
   base,
   today,
+  timeZone,
   overdue,
 }: {
   a: HomeAssignment
   base: string
   today: string
+  timeZone: string
   overdue?: boolean
 }) {
   const action = rowAction(a)
-  const due = dueLabel(a.requirement.due_at, today)
+  const due = dueLabel(a.requirement.due_at, today, timeZone)
   const href = `${base}/requirements/${a.requirement.id}`
   return (
     <li className={ROW}>
@@ -150,11 +152,13 @@ export function MyChecklist({
   signatures,
   base,
   today,
+  timeZone,
 }: {
   buckets: ChecklistBuckets<HomeAssignment>
   signatures: PendingSignature[]
   base: string
   today: string
+  timeZone: string
 }) {
   const sections: { label: string; rows: HomeAssignment[]; overdue?: boolean }[] = [
     { label: 'Overdue', rows: buckets.overdue, overdue: true },
@@ -181,7 +185,7 @@ export function MyChecklist({
                     {s.title}
                   </span>
                   <span className="block text-xs text-muted-foreground">
-                    {dueLabel(s.deadline, today) ?? 'Waiting for you to sign'}
+                    {dueLabel(s.deadline, today, timeZone) ?? 'Waiting for you to sign'}
                   </span>
                 </span>
                 <Link
@@ -207,7 +211,7 @@ export function MyChecklist({
             </h2>
             <ul className={LIST}>
               {s.rows.map((a) => (
-                <ChecklistRow key={a.id} a={a} base={base} today={today} overdue={s.overdue} />
+                <ChecklistRow key={a.id} a={a} base={base} today={today} timeZone={timeZone} overdue={s.overdue} />
               ))}
             </ul>
           </section>
@@ -251,6 +255,7 @@ export function ChapterOverview({
   receipts,
   showReceipts,
   today,
+  timeZone,
 }: {
   base: string
   summary: ChapterSummary
@@ -258,6 +263,7 @@ export function ChapterOverview({
   receipts: ReceiptToReview[]
   showReceipts: boolean
   today: string
+  timeZone: string
 }) {
   const receiptCents = sumDollarsToCents(receipts.map((r) => r.amount))
   const stats = [
@@ -353,7 +359,7 @@ export function ChapterOverview({
                         <span
                           className={`block text-xs ${b.overdue ? 'text-destructive' : 'text-muted-foreground'}`}
                         >
-                          {[`${b.remaining} left`, dueLabel(b.dueAt, today)]
+                          {[`${b.remaining} left`, dueLabel(b.dueAt, today, timeZone)]
                             .filter(Boolean)
                             .join(' · ')}
                         </span>

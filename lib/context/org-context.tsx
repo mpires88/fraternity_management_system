@@ -1,7 +1,7 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { createContext, useCallback, useContext } from 'react'
+import { createContext, useCallback, useContext, useSyncExternalStore } from 'react'
 import type { Group } from '@/dal/group-context'
 import type {
   EffectivePermissions,
@@ -12,6 +12,7 @@ import type {
   RoleType,
   StatusDefinition,
 } from '@/lib/types/db'
+import { deviceTimeZone } from '@/lib/utils/dates'
 import { canManageModule, getEffectivePermissions, mergePermissions } from '@/lib/utils/permissions'
 import { chapterTimeZone, type EffectiveSettings } from '@/lib/utils/settings'
 
@@ -121,4 +122,17 @@ export function useOrg(): OrgContextValue {
   const ctx = useContext(OrgContext)
   if (!ctx) throw new Error('useOrg must be used within OrgProvider')
   return ctx
+}
+
+const subscribeNever = () => () => {}
+
+/**
+ * The zone the viewer reads times in (Phase 19): today the device's zone; the
+ * personal setting (19.3, `persons.time_zone`) will take precedence here. The
+ * server render and hydration use the chapter zone, then the client switches —
+ * so there is no hydration mismatch.
+ */
+export function useViewerTimeZone(): string {
+  const { chapterTimeZone: chapterZone } = useOrg()
+  return useSyncExternalStore(subscribeNever, deviceTimeZone, () => chapterZone)
 }
