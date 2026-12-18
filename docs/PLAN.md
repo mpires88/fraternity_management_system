@@ -6,6 +6,16 @@ this document wins.
 
 ## Progress
 
+- **Officer handover migration PUSHED (2026-12-18, user: "yes").**
+  `20261218000003_officer_handover_period.sql` is live. Probes with temporary
+  treasurer assignments in the test chapter (all deleted): member with an
+  assignment ending in 10 days / tomorrow / open → module admin and position
+  holder; ending today or 10 days ago → neither; non-member ending in 10 days
+  → neither. Live RLS suite 45/45. Types unchanged; `schema-reference.sql`
+  regenerated, harness `REF_UPTO` bumped. Still open from the entry below:
+  browser run of the card / rollover form / Officers tag, no national screen
+  for the value, UTC-vs-chapter-time cutoff on the last day.
+
 - **Officer handover period BUILT (2026-12-18; user approved: window in
   rollover, 14-day default, full access for the outgoing officer).**
   Setting `general.handover_days` (0–60, default 14, lockable; card on

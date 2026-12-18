@@ -874,7 +874,7 @@ CREATE OR REPLACE FUNCTION "public"."get_my_module_admin_group_ids"("p_module" "
   JOIN positions p ON p.id = pa.position_id
   JOIN system_position_roles spr ON spr.id = p.system_role_id
   WHERE pa.person_id = (SELECT get_my_person_id())
-    AND pa.term_end IS NULL
+    AND (pa.term_end IS NULL OR pa.term_end > CURRENT_DATE)
     AND pa.group_id IN (SELECT get_my_group_ids())
     AND (
       (p_module = 'rush' AND spr.is_rush_chair IS TRUE)
@@ -958,7 +958,7 @@ CREATE OR REPLACE FUNCTION "public"."get_my_overseen_person_ids"() RETURNS SETOF
   UNION
   SELECT pa.person_id
   FROM position_assignments pa
-  WHERE pa.term_end IS NULL
+  WHERE (pa.term_end IS NULL OR pa.term_end > CURRENT_DATE)
     AND pa.group_id IN (SELECT get_my_overseen_group_ids('can_view_leadership'))
 $$;
 
@@ -984,7 +984,7 @@ CREATE OR REPLACE FUNCTION "public"."get_my_position_ids"() RETURNS SETOF "uuid"
   SELECT pa.position_id
   FROM position_assignments pa
   WHERE pa.person_id = (SELECT get_my_person_id())
-    AND pa.term_end IS NULL
+    AND (pa.term_end IS NULL OR pa.term_end > CURRENT_DATE)
     AND pa.group_id IN (SELECT get_my_group_ids())
 $$;
 
