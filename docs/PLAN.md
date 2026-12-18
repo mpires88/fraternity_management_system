@@ -6,6 +6,19 @@ this document wins.
 
 ## Progress
 
+- **Task 19.6 COMPLETE (2026-12-18): server text in the recipient's zone —
+  PHASE 19 CODE COMPLETE.** The reminder cron (`app/api/cron/reminders`) is the
+  only server code that writes a date into text; its due-soon/overdue titles
+  (which the reminder email reuses) were `YYYY-MM-DD` in `DEFAULT_TIME_ZONE`.
+  Now `dueReminderTitle` / `recipientTimeZone` (`lib/utils/reminders.ts`):
+  personal zone ?? the group's chapter zone — "is due Dec 17" on the chapter
+  clock, "is due Dec 17, 8:59 PM your time (11:59 PM ET)" off it. Notifications
+  already written keep their old text. 3 new tests (291 total); lint, typecheck
+  pass. One earlier full run reported a worker error on a slow machine and
+  passed clean on rerun. **Still owed for Phase 19:** a browser pass over
+  19.2–19.5 (chapter card, profile card, entry forms, dual display), the CRLF
+  fix for `npm run check`, and `supabase/schema-reference.sql`.
+
 - **Task 19.3 COMPLETE (2026-12-18): personal time zone.** User approved the
   push ("yes", 2026-12-18): `20261217000001_person_time_zone.sql` applied to the
   live database with the installed CLI 2.84.2 (dry run showed it as the only

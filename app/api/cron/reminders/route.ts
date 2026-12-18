@@ -1,10 +1,13 @@
 import { NextResponse } from 'next/server'
 import { Resend } from 'resend'
+import { resolveGroupSettingsDal } from '@/dal/platform-settings'
 import { EMAIL_FROM, NOTIFICATION_TYPES } from '@/lib/constants/notifications'
 import { createServiceRoleClient } from '@/lib/supabase/service-role'
-import { dateInTimeZone } from '@/lib/utils/dates'
+import { DEFAULT_TIME_ZONE } from '@/lib/utils/dates'
 import { escapeHtml } from '@/lib/utils/escape-html'
 import { buildGroupHref } from '@/lib/utils/hrefs'
+import { dueReminderTitle, recipientTimeZone } from '@/lib/utils/reminders'
+import { chapterTimeZone } from '@/lib/utils/settings'
 
 export async function GET(request: Request) {
   // Fail closed: with CRON_SECRET unset the comparison below would accept the
@@ -78,19 +81,38 @@ export async function GET(request: Request) {
       }
     }
 
+    // Dates are written for the recipient: their own zone, else the chapter's
+    // (Phase 19.6). A group whose settings fail to load falls back to the default.
+    const zoneByGroup = new Map<string, string>()
+    await Promise.all(
+      groupIds.map(async (id) => {
+        const zone = await resolveGroupSettingsDal(supabase, id)
+          .then((r) => chapterTimeZone(r.effective))
+          .catch(() => DEFAULT_TIME_ZONE)
+        zoneByGroup.set(id, zone)
+      })
+    )
+    const { data: zoneRows } = await supabase
+      .from('persons')
+      .select('id, time_zone')
+      .in('id', [...new Set(toNotify.map((a) => a.person_id))])
+    const zoneByPerson = new Map((zoneRows ?? []).map((p) => [p.id, p.time_zone]))
+
     const rows = toNotify.map((a) => {
       const req = a.requirements as unknown as ReqData
-      const dueAt = new Date(req.due_at)
-      const isPast = dueAt < now
-      const dueOn = dateInTimeZone(dueAt)
+      const chapterZone = zoneByGroup.get(req.group_id) ?? DEFAULT_TIME_ZONE
       return {
         person_id: a.person_id,
         group_id: req.group_id,
         type: NOTIFICATION_TYPES.DUE_SOON,
         group_key: `${NOTIFICATION_TYPES.DUE_SOON}:${a.id}`,
-        title: isPast
-          ? `Overdue: "${req.title}" was due ${dueOn}`
-          : `Due soon: "${req.title}" is due ${dueOn}`,
+        title: dueReminderTitle(
+          req.title,
+          req.due_at,
+          now,
+          recipientTimeZone(zoneByPerson.get(a.person_id), chapterZone),
+          chapterZone
+        ),
         href: hrefByGroup.get(req.group_id) ?? '/',
       }
     })
