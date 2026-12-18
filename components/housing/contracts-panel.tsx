@@ -8,7 +8,8 @@ import {
   getResidentsForContract,
 } from '@/actions/housing-contracts.action'
 import type { ContractPacketRollup } from '@/dal/housing-contracts'
-import { todayLocal } from '@/lib/utils/dates'
+import { useOrg } from '@/lib/context/org-context'
+import { todayLocal, zoneLongLabel } from '@/lib/utils/dates'
 
 type Facility = { id: string; name: string; address: string | null }
 type Term = { id: string; name: string }
@@ -245,6 +246,8 @@ function CreateContractForm({
   onCancel: () => void
 }) {
   const [isPending, startTransition] = useTransition()
+  // The payment due date is a chapter date (Phase 19); the server converts it
+  const { chapterTimeZone } = useOrg()
   const [error, setError] = useState<string | null>(null)
   const [residents, setResidents] = useState<Array<{
     person_id: string
@@ -404,6 +407,9 @@ function CreateContractForm({
               onChange={(e) => setPaymentDueDate(e.target.value)}
               className="w-full rounded-md border border-input bg-background px-2 py-1.5 text-xs"
             />
+            <p className="text-[11px] text-muted-foreground mt-1">
+              Due by 11:59 PM chapter time ({zoneLongLabel(chapterTimeZone)}).
+            </p>
           </div>
           <div>
             <label

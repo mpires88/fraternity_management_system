@@ -1,7 +1,8 @@
 'use client'
 
 import { useState } from 'react'
-import { localDateTimeToIso } from '@/lib/utils/dates'
+import { useOrg } from '@/lib/context/org-context'
+import { zonedDateTimeToIso, zoneLongLabel } from '@/lib/utils/dates'
 
 export type NewEventInput = {
   title: string
@@ -22,6 +23,8 @@ export function AddEventForm({
   onCancel: () => void
 }) {
   const [newEvent, setNewEvent] = useState(EMPTY)
+  // Officers enter chapter time, wherever they are (Phase 19)
+  const { chapterTimeZone } = useOrg()
 
   function handleAddEvent(e: React.FormEvent) {
     e.preventDefault()
@@ -30,9 +33,9 @@ export function AddEventForm({
     if (newEvent.ends_at && newEvent.ends_at <= newEvent.starts_at) return
     onAdd({
       title: newEvent.title.trim(),
-      // The inputs are wall-clock time in the user's zone; send absolute instants
-      starts_at: localDateTimeToIso(newEvent.starts_at),
-      ends_at: newEvent.ends_at ? localDateTimeToIso(newEvent.ends_at) : null,
+      // The inputs are chapter wall-clock time; send absolute instants
+      starts_at: zonedDateTimeToIso(newEvent.starts_at, chapterTimeZone),
+      ends_at: newEvent.ends_at ? zonedDateTimeToIso(newEvent.ends_at, chapterTimeZone) : null,
       description: newEvent.description.trim() || null,
       location: newEvent.location.trim() || null,
     })
@@ -82,6 +85,11 @@ export function AddEventForm({
           />
           <p className="mt-1 text-xs text-muted-foreground">
             Optional — sets the block length on the calendar (defaults to 1 hour).
+          </p>
+        </div>
+        <div className="col-span-2 -mt-1">
+          <p className="text-xs text-muted-foreground">
+            Times are chapter time ({zoneLongLabel(chapterTimeZone)}).
           </p>
         </div>
         <div className="col-span-2">

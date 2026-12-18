@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { localDateTimeToIso, localDayEndIso } from '@/lib/utils/dates'
+import { zonedDateTimeToIso, zonedDayEndIso } from '@/lib/utils/dates'
 import { createRecruitmentEventSchema, updateEventSchema } from './recruitment'
 import { createRequirementSchema, updateRequirementSchema } from './requirement'
 
@@ -21,8 +21,8 @@ describe('date-time inputs must carry a time zone', () => {
     expect(
       createRecruitmentEventSchema.safeParse({
         title: 'Smoker',
-        starts_at: localDateTimeToIso('2026-12-17T19:00'),
-        ends_at: localDateTimeToIso('2026-12-17T21:30'),
+        starts_at: zonedDateTimeToIso('2026-12-17T19:00', 'America/New_York'),
+        ends_at: zonedDateTimeToIso('2026-12-17T21:30', 'America/New_York'),
       }).success
     ).toBe(true)
     expect(
@@ -35,7 +35,10 @@ describe('date-time inputs must carry a time zone', () => {
     const base = { title: 'Dues', kind: 'task', assign_to: 'all_active', term_id: TERM }
     expect(createRequirementSchema.safeParse({ ...base, due_at: '2026-12-17' }).success).toBe(false)
     expect(
-      createRequirementSchema.safeParse({ ...base, due_at: localDayEndIso('2026-12-17') }).success
+      createRequirementSchema.safeParse({
+        ...base,
+        due_at: zonedDayEndIso('2026-12-17', 'America/New_York'),
+      }).success
     ).toBe(true)
     expect(updateRequirementSchema.safeParse({ id: ID, occurs_at: '2026-12-17' }).success).toBe(
       false

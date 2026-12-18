@@ -23,11 +23,14 @@ import {
   getResidentsForFacilityTermDal,
 } from '@/dal/housing-contracts'
 import { notifySignatureRequested } from '@/dal/notification-triggers'
+import { resolveGroupSettingsDal } from '@/dal/platform-settings'
 import { createRequirementDal } from '@/dal/requirements'
 import type { DbClient } from '@/dal/types'
 import { UserFacingError } from '@/lib/errors'
 import { findUnresolvedTokens, renderTemplate } from '@/lib/templates/contract'
 import { bestEffort } from '@/lib/utils/best-effort'
+import { zonedDayEndIso } from '@/lib/utils/dates'
+import { chapterTimeZone } from '@/lib/utils/settings'
 import { createContractPacketSchema } from '@/lib/validations/housing-contracts'
 
 async function assertHouseManager(supabase: DbClient, groupId: string): Promise<void> {
@@ -204,7 +207,14 @@ export const createContractPacket = createValidatedOrgAction(
           description: `Housing payment for ${facilityName}, ${termName}`,
           kind: 'payment',
           amount_cents: input.payment_amount ? Math.round(input.payment_amount * 100) : null,
-          due_at: input.payment_due_at ?? null,
+          // A due DATE means the end of that day in chapter time (Phase 19);
+          // passing the bare date stored UTC midnight — the evening before in EST
+          due_at: input.payment_due_at
+            ? zonedDayEndIso(
+                input.payment_due_at,
+                chapterTimeZone((await resolveGroupSettingsDal(supabase, groupId)).effective)
+              )
+            : null,
           assign_to: 'subgroups',
           audience_subgroup_ids: [subgroupId],
           term_id: input.term_id,

@@ -6,6 +6,21 @@ this document wins.
 
 ## Progress
 
+- **Task 19.4 COMPLETE (2026-12-18): entry in chapter time.** (Done ahead of 19.3,
+  whose migration `20261217000001_person_time_zone.sql` is written but NOT pushed
+  — waiting on the user's go-ahead.) The recruitment add-event form and the
+  requirement create/edit dialog read `useOrg().chapterTimeZone` and convert with
+  `zonedDateTimeToIso` / `zonedDayEndIso` / `zonedDayStartIso` / `isoToZonedDate`;
+  `createContractPacket` resolves the group's zone server-side and stores the
+  payment due date as the END of that chapter day (it was UTC midnight — the
+  evening before in Eastern). Each form says "chapter time (Eastern Time)". The
+  2026-12-16 browser-zone shims (`local*`) and their 5 tests are deleted — no
+  call sites left. Lint (0 errors), typecheck, 282 tests pass. **`npm run check`
+  itself fails at `biome check`** on 97 files this task did not touch: they are
+  checked out with CRLF (`core.autocrlf=true`, no `.gitattributes`) and Biome
+  wants LF — an environment issue, fix pending the user's choice. Browser check
+  still owed for 19.2 + 19.4.
+
 - **Task 19.2 COMPLETE (2026-12-17): chapter time-zone setting.** Registry key
   `general.time_zone` (lockable; stored at `groups.settings.general.time_zone`,
   national may set/lock it later — no national UI yet), `general` section added to

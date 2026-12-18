@@ -24,7 +24,8 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import type { RequirementRow } from '@/dal/requirements'
-import { isoToLocalDate, localDayEndIso, localDayStartIso } from '@/lib/utils/dates'
+import { useOrg } from '@/lib/context/org-context'
+import { isoToZonedDate, zonedDayEndIso, zonedDayStartIso, zoneLongLabel } from '@/lib/utils/dates'
 
 type AudienceOption = { id: string; name: string }
 
@@ -351,12 +352,14 @@ function RequirementDialog({
   const [isPending, startTransition] = useTransition()
   const [error, setError] = useState('')
 
+  // Dates are chapter dates: due = end of that chapter day (Phase 19)
+  const { chapterTimeZone: tz } = useOrg()
   const [form, setForm] = useState<FormState>({
     title: editing?.title ?? '',
     description: editing?.description ?? '',
     kind: editing?.kind ?? 'task',
-    due_at: editing?.due_at ? isoToLocalDate(editing.due_at) : '',
-    occurs_at: editing?.occurs_at ? isoToLocalDate(editing.occurs_at) : '',
+    due_at: editing?.due_at ? isoToZonedDate(editing.due_at, tz) : '',
+    occurs_at: editing?.occurs_at ? isoToZonedDate(editing.occurs_at, tz) : '',
     amount_dollars: editing?.amount_cents ? (editing.amount_cents / 100).toString() : '',
     quota_target: editing?.quota_target?.toString() ?? '',
     quota_unit: editing?.quota_unit ?? '',
@@ -391,9 +394,9 @@ function RequirementDialog({
           id: editing.id,
           title: form.title,
           description: form.description || null,
-          // Due = end of that day in the user's zone; the event date = its start
-          due_at: form.due_at ? localDayEndIso(form.due_at) : null,
-          occurs_at: form.occurs_at ? localDayStartIso(form.occurs_at) : null,
+          // Due = end of that chapter day; the event date = its start
+          due_at: form.due_at ? zonedDayEndIso(form.due_at, tz) : null,
+          occurs_at: form.occurs_at ? zonedDayStartIso(form.occurs_at, tz) : null,
           amount_cents: form.amount_dollars ? Math.round(Number(form.amount_dollars) * 100) : null,
           quota_target: form.quota_target ? Number(form.quota_target) : null,
           quota_unit: form.quota_unit || null,
@@ -408,9 +411,9 @@ function RequirementDialog({
           title: form.title,
           description: form.description || null,
           kind: form.kind as 'task',
-          // Due = end of that day in the user's zone; the event date = its start
-          due_at: form.due_at ? localDayEndIso(form.due_at) : null,
-          occurs_at: form.occurs_at ? localDayStartIso(form.occurs_at) : null,
+          // Due = end of that chapter day; the event date = its start
+          due_at: form.due_at ? zonedDayEndIso(form.due_at, tz) : null,
+          occurs_at: form.occurs_at ? zonedDayStartIso(form.occurs_at, tz) : null,
           amount_cents: form.amount_dollars ? Math.round(Number(form.amount_dollars) * 100) : null,
           quota_target: form.quota_target ? Number(form.quota_target) : null,
           quota_unit: form.quota_unit || null,
@@ -512,6 +515,9 @@ function RequirementDialog({
                   onChange={(e) => update('due_at', e.target.value)}
                   className="w-full px-3 py-2 border border-input rounded-lg text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-brand"
                 />
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Due by 11:59 PM chapter time ({zoneLongLabel(tz)}).
+                </p>
               </div>
               {(form.kind === 'attendance' || editing?.kind === 'attendance') && (
                 <div>

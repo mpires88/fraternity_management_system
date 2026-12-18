@@ -204,13 +204,6 @@ export function formatDual(
   return { viewer, chapter: `${formatInZone(iso, chapterZone, options)} ${label}` }
 }
 
-// Browser-zone shims from 2026-12-16 — call sites move to chapter time in 19.4.
-export const localDateTimeToIso = (value: string) => zonedDateTimeToIso(value, deviceTimeZone())
-export const isoToLocalDateTime = (iso: string) => isoToZonedDateTime(iso, deviceTimeZone())
-export const localDayStartIso = (day: string) => zonedDayStartIso(day, deviceTimeZone())
-export const localDayEndIso = (day: string) => zonedDayEndIso(day, deviceTimeZone())
-export const isoToLocalDate = (iso: string) => isoToZonedDate(iso, deviceTimeZone())
-
 /** YYYY-MM-DD in a named time zone. Use on the server. */
 export function dateInTimeZone(date: Date = new Date(), timeZone = DEFAULT_TIME_ZONE): string {
   return date.toLocaleDateString('en-CA', { timeZone })
