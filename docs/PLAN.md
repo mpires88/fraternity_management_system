@@ -6,6 +6,20 @@ this document wins.
 
 ## Progress
 
+- **Task 19.3 COMPLETE (2026-12-18): personal time zone.** User approved the
+  push ("yes", 2026-12-18): `20261217000001_person_time_zone.sql` applied to the
+  live database with the installed CLI 2.84.2 (dry run showed it as the only
+  pending migration; **`npx supabase` now resolves to 3.7.0, which rejects
+  `[inbucket]` in `supabase/config.toml` — use the installed `supabase`**).
+  Types regenerated (3 lines, `persons.time_zone`). `Person.time_zone`,
+  `updateProfileSchema.time_zone` (IANA-validated, null = device),
+  `updateMyProfile` self-editable field, My Profile → "Time zone" card
+  (`components/profile/personal-time-zone-card.tsx`: "This device's time zone"
+  first, then the same zone list as the chapter card). `useViewerTimeZone()` =
+  personal setting ?? device. 2 new schema tests (288 total); lint, typecheck
+  pass. `supabase/schema-reference.sql` NOT regenerated (needs Docker).
+  NOT browser-verified.
+
 - **Task 19.5 COMPLETE (2026-12-18): dual display.** (Also ahead of 19.3 — see
   19.4.) New pure formatters `dualTimeText` / `dualDeadlineText` in
   `lib/utils/dates.ts`, a `useViewerTimeZone()` hook in `org-context.tsx`

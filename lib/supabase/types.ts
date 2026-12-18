@@ -2019,6 +2019,7 @@ export type Database = {
           quickbooks_customer_id: string | null
           quickbooks_vendor_id: string | null
           school_email: string
+          time_zone: string | null
         }
         ComputedFields: never
         Insert: {
@@ -2044,6 +2045,7 @@ export type Database = {
           quickbooks_customer_id?: string | null
           quickbooks_vendor_id?: string | null
           school_email: string
+          time_zone?: string | null
         }
         Update: {
           auth_user_id?: string | null
@@ -2068,6 +2070,7 @@ export type Database = {
           quickbooks_customer_id?: string | null
           quickbooks_vendor_id?: string | null
           school_email?: string
+          time_zone?: string | null
         }
         Relationships: [
           {

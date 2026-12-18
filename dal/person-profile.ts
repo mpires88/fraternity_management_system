@@ -295,6 +295,7 @@ const SELF_EDITABLE_FIELDS = [
   'phone',
   'bio',
   'profile_photo',
+  'time_zone',
 ] as const
 
 export async function updateMyProfile(

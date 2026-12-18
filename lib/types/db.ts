@@ -68,6 +68,8 @@ export type Person = {
   member_number: string | null
   expected_grad_year: number | null
   major: string | null
+  /** IANA zone the person reads times in; null = the device's zone (Phase 19). */
+  time_zone: string | null
   created_at: string
 }
 

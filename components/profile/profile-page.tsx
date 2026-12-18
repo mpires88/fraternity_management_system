@@ -6,6 +6,7 @@ import { useState, useTransition } from 'react'
 import { updateProfile } from '@/actions/profile/update-profile.action'
 import { AddressCard } from '@/components/profile/address-card'
 import { ChangeRequestDialog } from '@/components/profile/change-request-dialog'
+import { PersonalTimeZoneCard } from '@/components/profile/personal-time-zone-card'
 import { ProfilePhotoUpload } from '@/components/profile/profile-photo-upload'
 import { MemberAvatar } from '@/components/shared/member-avatar'
 import { Badge } from '@/components/ui/badge'
@@ -137,6 +138,9 @@ export function ProfilePage({
 
           {/* Addresses — current + mailing, with history */}
           <AddressCard personId={profile.id} addresses={addresses} editable />
+
+          {/* Personal time zone — blank = this device's zone */}
+          <PersonalTimeZoneCard />
 
           {/* Chapter Info — read-only with change request buttons */}
           <Card>

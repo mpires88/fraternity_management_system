@@ -12,7 +12,7 @@ import type {
   RoleType,
   StatusDefinition,
 } from '@/lib/types/db'
-import { deviceTimeZone } from '@/lib/utils/dates'
+import { deviceTimeZone, isValidTimeZone } from '@/lib/utils/dates'
 import { canManageModule, getEffectivePermissions, mergePermissions } from '@/lib/utils/permissions'
 import { chapterTimeZone, type EffectiveSettings } from '@/lib/utils/settings'
 
@@ -127,12 +127,13 @@ export function useOrg(): OrgContextValue {
 const subscribeNever = () => () => {}
 
 /**
- * The zone the viewer reads times in (Phase 19): today the device's zone; the
- * personal setting (19.3, `persons.time_zone`) will take precedence here. The
- * server render and hydration use the chapter zone, then the client switches —
- * so there is no hydration mismatch.
+ * The zone the viewer reads times in (Phase 19): their My Profile setting
+ * (`persons.time_zone`), else the device's zone. With no setting, the server
+ * render and hydration use the chapter zone, then the client switches — so
+ * there is no hydration mismatch.
  */
 export function useViewerTimeZone(): string {
-  const { chapterTimeZone: chapterZone } = useOrg()
-  return useSyncExternalStore(subscribeNever, deviceTimeZone, () => chapterZone)
+  const { chapterTimeZone: chapterZone, person } = useOrg()
+  const device = useSyncExternalStore(subscribeNever, deviceTimeZone, () => chapterZone)
+  return person.time_zone && isValidTimeZone(person.time_zone) ? person.time_zone : device
 }
