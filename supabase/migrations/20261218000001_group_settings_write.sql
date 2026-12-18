@@ -1,5 +1,6 @@
--- Group settings could never be saved by an end user. PROPOSED 2026-12-18 —
--- NOT applied, NOT harness-tested. Found by the Phase 19 browser pass: the
+-- Group settings could never be saved by an end user. APPROVED by the user
+-- 2026-12-18. Not harness-tested (no local Postgres); checked on the live
+-- database as the test personas. Found by the Phase 19 browser pass: the
 -- chapter time-zone card failed with
 --   infinite recursion detected in policy for relation "groups"
 --
@@ -18,11 +19,9 @@
 --    officers would get "admin access required", and the test persona would
 --    be able to rewrite the real chapter's group rows over REST.
 --
--- DO NOT apply part 1 alone while that organization_admins row exists: the
--- recursion is currently the only thing stopping it. Delete the row first
--- (service role):
---   DELETE FROM organization_admins
---   WHERE id = '2431f47d-d8f3-4c88-9c51-395ae4050e5a';
+-- That row (id 2431f47d-d8f3-4c88-9c51-395ae4050e5a) was deleted with the
+-- service role on 2026-12-18, before this migration was pushed; the table is
+-- empty. Never grant an organization_admins row to a test persona.
 
 -- ── 1. Break the recursion ──────────────────────────────────────────────────
 -- Same rows as before (admins of organizations I have an active, non-expelled

@@ -38,6 +38,13 @@ export function TimeZoneCard() {
   const router = useRouter()
   const resolved = effectiveSettings[KEY]
   const [draft, setDraft] = useState(chapterTimeZone)
+  // Follow the saved value when it changes under us ("Use default", or a
+  // national lock) — the dropdown kept showing the cleared zone
+  const [seenZone, setSeenZone] = useState(chapterTimeZone)
+  if (seenZone !== chapterTimeZone) {
+    setSeenZone(chapterTimeZone)
+    setDraft(chapterTimeZone)
+  }
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
   const [isPending, startTransition] = useTransition()
   const others = useMemo(() => allTimeZones().filter((z) => !COMMON_TIME_ZONES.includes(z)), [])

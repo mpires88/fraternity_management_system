@@ -6,6 +6,26 @@ this document wins.
 
 ## Progress
 
+- **Group-settings write fix APPLIED (2026-12-18; user: "yes" to deleting the
+  row and pushing).** The stale `organization_admins` row (`admin@test.com` on
+  `epsilon-theta`) was deleted with the service role — the table is now empty
+  — then `20261218000001_group_settings_write.sql` was pushed (dry run: only
+  pending migration): `organization_admins_select` via
+  `get_my_organization_ids()`; `groups_update` = full-access admins of the
+  group OR organization admins, with WITH CHECK; `groups_guard` trigger freezes
+  `id`, `organization_id`, `group_type`, `is_primary`, `slug` for end users
+  (platform admins and the service role exempt). Live probes as the personas,
+  same-value writes: officer and admin@test update the test chapter (1 row);
+  member, outsider → 0 rows; officer and admin@test on the REAL chapter → 0
+  rows; slug / organization_id change → 42501; both groups unchanged after.
+  Live RLS suite 45/45 before and after; types unchanged. Browser: the chapter
+  time-zone card now saves (Central → "Set here. It is now 2:53 PM chapter
+  time.") and "Use default" restores it; the test chapter is back on the
+  default. Fixed in the card: the dropdown kept showing the cleared zone.
+  No offline harness test (no local Postgres). `groups` INSERT/DELETE policies
+  still read `organization_admins` (now empty) — unchanged, so only the
+  service role / platform admin can create or delete groups.
+
 - **Group-settings write fix: PROPOSED, not applied (2026-12-18).** The user
   approved fixing `organization_admins_select` and pushing; before pushing, a
   data check showed that is not enough and not safe on its own:
