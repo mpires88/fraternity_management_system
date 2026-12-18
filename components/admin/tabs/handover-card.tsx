@@ -5,7 +5,7 @@ import { useState, useTransition } from 'react'
 import { updateGroupSettings } from '@/actions/admin/update-settings.action'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { useOrg } from '@/lib/context/org-context'
-import { describeSettingsTier, handoverDays, MAX_HANDOVER_DAYS } from '@/lib/utils/settings'
+import { DEFAULT_HANDOVER_DAYS, handoverDays, MAX_HANDOVER_DAYS } from '@/lib/utils/settings'
 
 const KEY = 'general.handover_days'
 
@@ -14,7 +14,8 @@ const INPUT =
 
 /**
  * How long an outgoing officer keeps their position's access after term
- * rollover, so they can help the incoming officer.
+ * rollover, so they can help the incoming officer. Each group decides this for
+ * itself.
  */
 export function HandoverCard() {
   const { effectiveSettings } = useOrg()
@@ -31,13 +32,8 @@ export function HandoverCard() {
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
   const [isPending, startTransition] = useTransition()
 
-  const locked = resolved?.locked ?? false
-  const source =
-    resolved?.source === 'group'
-      ? 'Set here'
-      : resolved && resolved.source !== 'none'
-        ? `Inherited from ${describeSettingsTier(resolved.source)}`
-        : 'Platform default'
+  // A group-level setting: never inherited or locked from above
+  const isSet = resolved?.source === 'group'
 
   const value = Number(draft)
   const valid =
@@ -76,20 +72,20 @@ export function HandoverCard() {
               max={MAX_HANDOVER_DAYS}
               step={1}
               value={draft}
-              disabled={locked || isPending}
+              disabled={isPending}
               onChange={(e) => setDraft(e.target.value)}
               className={INPUT}
             />
           </label>
           <button
             type="button"
-            disabled={locked || isPending || !valid || value === saved}
+            disabled={isPending || !valid || (isSet && value === saved)}
             onClick={() => run({ set: { [KEY]: value } }, 'Saved')}
             className="px-3 py-1.5 text-sm font-medium rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 transition-colors"
           >
             Save
           </button>
-          {resolved?.source === 'group' && !locked && (
+          {isSet && (
             <button
               type="button"
               disabled={isPending}
@@ -101,7 +97,7 @@ export function HandoverCard() {
           )}
         </div>
         <p className="text-xs text-muted-foreground">
-          {locked ? `Locked by ${describeSettingsTier(resolved!.source)}.` : `${source}.`}
+          {isSet ? 'Set here.' : `Default (${DEFAULT_HANDOVER_DAYS} days).`}
           {!valid && ` Enter a whole number from 0 to ${MAX_HANDOVER_DAYS}.`}
         </p>
         {message && (

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { groupSettingsSchema } from '@/lib/validations/settings'
+import { groupSettingsSchema, nationalSettingsSchema } from '@/lib/validations/settings'
 import { DEFAULT_TIME_ZONE } from './dates'
 import {
   applyGroupSettingsWrite,
@@ -453,6 +453,15 @@ describe('handoverDays', () => {
     expect(handoverDays(eff(0))).toBe(0)
     expect(handoverDays(eff(30))).toBe(30)
     expect(handoverDays(eff(60))).toBe(60)
+  })
+
+  it("counts only the group's own value — never one from a tier above", () => {
+    for (const source of ['national', 'overseer', 'platform'] as const)
+      expect(handoverDays({ 'general.handover_days': { value: 3, source, locked: true } })).toBe(14)
+    expect(nationalSettingsSchema.safeParse({ general: { handover_days: 3 } }).success).toBe(false)
+    expect(
+      nationalSettingsSchema.safeParse({ general: { time_zone: 'America/Chicago' } }).success
+    ).toBe(true)
   })
 
   it('is validated where group settings are written', () => {

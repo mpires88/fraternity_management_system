@@ -18,14 +18,19 @@ export const governanceSchema = z
   })
   .strict()
 
-/** Phase 19: chapter-wide basics. */
-export const generalSettingsSchema = z
+const timeZoneField = z
+  .string()
+  .max(60)
+  .refine(isValidTimeZone, { message: 'Pick a time zone from the list' })
+  .optional()
+
+/** Phase 19: basics a national organization may set or lock for its groups. */
+export const generalSettingsSchema = z.object({ time_zone: timeZoneField }).strict()
+
+/** The group's own basics — adds the settings only a group decides. */
+export const groupGeneralSettingsSchema = z
   .object({
-    time_zone: z
-      .string()
-      .max(60)
-      .refine(isValidTimeZone, { message: 'Pick a time zone from the list' })
-      .optional(),
+    time_zone: timeZoneField,
     // Days an outgoing officer keeps access after rollover (0 = none)
     handover_days: z.number().int().min(0).max(60).optional(),
   })
@@ -56,7 +61,7 @@ export const groupSettingsSchema = z
   .object({
     terminology: terminologySchema.optional(),
     governance: governanceSchema.optional(),
-    general: generalSettingsSchema.optional(),
+    general: groupGeneralSettingsSchema.optional(),
   })
   .strict()
 

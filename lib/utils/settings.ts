@@ -43,8 +43,9 @@ export const SETTINGS_REGISTRY: SettingDefinition[] = [
   { key: 'governance.quorum', label: 'Voting quorum', lockable: true },
   // Phase 19: deadlines and event times are entered in chapter time (IANA name)
   { key: 'general.time_zone', label: 'Time zone', lockable: true },
-  // Days an outgoing officer keeps access after term rollover
-  { key: 'general.handover_days', label: 'Officer handover period', lockable: true },
+  // Days an outgoing officer keeps access after term rollover. The group's
+  // own call (user decision 2026-12-18): never inherited or locked from above
+  { key: 'general.handover_days', label: 'Officer handover period', lockable: false },
 ]
 
 export type TierValues = {
@@ -320,9 +321,14 @@ export const MAX_HANDOVER_DAYS = 60
  * How many days an outgoing officer keeps their position's access after term
  * rollover, so they can help the incoming officer (user decision 2026-12-18).
  * 0 = access ends the day rollover runs.
+ *
+ * A group-level setting: only the group's own value counts. Anything a higher
+ * tier holds for the key is ignored (and the national write surface rejects
+ * it), so the fallback is always the built-in default.
  */
 export function handoverDays(effective: EffectiveSettings | null | undefined): number {
-  const value = effective?.['general.handover_days']?.value
+  const resolved = effective?.['general.handover_days']
+  const value = resolved?.source === 'group' ? resolved.value : undefined
   return typeof value === 'number' &&
     Number.isInteger(value) &&
     value >= 0 &&

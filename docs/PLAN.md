@@ -6,6 +6,16 @@ this document wins.
 
 ## Progress
 
+- **Handover days is a GROUP-LEVEL setting (2026-12-18, user: "The handover
+  days should be a chapter level item").** `general.handover_days` is no
+  longer lockable or inherited: `handoverDays()` counts only a value whose
+  source is the group itself (else the built-in 14), and
+  `nationalSettingsSchema` rejects the key (group settings use the new
+  `groupGeneralSettingsSchema`). The admin card dropped its "inherited /
+  locked" states. So the earlier "no national screen for the value" gap is
+  closed by design — there is deliberately none. No schema change. Check
+  green, 302 tests. Card still not exercised in a browser.
+
 - **Officer handover migration PUSHED (2026-12-18, user: "yes").**
   `20261218000003_officer_handover_period.sql` is live. Probes with temporary
   treasurer assignments in the test chapter (all deleted): member with an
