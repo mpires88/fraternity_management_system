@@ -4,10 +4,12 @@ import { DEFAULT_TIME_ZONE } from './dates'
 import {
   applyGroupSettingsWrite,
   chapterTimeZone,
+  DEFAULT_HANDOVER_DAYS,
   describeSettingsTier,
   type EffectiveSettings,
   extractLockedJson,
   flattenSettingsJson,
+  handoverDays,
   mergeNationalSettingsSections,
   nationalTierFromJson,
   overseerTierFromJson,
@@ -432,5 +434,30 @@ describe('chapter time zone (Phase 19)', () => {
     expect(groupSettingsSchema.safeParse({ general: { time_zone: 'Mars/Base' } }).success).toBe(
       false
     )
+  })
+})
+
+describe('handoverDays', () => {
+  const eff = (value: unknown): EffectiveSettings => ({
+    'general.handover_days': { value, source: 'group', locked: false },
+  })
+
+  it('defaults to 14 when unset or not a sane whole number', () => {
+    expect(DEFAULT_HANDOVER_DAYS).toBe(14)
+    expect(handoverDays(null)).toBe(14)
+    expect(handoverDays({})).toBe(14)
+    for (const bad of ['7', 3.5, -1, 61, Number.NaN, null]) expect(handoverDays(eff(bad))).toBe(14)
+  })
+
+  it('accepts 0 (no overlap) through the maximum', () => {
+    expect(handoverDays(eff(0))).toBe(0)
+    expect(handoverDays(eff(30))).toBe(30)
+    expect(handoverDays(eff(60))).toBe(60)
+  })
+
+  it('is validated where group settings are written', () => {
+    expect(groupSettingsSchema.safeParse({ general: { handover_days: 7 } }).success).toBe(true)
+    for (const bad of [-1, 61, 2.5, '7'])
+      expect(groupSettingsSchema.safeParse({ general: { handover_days: bad } }).success).toBe(false)
   })
 })

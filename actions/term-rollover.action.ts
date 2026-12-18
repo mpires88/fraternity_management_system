@@ -7,10 +7,13 @@ import {
 import { assertGroupAdmin } from '@/actions/utils/assert-group-admin'
 import { termBelongsToGroupDal } from '@/dal/housing'
 import { getActiveMemberPersonIdsDal } from '@/dal/members'
+import { resolveGroupSettingsDal } from '@/dal/platform-settings'
 import { getPositionsForGroupDal } from '@/dal/positions'
 import type { RolloverStatus } from '@/dal/term-rollover'
 import { getRolloverStatusDal, turnoverPositionsDal } from '@/dal/term-rollover'
 import { UserFacingError } from '@/lib/errors'
+import { addDays, dateInTimeZone } from '@/lib/utils/dates'
+import { chapterTimeZone, handoverDays } from '@/lib/utils/settings'
 import { turnoverPositionsSchema } from '@/lib/validations/term-rollover'
 
 // ── Queries ────────────────────────────────────────────────────────────────
@@ -47,15 +50,22 @@ export const turnoverPositions = createValidatedOrgAction(
       }
     }
 
+    // Outgoing officers keep access for the group's handover period, counted
+    // in chapter time
+    const { effective } = await resolveGroupSettingsDal(supabase, groupId)
+    const today = dateInTimeZone(new Date(), chapterTimeZone(effective))
+    const outgoingEndsOn = addDays(today, handoverDays(effective))
+
     const result = await turnoverPositionsDal(
       supabase,
       groupId,
       input.next_term_id,
       actor.personId,
-      input.holders
+      input.holders,
+      { today, outgoingEndsOn }
     )
     if (!result.success) throw new UserFacingError(result.error ?? 'Turnover failed')
-    return result.data
+    return { ...result.data, outgoingEndsOn }
   },
-  { revalidatePaths: ['/admin'] }
+  { revalidatePaths: ['/admin', '/officers'] }
 )

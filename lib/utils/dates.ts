@@ -254,6 +254,24 @@ export function dualDeadlineText(
   return dualTimeText(iso, viewerZone, chapterZone, dateOptions)
 }
 
+/** A calendar date (YYYY-MM-DD) plus `days` — no time-zone drift. */
+export function addDays(isoDate: string, days: number): string {
+  const d = new Date(`${isoDate}T12:00:00Z`)
+  d.setUTCDate(d.getUTCDate() + days)
+  return d.toISOString().slice(0, 10)
+}
+
+/** "Dec 17" for a bare calendar date — never parse one with `new Date(day)`. */
+export function formatDay(
+  isoDate: string,
+  options: Intl.DateTimeFormatOptions = DAY_OPTIONS
+): string {
+  return new Date(`${isoDate}T12:00:00Z`).toLocaleDateString('en-US', {
+    ...options,
+    timeZone: 'UTC',
+  })
+}
+
 /** YYYY-MM-DD in a named time zone. Use on the server. */
 export function dateInTimeZone(date: Date = new Date(), timeZone = DEFAULT_TIME_ZONE): string {
   return date.toLocaleDateString('en-CA', { timeZone })

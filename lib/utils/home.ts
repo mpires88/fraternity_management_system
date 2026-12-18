@@ -4,7 +4,7 @@
  * chapter for officers. No DB access.
  */
 
-import { dateInTimeZone } from '@/lib/utils/dates'
+import { addDays, dateInTimeZone } from '@/lib/utils/dates'
 
 export type HomeAssignment = {
   id: string
@@ -33,12 +33,6 @@ export type ChecklistBuckets<T extends HomeAssignment> = {
 }
 
 const isDone = (status: string) => status === 'complete' || status === 'waived'
-
-function addDays(isoDate: string, days: number): string {
-  const d = new Date(`${isoDate}T12:00:00Z`)
-  d.setUTCDate(d.getUTCDate() + days)
-  return d.toISOString().slice(0, 10)
-}
 
 /** Local calendar date a requirement is due, or null. */
 export function dueDate(dueAt: string | null, timeZone?: string): string | null {

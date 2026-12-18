@@ -18,6 +18,9 @@ export type OfficerHolder = {
   profile_photo: string | null
   email: string | null
   is_acting: boolean
+  /** Set for an outgoing officer in the handover period: the first day
+   * (YYYY-MM-DD) they no longer hold the position. */
+  outgoing_until?: string | null
 }
 
 export type OfficerRow = { position: OfficerPosition; holders: OfficerHolder[] }
@@ -26,6 +29,8 @@ export type OfficerSection = { type: string; rows: OfficerRow[] }
 // Leadership first; unknown types fall in before "other"
 const TYPE_ORDER = ['exec', 'board', 'house', 'committee']
 
+const holderRank = (h: OfficerHolder) => (h.outgoing_until ? 2 : h.is_acting ? 1 : 0)
+
 function typeRank(type: string): number {
   if (type === 'other') return TYPE_ORDER.length + 1
   const i = TYPE_ORDER.indexOf(type)
@@ -33,8 +38,8 @@ function typeRank(type: string): number {
 }
 
 /**
- * Group positions by type, each with its holders (acting holders last, then by
- * name). A position nobody holds stays in the list with no holders — a vacancy
+ * Group positions by type, each with its holders (current, then acting, then
+ * outgoing; by name within each). A position nobody holds stays in the list with no holders — a vacancy
  * is information. Holders of a position that is not in `positions` are dropped.
  */
 export function buildOfficerSections(
@@ -57,7 +62,7 @@ export function buildOfficerSections(
   for (const position of ordered) {
     const type = position.type ?? 'other'
     const rowHolders = [...(byPosition.get(position.id) ?? [])].sort(
-      (a, b) => Number(a.is_acting) - Number(b.is_acting) || a.full_name.localeCompare(b.full_name)
+      (a, b) => holderRank(a) - holderRank(b) || a.full_name.localeCompare(b.full_name)
     )
     const rows = sections.get(type)
     const row = { position, holders: rowHolders }
@@ -75,7 +80,7 @@ export function countOfficers(sections: OfficerSection[]): { filled: number; vac
   let vacant = 0
   for (const s of sections) {
     for (const r of s.rows) {
-      if (r.holders.length > 0) filled++
+      if (r.holders.some((h) => !h.outgoing_until)) filled++
       else vacant++
     }
   }

@@ -6,6 +6,29 @@ this document wins.
 
 ## Progress
 
+- **Officer handover period BUILT (2026-12-18; user approved: window in
+  rollover, 14-day default, full access for the outgoing officer).**
+  Setting `general.handover_days` (0–60, default 14, lockable; card on
+  Admin → Organization next to the time zone). Rollover
+  (`turnoverPositionsDal`) now ends outgoing assignments on today + N in
+  chapter time instead of today; `term_end` = first day WITHOUT access.
+  "Holds it now" = `term_end IS NULL OR term_end > today`, in one place
+  app-side (`currentHolderFilter`, `dal/positions.ts`; used by the four
+  position helpers and the proposal-holders query). Officers page lists the
+  outgoing officer as "Outgoing · helping until <date>"; a position held only
+  by an outgoing officer still counts as vacant. Check green, 301 tests; the
+  filter probed live on temporary test-chapter rows (deleted).
+  **NOT YET LIVE in the database:** migration
+  `20261218000003_officer_handover_period.sql` (same rule in
+  `get_my_module_admin_group_ids`, `get_my_position_ids`,
+  `get_my_overseen_person_ids`) is written and dry-run clean but NOT pushed —
+  until it is, an outgoing officer sees the module screens but the database
+  refuses their writes. No assignment has a future end date today, so nothing
+  is broken meanwhile. Not done: no national-level screen to set or lock the
+  value (same as the time zone — the resolver honours it, nothing writes it);
+  rollover and the Officers page not exercised in a browser; the database
+  compares against the UTC date, the app against chapter time.
+
 - **Past-officer access CLOSED (2026-12-18; user: "1. drop 2. set each
   assignment end date to its term's end date 3. add the check").** Migration
   `20261218000002_close_past_officer_access.sql`, pushed to the live database:

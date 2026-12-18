@@ -49,3 +49,30 @@ describe('buildOfficerSections', () => {
     expect(s.map((x) => x.type)).toEqual(['advisory', 'other'])
   })
 })
+
+describe('outgoing officers (handover period)', () => {
+  const outgoing = (position_id: string, name: string): OfficerHolder => ({
+    ...holder(position_id, name),
+    outgoing_until: '2027-01-15',
+  })
+
+  it('lists the outgoing officer after the current and acting holders', () => {
+    const s = buildOfficerSections(
+      [pos('t', 'Treasurer', 'exec', 1)],
+      [outgoing('t', 'Aaron Old'), holder('t', 'Zed Acting', true), holder('t', 'Mia New')]
+    )
+    expect(s[0].rows[0].holders.map((h) => h.full_name)).toEqual([
+      'Mia New',
+      'Zed Acting',
+      'Aaron Old',
+    ])
+  })
+
+  it('does not count a position held only by an outgoing officer as filled', () => {
+    const s = buildOfficerSections(
+      [pos('t', 'Treasurer', 'exec', 1), pos('h', 'House Manager', 'exec', 2)],
+      [outgoing('t', 'Aaron Old'), outgoing('h', 'Ben Old'), holder('h', 'Cal New')]
+    )
+    expect(countOfficers(s)).toEqual({ filled: 1, vacant: 1 })
+  })
+})

@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
+  addDays,
   dateInTimeZone,
   dualDeadlineText,
   dualTimeText,
+  formatDay,
   formatDual,
   formatInZone,
   isoToZonedDate,
@@ -122,5 +124,19 @@ describe('what a reader sees (19.5)', () => {
     expect(dualDeadlineText(due, 'Europe/London', NY)).toBe(
       'Dec 18, 4:59 AM your time (Dec 17, 11:59 PM ET)'
     )
+  })
+})
+
+describe('addDays / formatDay', () => {
+  it('adds calendar days across month, year and leap-day boundaries', () => {
+    expect(addDays('2026-12-18', 14)).toBe('2027-01-01')
+    expect(addDays('2028-02-28', 1)).toBe('2028-02-29')
+    expect(addDays('2027-01-15', -1)).toBe('2027-01-14')
+    expect(addDays('2026-12-18', 0)).toBe('2026-12-18')
+  })
+
+  it('formats a bare date without shifting the day', () => {
+    expect(formatDay('2027-01-14')).toBe('Jan 14')
+    expect(formatDay('2027-01-01')).toBe('Jan 1')
   })
 })

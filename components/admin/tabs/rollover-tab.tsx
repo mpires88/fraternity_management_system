@@ -7,6 +7,7 @@ import { getRolloverChecklist, turnoverPositions } from '@/actions/term-rollover
 import type { PositionRow } from '@/dal/positions'
 import type { RolloverStatus, RolloverStep } from '@/dal/term-rollover'
 import { type OrgContextValue, useOrg } from '@/lib/context/org-context'
+import { handoverDays } from '@/lib/utils/settings'
 
 type Member = { id: string; name: string }
 
@@ -218,6 +219,11 @@ function TurnoverForm({
 }) {
   const [assignments, setAssignments] = useState<Record<string, string>>({})
   const [submitting, setSubmitting] = useState(false)
+  const days = handoverDays(useOrg().effectiveSettings)
+  const handoverNote =
+    days === 0
+      ? 'Outgoing officers lose their access today.'
+      : `Outgoing officers keep their access for ${days} more day${days !== 1 ? 's' : ''} so they can help with the handover.`
 
   function setHolder(positionId: string, personId: string) {
     setAssignments((prev) => ({ ...prev, [positionId]: personId }))
@@ -234,7 +240,7 @@ function TurnoverForm({
     const message =
       holders.length === 0
         ? 'No new officers selected. This ENDS every current position assignment and leaves all positions vacant. Continue?'
-        : `This appoints ${holders.length} new holder${holders.length !== 1 ? 's' : ''} for ${nextTermName} and ENDS every current position assignment (positions without a selection become vacant). Continue?`
+        : `This appoints ${holders.length} new holder${holders.length !== 1 ? 's' : ''} for ${nextTermName} and ENDS every current position assignment (positions without a selection become vacant). ${handoverNote} Continue?`
     if (!confirm(message)) return
 
     setSubmitting(true)
@@ -258,7 +264,7 @@ function TurnoverForm({
       <div className="text-xs font-medium text-muted-foreground">
         Select the incoming holder for each position. Submitting ends every outgoing officer's
         assignment and starts the selected ones for the new term — positions left blank become
-        vacant.
+        vacant. {handoverNote}
       </div>
       <div className="space-y-2">
         {positions.map((pos) => (

@@ -26,6 +26,8 @@ export const generalSettingsSchema = z
       .max(60)
       .refine(isValidTimeZone, { message: 'Pick a time zone from the list' })
       .optional(),
+    // Days an outgoing officer keeps access after rollover (0 = none)
+    handover_days: z.number().int().min(0).max(60).optional(),
   })
   .strict()
 

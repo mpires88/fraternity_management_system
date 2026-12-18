@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { MemberAvatar } from '@/components/shared/member-avatar'
 import { Card, CardContent } from '@/components/ui/card'
 import { getLabel, POSITION_TYPE_LABELS } from '@/lib/constants/labels'
+import { addDays, formatDay } from '@/lib/utils/dates'
 import type { OfficerSection } from '@/lib/utils/officers'
 
 /**
@@ -43,6 +44,9 @@ export function OfficerList({
                     <p className="text-sm font-medium text-foreground sm:w-56 sm:shrink-0 sm:pt-1">
                       {position.title}
                     </p>
+                    {!holders.some((h) => !h.outgoing_until) && holders.length > 0 && (
+                      <p className="text-sm text-muted-foreground sm:pt-1">Vacant</p>
+                    )}
                     {holders.length === 0 ? (
                       <p className="text-sm text-muted-foreground sm:pt-1">Vacant</p>
                     ) : (
@@ -62,9 +66,15 @@ export function OfficerList({
                                 ) : (
                                   <span className="truncate">{h.full_name}</span>
                                 )}
-                                {h.is_acting && (
+                                {h.is_acting && !h.outgoing_until && (
                                   <span className="text-[11px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground shrink-0">
                                     Acting
+                                  </span>
+                                )}
+                                {h.outgoing_until && (
+                                  <span className="text-[11px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground shrink-0">
+                                    Outgoing · helping until{' '}
+                                    {formatDay(addDays(h.outgoing_until, -1))}
                                   </span>
                                 )}
                               </span>

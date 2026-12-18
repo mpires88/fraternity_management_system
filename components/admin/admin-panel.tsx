@@ -18,6 +18,7 @@ import type { PositionRow } from '@/dal/positions'
 import type { EffectiveSettings } from '@/lib/utils/settings'
 import { ChangeRequestsTab } from './tabs/change-requests-tab'
 import { FeatureFlagsTab } from './tabs/feature-flags-tab'
+import { HandoverCard } from './tabs/handover-card'
 import { OrgDetailsTab } from './tabs/org-details-tab'
 import { PositionsTab } from './tabs/positions-tab'
 import { RoleTypesTab } from './tabs/role-types-tab'
@@ -101,6 +102,7 @@ export function AdminPanel({
           <div className="space-y-6">
             <OrgDetailsTab settings={settings} />
             <TimeZoneCard />
+            <HandoverCard />
           </div>
         )}
         {activeTab === 'features' && isSuperUser && <FeatureFlagsTab settings={settings} />}

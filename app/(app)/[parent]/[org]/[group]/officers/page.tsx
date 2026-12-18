@@ -4,8 +4,10 @@ import { PageHeader } from '@/components/ui/page-header'
 import { getGroupContext } from '@/dal/group-context'
 import { getOfficerRosterDal } from '@/dal/officers'
 import { createClient, getAuthUser } from '@/lib/supabase/server'
+import { dateInTimeZone } from '@/lib/utils/dates'
 import { countOfficers } from '@/lib/utils/officers'
 import { resolvePermissionsFromContext } from '@/lib/utils/resolve-permissions'
+import { chapterTimeZone } from '@/lib/utils/settings'
 
 /**
  * Who holds which office (PLAN 18.5). Open to every member of the group —
@@ -26,7 +28,8 @@ export default async function OfficersPage({
   const perms = resolvePermissionsFromContext(ctx)
   const base = `/${parentSlug}/${orgSlug}/${groupSlug}`
 
-  const roster = await getOfficerRosterDal(supabase, ctx.group.id)
+  const today = dateInTimeZone(new Date(), chapterTimeZone(ctx.effectiveSettings))
+  const roster = await getOfficerRosterDal(supabase, ctx.group.id, today)
   const { filled, vacant } = countOfficers(roster.sections)
   const description = roster.term
     ? `${roster.term.name} · ${filled} filled${vacant > 0 ? `, ${vacant} vacant` : ''}`

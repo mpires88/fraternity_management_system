@@ -43,6 +43,8 @@ export const SETTINGS_REGISTRY: SettingDefinition[] = [
   { key: 'governance.quorum', label: 'Voting quorum', lockable: true },
   // Phase 19: deadlines and event times are entered in chapter time (IANA name)
   { key: 'general.time_zone', label: 'Time zone', lockable: true },
+  // Days an outgoing officer keeps access after term rollover
+  { key: 'general.handover_days', label: 'Officer handover period', lockable: true },
 ]
 
 export type TierValues = {
@@ -308,4 +310,23 @@ export function applyGroupSettingsWrite(
 export function chapterTimeZone(effective: EffectiveSettings | null | undefined): string {
   const value = effective?.['general.time_zone']?.value
   return typeof value === 'string' && isValidTimeZone(value) ? value : DEFAULT_TIME_ZONE
+}
+
+/** Platform default for `general.handover_days`. */
+export const DEFAULT_HANDOVER_DAYS = 14
+export const MAX_HANDOVER_DAYS = 60
+
+/**
+ * How many days an outgoing officer keeps their position's access after term
+ * rollover, so they can help the incoming officer (user decision 2026-12-18).
+ * 0 = access ends the day rollover runs.
+ */
+export function handoverDays(effective: EffectiveSettings | null | undefined): number {
+  const value = effective?.['general.handover_days']?.value
+  return typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= 0 &&
+    value <= MAX_HANDOVER_DAYS
+    ? value
+    : DEFAULT_HANDOVER_DAYS
 }
