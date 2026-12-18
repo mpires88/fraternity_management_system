@@ -875,6 +875,7 @@ CREATE OR REPLACE FUNCTION "public"."get_my_module_admin_group_ids"("p_module" "
   JOIN system_position_roles spr ON spr.id = p.system_role_id
   WHERE pa.person_id = (SELECT get_my_person_id())
     AND pa.term_end IS NULL
+    AND pa.group_id IN (SELECT get_my_group_ids())
     AND (
       (p_module = 'rush' AND spr.is_rush_chair IS TRUE)
       OR (p_module = 'treasurer' AND spr.is_treasurer IS TRUE)
@@ -984,6 +985,7 @@ CREATE OR REPLACE FUNCTION "public"."get_my_position_ids"() RETURNS SETOF "uuid"
   FROM position_assignments pa
   WHERE pa.person_id = (SELECT get_my_person_id())
     AND pa.term_end IS NULL
+    AND pa.group_id IN (SELECT get_my_group_ids())
 $$;
 
 
@@ -1837,116 +1839,6 @@ CREATE TABLE IF NOT EXISTS "public"."comments" (
 ALTER TABLE "public"."comments" OWNER TO "postgres";
 
 
-CREATE TABLE IF NOT EXISTS "public"."persons" (
-    "id" "uuid" NOT NULL,
-    "full_name" "text" NOT NULL,
-    "school_email" "text" NOT NULL,
-    "phone" "text",
-    "personal_email" "text",
-    "profile_photo" "text",
-    "bio" "text",
-    "nickname" "text",
-    "big_id" "uuid",
-    "initiation_date" "date",
-    "member_number" "text",
-    "expected_grad_year" integer,
-    "major" "text",
-    "quickbooks_customer_id" "text",
-    "quickbooks_vendor_id" "text",
-    "created_at" timestamp with time zone DEFAULT "now"(),
-    "first_name" "text",
-    "middle_name" "text",
-    "last_name" "text",
-    "preferred_name" "text",
-    "bid_date" "date",
-    "auth_user_id" "uuid",
-    "time_zone" "text",
-    CONSTRAINT "persons_time_zone_format" CHECK ((("time_zone" IS NULL) OR (("length"("time_zone") <= 64) AND ("time_zone" ~ '^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+)*$'::"text"))))
-);
-
-
-ALTER TABLE "public"."persons" OWNER TO "postgres";
-
-
-COMMENT ON COLUMN "public"."persons"."time_zone" IS 'IANA time zone the person reads times in; NULL = device zone in the app, chapter zone in emails (Phase 19).';
-
-
-
-CREATE TABLE IF NOT EXISTS "public"."position_assignments" (
-    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
-    "position_id" "uuid" NOT NULL,
-    "person_id" "uuid" NOT NULL,
-    "group_id" "uuid" NOT NULL,
-    "term_id" "uuid" NOT NULL,
-    "term_start" "date",
-    "term_end" "date",
-    "is_acting" boolean DEFAULT false,
-    "assigned_by" "uuid"
-);
-
-
-ALTER TABLE "public"."position_assignments" OWNER TO "postgres";
-
-
-CREATE TABLE IF NOT EXISTS "public"."positions" (
-    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
-    "group_id" "uuid" NOT NULL,
-    "title" "text" NOT NULL,
-    "slug" "text" NOT NULL,
-    "system_role_id" "uuid",
-    "type" "text",
-    "permission_level" "text",
-    "max_holders" integer DEFAULT 1,
-    "has_budget" boolean DEFAULT false,
-    "is_presiding_officer" boolean DEFAULT false,
-    "semester_scope" "text"[],
-    "officer_selection" "text",
-    "is_locked" boolean DEFAULT false,
-    "can_rename" boolean DEFAULT true,
-    "display_order" integer,
-    CONSTRAINT "positions_officer_selection_check" CHECK (("officer_selection" = ANY (ARRAY['elected'::"text", 'appointed'::"text", 'carried_over'::"text"]))),
-    CONSTRAINT "positions_permission_level_check" CHECK (("permission_level" = ANY (ARRAY['exec'::"text", 'officer'::"text"]))),
-    CONSTRAINT "positions_type_check" CHECK (("type" = ANY (ARRAY['exec'::"text", 'committee'::"text", 'house'::"text", 'board'::"text", 'other'::"text"])))
-);
-
-
-ALTER TABLE "public"."positions" OWNER TO "postgres";
-
-
-CREATE TABLE IF NOT EXISTS "public"."system_position_roles" (
-    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
-    "slug" "text" NOT NULL,
-    "default_name" "text" NOT NULL,
-    "description" "text",
-    "is_presiding_officer" boolean DEFAULT false,
-    "is_treasurer" boolean DEFAULT false,
-    "is_secretary" boolean DEFAULT false,
-    "is_vice_president" boolean DEFAULT false,
-    "is_house_manager" boolean DEFAULT false,
-    "is_rush_chair" boolean DEFAULT false,
-    "is_required" boolean DEFAULT false
-);
-
-
-ALTER TABLE "public"."system_position_roles" OWNER TO "postgres";
-
-
-CREATE OR REPLACE VIEW "public"."current_system_role_holders" AS
- SELECT "pa"."group_id" AS "org_id",
-    "spr"."slug" AS "system_role",
-    "pa"."person_id",
-    "p"."full_name",
-    "pos"."title" AS "position_title"
-   FROM ((("public"."position_assignments" "pa"
-     JOIN "public"."positions" "pos" ON (("pos"."id" = "pa"."position_id")))
-     JOIN "public"."system_position_roles" "spr" ON (("spr"."id" = "pos"."system_role_id")))
-     JOIN "public"."persons" "p" ON (("p"."id" = "pa"."person_id")))
-  WHERE ("pa"."term_end" IS NULL);
-
-
-ALTER VIEW "public"."current_system_role_holders" OWNER TO "postgres";
-
-
 CREATE TABLE IF NOT EXISTS "public"."data_change_log" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "table_name" "text" NOT NULL,
@@ -2432,6 +2324,41 @@ COMMENT ON COLUMN "public"."person_sensitive_details"."zip_code" IS 'DEPRECATED 
 
 
 
+CREATE TABLE IF NOT EXISTS "public"."persons" (
+    "id" "uuid" NOT NULL,
+    "full_name" "text" NOT NULL,
+    "school_email" "text" NOT NULL,
+    "phone" "text",
+    "personal_email" "text",
+    "profile_photo" "text",
+    "bio" "text",
+    "nickname" "text",
+    "big_id" "uuid",
+    "initiation_date" "date",
+    "member_number" "text",
+    "expected_grad_year" integer,
+    "major" "text",
+    "quickbooks_customer_id" "text",
+    "quickbooks_vendor_id" "text",
+    "created_at" timestamp with time zone DEFAULT "now"(),
+    "first_name" "text",
+    "middle_name" "text",
+    "last_name" "text",
+    "preferred_name" "text",
+    "bid_date" "date",
+    "auth_user_id" "uuid",
+    "time_zone" "text",
+    CONSTRAINT "persons_time_zone_format" CHECK ((("time_zone" IS NULL) OR (("length"("time_zone") <= 64) AND ("time_zone" ~ '^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+)*$'::"text"))))
+);
+
+
+ALTER TABLE "public"."persons" OWNER TO "postgres";
+
+
+COMMENT ON COLUMN "public"."persons"."time_zone" IS 'IANA time zone the person reads times in; NULL = device zone in the app, chapter zone in emails (Phase 19).';
+
+
+
 CREATE TABLE IF NOT EXISTS "public"."platform_admins" (
     "id" "uuid" NOT NULL,
     "email" "text" NOT NULL,
@@ -2515,6 +2442,47 @@ CREATE TABLE IF NOT EXISTS "public"."polls" (
 
 
 ALTER TABLE "public"."polls" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."position_assignments" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "position_id" "uuid" NOT NULL,
+    "person_id" "uuid" NOT NULL,
+    "group_id" "uuid" NOT NULL,
+    "term_id" "uuid" NOT NULL,
+    "term_start" "date",
+    "term_end" "date",
+    "is_acting" boolean DEFAULT false,
+    "assigned_by" "uuid"
+);
+
+
+ALTER TABLE "public"."position_assignments" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."positions" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "group_id" "uuid" NOT NULL,
+    "title" "text" NOT NULL,
+    "slug" "text" NOT NULL,
+    "system_role_id" "uuid",
+    "type" "text",
+    "permission_level" "text",
+    "max_holders" integer DEFAULT 1,
+    "has_budget" boolean DEFAULT false,
+    "is_presiding_officer" boolean DEFAULT false,
+    "semester_scope" "text"[],
+    "officer_selection" "text",
+    "is_locked" boolean DEFAULT false,
+    "can_rename" boolean DEFAULT true,
+    "display_order" integer,
+    CONSTRAINT "positions_officer_selection_check" CHECK (("officer_selection" = ANY (ARRAY['elected'::"text", 'appointed'::"text", 'carried_over'::"text"]))),
+    CONSTRAINT "positions_permission_level_check" CHECK (("permission_level" = ANY (ARRAY['exec'::"text", 'officer'::"text"]))),
+    CONSTRAINT "positions_type_check" CHECK (("type" = ANY (ARRAY['exec'::"text", 'committee'::"text", 'house'::"text", 'board'::"text", 'other'::"text"])))
+);
+
+
+ALTER TABLE "public"."positions" OWNER TO "postgres";
 
 
 CREATE TABLE IF NOT EXISTS "public"."profile_change_requests" (
@@ -2797,6 +2765,24 @@ CREATE TABLE IF NOT EXISTS "public"."subgroups" (
 
 
 ALTER TABLE "public"."subgroups" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."system_position_roles" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "slug" "text" NOT NULL,
+    "default_name" "text" NOT NULL,
+    "description" "text",
+    "is_presiding_officer" boolean DEFAULT false,
+    "is_treasurer" boolean DEFAULT false,
+    "is_secretary" boolean DEFAULT false,
+    "is_vice_president" boolean DEFAULT false,
+    "is_house_manager" boolean DEFAULT false,
+    "is_rush_chair" boolean DEFAULT false,
+    "is_required" boolean DEFAULT false
+);
+
+
+ALTER TABLE "public"."system_position_roles" OWNER TO "postgres";
 
 
 CREATE TABLE IF NOT EXISTS "public"."term_definitions" (
@@ -5950,36 +5936,6 @@ GRANT ALL ON TABLE "public"."comments" TO "service_role";
 
 
 
-GRANT ALL ON TABLE "public"."persons" TO "anon";
-GRANT ALL ON TABLE "public"."persons" TO "authenticated";
-GRANT ALL ON TABLE "public"."persons" TO "service_role";
-
-
-
-GRANT ALL ON TABLE "public"."position_assignments" TO "anon";
-GRANT ALL ON TABLE "public"."position_assignments" TO "authenticated";
-GRANT ALL ON TABLE "public"."position_assignments" TO "service_role";
-
-
-
-GRANT ALL ON TABLE "public"."positions" TO "anon";
-GRANT ALL ON TABLE "public"."positions" TO "authenticated";
-GRANT ALL ON TABLE "public"."positions" TO "service_role";
-
-
-
-GRANT ALL ON TABLE "public"."system_position_roles" TO "anon";
-GRANT ALL ON TABLE "public"."system_position_roles" TO "authenticated";
-GRANT ALL ON TABLE "public"."system_position_roles" TO "service_role";
-
-
-
-GRANT ALL ON TABLE "public"."current_system_role_holders" TO "anon";
-GRANT ALL ON TABLE "public"."current_system_role_holders" TO "authenticated";
-GRANT ALL ON TABLE "public"."current_system_role_holders" TO "service_role";
-
-
-
 GRANT ALL ON TABLE "public"."data_change_log" TO "anon";
 GRANT ALL ON TABLE "public"."data_change_log" TO "authenticated";
 GRANT ALL ON TABLE "public"."data_change_log" TO "service_role";
@@ -6130,6 +6086,12 @@ GRANT ALL ON TABLE "public"."person_sensitive_details" TO "service_role";
 
 
 
+GRANT ALL ON TABLE "public"."persons" TO "anon";
+GRANT ALL ON TABLE "public"."persons" TO "authenticated";
+GRANT ALL ON TABLE "public"."persons" TO "service_role";
+
+
+
 GRANT ALL ON TABLE "public"."platform_admins" TO "anon";
 GRANT ALL ON TABLE "public"."platform_admins" TO "authenticated";
 GRANT ALL ON TABLE "public"."platform_admins" TO "service_role";
@@ -6157,6 +6119,18 @@ GRANT ALL ON TABLE "public"."poll_participants" TO "service_role";
 GRANT ALL ON TABLE "public"."polls" TO "anon";
 GRANT ALL ON TABLE "public"."polls" TO "authenticated";
 GRANT ALL ON TABLE "public"."polls" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."position_assignments" TO "anon";
+GRANT ALL ON TABLE "public"."position_assignments" TO "authenticated";
+GRANT ALL ON TABLE "public"."position_assignments" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."positions" TO "anon";
+GRANT ALL ON TABLE "public"."positions" TO "authenticated";
+GRANT ALL ON TABLE "public"."positions" TO "service_role";
 
 
 
@@ -6235,6 +6209,12 @@ GRANT ALL ON TABLE "public"."subgroup_members" TO "service_role";
 GRANT ALL ON TABLE "public"."subgroups" TO "anon";
 GRANT ALL ON TABLE "public"."subgroups" TO "authenticated";
 GRANT ALL ON TABLE "public"."subgroups" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."system_position_roles" TO "anon";
+GRANT ALL ON TABLE "public"."system_position_roles" TO "authenticated";
+GRANT ALL ON TABLE "public"."system_position_roles" TO "service_role";
 
 
 

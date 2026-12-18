@@ -3612,25 +3612,7 @@ export type Database = {
       }
     }
     Views: {
-      current_system_role_holders: {
-        Row: {
-          full_name: string | null
-          org_id: string | null
-          person_id: string | null
-          position_title: string | null
-          system_role: string | null
-        }
-        ComputedFields: never
-        Relationships: [
-          {
-            foreignKeyName: "position_assignments_person_id_fkey"
-            columns: ["person_id"]
-            isOneToOne: false
-            referencedRelation: "persons"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
+      [_ in never]: never
     }
     Functions: {
       can_admin_view_person: { Args: { p_person_id: string }; Returns: boolean }

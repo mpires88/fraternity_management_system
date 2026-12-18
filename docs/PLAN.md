@@ -6,6 +6,28 @@ this document wins.
 
 ## Progress
 
+- **Past-officer access CLOSED (2026-12-18; user: "1. drop 2. set each
+  assignment end date to its term's end date 3. add the check").** Migration
+  `20261218000002_close_past_officer_access.sql`, pushed to the live database:
+  (1) `DROP VIEW current_system_role_holders` — an unauthenticated read now
+  fails; (2) every assignment in a `completed` term gets `term_end` = the
+  term's `ends_on` — 244 of 244, none open; (3)
+  `get_my_module_admin_group_ids()` and `get_my_position_ids()` also require
+  `group_id IN (SELECT get_my_group_ids())`. Live probes with temporary
+  treasurer assignments in the test chapter (deleted): a member with one →
+  module admin and position holder; `outsider@test.com` with one → neither.
+  Live RLS suite 45/45 before and after. Types and `schema-reference.sql`
+  regenerated (view gone), harness `REF_UPTO` bumped. Consequences: nobody in
+  the real chapter holds a module role (treasurer / house manager / rush
+  chair) until officers are entered for the active term — full-access admins
+  are unaffected; the Officers page still shows Spring 2025 with its notice.
+  Note: the membership check admits any non-expelled, non-ended membership,
+  so an ALUMNI-status member with an open assignment still passes.
+  **OPEN DESIGN QUESTION (user, 2026-12-18): handover overlap** — an outgoing
+  officer should be able to help the incoming one for a short period.
+  Today rollover (`applyPositionTurnover`) ends every outgoing assignment the
+  day it runs. Not built; recommendation given to the user.
+
 - **Past-officer exposure TRACED (2026-12-18, read-only; nothing changed).**
   The design is sound — "current" = `term_end IS NULL`, and rollover closes
   old assignments — but the 244 imported assignments (Spring 2011 – Spring
