@@ -6,6 +6,32 @@ this document wins.
 
 ## Progress
 
+- **Phase 19 browser pass (2026-12-18), as `officer@test.com` in the test
+  tenant, production build on :3101.** PASS: My Profile time-zone card (save
+  Pacific → "It is now 12:12 PM for you"; back to device); requirement dialog
+  (hint, create, edit prefill = chapter dates; stored `due_at`
+  2026-12-23T04:59:59.999Z, `occurs_at` 05:00Z); my requirements, manage list
+  and requirement detail ("Due Dec 22, 8:59 PM your time (11:59 PM ET)" as a
+  Pacific viewer, "Due Dec 22" on the chapter clock, event day "Dec 21"); home
+  ("Due Tue, Dec 22"); recruitment add-event (7:00 PM typed → stored 00:00Z →
+  "Mon, Dec 21, 4:00 PM your time (7:00 PM ET)" in list and calendar detail);
+  no console errors. Test rows deleted afterwards.
+  **FAIL — 19.2 chapter time-zone card cannot save: `infinite recursion detected
+  in policy for relation "groups"`.** Not a Phase 19 bug: `groups_update` reads
+  `organization_admins`, and `organization_admins_select` reads `groups`, so
+  EVERY end-user UPDATE on `groups` is rejected (settings, terminology,
+  features, rush period — anything via `updateGroupSettingsDal` /
+  `updateOrgDetailsDal`). Both policies date from the v3 migration and are in
+  `schema-reference.sql`. Fix is an RLS change (e.g. `organization_admins_select`
+  via the SECURITY DEFINER `get_my_organization_ids()`) — **§0 stop-and-ask;
+  waiting on the user.** Until then every chapter runs on the platform default
+  zone (America/New_York), which is correct for the real chapter.
+  Also seen: with a personal zone that differs from the device, calendar grid
+  pills still show device time ("7:00 PM") while the detail shows the personal
+  zone — the grid is device-zone by the Phase 19 adopted default.
+  NOT covered: housing-contract payment date (creating a packet sends signature
+  requests and uses `confirm()`), reminder cron text.
+
 - **Task 19.6 COMPLETE (2026-12-18): server text in the recipient's zone —
   PHASE 19 CODE COMPLETE.** The reminder cron (`app/api/cron/reminders`) is the
   only server code that writes a date into text; its due-soon/overdue titles
