@@ -186,7 +186,13 @@ export default async function DashboardPage({
                   </ul>
                 </section>
               )}
-              <MyChecklist buckets={buckets} signatures={signatures} base={base} today={today} timeZone={timeZone} />
+              <MyChecklist
+                buckets={buckets}
+                signatures={signatures}
+                base={base}
+                today={today}
+                timeZone={timeZone}
+              />
             </>
           )}
         </div>

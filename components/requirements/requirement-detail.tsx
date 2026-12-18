@@ -190,12 +190,16 @@ export function RequirementDetailView({ requirement: req, assignees, pendingEntr
         </div>
         {req.description && <p className="text-sm text-muted-foreground mt-1">{req.description}</p>}
         <div className="flex items-center gap-4 mt-3 text-sm text-muted-foreground">
-          {req.due_at && <span>
+          {req.due_at && (
+            <span>
               Due <DeadlineText iso={req.due_at} />
-            </span>}
-          {req.occurs_at && <span>
+            </span>
+          )}
+          {req.occurs_at && (
+            <span>
               Event <ChapterDayText iso={req.occurs_at} />
-            </span>}
+            </span>
+          )}
           {isPayment && req.amount_cents && <span>${(req.amount_cents / 100).toFixed(2)}</span>}
           {req.kind === 'quota' && req.quota_target && (
             <span>

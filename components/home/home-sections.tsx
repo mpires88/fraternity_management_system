@@ -211,7 +211,14 @@ export function MyChecklist({
             </h2>
             <ul className={LIST}>
               {s.rows.map((a) => (
-                <ChecklistRow key={a.id} a={a} base={base} today={today} timeZone={timeZone} overdue={s.overdue} />
+                <ChecklistRow
+                  key={a.id}
+                  a={a}
+                  base={base}
+                  today={today}
+                  timeZone={timeZone}
+                  overdue={s.overdue}
+                />
               ))}
             </ul>
           </section>

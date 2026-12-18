@@ -6,6 +6,12 @@ this document wins.
 
 ## Progress
 
+- **`npm run check` green again (2026-12-18).** Added `.gitattributes`
+  (`* text=auto eol=lf`) and converted the 139 CRLF working files to LF — no
+  content change in git. That unmasked three real formatting slips from 19.5
+  (dashboard page, home sections, requirement detail), now formatted. Biome 0
+  errors, typecheck clean, 291 tests pass.
+
 - **`supabase/schema-reference.sql` regenerated (2026-12-18)** from the live
   database, through `20261218000001`. Docker Desktop IS available on this
   machine (the "needs Docker" notes were stale). The first `supabase db dump`
