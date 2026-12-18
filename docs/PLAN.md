@@ -6,6 +6,23 @@ this document wins.
 
 ## Progress
 
+- **Group-settings write fix: PROPOSED, not applied (2026-12-18).** The user
+  approved fixing `organization_admins_select` and pushing; before pushing, a
+  data check showed that is not enough and not safe on its own:
+  `organization_admins` holds exactly one row — `admin@test.com` (public
+  password) on the REAL organization `epsilon-theta`, granted 2026-04-06 — and
+  none for any real person or the test org. So (a) with the recursion gone,
+  real officers would still be refused (policy = organization admins; app gate
+  = full-access group admin), and (b) the test persona could rewrite the real
+  chapter's group rows over REST; the recursion is what blocks that today.
+  It is ALREADY a "relationship superuser" for the real chapter's groups via
+  `is_relationship_superuser()` (SECURITY DEFINER, reads that table).
+  `supabase/proposed/group_settings_write.sql` holds the full fix: delete the
+  stale row, break the recursion, let full-access group admins update their
+  group, freeze identity columns in a `groups_guard` trigger. Live RLS suite
+  45/45 before (nothing changed). **Waiting on the user** for: deleting the
+  row, and the wider `groups_update` boundary.
+
 - **Phase 19 browser pass (2026-12-18), as `officer@test.com` in the test
   tenant, production build on :3101.** PASS: My Profile time-zone card (save
   Pacific → "It is now 12:12 PM for you"; back to device); requirement dialog
