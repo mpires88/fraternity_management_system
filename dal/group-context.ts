@@ -142,7 +142,7 @@ async function loadGroupContext(
       .maybeSingle(),
     // Person (platform-level) — resolve via auth_user_id, not id
     supabase.from('persons').select('*').eq('auth_user_id', userId).maybeSingle(),
-    supabase.from('platform_admins').select('id').eq('id', userId).maybeSingle(),
+    supabase.rpc('is_platform_admin'),
   ])
 
   const parentOrg = parentOrgRes.data
@@ -181,7 +181,7 @@ async function loadGroupContext(
     .maybeSingle()
   if (!group) return null
 
-  const isAdmin = !!adminRes.data
+  const isAdmin = adminRes.data === true
 
   // Active roles in this group
   const { data: membershipRows } = await supabase
@@ -281,7 +281,7 @@ async function loadGroupContext(
     allGroups,
     moduleRoles,
     canSeeOversight,
-    isPlatformAdmin: !!adminRes.data,
+    isPlatformAdmin: isAdmin,
     effectiveSettings,
   }
 }

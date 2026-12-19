@@ -3,8 +3,12 @@ import type { DbClient } from '@/dal/types'
 import { UserFacingError } from '@/lib/errors'
 
 /**
- * Reads the current org ID from the cookie and validates the user
- * actually has a membership in that org. Returns null if invalid.
+ * The current group id from the `currentOrgId` cookie — app-level UX state,
+ * never a security boundary. With a client, the id is returned only if the
+ * signed-in person belongs to that group by the SAME rule the database's
+ * policies use (`get_my_group_ids()`: a membership that has not ended and is
+ * not expelled). One definition of "belongs" (17.9) — the earlier hand-rolled
+ * check ignored `ended_at` and judged a person by one arbitrary membership row.
  */
 export async function getCurrentOrgId(supabase?: DbClient): Promise<string | null> {
   const cookieStore = await cookies()
@@ -12,26 +16,17 @@ export async function getCurrentOrgId(supabase?: DbClient): Promise<string | nul
 
   if (!groupId || !supabase) return groupId
 
-  // Validate membership exists. person_id is persons.id, NOT the auth uid —
-  // join through persons.auth_user_id (differs for claim-flow users).
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-  if (!user) return null
+  const { data } = await supabase.rpc('get_my_group_ids')
+  return Array.isArray(data) && data.includes(groupId) ? groupId : null
+}
 
-  const { data } = await supabase
-    .from('group_memberships')
-    .select('id, status_definitions(slug), persons!inner(auth_user_id)')
-    .eq('persons.auth_user_id', user.id)
-    .eq('group_id', groupId)
-    .limit(1)
-    .maybeSingle()
-
-  // Reject expelled members
-  const sd = data?.status_definitions as { slug: string } | null
-  if (sd?.slug === 'expelled') return null
-
-  return data ? groupId : null
+/**
+ * Whether the signed-in user is a platform admin — the database's own
+ * `is_platform_admin()`, so pages, actions and policies agree (17.9).
+ */
+export async function isPlatformAdmin(supabase: DbClient): Promise<boolean> {
+  const { data } = await supabase.rpc('is_platform_admin')
+  return data === true
 }
 
 /**
@@ -39,25 +34,6 @@ export async function getCurrentOrgId(supabase?: DbClient): Promise<string | nul
  * would surface as a silent 0-row no-op (recurring finding #5).
  */
 export async function assertPlatformAdmin(supabase: DbClient): Promise<void> {
-  const { data } = await supabase.rpc('is_platform_admin')
-  if (data !== true) throw new UserFacingError('Only platform admins can do this')
-}
-
-/**
- * Checks if the current user is a platform admin.
- */
-export async function isPlatformAdmin(supabase: DbClient): Promise<boolean> {
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-  if (!user) return false
-
-  const { data } = await supabase
-    .from('platform_admins')
-    .select('id')
-    .eq('id', user.id)
-    .limit(1)
-    .single()
-
-  return !!data
+  if (!(await isPlatformAdmin(supabase)))
+    throw new UserFacingError('Only platform admins can do this')
 }

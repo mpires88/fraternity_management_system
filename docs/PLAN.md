@@ -6,6 +6,19 @@ this document wins.
 
 ## Progress
 
+- **17.9 auth-check consolidation DONE (2026-12-18, user go-ahead: "let's do
+  2 and 3").** No schema change. `isPlatformAdmin` and `assertPlatformAdmin`
+  are now one implementation, the database's `is_platform_admin()`
+  (`getGroupContext` uses it too instead of its own table read).
+  `getCurrentOrgId` asks `get_my_group_ids()` instead of hand-rolling the
+  membership test. BEHAVIOUR CHANGE, intended: the old check ignored
+  `ended_at` and judged a person by one arbitrary membership row, so an
+  ENDED membership passed the app check (RLS then refused the write
+  silently) and a person with one expelled row among several could be
+  wrongly refused. Now the action layer and RLS agree exactly. Platform
+  admins who are not members of a group still cannot run that group's
+  actions — unchanged. 5 unit tests (`lib/auth/org-context.test.ts`).
+
 - **18.7 advisory-group setup step BUILT — migration NOT PUSHED
   (2026-12-18).** `/platform-admin/onboarding` gains "Add an advisory group
   to an existing chapter", and the wizard's success panel offers the same
@@ -2879,7 +2892,7 @@ features, no schema changes, no behaviour changes unless a task says so.
 - **17.8 Split the largest client components** (`events-panel`,
   `budget-detail`, `issue-list`, `reimbursement-list`; 700–1,000 lines each).
   Do AFTER 17.6/17.7 — these need in-browser verification. DONE (2026-12-16).
-- **17.9 Auth-check consolidation (ASK FIRST — touches the auth flow).**
+- **17.9 Auth-check consolidation.** DONE (2026-12-18).
   `isPlatformAdmin` vs `assertPlatformAdmin` are two implementations;
   `getCurrentOrgId` rejects only expelled members while `get_my_group_ids()`
   also requires active status.
