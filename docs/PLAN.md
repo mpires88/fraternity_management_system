@@ -22,6 +22,9 @@ this document wins.
   database keys, so NOT seen signed in, and Sign out was not exercised.
   Three temporary logo options are in a design canvas for the user to pick;
   none is in the code yet.
+  Launch is invitation-only (user, same day): chapters cannot add
+  themselves; once a chapter is in the system its members are invited by
+  email. The landing page says so and offers no sign-up.
 
 - **Prospect photo privacy PUSHED (2026-12-19, user: "yes").** The 10-Dec
   proposal is now `20261219000001_prospect_photo_privacy.sql` and live (one

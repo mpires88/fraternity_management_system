@@ -21,7 +21,7 @@ const POINTS = [
   },
   {
     title: 'Private to your chapter',
-    description: 'Access is by invitation, and members see only what their role allows.',
+    description: 'Only invited members can sign in, and each sees only what their role allows.',
   },
 ]
 
@@ -53,12 +53,12 @@ export default async function LandingPage() {
 
       <main className="relative flex-1">
         <section className="mx-auto max-w-5xl px-6 pt-28 pb-24">
-          <p className="text-sm font-medium text-brand">Private member portal</p>
+          <p className="text-sm font-medium text-brand">Private member portal · by invitation</p>
           <h1 className="mt-4 max-w-3xl text-5xl font-semibold leading-[1.05] tracking-tight text-balance text-foreground sm:text-6xl">
             Your chapter, all in one place.
           </h1>
           <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted-foreground">
-            {`${PRODUCT_NAME} is the private home for your chapter’s members, officers, and alumni. Sign in with the account your chapter set up for you.`}
+            {`${PRODUCT_NAME} is the private home for your chapter’s members, officers, and alumni. It is invitation-only: once your chapter is set up, every member gets an email invitation to sign in.`}
           </p>
           <div className="mt-10 flex flex-wrap items-center gap-x-5 gap-y-3">
             <Link
@@ -73,7 +73,7 @@ export default async function LandingPage() {
               />
             </Link>
             <p className="text-sm text-muted-foreground">
-              New here? Your chapter sends invitations by email.
+              No invitation yet? Ask your chapter officers.
             </p>
           </div>
         </section>
