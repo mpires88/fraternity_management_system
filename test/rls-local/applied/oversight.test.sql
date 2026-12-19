@@ -39,13 +39,49 @@ UPDATE group_relationships SET settings = settings || '{"permissions":{"can_view
 SELECT t.ok((SELECT count(*) FROM documents WHERE group_id = :chapter) = 1, 'a switched-off permission hides ordinary documents but not contracts');
 ROLLBACK;
 
--- ── SNHC plain member: nothing (admins only) ────────────────────────────────
+-- ── SNHC plain member with no position: nothing ────────────────────────────────
 BEGIN;
 SELECT t.login('aa000000-0000-0000-0000-000000000005');
 SELECT t.ok((SELECT count(*) FROM groups WHERE id = :chapter) = 0, 'non-admin of the overseeing group does not see the chapter');
 SELECT t.ok((SELECT count(*) FROM group_memberships WHERE group_id = :chapter) = 0, 'non-admin of the overseeing group sees no roster');
 SELECT t.ok((SELECT count(*) FROM documents WHERE group_id = :chapter) = 0, 'non-admin of the overseeing group sees no documents');
 SELECT t.ok(t.rows($$UPDATE group_relationships SET settings = '{"permissions":{"can_view_requirements":true}}' WHERE id = '4a000000-0000-0000-0000-000000000002'$$) <= 0, 'non-admin cannot change relationship settings');
+ROLLBACK;
+
+-- ── SNHC officer who is not an admin (audience setting, 20261218000004) ─────
+\set snhc_officer_setup 'INSERT INTO positions (id, group_id, title, slug) VALUES (''1a000000-0000-0000-0000-000000000002'',''6a000000-0000-0000-0000-000000000002'',''Director'',''director''); INSERT INTO position_assignments (id, position_id, person_id, group_id, term_id) VALUES (''9a000000-0000-0000-0000-000000000001'',''1a000000-0000-0000-0000-000000000002'',''bb000000-0000-0000-0000-000000000005'',''6a000000-0000-0000-0000-000000000002'',''3a000000-0000-0000-0000-000000000001'')'
+BEGIN;  -- default audience: admins and current officers
+:snhc_officer_setup;
+SELECT t.login('aa000000-0000-0000-0000-000000000005');
+SELECT t.ok((SELECT count(*) FROM group_memberships WHERE group_id = :chapter) = 3, 'officer of the overseeing group sees the chapter roster');
+SELECT t.ok((SELECT count(*) FROM position_assignments WHERE group_id = :chapter) = 1, 'officer of the overseeing group sees the chapter officers');
+SELECT t.ok((SELECT count(*) FROM person_sensitive_details) = 0, 'officer of the overseeing group sees NO sensitive details');
+SELECT t.ok(t.rows($$UPDATE group_memberships SET notes = 'x' WHERE group_id = '6a000000-0000-0000-0000-000000000001'$$) <= 0, 'officer of the overseeing group cannot edit chapter memberships');
+SELECT t.ok(t.rows($$UPDATE group_relationships SET settings = settings || '{"audience":"officers"}' WHERE id = '4a000000-0000-0000-0000-000000000002'$$) <= 0, 'officer of the overseeing group cannot change relationship settings');
+ROLLBACK;
+BEGIN;  -- narrowed to admins only
+:snhc_officer_setup;
+UPDATE group_relationships SET settings = settings || '{"audience":"admins"}' WHERE id = '4a000000-0000-0000-0000-000000000002';
+SELECT t.login('aa000000-0000-0000-0000-000000000005');
+SELECT t.ok((SELECT count(*) FROM group_memberships WHERE group_id = :chapter) = 0, 'admins-only audience hides the roster from officers');
+SELECT t.ok((SELECT count(*) FROM groups WHERE id = :chapter) = 0, 'admins-only audience hides the chapter from officers');
+ROLLBACK;
+BEGIN;  -- the admin still sees it when narrowed
+UPDATE group_relationships SET settings = settings || '{"audience":"admins"}' WHERE id = '4a000000-0000-0000-0000-000000000002';
+SELECT t.login('aa000000-0000-0000-0000-000000000004');
+SELECT t.ok((SELECT count(*) FROM group_memberships WHERE group_id = :chapter) = 3, 'admins-only audience still shows the roster to admins');
+ROLLBACK;
+BEGIN;  -- assignment ended today: no longer an officer
+:snhc_officer_setup;
+UPDATE position_assignments SET term_end = CURRENT_DATE WHERE id = '9a000000-0000-0000-0000-000000000001';
+SELECT t.login('aa000000-0000-0000-0000-000000000005');
+SELECT t.ok((SELECT count(*) FROM group_memberships WHERE group_id = :chapter) = 0, 'an officer whose assignment ended today sees no roster');
+ROLLBACK;
+BEGIN;  -- outgoing officer inside the handover period
+:snhc_officer_setup;
+UPDATE position_assignments SET term_end = CURRENT_DATE + 5 WHERE id = '9a000000-0000-0000-0000-000000000001';
+SELECT t.login('aa000000-0000-0000-0000-000000000005');
+SELECT t.ok((SELECT count(*) FROM group_memberships WHERE group_id = :chapter) = 3, 'an outgoing officer inside the handover period still sees the roster');
 ROLLBACK;
 
 -- ── Alumni Chapter admin: supports → officers + alumni only ─────────────────

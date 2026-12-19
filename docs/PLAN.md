@@ -6,6 +6,20 @@ this document wins.
 
 ## Progress
 
+- **PR #1 opened into main; offline RLS harness fixed (2026-12-19).** The
+  branch's first CI run failed `rls-local` 5 of 87. Cause: a stale test
+  fixture, not an access bug — the Phase 18 migration's DATA changes
+  (`can_view_requirements` / `can_view_alumni` on the relationship types,
+  `proposed_by` on relationships) used to be applied on top of the fixture;
+  once `schema-reference.sql` was regenerated through that migration (schema
+  only, no rows) they no longer were. `test/rls-local/fixture.sql` now
+  carries them. Added 10 offline assertions for the oversight audience
+  (officer sees roster/officers, cannot write or change settings; admins-only
+  hides it from officers but not admins; ended today → nothing; inside the
+  handover period → still visible). 106/106, run in a throwaway
+  `postgres:16` container (`docker run … postgres:16`, then `run.sh` inside
+  it) — this machine has no `psql`, but that works.
+
 - **18.7 migration PUSHED (2026-12-19, user: "yes").**
   `20261218000005_provision_advisory_group.sql` is live. Probes: anonymous
   call → permission denied; a group admin who is not a platform admin →

@@ -3,10 +3,13 @@
 -- second unrelated organization to prove isolation.
 SET client_min_messages = warning;
 
+-- Flags as the live table has them: the schema dump carries no rows, so the
+-- Phase 18 migration's data changes (can_view_requirements, can_view_alumni,
+-- proposed_by below) must be repeated here.
 INSERT INTO org_relationship_types (slug, name, default_permissions) VALUES
-  ('oversees','Oversees','{"can_view_members":true,"can_view_leadership":true,"can_view_financials":true,"can_view_events":true,"can_view_documents":true,"can_view_housing":true,"can_view_roster_count":true}'),
-  ('advises','Advises','{"can_view_members":true,"can_view_leadership":true,"can_view_financials":false,"can_view_events":true,"can_view_documents":false,"can_view_housing":false,"can_view_roster_count":true}'),
-  ('supports','Supports','{"can_view_members":false,"can_view_leadership":true,"can_view_financials":false,"can_view_events":true,"can_view_documents":false,"can_view_housing":false,"can_view_roster_count":true}')
+  ('oversees','Oversees','{"can_view_members":true,"can_view_leadership":true,"can_view_financials":true,"can_view_events":true,"can_view_documents":true,"can_view_housing":true,"can_view_roster_count":true,"can_view_requirements":true,"can_view_alumni":true}'),
+  ('advises','Advises','{"can_view_members":true,"can_view_leadership":true,"can_view_financials":false,"can_view_events":true,"can_view_documents":false,"can_view_housing":false,"can_view_roster_count":true,"can_view_requirements":false,"can_view_alumni":true}'),
+  ('supports','Supports','{"can_view_members":false,"can_view_leadership":true,"can_view_financials":false,"can_view_events":true,"can_view_documents":false,"can_view_housing":false,"can_view_roster_count":true,"can_view_requirements":false,"can_view_alumni":true}')
 ON CONFLICT (slug) DO NOTHING;
 
 INSERT INTO status_definitions (id, name, slug, is_base, group_id) VALUES
@@ -56,10 +59,10 @@ SELECT ('bb000000-0000-0000-0000-0000000000' || lpad(m.n::text,2,'0'))::uuid,
 FROM (VALUES (1,1,1,1),(2,1,2,1),(3,1,2,2),(4,2,1,1),(5,2,2,1),(6,3,1,1),(7,4,1,1),(8,9,1,1)) m(n,g,r,s);
 
 -- relationships: SNHC oversees, Alumni Chapter supports, Advisory advises but is dormant (pending)
-INSERT INTO group_relationships (id, parent_group_id, child_group_id, relationship_type_id, status)
+INSERT INTO group_relationships (id, parent_group_id, child_group_id, relationship_type_id, status, settings)
 SELECT ('4a000000-0000-0000-0000-00000000000' || x.p)::uuid,
        ('6a000000-0000-0000-0000-00000000000' || x.p)::uuid,
-       '6a000000-0000-0000-0000-000000000001', t.id, x.st
+       '6a000000-0000-0000-0000-000000000001', t.id, x.st, '{"proposed_by":"parent"}'::jsonb
 FROM (VALUES (2,'oversees','active'),(3,'supports','active'),(4,'advises','pending')) x(p,slug,st)
 JOIN org_relationship_types t ON t.slug = x.slug;
 
