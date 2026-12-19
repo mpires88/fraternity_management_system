@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation'
 import { OccupancyView } from '@/components/housing/occupancy-view'
 import { OfficerList } from '@/components/members/officer-list'
 import { AudienceControl } from '@/components/oversight/audience-control'
+import { OverseerSettingsForm } from '@/components/oversight/overseer-settings-form'
 import { PageHeader } from '@/components/ui/page-header'
 import { getGroupContext } from '@/dal/group-context'
 import { getHousingTermsDal, getOccupancyDal } from '@/dal/housing'
@@ -15,7 +16,7 @@ import { dateInTimeZone } from '@/lib/utils/dates'
 import { countOfficers } from '@/lib/utils/officers'
 import { oversightViews, pickOversightView } from '@/lib/utils/oversight-views'
 import { resolvePermissionsFromContext } from '@/lib/utils/resolve-permissions'
-import { chapterTimeZone } from '@/lib/utils/settings'
+import { chapterTimeZone, overseerTierFromJson } from '@/lib/utils/settings'
 
 const one = (v: string | string[] | undefined) => (typeof v === 'string' ? v : null)
 
@@ -63,8 +64,19 @@ export default async function OversightPage({
   }
 
   const selected = visible.find((o) => o.groupId === one(query.group)) ?? visible[0]
-  const views = oversightViews(selected.permissions)
-  const view = pickOversightView(selected.permissions, one(query.view))
+  // Admins of an overseeing (not merely advising) group also get the
+  // settings section, where they set and lock the other group's settings
+  const canSetSettings = isAdmin && selected.canSetSettings
+  const views: { key: string; label: string }[] = [
+    ...oversightViews(selected.permissions),
+    ...(canSetSettings ? [{ key: 'settings', label: 'Settings and locks' }] : []),
+  ]
+  const view =
+    canSetSettings && one(query.view) === 'settings'
+      ? 'settings'
+      : (pickOversightView(selected.permissions, one(query.view)) ??
+        (canSetSettings ? 'settings' : null))
+  const tier = overseerTierFromJson(selected.settings as Record<string, unknown> | null)
   const href = (groupId: string, v?: string) => `${base}?group=${groupId}${v ? `&view=${v}` : ''}`
   const tab = (active: boolean) =>
     `px-3 py-1.5 text-sm rounded-lg transition-colors ${
@@ -76,7 +88,7 @@ export default async function OversightPage({
       <PageHeader
         title="Oversight"
         description={`${selected.name} · ${selected.relationshipName.toLowerCase()} relationship`}
-        info={`What ${ctx.group.name} can see of the groups it oversees. View only — nothing here can be changed.`}
+        info={`What ${ctx.group.name} can see of the groups it oversees. Their records are view only.`}
       />
 
       {visible.length > 1 && (
@@ -111,6 +123,15 @@ export default async function OversightPage({
         <p className="text-sm text-muted-foreground">
           This relationship does not share a roster, officers or housing.
         </p>
+      )}
+      {view === 'settings' && (
+        <OverseerSettingsForm
+          key={selected.relationshipId}
+          relationshipId={selected.relationshipId}
+          groupName={selected.name}
+          values={(tier?.values ?? {}) as Record<string, string | number>}
+          locked={tier?.locked ?? {}}
+        />
       )}
       {view === 'roster' && <RosterSection groupId={selected.groupId} />}
       {view === 'officers' && (

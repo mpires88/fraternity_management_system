@@ -61,6 +61,7 @@ export function AdminPanel({
   members,
   effectiveSettings,
   nationalName,
+  overseerName,
 }: {
   settings: AdminSettingsData
   isSuperUser: boolean
@@ -69,6 +70,7 @@ export function AdminPanel({
   members: Array<{ id: string; name: string }>
   effectiveSettings: EffectiveSettings
   nationalName: string | null
+  overseerName: string | null
 }) {
   const tabs = useMemo(() => ALL_TABS.filter((t) => !t.superOnly || isSuperUser), [isSuperUser])
   const [activeTab, setActiveTab] = useState<TabId>(tabs[0].id)
@@ -107,7 +109,11 @@ export function AdminPanel({
         )}
         {activeTab === 'features' && isSuperUser && <FeatureFlagsTab settings={settings} />}
         {activeTab === 'terminology' && (
-          <TerminologyTab effectiveSettings={effectiveSettings} nationalName={nationalName} />
+          <TerminologyTab
+            effectiveSettings={effectiveSettings}
+            nationalName={nationalName}
+            overseerName={overseerName}
+          />
         )}
         {activeTab === 'roles' && <RoleTypesTab settings={settings} />}
         {activeTab === 'statuses' && <StatusDefinitionsTab settings={settings} />}

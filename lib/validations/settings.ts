@@ -55,6 +55,22 @@ export const nationalSettingsSchema = z
   })
   .strict()
 
+/** The overseer tier inside group_relationships.settings (18.6): a full-form
+ * save, so every section is present (empty = nothing set). */
+export const overseerSettingsSchema = z
+  .object({
+    terminology: terminologySchema,
+    governance: governanceSchema,
+    general: generalSettingsSchema,
+    locked: lockedSchema,
+  })
+  .strict()
+
+export const updateOverseerSettingsSchema = z.object({
+  relationship_id: z.string().uuid(),
+  settings: overseerSettingsSchema,
+})
+
 /** groups.settings shape (group tier — no locked marker; groups are the
  * bottom of the hierarchy). */
 export const groupSettingsSchema = z

@@ -1,4 +1,4 @@
-import { buildEffectiveSettingsDal } from '@/dal/platform-settings'
+import { buildEffectiveSettingsDal, getOverseerTierDal } from '@/dal/platform-settings'
 import type { DbClient, MutationResult } from '@/dal/types'
 import { UserFacingError } from '@/lib/errors'
 import { createServiceRoleClient } from '@/lib/supabase/service-role'
@@ -476,6 +476,7 @@ export async function getBidVoteThresholdDal(
     groupSettings,
     groupTerminology: (group?.terminology as Record<string, unknown> | null) ?? null,
     parentSettings: org?.parent_organizations?.settings ?? null,
+    overseerSettings: (await getOverseerTierDal(supabase, groupId))?.settings ?? null,
   })
   const resolved = effective['governance.bid_vote_threshold']?.value
   if (typeof resolved === 'number') return resolved

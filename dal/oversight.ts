@@ -1,3 +1,4 @@
+import { SETTINGS_OVERSEER_TYPES } from '@/dal/platform-settings'
 import { holdsCurrentPositionDal } from '@/dal/positions'
 import type { DbClient, MutationResult } from '@/dal/types'
 import {
@@ -18,6 +19,8 @@ export type OverseenGroup = {
   relationshipName: string
   audience: OversightAudience
   permissions: Record<OversightPermission, boolean>
+  /** This kind of relationship lets the overseer set and lock settings (18.6) */
+  canSetSettings: boolean
   /** Stored `group_relationships.settings`, for writes that must keep it */
   settings: unknown
 }
@@ -42,7 +45,7 @@ export async function getOverseenGroupsDal(
   const [{ data: types }, { data: groups }] = await Promise.all([
     supabase
       .from('org_relationship_types')
-      .select('id, name, default_permissions')
+      .select('id, name, slug, default_permissions')
       .in('id', [...new Set(rels.map((r) => r.relationship_type_id))]),
     supabase
       .from('groups')
@@ -73,6 +76,7 @@ export async function getOverseenGroupsDal(
         typePermissions: type.default_permissions,
         settings: r.settings,
       }),
+      canSetSettings: SETTINGS_OVERSEER_TYPES.includes(type.slug),
       settings: r.settings,
     })
   }
@@ -157,14 +161,30 @@ export async function getOverseerRelationshipDal(
   supabase: DbClient,
   relationshipId: string,
   parentGroupId: string
-): Promise<{ id: string; settings: unknown } | null> {
+): Promise<{
+  id: string
+  settings: unknown
+  status: string | null
+  canSetSettings: boolean
+} | null> {
   const { data } = await supabase
     .from('group_relationships')
-    .select('id, settings')
+    .select('id, settings, status, relationship_type_id')
     .eq('id', relationshipId)
     .eq('parent_group_id', parentGroupId)
     .maybeSingle()
-  return data ?? null
+  if (!data) return null
+  const { data: type } = await supabase
+    .from('org_relationship_types')
+    .select('slug')
+    .eq('id', data.relationship_type_id)
+    .maybeSingle()
+  return {
+    id: data.id,
+    settings: data.settings,
+    status: data.status,
+    canSetSettings: !!type && SETTINGS_OVERSEER_TYPES.includes(type.slug),
+  }
 }
 
 export async function updateRelationshipSettingsDal(

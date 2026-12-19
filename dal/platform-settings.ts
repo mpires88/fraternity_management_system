@@ -7,6 +7,7 @@ import {
   type EffectiveSettings,
   flattenSettingsJson,
   nationalTierFromJson,
+  overseerTierFromJson,
   resolveSettings,
   SETTINGS_REGISTRY,
   type TierValues,
@@ -171,6 +172,8 @@ export async function buildEffectiveSettingsDal(
     groupSettings: Record<string, unknown> | null
     groupTerminology: Record<string, unknown> | null
     parentSettings: Record<string, unknown> | null
+    /** `group_relationships.settings` of the group overseeing this one (18.6) */
+    overseerSettings?: Record<string, unknown> | null
   }
 ): Promise<EffectiveSettings> {
   const platformRow = await getPlatformSettingsDal(supabase)
@@ -182,9 +185,69 @@ export async function buildEffectiveSettingsDal(
       // nationalTierFromJson also maps the pre-16.5 top-level national
       // bid_vote_threshold into governance.* (rush back-compat)
       national: nationalTierFromJson(input.parentSettings),
+      overseer: overseerTierFromJson(input.overseerSettings),
       group: groupTier(input.groupSettings, input.groupTerminology),
     }
   )
+}
+
+/** Relationship types whose parent side may set and lock the child's settings. */
+export const SETTINGS_OVERSEER_TYPES = ['oversees', 'governs']
+
+export type OverseerTier = {
+  /** The relationship's stored settings (overseer tier + its other keys) */
+  settings: Record<string, unknown>
+  /** The overseeing group's name, when this person may see that group */
+  overseerName: string | null
+}
+
+/**
+ * The settings tier of the group that oversees `groupId` (18.6): the oldest
+ * active `oversees` / `governs` relationship with this group as the child.
+ * Members of the child group can read the row (`group_relationships_select`).
+ * A failed read resolves as "no overseer" — logged, because that silently
+ * drops the overseer's locks for the request.
+ */
+export async function getOverseerTierDal(
+  supabase: DbClient,
+  groupId: string
+): Promise<OverseerTier | null> {
+  const { data: types } = await supabase
+    .from('org_relationship_types')
+    .select('id')
+    .in('slug', SETTINGS_OVERSEER_TYPES)
+  if (!types?.length) return null
+
+  const { data: rels, error } = await supabase
+    .from('group_relationships')
+    .select('parent_group_id, settings')
+    .eq('child_group_id', groupId)
+    .eq('status', 'active')
+    .in(
+      'relationship_type_id',
+      types.map((t) => t.id)
+    )
+    .order('created_at', { ascending: true })
+    .limit(1)
+  if (error) {
+    logger.error(new Error(`overseer settings read failed: ${error.message}`), {
+      scope: 'getOverseerTierDal',
+      code: error.code,
+    })
+    return null
+  }
+  const rel = rels?.[0]
+  if (!rel) return null
+
+  const { data: parent } = await supabase
+    .from('groups')
+    .select('name')
+    .eq('id', rel.parent_group_id)
+    .maybeSingle()
+  return {
+    settings: (rel.settings as Record<string, unknown> | null) ?? {},
+    overseerName: parent?.name ?? null,
+  }
 }
 
 /**
@@ -227,10 +290,12 @@ export async function resolveGroupSettingsDal(
     settings: (group.settings as Record<string, unknown> | null) ?? {},
     terminology: (group.terminology as Record<string, unknown> | null) ?? {},
   }
+  const overseer = await getOverseerTierDal(supabase, groupId)
   const effective = await buildEffectiveSettingsDal(supabase, {
     groupSettings: columns.settings,
     groupTerminology: columns.terminology,
     parentSettings,
+    overseerSettings: overseer?.settings ?? null,
   })
   return { effective, columns }
 }

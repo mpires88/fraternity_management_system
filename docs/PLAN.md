@@ -6,6 +6,28 @@ this document wins.
 
 ## Progress
 
+- **18.6 overseer lock UI BUILT (2026-12-18, user: "let's do 2 and 3").** No
+  schema change. `getOverseerTierDal` (dal/platform-settings) reads the
+  oldest ACTIVE `oversees`/`governs` relationship with the group as child;
+  the tier now feeds every resolution path (group context,
+  `resolveGroupSettingsDal`, the bid-threshold lookup), so an overseer's
+  value is the group's default and an overseer's lock beats the group's own
+  value — including at the group's write action, which already refused
+  locked keys. Write surface: Oversight page → "Settings and locks" (admins
+  of the overseeing group, `oversees`/`governs` only) →
+  `updateOverseerSettingsAction` → `group_relationships.settings`
+  (`terminology` / `governance` / `general` / `locked`, beside
+  `permissions` / `audience` / `proposed_by`, which are kept). Full-form
+  save; a lock needs a value; only `lockable` registry keys are offered, so
+  the group-only handover period is not. The chapter's Terminology tab names
+  the overseeing group as the source. 6 unit tests. NOT done: the STRUCTURAL
+  locks the user asked for on 2026-12-10 (national, school, the advisory
+  relationships) — those are columns and rows, not settings, and need a
+  database guard (schema change — ask first). Noticed, not fixed:
+  `mergeNationalSettingsSections` drops the national `general` section, so a
+  national time zone cannot be saved (no UI sends one today). Not yet seen
+  in a browser at commit time.
+
 - **Oversight audience migration PUSHED (2026-12-18, user: "yes").**
   `20261218000004_oversight_audience.sql` is live. Probes as
   `outsider@test.com` with a temporary non-admin membership, position and
@@ -2845,18 +2867,17 @@ features, no schema changes, no behaviour changes unless a task says so.
 
 ### Phase 18 — Group oversight (APPROVED IN PRINCIPLE by the user 2026-12-10)
 
-**Status.** 18.1–18.3 and the 18.6 column are APPLIED to the live database
-(2026-12-13) as migration `20261212000004_phase18_oversight.sql`. The 18.6 resolver tier and the
-permission logic (`lib/utils/oversight.ts`) are done. 18.4, 18.5, 18.7 and
-the 18.6 UI need a database to verify and have NOT been started.
+**Status (2026-12-18).** 18.1–18.6 are built and live (18.6 without the
+structural locks — see the Progress ledger). 18.7 is the remaining task.
 
 **User decisions (2026-12-10):**
 1. Approved in principle; build what does not need a database.
 2. Lockable by the overseer: the national and school designations, the
    advisory relationships themselves, and the existing terminology and
    voting-threshold settings.
-3. The oversight view goes to the overseeing group's ADMINS only (helpers key
-   on `get_my_admin_group_ids()`), not every member.
+3. The oversight view goes to the overseeing group's admins AND its current
+   officers; each relationship can be narrowed to admins only (revised by
+   the user 2026-12-18 — originally admins only). Never every member.
 4. The Alumni Chapter (`supports`) DOES get the alumni contact list — new
    flag `can_view_alumni`: alumni-status members only.
 5. Requirement progress (`can_view_requirements`) is off by default and

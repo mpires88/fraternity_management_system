@@ -1,7 +1,7 @@
 import { cookies } from 'next/headers'
 import { cache } from 'react'
 import { canSeeOversightDal } from '@/dal/oversight'
-import { buildEffectiveSettingsDal } from '@/dal/platform-settings'
+import { buildEffectiveSettingsDal, getOverseerTierDal } from '@/dal/platform-settings'
 import { getActiveSystemRolesForPersonDal } from '@/dal/positions'
 import type { DbClient } from '@/dal/types'
 import type { ActiveRole, ParentOrgInfo } from '@/lib/context/org-context'
@@ -42,7 +42,7 @@ export type GroupContextData = {
    * one of its admins or (where allowed) current officers (18.4). */
   canSeeOversight: boolean
   isPlatformAdmin: boolean
-  /** Three-tier resolved settings (group ?? national ?? platform, higher-tier
+  /** Resolved settings (group ?? overseer ?? national ?? platform, higher-tier
    * locks winning) — see lib/utils/settings.ts (16.2). */
   effectiveSettings: EffectiveSettings
 }
@@ -215,11 +215,14 @@ async function loadGroupContext(
   // All three settings tiers are in hand — resolve in parallel with the
   // module-role lookup below (no early returns may occur after this line,
   // or the promise would float)
-  const settingsPromise = buildEffectiveSettingsDal(supabase, {
-    groupSettings: (group.settings as Record<string, unknown> | null) ?? null,
-    groupTerminology: (group.terminology as Record<string, unknown> | null) ?? null,
-    parentSettings: (parentOrg?.settings as Record<string, unknown> | null) ?? null,
-  })
+  const settingsPromise = getOverseerTierDal(supabase, group.id).then((overseer) =>
+    buildEffectiveSettingsDal(supabase, {
+      groupSettings: (group.settings as Record<string, unknown> | null) ?? null,
+      groupTerminology: (group.terminology as Record<string, unknown> | null) ?? null,
+      parentSettings: (parentOrg?.settings as Record<string, unknown> | null) ?? null,
+      overseerSettings: overseer?.settings ?? null,
+    })
+  )
 
   // Platform-admin affordances: browse any group; preview as officer/member.
   // Display + UI-permission preview only — RLS still governs data access.

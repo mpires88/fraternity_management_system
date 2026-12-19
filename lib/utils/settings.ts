@@ -199,6 +199,28 @@ export type NationalSettingsSections = {
   locked?: Record<string, boolean>
 }
 
+/** Replaces the named sections of a settings json, keeping every other key. */
+function replaceSections(
+  current: Record<string, unknown> | null | undefined,
+  sections: Record<string, Record<string, unknown> | undefined>
+): Record<string, unknown> {
+  const out: Record<string, unknown> = isRecord(current) ? { ...current } : {}
+  for (const [name, entries] of Object.entries(sections)) {
+    if (entries === undefined) continue
+    const clean = Object.fromEntries(
+      Object.entries(entries).filter(([, v]) => v !== undefined && v !== null)
+    )
+    if (Object.keys(clean).length === 0) delete out[name]
+    else out[name] = clean
+  }
+  return out
+}
+
+const onlyTrue = (locked: Record<string, boolean> | undefined) =>
+  locked === undefined
+    ? undefined
+    : Object.fromEntries(Object.entries(locked).filter(([, v]) => v === true))
+
 /**
  * Replaces the managed sections of `parent_organizations.settings` from a
  * full-form save, preserving every OTHER top-level key (rush's legacy
@@ -210,25 +232,62 @@ export function mergeNationalSettingsSections(
   current: Record<string, unknown> | null | undefined,
   sections: NationalSettingsSections
 ): Record<string, unknown> {
-  const out: Record<string, unknown> = isRecord(current) ? { ...current } : {}
-  const setSection = (name: string, entries: Record<string, unknown> | undefined) => {
-    if (entries === undefined) return
-    const clean = Object.fromEntries(
-      Object.entries(entries).filter(([, v]) => v !== undefined && v !== null)
-    )
-    if (Object.keys(clean).length === 0) delete out[name]
-    else out[name] = clean
+  return replaceSections(current, {
+    terminology: sections.terminology,
+    governance: sections.governance,
+    features_default: sections.features_default,
+    locked: onlyTrue(sections.locked),
+  })
+}
+
+// ── Overseer tier write surface (18.6) ────────────────────────────────────
+
+/** The settings an overseeing group may set or lock for the group below it. */
+export const OVERSEER_SETTINGS: SettingDefinition[] = SETTINGS_REGISTRY.filter((d) => d.lockable)
+
+export type OverseerSettingsSections = {
+  terminology: Record<string, string>
+  governance: Record<string, number | undefined>
+  general: Record<string, string | undefined>
+  locked: Record<string, boolean>
+}
+
+/**
+ * Checks a full-form overseer save: every value must be for a setting an
+ * overseer may set, and a lock needs a value to force (the resolver ignores
+ * a lock with nothing behind it — refuse it here so the form cannot claim a
+ * lock that does nothing).
+ */
+export function checkOverseerSettings(sections: OverseerSettingsSections): string | null {
+  const allowed = new Map(OVERSEER_SETTINGS.map((d) => [d.key, d]))
+  const values = flattenSettingsJson(sections)
+  for (const key of Object.keys(values)) {
+    if (!allowed.has(key)) return `"${key}" is not a setting an overseeing group can set`
   }
-  setSection('terminology', sections.terminology)
-  setSection('governance', sections.governance)
-  setSection('features_default', sections.features_default)
-  setSection(
-    'locked',
-    sections.locked === undefined
-      ? undefined
-      : Object.fromEntries(Object.entries(sections.locked).filter(([, v]) => v === true))
-  )
-  return out
+  for (const [key, on] of Object.entries(sections.locked)) {
+    if (!on) continue
+    const def = allowed.get(key)
+    if (!def) return `"${key}" cannot be locked`
+    if (values[key] === undefined) return `Give "${def.label}" a value before locking it`
+  }
+  return null
+}
+
+/**
+ * Replaces the overseer tier inside `group_relationships.settings` from a
+ * full-form save, keeping the relationship's other keys (`permissions`,
+ * `audience`, `proposed_by`).
+ */
+export function mergeOverseerSettingsSections(
+  current: Record<string, unknown> | null | undefined,
+  sections: OverseerSettingsSections
+): Record<string, unknown> {
+  return replaceSections(current, {
+    terminology: sections.terminology,
+    governance: sections.governance,
+    general: sections.general,
+    locked: onlyTrue(sections.locked),
+  })
 }
 
 export type GroupSettingsWrite = {

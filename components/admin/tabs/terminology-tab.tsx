@@ -11,6 +11,8 @@ import { describeSettingsTier, SETTINGS_REGISTRY } from '@/lib/utils/settings'
 type Props = {
   effectiveSettings: EffectiveSettings
   nationalName: string | null
+  /** The group that oversees this one, when it has one (18.6) */
+  overseerName: string | null
 }
 
 /**
@@ -18,7 +20,7 @@ type Props = {
  * disabled state on locked rows is presentation only — the write action
  * re-resolves and rejects locked keys server-side.
  */
-export function TerminologyTab({ effectiveSettings, nationalName }: Props) {
+export function TerminologyTab({ effectiveSettings, nationalName, overseerName }: Props) {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
   const [drafts, setDrafts] = useState<Record<string, string>>({})
@@ -28,7 +30,7 @@ export function TerminologyTab({ effectiveSettings, nationalName }: Props) {
   function sourceLabel(source: string) {
     if (source === 'group') return 'Overridden here'
     if (source === 'national') return `Inherited from ${nationalName ?? 'national'}`
-    if (source === 'overseer') return 'Set by the overseeing group'
+    if (source === 'overseer') return `Set by ${overseerName ?? 'the overseeing group'}`
     if (source === 'platform') return 'Platform default'
     return 'Not set'
   }
@@ -71,8 +73,8 @@ export function TerminologyTab({ effectiveSettings, nationalName }: Props) {
       <CardHeader>
         <CardTitle>Terminology &amp; Governance</CardTitle>
         <CardDescription>
-          Effective values resolve group override → national default → platform default. Keys locked
-          by a higher tier cannot be overridden here.
+          Effective values resolve group override → overseeing group → national default → platform
+          default. Keys locked by a higher tier cannot be overridden here.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-1">
@@ -94,7 +96,7 @@ export function TerminologyTab({ effectiveSettings, nationalName }: Props) {
                 <p className="text-xs text-muted-foreground flex items-center gap-1.5">
                   {resolved.locked && <Lock size={11} className="shrink-0" />}
                   {resolved.locked
-                    ? `Locked by ${describeSettingsTier(resolved.source, { national: nationalName })}`
+                    ? `Locked by ${describeSettingsTier(resolved.source, { national: nationalName, overseer: overseerName })}`
                     : sourceLabel(resolved.source)}
                   {savedKey === def.key && <span className="text-success">· Saved</span>}
                 </p>
