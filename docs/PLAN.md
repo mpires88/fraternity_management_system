@@ -6,6 +6,17 @@ this document wins.
 
 ## Progress
 
+- **Time zone is not a national setting (2026-12-19, user: a national's
+  chapters span every US time zone, so a national default makes no sense).**
+  `SETTINGS_REGISTRY` entries gain `national: false` (time zone, handover
+  days): `nationalTierFromJson` drops any value or lock stored for those
+  keys, and `nationalSettingsSchema` no longer accepts a `general` section.
+  The chapter sets its own zone; the overseeing group (local, like the
+  chapter) may still set or lock it; unset falls back to the built-in
+  default. This closes the "national `general` section is dropped on save"
+  note in the 18.6 entry — it is now by design. No schema change, no stored
+  data affected (no national had one).
+
 - **Browser pass on the 2026-12-18 work (production build on :3101, test
   tenant only).** Seen working: (1) 18.6 — as the test housing corp's admin,
   Oversight → "Settings and locks": set House label "Lodge" + Lock → Saved;

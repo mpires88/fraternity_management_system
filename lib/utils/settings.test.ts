@@ -387,12 +387,12 @@ describe('applyGroupSettingsWrite', () => {
 describe('chapter time zone (Phase 19)', () => {
   const tiers = (
     group?: Record<string, unknown>,
-    national?: Record<string, unknown>,
+    overseer?: Record<string, unknown>,
     locked = false
   ): SettingsTiers => ({
     platform: { values: {} },
-    national: national
-      ? { values: national, locked: locked ? { 'general.time_zone': true } : {} }
+    overseer: overseer
+      ? { values: overseer, locked: locked ? { 'general.time_zone': true } : {} }
       : null,
     group: group ? { values: group } : null,
   })
@@ -403,7 +403,7 @@ describe('chapter time zone (Phase 19)', () => {
     expect(tz(tiers({ 'general.time_zone': 'Mars/Base' }))).toBe(DEFAULT_TIME_ZONE)
   })
 
-  it('takes the group override, unless national locked it', () => {
+  it('takes the group override, unless the overseeing group locked it', () => {
     expect(tz(tiers({ 'general.time_zone': 'America/Chicago' }))).toBe('America/Chicago')
     expect(
       tz(
@@ -462,9 +462,28 @@ describe('handoverDays', () => {
     for (const source of ['national', 'overseer', 'platform'] as const)
       expect(handoverDays({ 'general.handover_days': { value: 3, source, locked: true } })).toBe(14)
     expect(nationalSettingsSchema.safeParse({ general: { handover_days: 3 } }).success).toBe(false)
+  })
+
+  it('the national tier has no say in the time zone', () => {
     expect(
       nationalSettingsSchema.safeParse({ general: { time_zone: 'America/Chicago' } }).success
-    ).toBe(true)
+    ).toBe(false)
+    // …and anything already stored there is ignored, lock included
+    const national = nationalTierFromJson({
+      general: { time_zone: 'America/Chicago', handover_days: 3 },
+      terminology: { house_label: 'Lodge' },
+      locked: { 'general.time_zone': true, 'terminology.house_label': true },
+    })
+    expect(national).toEqual({
+      values: { 'terminology.house_label': 'Lodge' },
+      locked: { 'terminology.house_label': true },
+    })
+    const resolved = resolveSettings(['general.time_zone'], {
+      platform: { values: {} },
+      national,
+      group: { values: { 'general.time_zone': 'America/Denver' } },
+    })
+    expect(chapterTimeZone(resolved)).toBe('America/Denver')
   })
 
   it('is validated where group settings are written', () => {

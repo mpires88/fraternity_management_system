@@ -27,6 +27,9 @@ export type SettingDefinition = {
   label: string
   /** Whether a higher tier may lock this key against lower overrides */
   lockable: boolean
+  /** False = the national organization neither sets nor locks it; anything
+   * stored for the key at that tier is ignored. Default true. */
+  national?: boolean
 }
 
 /**
@@ -41,11 +44,19 @@ export const SETTINGS_REGISTRY: SettingDefinition[] = [
   { key: 'terminology.room_draw_label', label: 'Room-draw label', lockable: true },
   { key: 'governance.bid_vote_threshold', label: 'Bid vote threshold', lockable: true },
   { key: 'governance.quorum', label: 'Voting quorum', lockable: true },
-  // Phase 19: deadlines and event times are entered in chapter time (IANA name)
-  { key: 'general.time_zone', label: 'Time zone', lockable: true },
+  // Phase 19: deadlines and event times are entered in chapter time (IANA
+  // name). Local to the chapter: a national's chapters span every time zone,
+  // so the national tier has no say (user decision 2026-12-19) — the
+  // overseeing group, which is local too, may still set or lock it.
+  { key: 'general.time_zone', label: 'Time zone', lockable: true, national: false },
   // Days an outgoing officer keeps access after term rollover. The group's
   // own call (user decision 2026-12-18): never inherited or locked from above
-  { key: 'general.handover_days', label: 'Officer handover period', lockable: false },
+  {
+    key: 'general.handover_days',
+    label: 'Officer handover period',
+    lockable: false,
+    national: false,
+  },
 ]
 
 export type TierValues = {
@@ -166,7 +177,15 @@ export function nationalTierFromJson(
   ) {
     values['governance.bid_vote_threshold'] = raw.bid_vote_threshold
   }
-  return { values, locked: extractLockedJson(raw) }
+  const locked = extractLockedJson(raw)
+  // Settings the national has no say in: drop whatever is stored for them
+  for (const def of SETTINGS_REGISTRY) {
+    if (def.national === false) {
+      delete values[def.key]
+      delete locked[def.key]
+    }
+  }
+  return { values, locked }
 }
 
 /**

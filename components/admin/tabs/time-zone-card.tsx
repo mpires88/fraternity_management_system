@@ -39,7 +39,7 @@ export function TimeZoneCard() {
   const resolved = effectiveSettings[KEY]
   const [draft, setDraft] = useState(chapterTimeZone)
   // Follow the saved value when it changes under us ("Use default", or a
-  // national lock) — the dropdown kept showing the cleared zone
+  // lock by the overseeing group) — the dropdown kept showing the cleared zone
   const [seenZone, setSeenZone] = useState(chapterTimeZone)
   if (seenZone !== chapterTimeZone) {
     setSeenZone(chapterTimeZone)
