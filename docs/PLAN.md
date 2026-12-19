@@ -25,6 +25,11 @@ this document wins.
   (`BrandMark`, `BrandLogo`), shown on the landing page, the sign-in card
   and the picker top bar; `app/favicon.ico` is rendered from the same
   drawing. Not yet in the app sidebar or in emails.
+  Sign-in page restyled (user, same day): form on the left, brand panel on
+  the right on wide screens, via `components/shared/auth-shell.tsx`. The
+  submit logic is unchanged; inputs gained ids, labels and autocomplete.
+  Reset-password, update-password and claim still have the old card. Seen in
+  a browser without a database, so an actual sign-in was NOT exercised.
   Launch is invitation-only (user, same day): chapters cannot add
   themselves; once a chapter is in the system its members are invited by
   email. The landing page says so and offers no sign-up.
