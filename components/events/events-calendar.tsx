@@ -13,7 +13,17 @@ type Props = {
 
 type ViewMode = 'week' | 'month' | 'list'
 
-const HOUR_HEIGHT = 60
+/** Week view: pixels per hour. The viewer picks one; the choice is remembered. */
+const DENSITIES = [
+  { id: 'roomy', label: 'Roomy', hourHeight: 60 },
+  { id: 'medium', label: 'Medium', hourHeight: 44 },
+  { id: 'compact', label: 'Compact', hourHeight: 32 },
+] as const
+type DensityId = (typeof DENSITIES)[number]['id']
+const DENSITY_STORAGE_KEY = 'events-week-density'
+const DEFAULT_DENSITY: DensityId = 'medium'
+/** Tallest the week grid gets before it scrolls. */
+const WEEK_MAX_HEIGHT = 620
 const START_HOUR = 7
 const END_HOUR = 24
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
@@ -85,7 +95,18 @@ export function EventsCalendar({ events, categories }: Props) {
   // Dates and times are formatted in the viewer's own zone, which the server
   // cannot know: draw the calendar only once we are in the browser.
   const [mounted, setMounted] = useState(false)
-  useEffect(() => setMounted(true), [])
+  const [density, setDensity] = useState<DensityId>(DEFAULT_DENSITY)
+  useEffect(() => {
+    const stored = localStorage.getItem(DENSITY_STORAGE_KEY)
+    if (DENSITIES.some((d) => d.id === stored)) setDensity(stored as DensityId)
+    setMounted(true)
+  }, [])
+
+  function chooseDensity(next: DensityId) {
+    setDensity(next)
+    localStorage.setItem(DENSITY_STORAGE_KEY, next)
+  }
+  const hourHeight = DENSITIES.find((d) => d.id === density)?.hourHeight ?? 44
 
   const filteredEvents = useMemo(() => {
     if (!filterCategory) return events
@@ -171,6 +192,20 @@ export function EventsCalendar({ events, categories }: Props) {
               </button>
             </div>
           )}
+          {view === 'week' && mounted && (
+            <select
+              value={density}
+              onChange={(e) => chooseDensity(e.target.value as DensityId)}
+              aria-label="Week view density"
+              className="h-9 text-sm border border-border bg-card rounded-full px-3.5 text-foreground focus:outline-none focus:ring-2 focus:ring-brand"
+            >
+              {DENSITIES.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.label}
+                </option>
+              ))}
+            </select>
+          )}
           {categories.length > 0 && (
             <select
               value={filterCategory ?? ''}
@@ -197,6 +232,7 @@ export function EventsCalendar({ events, categories }: Props) {
           events={filteredEvents}
           weekDays={weekDays}
           today={today}
+          hourHeight={hourHeight}
           onSelectEvent={setSelectedEvent}
         />
       ) : view === 'month' ? (
@@ -222,11 +258,13 @@ function WeekView({
   events,
   weekDays,
   today,
+  hourHeight,
   onSelectEvent,
 }: {
   events: EventWithCategory[]
   weekDays: Date[]
   today: Date
+  hourHeight: number
   onSelectEvent: (e: EventWithCategory) => void
 }) {
   const weekStart = weekDays[0]
@@ -251,8 +289,8 @@ function WeekView({
   // biome-ignore lint/correctness/useExhaustiveDependencies: re-scroll when the week shown changes
   useEffect(() => {
     if (!scroller.current) return
-    scroller.current.scrollTop = Math.max(0, ((firstMinutes - 60) / 60 - START_HOUR) * HOUR_HEIGHT)
-  }, [weekKey, firstMinutes])
+    scroller.current.scrollTop = Math.max(0, ((firstMinutes - 60) / 60 - START_HOUR) * hourHeight)
+  }, [weekKey, firstMinutes, hourHeight])
 
   return (
     <div className={`${CARD} overflow-hidden`}>
@@ -287,11 +325,11 @@ function WeekView({
       <div
         ref={scroller}
         className="relative overflow-y-auto"
-        style={{ maxHeight: `${10 * HOUR_HEIGHT}px` }}
+        style={{ maxHeight: `${WEEK_MAX_HEIGHT}px` }}
       >
         <div
           className="grid grid-cols-[56px_repeat(7,1fr)]"
-          style={{ height: `${hours.length * HOUR_HEIGHT}px` }}
+          style={{ height: `${hours.length * hourHeight}px` }}
         >
           {/* Time labels */}
           <div className="relative border-r border-border">
@@ -299,7 +337,7 @@ function WeekView({
               <div
                 key={h}
                 className="absolute right-2 text-[11px] text-muted-foreground -translate-y-1/2 tabular-nums"
-                style={{ top: `${(h - START_HOUR) * HOUR_HEIGHT}px` }}
+                style={{ top: `${(h - START_HOUR) * hourHeight}px` }}
               >
                 {h === 0 ? '12 AM' : h < 12 ? `${h} AM` : h === 12 ? '12 PM' : `${h - 12} PM`}
               </div>
@@ -321,13 +359,18 @@ function WeekView({
                   <div
                     key={h}
                     className="absolute left-0 right-0 border-t border-border/50"
-                    style={{ top: `${(h - START_HOUR) * HOUR_HEIGHT}px` }}
+                    style={{ top: `${(h - START_HOUR) * hourHeight}px` }}
                   />
                 ))}
 
                 {/* Event blocks */}
                 {dayEvents.map((event) => (
-                  <EventBlock key={event.id} event={event} onClick={() => onSelectEvent(event)} />
+                  <EventBlock
+                    key={event.id}
+                    event={event}
+                    hourHeight={hourHeight}
+                    onClick={() => onSelectEvent(event)}
+                  />
                 ))}
               </div>
             )
@@ -336,14 +379,22 @@ function WeekView({
 
         {/* Current time indicator */}
         {weekDays.some((d) => isSameDay(d, today)) && (
-          <NowIndicator weekDays={weekDays} today={today} />
+          <NowIndicator weekDays={weekDays} today={today} hourHeight={hourHeight} />
         )}
       </div>
     </div>
   )
 }
 
-function EventBlock({ event, onClick }: { event: EventWithCategory; onClick: () => void }) {
+function EventBlock({
+  event,
+  hourHeight,
+  onClick,
+}: {
+  event: EventWithCategory
+  hourHeight: number
+  onClick: () => void
+}) {
   const start = new Date(event.starts_at)
   const end = event.ends_at ? new Date(event.ends_at) : new Date(start.getTime() + 60 * 60 * 1000)
 
@@ -351,8 +402,8 @@ function EventBlock({ event, onClick }: { event: EventWithCategory; onClick: () 
   const endMinutes = end.getHours() * 60 + end.getMinutes()
   const durationMinutes = Math.max(endMinutes - startMinutes, 30)
 
-  const topPx = ((startMinutes - START_HOUR * 60) / 60) * HOUR_HEIGHT
-  const heightPx = (durationMinutes / 60) * HOUR_HEIGHT
+  const topPx = ((startMinutes - START_HOUR * 60) / 60) * hourHeight
+  const heightPx = (durationMinutes / 60) * hourHeight
 
   const color = getEventColor(event)
   const isShort = durationMinutes <= 60
@@ -379,14 +430,22 @@ function EventBlock({ event, onClick }: { event: EventWithCategory; onClick: () 
   )
 }
 
-function NowIndicator({ weekDays, today }: { weekDays: Date[]; today: Date }) {
+function NowIndicator({
+  weekDays,
+  today,
+  hourHeight,
+}: {
+  weekDays: Date[]
+  today: Date
+  hourHeight: number
+}) {
   const now = new Date()
   const dayIdx = weekDays.findIndex((d) => isSameDay(d, today))
   if (dayIdx < 0) return null
 
   const minutes = now.getHours() * 60 + now.getMinutes()
-  const topPx = ((minutes - START_HOUR * 60) / 60) * HOUR_HEIGHT
-  if (topPx < 0 || topPx > (END_HOUR - START_HOUR) * HOUR_HEIGHT) return null
+  const topPx = ((minutes - START_HOUR * 60) / 60) * hourHeight
+  if (topPx < 0 || topPx > (END_HOUR - START_HOUR) * hourHeight) return null
 
   const leftPercent = ((dayIdx + 1) / 8) * 100
   const widthPercent = (1 / 8) * 100

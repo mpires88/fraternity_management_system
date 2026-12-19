@@ -6,6 +6,13 @@ this document wins.
 
 ## Progress
 
+- **Week view density is the viewer's choice (2026-12-19, user).** A
+  Roomy / Medium / Compact picker (60 / 44 / 32 px per hour) shows in the
+  Events week view; the choice is kept in `localStorage`
+  (`events-week-density`), so it is per browser, not per account. Default
+  is Medium. Seen with sample data: default, switching, and the choice
+  surviving a reload.
+
 - **Event times also show chapter time (2026-12-19, user).** In the
   Upcoming list and the event dialog, a viewer off the chapter's clock sees
   "11:00 AM – 1:00 PM your time (2:00 PM – 4:00 PM ET)"; on the chapter's
