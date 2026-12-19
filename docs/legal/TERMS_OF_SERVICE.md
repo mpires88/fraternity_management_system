@@ -1,4 +1,4 @@
-# Terms of Service — Rho Call
+# Terms of Service — Chapter Portal
 
 > **DRAFT TEMPLATE — NOT LEGAL ADVICE.** This document was generated as a
 > starting point and has not been reviewed by a lawyer. Before publishing it
@@ -14,7 +14,7 @@
 
 These Terms of Service ("**Terms**") are a binding agreement between
 [COMPANY LEGAL NAME] ("**[COMPANY]**," "we," "us") and the organization or
-individual using the Rho Call (the "**Service**"). By
+individual using Chapter Portal (the "**Service**"). By
 creating an account, claiming an invitation, or using the Service, you agree
 to these Terms. If you are accepting on behalf of a fraternity, sorority,
 housing corporation, or other organization, you represent that you have
