@@ -239,6 +239,28 @@ export function dualTimeText(
 }
 
 /**
+ * The chapter-clock half of an event's time, for a reader off that clock:
+ * " your time (7:00 PM – 9:00 PM ET)", with the chapter's weekday in front
+ * when the event starts on a different day there ("Thu 1:00 AM – 3:00 AM
+ * ET"). Empty on the chapter's clock, so it can be appended unconditionally.
+ */
+export function chapterTimeRangeSuffix(
+  startIso: string,
+  endIso: string | null,
+  viewerZone: string,
+  chapterZone: string
+): string {
+  if (sameWallClock(startIso, viewerZone, chapterZone)) return ''
+  const sameDay =
+    dateInTimeZone(new Date(startIso), viewerZone) ===
+    dateInTimeZone(new Date(startIso), chapterZone)
+  const day = sameDay ? '' : `${formatInZone(startIso, chapterZone, { weekday: 'short' })} `
+  const start = formatInZone(startIso, chapterZone, CLOCK_OPTIONS)
+  const end = endIso ? ` – ${formatInZone(endIso, chapterZone, CLOCK_OPTIONS)}` : ''
+  return ` your time (${day}${start}${end} ${zoneShortLabel(chapterZone, new Date(startIso))})`
+}
+
+/**
  * A date-only deadline (stored as the end of that chapter day): just "Dec 17"
  * on the chapter's clock, "Dec 17, 8:59 PM your time (11:59 PM ET)" off it.
  */

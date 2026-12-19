@@ -6,6 +6,16 @@ this document wins.
 
 ## Progress
 
+- **Event times also show chapter time (2026-12-19, user).** In the
+  Upcoming list and the event dialog, a viewer off the chapter's clock sees
+  "11:00 AM – 1:00 PM your time (2:00 PM – 4:00 PM ET)"; on the chapter's
+  clock nothing changes. New pure helper `chapterTimeRangeSuffix`
+  (`lib/utils/dates.ts`, unit-tested). "Your time" here is the DEVICE's
+  zone, because the calendar grids are laid out in it; a profile
+  `time_zone` that differs from the device is not applied on this page
+  (it is for requirement deadlines). Week/Month grids are unchanged. Seen
+  with sample data in a browser set to Pacific and to Eastern.
+
 - **Events page restyled (2026-12-19, user: continue the redesign).**
   `components/events/events-calendar.tsx`: opens on an "Upcoming" list
   (Next 7 days / Later, past events folded away) instead of a mostly empty
@@ -18,9 +28,7 @@ this document wins.
   zone and re-rendered in the browser (hydration error) — it now draws
   after mount. Read-only page, no DAL or action changes. Seen at 1440px
   with sample data only.
-  NOT CHANGED, worth a decision: event times here are shown in the
-  viewer's browser time zone only, unlike requirement deadlines, which
-  follow the Phase 19 "your time (chapter time)" convention.
+  (Chapter time was added in the entry above.)
 
 - **Members can open a requirement's page (2026-12-19, user: "admins are
   the only ones that can create requirements but members should be able to

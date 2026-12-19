@@ -3,6 +3,8 @@
 import { ChevronLeft, ChevronRight, Clock, MapPin } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { CategoryRow, EventWithCategory } from '@/dal/events'
+import { useOrg } from '@/lib/context/org-context'
+import { chapterTimeRangeSuffix, deviceTimeZone } from '@/lib/utils/dates'
 
 type Props = {
   events: EventWithCategory[]
@@ -51,6 +53,16 @@ function formatTime(d: Date): string {
 
 function formatMonthYear(d: Date): string {
   return d.toLocaleDateString([], { month: 'long', year: 'numeric' })
+}
+
+/**
+ * " your time (7:00 PM – 9:00 PM ET)" for a viewer whose device is off the
+ * chapter's clock; empty otherwise. The calendar is laid out in the device's
+ * zone, so that is the zone "your time" refers to here.
+ */
+function useChapterTimeSuffix(event: EventWithCategory): string {
+  const { chapterTimeZone } = useOrg()
+  return chapterTimeRangeSuffix(event.starts_at, event.ends_at, deviceTimeZone(), chapterTimeZone)
 }
 
 const VIEWS: { id: ViewMode; label: string }[] = [
@@ -561,6 +573,7 @@ function ListItem({
   const start = new Date(event.starts_at)
   const end = event.ends_at ? new Date(event.ends_at) : null
   const color = getEventColor(event)
+  const chapterTime = useChapterTimeSuffix(event)
 
   return (
     <button
@@ -587,6 +600,7 @@ function ListItem({
         <span className="block text-[13px] text-muted-foreground truncate">
           {start.toLocaleDateString([], { weekday: 'long' })} · {formatTime(start)}
           {end && ` – ${formatTime(end)}`}
+          {chapterTime}
           {event.location && ` · ${event.location}`}
         </span>
       </span>
@@ -604,6 +618,7 @@ function EventDetail({ event, onClose }: { event: EventWithCategory; onClose: ()
   const start = new Date(event.starts_at)
   const end = event.ends_at ? new Date(event.ends_at) : null
   const color = getEventColor(event)
+  const chapterTime = useChapterTimeSuffix(event)
 
   return (
     <div
@@ -638,6 +653,7 @@ function EventDetail({ event, onClose }: { event: EventWithCategory; onClose: ()
               })}
               , {formatTime(start)}
               {end && ` – ${formatTime(end)}`}
+              {chapterTime}
             </span>
           </div>
 
