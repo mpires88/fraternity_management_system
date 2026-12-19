@@ -6,6 +6,23 @@ this document wins.
 
 ## Progress
 
+- **Renamed to "Chapter Portal"; landing page and the two pickers restyled
+  (2026-12-19, user).** `PRODUCT_NAME` is now `Chapter Portal` (README,
+  CLAUDE.md and the legal drafts follow). STILL TO DO BY HAND: the
+  `platform_settings.product_name` row still says the old name — change it at
+  `/platform-admin/settings`. The landing page no longer lists features (not
+  all ship at launch): one headline, a sign-in button and three general
+  points. The organization picker (`/home`) and the group picker
+  (`/[parent]/[org]`) are now card grids from
+  `components/home/group-picker.tsx` inside a shared `PickerShell` (top bar
+  with the product name and a Sign out button — these screens had no way to
+  sign out). Presentation only: no DAL, redirect or href changes.
+  `/[parent]/home` was left as it was. Seen in a browser with sample data
+  only (temporary preview pages, not committed) — this session had no
+  database keys, so NOT seen signed in, and Sign out was not exercised.
+  Three temporary logo options are in a design canvas for the user to pick;
+  none is in the code yet.
+
 - **Prospect photo privacy PUSHED (2026-12-19, user: "yes").** The 10-Dec
   proposal is now `20261219000001_prospect_photo_privacy.sql` and live (one
   edit on adoption: the object name is qualified as `objects.name` so a

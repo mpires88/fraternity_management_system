@@ -1,4 +1,4 @@
-# Rho Call
+# Chapter Portal
 
 *Working title.* A multi-tenant web app for running a fraternity chapter and its related bodies
 (housing corporation, advisory board): member roster, requirements and dues
