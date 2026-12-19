@@ -174,7 +174,7 @@ export function AppSidebar() {
 
       {/* User footer */}
       <div className={`py-3 border-t border-sidebar-border ${collapsed ? 'px-2' : 'px-4'}`}>
-        <div className={`flex items-center gap-2 mb-2 ${collapsed ? 'justify-center' : ''}`}>
+        <div className={`flex items-center gap-2 mb-2 ${collapsed ? 'flex-col' : ''}`}>
           <Link
             href={`${base}/profile`}
             title={collapsed ? person.full_name : undefined}
@@ -183,18 +183,18 @@ export function AppSidebar() {
             {person.full_name.charAt(0)}
           </Link>
           {!collapsed && (
-            <>
-              <div className="flex-1 min-w-0">
-                <Link
-                  href={`${base}/profile`}
-                  className="text-sm font-medium text-sidebar-foreground truncate hover:text-brand transition-colors block"
-                >
-                  {person.full_name}
-                </Link>
-              </div>
-              <NotificationBell />
-            </>
+            <div className="flex-1 min-w-0">
+              <Link
+                href={`${base}/profile`}
+                className="text-sm font-medium text-sidebar-foreground truncate hover:text-brand transition-colors block"
+              >
+                {person.full_name}
+              </Link>
+            </div>
           )}
+          {/* Always rendered, in the same slot, so collapsing neither hides
+              unread notifications nor refetches them. */}
+          <NotificationBell />
         </div>
         {!collapsed && (
           <>

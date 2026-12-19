@@ -6,6 +6,12 @@ this document wins.
 
 ## Progress
 
+- **Notification bell stays visible in the collapsed sidebar (2026-12-19,
+  user).** `components/layout/app-sidebar.tsx`: the bell used to render only
+  when the sidebar was expanded; it now sits under the avatar when
+  collapsed. Seen with sample data only: the bell shows and its panel opens
+  over the page; unread counts were not seen (no database here).
+
 - **Default in-app accent is now the logo's indigo (2026-12-19, user).** The
   `default` entry in `STATIC_PALETTES` (`lib/utils/color.ts`) changed from
   purple `#7C3AED` to indigo `#3848A6` and is named "Indigo"; the id is
