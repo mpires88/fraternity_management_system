@@ -193,18 +193,20 @@ export function EventsCalendar({ events, categories }: Props) {
             </div>
           )}
           {view === 'week' && mounted && (
-            <select
-              value={density}
-              onChange={(e) => chooseDensity(e.target.value as DensityId)}
-              aria-label="Week view density"
-              className="h-9 text-sm border border-border bg-card rounded-full px-3.5 text-foreground focus:outline-none focus:ring-2 focus:ring-brand"
-            >
-              {DENSITIES.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.label}
-                </option>
-              ))}
-            </select>
+            <label className="inline-flex items-center gap-2 text-sm text-muted-foreground">
+              Density
+              <select
+                value={density}
+                onChange={(e) => chooseDensity(e.target.value as DensityId)}
+                className="h-9 text-sm border border-border bg-card rounded-full px-3.5 text-foreground focus:outline-none focus:ring-2 focus:ring-brand"
+              >
+                {DENSITIES.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.label}
+                  </option>
+                ))}
+              </select>
+            </label>
           )}
           {categories.length > 0 && (
             <select
