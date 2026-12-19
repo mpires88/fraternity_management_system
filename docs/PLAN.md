@@ -6,6 +6,22 @@ this document wins.
 
 ## Progress
 
+- **Events page restyled (2026-12-19, user: continue the redesign).**
+  `components/events/events-calendar.tsx`: opens on an "Upcoming" list
+  (Next 7 days / Later, past events folded away) instead of a mostly empty
+  week grid; Week and Month remain. Fixed along the way: Month view's
+  arrows moved a week at a time (now a month); the week grid opened at 7 AM
+  with evening events out of sight (now scrolls to the week's first event);
+  the date arrows showed but did nothing in list view (hidden there); the
+  empty state said "Create one to get started" though this page has no
+  create button; the calendar rendered on the server in the server's time
+  zone and re-rendered in the browser (hydration error) — it now draws
+  after mount. Read-only page, no DAL or action changes. Seen at 1440px
+  with sample data only.
+  NOT CHANGED, worth a decision: event times here are shown in the
+  viewer's browser time zone only, unlike requirement deadlines, which
+  follow the Phase 19 "your time (chapter time)" convention.
+
 - **Members can open a requirement's page (2026-12-19, user: "admins are
   the only ones that can create requirements but members should be able to
   see their requirements").** `requirements/[id]` used to answer every

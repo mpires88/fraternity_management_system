@@ -1,8 +1,7 @@
 'use client'
 
 import { ChevronLeft, ChevronRight, Clock, MapPin } from 'lucide-react'
-import { useMemo, useState } from 'react'
-import { Button } from '@/components/ui/button'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { CategoryRow, EventWithCategory } from '@/dal/events'
 
 type Props = {
@@ -54,11 +53,27 @@ function formatMonthYear(d: Date): string {
   return d.toLocaleDateString([], { month: 'long', year: 'numeric' })
 }
 
+const VIEWS: { id: ViewMode; label: string }[] = [
+  { id: 'list', label: 'Upcoming' },
+  { id: 'week', label: 'Week' },
+  { id: 'month', label: 'Month' },
+]
+
+const CARD = 'rounded-2xl border border-border bg-card'
+const HEADING = 'text-base font-semibold tracking-tight mb-2.5'
+const NAV_BUTTON =
+  'w-9 h-9 grid place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground transition-colors'
+
 export function EventsCalendar({ events, categories }: Props) {
-  const [view, setView] = useState<ViewMode>('week')
-  const [weekStart, setWeekStart] = useState(() => getMonday(new Date()))
+  const [view, setView] = useState<ViewMode>('list')
+  // Any day inside the week (Week view) or month (Month view) being shown.
+  const [cursor, setCursor] = useState(() => new Date())
   const [selectedEvent, setSelectedEvent] = useState<EventWithCategory | null>(null)
   const [filterCategory, setFilterCategory] = useState<string | null>(null)
+  // Dates and times are formatted in the viewer's own zone, which the server
+  // cannot know: draw the calendar only once we are in the browser.
+  const [mounted, setMounted] = useState(false)
+  useEffect(() => setMounted(true), [])
 
   const filteredEvents = useMemo(() => {
     if (!filterCategory) return events
@@ -68,55 +83,88 @@ export function EventsCalendar({ events, categories }: Props) {
   const today = new Date()
   today.setHours(0, 0, 0, 0)
 
-  function navigateWeek(delta: number) {
-    const next = new Date(weekStart)
-    next.setDate(next.getDate() + delta * 7)
-    setWeekStart(next)
+  function navigate(delta: number) {
+    if (view === 'month') {
+      setCursor(new Date(cursor.getFullYear(), cursor.getMonth() + delta, 1))
+    } else {
+      const next = new Date(cursor)
+      next.setDate(next.getDate() + delta * 7)
+      setCursor(next)
+    }
   }
 
-  function goToToday() {
-    setWeekStart(getMonday(new Date()))
-  }
-
+  const weekStart = getMonday(cursor)
   const weekDays = Array.from({ length: 7 }, (_, i) => {
     const d = new Date(weekStart)
     d.setDate(d.getDate() + i)
     return d
   })
 
-  const weekEnd = new Date(weekStart)
-  weekEnd.setDate(weekEnd.getDate() + 6)
-  weekEnd.setHours(23, 59, 59, 999)
-
-  const weekLabel =
-    weekDays[0].getMonth() === weekDays[6].getMonth()
-      ? formatMonthYear(weekDays[0])
-      : `${weekDays[0].toLocaleDateString([], { month: 'short' })} – ${weekDays[6].toLocaleDateString([], { month: 'short', year: 'numeric' })}`
+  const rangeLabel =
+    view === 'month'
+      ? formatMonthYear(cursor)
+      : weekDays[0].getMonth() === weekDays[6].getMonth()
+        ? `${weekDays[0].toLocaleDateString([], { month: 'long' })} ${weekDays[0].getDate()} – ${weekDays[6].getDate()}, ${weekDays[6].getFullYear()}`
+        : `${weekDays[0].toLocaleDateString([], { month: 'short', day: 'numeric' })} – ${weekDays[6].toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })}`
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       {/* Toolbar */}
       <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div className="flex items-center gap-2">
-          <Button size="xs" variant="outline" onClick={goToToday}>
-            Today
-          </Button>
-          <div className="flex items-center">
-            <Button size="icon-xs" variant="ghost" onClick={() => navigateWeek(-1)}>
-              <ChevronLeft size={14} />
-            </Button>
-            <Button size="icon-xs" variant="ghost" onClick={() => navigateWeek(1)}>
-              <ChevronRight size={14} />
-            </Button>
-          </div>
-          <span className="text-sm font-medium text-foreground">{weekLabel}</span>
+        <div className="inline-flex gap-1 rounded-full bg-muted p-1">
+          {VIEWS.map((v) => (
+            <button
+              key={v.id}
+              type="button"
+              onClick={() => setView(v.id)}
+              aria-pressed={view === v.id}
+              className={`rounded-full px-4 py-1.5 text-sm font-semibold transition-colors ${
+                view === v.id
+                  ? 'bg-card text-foreground shadow-sm'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              {v.label}
+            </button>
+          ))}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-3 flex-wrap">
+          {view !== 'list' && mounted && (
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => navigate(-1)}
+                className={NAV_BUTTON}
+                aria-label={view === 'month' ? 'Previous month' : 'Previous week'}
+              >
+                <ChevronLeft size={18} />
+              </button>
+              <span className="text-sm font-semibold text-foreground min-w-40 text-center tabular-nums">
+                {rangeLabel}
+              </span>
+              <button
+                type="button"
+                onClick={() => navigate(1)}
+                className={NAV_BUTTON}
+                aria-label={view === 'month' ? 'Next month' : 'Next week'}
+              >
+                <ChevronRight size={18} />
+              </button>
+              <button
+                type="button"
+                onClick={() => setCursor(new Date())}
+                className="ml-1 rounded-full border border-border bg-background px-3.5 py-1.5 text-[13px] font-semibold text-foreground hover:bg-accent transition-colors"
+              >
+                Today
+              </button>
+            </div>
+          )}
           {categories.length > 0 && (
             <select
               value={filterCategory ?? ''}
               onChange={(e) => setFilterCategory(e.target.value || null)}
-              className="text-xs border border-border bg-input rounded-md px-2 py-1 text-foreground"
+              aria-label="Filter by category"
+              className="h-9 text-sm border border-border bg-card rounded-full px-3.5 text-foreground focus:outline-none focus:ring-2 focus:ring-brand"
             >
               <option value="">All categories</option>
               {categories.map((c) => (
@@ -126,42 +174,29 @@ export function EventsCalendar({ events, categories }: Props) {
               ))}
             </select>
           )}
-          <div className="flex border border-border rounded-md overflow-hidden">
-            {(['week', 'month', 'list'] as const).map((v) => (
-              <button
-                key={v}
-                onClick={() => setView(v)}
-                className={`px-2.5 py-1 text-xs capitalize transition-colors ${
-                  view === v
-                    ? 'bg-brand text-brand-foreground'
-                    : 'bg-input text-muted-foreground hover:text-foreground'
-                }`}
-              >
-                {v}
-              </button>
-            ))}
-          </div>
         </div>
       </div>
 
       {/* Calendar body */}
-      {view === 'week' && (
+      {!mounted ? (
+        <div className={`${CARD} h-64`} aria-hidden="true" />
+      ) : view === 'week' ? (
         <WeekView
           events={filteredEvents}
           weekDays={weekDays}
           today={today}
           onSelectEvent={setSelectedEvent}
         />
-      )}
-      {view === 'month' && (
+      ) : view === 'month' ? (
         <MonthView
           events={filteredEvents}
-          weekStart={weekStart}
+          monthStart={new Date(cursor.getFullYear(), cursor.getMonth(), 1)}
           today={today}
           onSelectEvent={setSelectedEvent}
         />
+      ) : (
+        <ListView events={filteredEvents} today={today} onSelectEvent={setSelectedEvent} />
       )}
-      {view === 'list' && <ListView events={filteredEvents} onSelectEvent={setSelectedEvent} />}
 
       {/* Event detail popover */}
       {selectedEvent && (
@@ -193,8 +228,22 @@ function WeekView({
 
   const hours = Array.from({ length: END_HOUR - START_HOUR }, (_, i) => START_HOUR + i)
 
+  // Open the grid at the week's first event (an hour of lead-in), not at 7 AM
+  // with the evening's events out of sight.
+  const scroller = useRef<HTMLDivElement>(null)
+  const firstMinutes = weekEvents.reduce((min, e) => {
+    const d = new Date(e.starts_at)
+    return Math.min(min, d.getHours() * 60 + d.getMinutes())
+  }, 17 * 60)
+  const weekKey = weekStart.getTime()
+  // biome-ignore lint/correctness/useExhaustiveDependencies: re-scroll when the week shown changes
+  useEffect(() => {
+    if (!scroller.current) return
+    scroller.current.scrollTop = Math.max(0, ((firstMinutes - 60) / 60 - START_HOUR) * HOUR_HEIGHT)
+  }, [weekKey, firstMinutes])
+
   return (
-    <div className="border border-border rounded-lg overflow-hidden bg-card">
+    <div className={`${CARD} overflow-hidden`}>
       {/* Day headers */}
       <div className="grid grid-cols-[56px_repeat(7,1fr)] border-b border-border">
         <div className="border-r border-border" />
@@ -207,14 +256,12 @@ function WeekView({
                 isToday ? 'bg-brand/5' : ''
               }`}
             >
-              <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
+              <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                 {DAY_NAMES[day.getDay()]}
               </div>
               <div
-                className={`text-sm font-medium mt-0.5 ${
-                  isToday
-                    ? 'w-7 h-7 rounded-full bg-brand text-brand-foreground flex items-center justify-center mx-auto'
-                    : 'text-foreground'
+                className={`text-base font-semibold mt-0.5 w-8 h-8 rounded-full flex items-center justify-center mx-auto tabular-nums ${
+                  isToday ? 'bg-brand text-brand-foreground' : 'text-foreground'
                 }`}
               >
                 {day.getDate()}
@@ -225,7 +272,11 @@ function WeekView({
       </div>
 
       {/* Time grid */}
-      <div className="relative overflow-y-auto" style={{ maxHeight: `${12 * HOUR_HEIGHT}px` }}>
+      <div
+        ref={scroller}
+        className="relative overflow-y-auto"
+        style={{ maxHeight: `${10 * HOUR_HEIGHT}px` }}
+      >
         <div
           className="grid grid-cols-[56px_repeat(7,1fr)]"
           style={{ height: `${hours.length * HOUR_HEIGHT}px` }}
@@ -235,7 +286,7 @@ function WeekView({
             {hours.map((h) => (
               <div
                 key={h}
-                className="absolute right-2 text-[10px] text-muted-foreground -translate-y-1/2 tabular-nums"
+                className="absolute right-2 text-[11px] text-muted-foreground -translate-y-1/2 tabular-nums"
                 style={{ top: `${(h - START_HOUR) * HOUR_HEIGHT}px` }}
               >
                 {h === 0 ? '12 AM' : h < 12 ? `${h} AM` : h === 12 ? '12 PM' : `${h - 12} PM`}
@@ -297,20 +348,18 @@ function EventBlock({ event, onClick }: { event: EventWithCategory; onClick: () 
   return (
     <button
       onClick={onClick}
-      className="absolute left-0.5 right-0.5 rounded-md px-1.5 py-0.5 text-left overflow-hidden cursor-pointer transition-opacity hover:opacity-80 z-10"
+      className="absolute left-1 right-1 flex flex-col justify-start rounded-lg px-2 py-1 text-left overflow-hidden cursor-pointer transition-opacity hover:opacity-80 z-10"
       style={{
         top: `${topPx}px`,
         height: `${heightPx}px`,
-        backgroundColor: `${color}20`,
+        backgroundColor: `color-mix(in oklch, ${color} 14%, var(--card))`,
         borderLeft: `3px solid ${color}`,
       }}
       title={`${event.title}\n${formatTime(start)}–${formatTime(end)}`}
     >
-      <div className="text-[11px] font-medium truncate" style={{ color }}>
-        {event.title}
-      </div>
+      <div className="text-[12.5px] font-semibold truncate text-foreground">{event.title}</div>
       {!isShort && (
-        <div className="text-[10px] text-muted-foreground truncate">
+        <div className="text-[11.5px] text-muted-foreground truncate">
           {formatTime(start)} – {formatTime(end)}
         </div>
       )}
@@ -349,17 +398,17 @@ function NowIndicator({ weekDays, today }: { weekDays: Date[]; today: Date }) {
 
 function MonthView({
   events,
-  weekStart,
+  monthStart,
   today,
   onSelectEvent,
 }: {
   events: EventWithCategory[]
-  weekStart: Date
+  monthStart: Date
   today: Date
   onSelectEvent: (e: EventWithCategory) => void
 }) {
-  const month = weekStart.getMonth()
-  const year = weekStart.getFullYear()
+  const month = monthStart.getMonth()
+  const year = monthStart.getFullYear()
   const firstOfMonth = new Date(year, month, 1)
   const startDay = firstOfMonth.getDay()
   const daysInMonth = new Date(year, month + 1, 0).getDate()
@@ -370,12 +419,12 @@ function MonthView({
   while (calendarDays.length % 7 !== 0) calendarDays.push(null)
 
   return (
-    <div className="border border-border rounded-lg overflow-hidden bg-card">
+    <div className={`${CARD} overflow-hidden`}>
       <div className="grid grid-cols-7">
         {DAY_NAMES.map((name) => (
           <div
             key={name}
-            className="text-center py-2 text-[10px] uppercase tracking-wider text-muted-foreground border-b border-border"
+            className="text-center py-2.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground border-b border-border"
           >
             {name}
           </div>
@@ -389,16 +438,16 @@ function MonthView({
           return (
             <div
               key={day?.toISOString() ?? `empty-${i}`}
-              className={`min-h-[80px] border-b border-r border-border p-1 ${
+              className={`min-h-[104px] border-b border-r border-border p-1.5 [&:nth-child(7n)]:border-r-0 ${
                 !day ? 'bg-muted/30' : isToday ? 'bg-brand/5' : ''
               }`}
             >
               {day && (
                 <>
                   <div
-                    className={`text-xs mb-1 ${
+                    className={`text-[13px] mb-1 w-6 h-6 rounded-full flex items-center justify-center tabular-nums ${
                       isToday
-                        ? 'w-5 h-5 rounded-full bg-brand text-brand-foreground flex items-center justify-center font-medium'
+                        ? 'bg-brand text-brand-foreground font-semibold'
                         : 'text-muted-foreground'
                     }`}
                   >
@@ -410,15 +459,18 @@ function MonthView({
                       <button
                         key={event.id}
                         onClick={() => onSelectEvent(event)}
-                        className="block w-full text-left text-[10px] truncate rounded px-1 py-0.5 mb-0.5 hover:opacity-80 transition-opacity"
-                        style={{ backgroundColor: `${color}20`, color }}
+                        className="block w-full text-left text-[12px] font-medium text-foreground truncate rounded-md px-1.5 py-0.5 mb-0.5 hover:opacity-80 transition-opacity"
+                        style={{
+                          backgroundColor: `color-mix(in oklch, ${color} 14%, var(--card))`,
+                          borderLeft: `3px solid ${color}`,
+                        }}
                       >
                         {event.title}
                       </button>
                     )
                   })}
                   {dayEvents.length > 3 && (
-                    <div className="text-[10px] text-muted-foreground px-1">
+                    <div className="text-[11.5px] text-muted-foreground px-1">
                       +{dayEvents.length - 3} more
                     </div>
                   )}
@@ -434,86 +486,113 @@ function MonthView({
 
 function ListView({
   events,
+  today,
   onSelectEvent,
 }: {
   events: EventWithCategory[]
+  today: Date
   onSelectEvent: (e: EventWithCategory) => void
 }) {
   const sorted = [...events].sort(
     (a, b) => new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime()
   )
-
-  const upcoming = sorted.filter((e) => new Date(e.starts_at) >= new Date())
-  const past = sorted.filter((e) => new Date(e.starts_at) < new Date())
+  // An event stays "upcoming" for the whole of its day.
+  const weekEnd = new Date(today)
+  weekEnd.setDate(weekEnd.getDate() + 7)
+  const starts = (e: EventWithCategory) => new Date(e.starts_at)
+  const thisWeek = sorted.filter((e) => starts(e) >= today && starts(e) < weekEnd)
+  const later = sorted.filter((e) => starts(e) >= weekEnd)
+  const past = sorted.filter((e) => starts(e) < today).reverse()
 
   if (sorted.length === 0) {
     return (
-      <div className="text-center py-12 text-sm text-muted-foreground">
-        No events found. Create one to get started.
+      <div className={`${CARD} px-5 py-4 text-sm text-muted-foreground`}>
+        No events on the calendar yet.
       </div>
     )
   }
 
+  const group = (label: string, rows: EventWithCategory[], muted = false) => (
+    <section>
+      <h2 className={HEADING}>
+        {label}{' '}
+        <span className="text-[13px] font-medium text-muted-foreground tabular-nums">
+          {rows.length}
+        </span>
+      </h2>
+      <ul className={`${CARD} divide-y divide-border overflow-hidden`}>
+        {rows.map((event) => (
+          <li key={event.id}>
+            <ListItem event={event} muted={muted} onClick={() => onSelectEvent(event)} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+
   return (
-    <div className="space-y-6">
-      {upcoming.length > 0 && (
-        <div>
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">
-            Upcoming
-          </h3>
-          <div className="space-y-1">
-            {upcoming.map((event) => (
-              <ListItem key={event.id} event={event} onClick={() => onSelectEvent(event)} />
-            ))}
-          </div>
-        </div>
+    <div className="space-y-7">
+      {thisWeek.length + later.length === 0 && (
+        <div className={`${CARD} px-5 py-4 text-sm text-muted-foreground`}>Nothing coming up.</div>
       )}
+      {thisWeek.length > 0 && group('Next 7 days', thisWeek)}
+      {later.length > 0 && group('Later', later)}
       {past.length > 0 && (
-        <div>
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">
-            Past
-          </h3>
-          <div className="space-y-1">
-            {past.map((event) => (
-              <ListItem key={event.id} event={event} onClick={() => onSelectEvent(event)} />
-            ))}
-          </div>
-        </div>
+        <details>
+          <summary className="text-sm font-medium text-muted-foreground cursor-pointer hover:text-foreground">
+            {past.length} past {past.length === 1 ? 'event' : 'events'}
+          </summary>
+          <div className="mt-4">{group('Past', past, true)}</div>
+        </details>
       )}
     </div>
   )
 }
 
-function ListItem({ event, onClick }: { event: EventWithCategory; onClick: () => void }) {
+function ListItem({
+  event,
+  muted,
+  onClick,
+}: {
+  event: EventWithCategory
+  muted: boolean
+  onClick: () => void
+}) {
   const start = new Date(event.starts_at)
   const end = event.ends_at ? new Date(event.ends_at) : null
   const color = getEventColor(event)
 
   return (
     <button
+      type="button"
       onClick={onClick}
-      className="flex items-center gap-3 w-full px-3 py-2.5 rounded-lg border border-border bg-card hover:bg-accent/50 transition-colors text-left"
+      className="flex items-center gap-3.5 w-full px-4 py-3.5 md:px-5 hover:bg-accent/50 transition-colors text-left"
     >
-      <div className="w-1 self-stretch rounded-full shrink-0" style={{ backgroundColor: color }} />
-      <div className="flex-1 min-w-0">
-        <div className="text-sm font-medium text-foreground truncate">{event.title}</div>
-        <div className="text-xs text-muted-foreground">
-          {start.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}{' '}
-          {formatTime(start)}
-          {end && ` – ${formatTime(end)}`}
-        </div>
-      </div>
-      {event.location && (
-        <div className="flex items-center gap-1 text-xs text-muted-foreground shrink-0">
-          <MapPin size={11} />
-          <span className="max-w-[120px] truncate">{event.location}</span>
-        </div>
-      )}
-      {event.event_categories && (
+      <span className="w-[52px] h-[52px] rounded-xl bg-muted grid place-items-center shrink-0 text-center leading-none">
+        <span>
+          <span className="block text-[10.5px] font-semibold uppercase tracking-wide text-muted-foreground">
+            {start.toLocaleDateString([], { month: 'short' })}
+          </span>
+          <span className="block text-xl font-semibold tabular-nums text-foreground mt-0.5">
+            {start.getDate()}
+          </span>
+        </span>
+      </span>
+      <span className="flex-1 min-w-0">
         <span
-          className="text-[10px] px-1.5 py-0.5 rounded-full shrink-0 font-medium"
-          style={{ backgroundColor: `${color}20`, color }}
+          className={`block text-[15px] font-semibold truncate ${muted ? 'text-muted-foreground' : 'text-foreground'}`}
         >
+          {event.title}
+        </span>
+        <span className="block text-[13px] text-muted-foreground truncate">
+          {start.toLocaleDateString([], { weekday: 'long' })} · {formatTime(start)}
+          {end && ` – ${formatTime(end)}`}
+          {event.location && ` · ${event.location}`}
+        </span>
+      </span>
+      {event.event_categories && (
+        <span className="inline-flex items-center gap-1.5 text-[12.5px] text-muted-foreground shrink-0">
+          <span className="w-2 h-2 rounded-full" style={{ backgroundColor: color }} />
           {event.event_categories.name}
         </span>
       )}
@@ -532,21 +611,21 @@ function EventDetail({ event, onClose }: { event: EventWithCategory; onClose: ()
       onClick={onClose}
     >
       <div
-        className="bg-card border border-border rounded-xl shadow-xl max-w-md w-full mx-4 overflow-hidden"
+        role="dialog"
+        aria-modal="true"
+        aria-label={event.title}
+        className="bg-card border border-border rounded-2xl shadow-xl max-w-md w-full mx-4 overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="h-1" style={{ backgroundColor: color }} />
-        <div className="p-5 space-y-3">
+        <div className="p-6 space-y-3.5">
           <div>
-            <h3 className="text-lg font-semibold text-foreground">{event.title}</h3>
             {event.event_categories && (
-              <span
-                className="inline-block text-[11px] px-2 py-0.5 rounded-full mt-1 font-medium"
-                style={{ backgroundColor: `${color}20`, color }}
-              >
+              <span className="inline-flex items-center gap-1.5 text-[12.5px] text-muted-foreground mb-1">
+                <span className="w-2 h-2 rounded-full" style={{ backgroundColor: color }} />
                 {event.event_categories.name}
               </span>
             )}
+            <h3 className="text-xl font-semibold tracking-tight text-foreground">{event.title}</h3>
           </div>
 
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -574,9 +653,13 @@ function EventDetail({ event, onClose }: { event: EventWithCategory; onClose: ()
           )}
 
           <div className="flex justify-end pt-2">
-            <Button size="xs" variant="outline" onClick={onClose}>
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-full border border-border bg-background px-4 py-1.5 text-[13px] font-semibold text-foreground hover:bg-accent transition-colors"
+            >
               Close
-            </Button>
+            </button>
           </div>
         </div>
       </div>

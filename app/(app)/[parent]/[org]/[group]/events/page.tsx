@@ -1,6 +1,5 @@
 import { notFound, redirect } from 'next/navigation'
 import { EventsCalendar } from '@/components/events/events-calendar'
-import { PageHeader } from '@/components/ui/page-header'
 import { getCategoriesForGroupDal, getEventsWithCategoriesDal } from '@/dal/events'
 import { getGroupContext } from '@/dal/group-context'
 import { createClient, getAuthUser } from '@/lib/supabase/server'
@@ -23,11 +22,15 @@ export default async function EventsPage({
   ])
 
   return (
-    <div className="p-8">
-      <PageHeader
-        title="Events"
-        info="The group calendar showing all scheduled events. Switch between week, month, and list views. Filter by category using the dropdown."
-      />
+    <div className="p-4 md:p-8 max-w-[1240px] mx-auto">
+      <div className="mb-6">
+        <h1 className="text-[28px] leading-tight font-semibold tracking-tight text-foreground">
+          Events
+        </h1>
+        <p className="text-sm text-muted-foreground mt-0.5">
+          Everything on the {ctx.group.name} calendar.
+        </p>
+      </div>
       <EventsCalendar events={events} categories={categories} />
     </div>
   )
