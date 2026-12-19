@@ -5,10 +5,11 @@ import { PageHeader } from '@/components/ui/page-header'
 import { getBudgetDetailDal } from '@/dal/budgets'
 import { getCommentsForResource } from '@/dal/documents'
 import { getGroupContext } from '@/dal/group-context'
-import { getParticipantCount, getPollById, getPollOptions, getVotesForPoll } from '@/dal/polls'
+import { getBallotsForPoll, getParticipantCount, getPollById, getPollOptions } from '@/dal/polls'
 import { getActivePositionHoldersDal, getBudgetedPositionsDal } from '@/dal/positions'
 import { getSubgroupsByOrg } from '@/dal/subgroups'
 import { createClient, getAuthUser } from '@/lib/supabase/server'
+import { createServiceRoleClient } from '@/lib/supabase/service-role'
 import { canManageFromContext } from '@/lib/utils/resolve-permissions'
 import { calculateResults } from '@/lib/utils/voting/calculator'
 import type { VoteData } from '@/lib/utils/voting/types'
@@ -48,14 +49,18 @@ export default async function BudgetDetailPage({
     const poll = await getPollById(supabase, budget.poll_id)
     if (poll) {
       if (poll.status === 'closed') {
-        const [options, votes, participantCount] = await Promise.all([
+        // The poll was read with the viewer's own client and is closed;
+        // tally with the service role because RLS hides other members'
+        // votes on a secret ballot (see getBallotsForPoll)
+        const admin = createServiceRoleClient()
+        const [options, ballots, participantCount] = await Promise.all([
           getPollOptions(supabase, poll.id),
-          getVotesForPoll(supabase, poll.id),
-          getParticipantCount(supabase, poll.id),
+          getBallotsForPoll(admin, poll.id),
+          getParticipantCount(admin, poll.id),
         ])
         const result = calculateResults(
           poll.voting_method,
-          votes.map((v) => v.vote_data as unknown as VoteData),
+          ballots as unknown as VoteData[],
           options.map((o) => o.id),
           participantCount,
           poll.quorum,

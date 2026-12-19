@@ -6,6 +6,17 @@ this document wins.
 
 ## Progress
 
+- **Closed-poll results are tallied with the service role (2026-12-19,
+  user).** Found by reading RLS, not by running it: `votes_select` shows a
+  member only their own vote on a secret ballot, and
+  `poll_participants_select` only their own row, so a member's results
+  window (and the budget page's ratification summary — budget and bid
+  votes are always secret) tallied one vote of one eligible. `getPollDetail`
+  and the budget page now gate on the caller's own read of a closed poll,
+  then tally through `getBallotsForPoll` (vote data only, no voter ids)
+  with the service-role client. No RLS change. **Not verified against the
+  database** — needs a signed-in member looking at a closed secret ballot.
+
 - **New poll is a five-step wizard (2026-12-19, user).** Question → How
   people vote → Choices → Rules → Review
   (`components/polls/create-poll-wizard.tsx`), each option with a short
