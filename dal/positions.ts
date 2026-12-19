@@ -142,3 +142,19 @@ export async function getActivePositionHoldersDal(
     is_acting: row.is_acting ?? false,
   }))
 }
+
+/** Whether the person holds any position in the group right now. */
+export async function holdsCurrentPositionDal(
+  supabase: DbClient,
+  personId: string,
+  groupId: string
+): Promise<boolean> {
+  const { data } = await supabase
+    .from('position_assignments')
+    .select('id')
+    .eq('person_id', personId)
+    .eq('group_id', groupId)
+    .or(currentHolderFilter())
+    .limit(1)
+  return (data?.length ?? 0) > 0
+}

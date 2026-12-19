@@ -5,7 +5,7 @@ import { buildNavigation, isRushPeriod, type Navigation } from '@/lib/utils/navi
 
 /** The current person's navigation for the current group, plus its base path. */
 export function useNavigation(): { nav: Navigation; base: string } {
-  const { parentOrg, org, group, permissions, isPlatformAdmin } = useOrg()
+  const { parentOrg, org, group, permissions, isPlatformAdmin, canSeeOversight } = useOrg()
   const base = parentOrg
     ? `/${parentOrg.slug}/${org.slug}/${group.slug}`
     : `/${org.slug}/${org.slug}/${group.slug}`
@@ -15,6 +15,7 @@ export function useNavigation(): { nav: Navigation; base: string } {
     isPlatformAdmin,
     recruitmentLabel: (group.terminology as Record<string, string> | null)?.recruitment,
     rushActive: isRushPeriod(group.settings),
+    canSeeOversight,
   })
   return { nav, base }
 }

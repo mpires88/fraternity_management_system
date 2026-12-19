@@ -45,6 +45,8 @@ export type OrgContextValue = {
   permissions: EffectivePermissions
   allGroups: Array<{ group: Group; parentSlug: string | null; orgSlug: string }>
   moduleRoles: ModuleRoles
+  /** Offer the Oversight page (18.4) */
+  canSeeOversight: boolean
   canManage: (module: keyof ModuleRoles) => boolean
   switchGroup: (groupSlug: string, orgSlug?: string, parentSlug?: string) => void
   isPlatformAdmin: boolean

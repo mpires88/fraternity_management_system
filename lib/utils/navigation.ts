@@ -26,6 +26,7 @@ export type NavKey =
   | 'budget'
   | 'reimbursements'
   | 'issues'
+  | 'oversight'
   | 'admin'
   | 'platform-admin'
 
@@ -46,6 +47,8 @@ export type NavInput = {
   /** The group's word for recruitment ("Rush", "Recruitment", …) */
   recruitmentLabel?: string
   rushActive: boolean
+  /** The group oversees another and this person may see it (18.4) */
+  canSeeOversight?: boolean
 }
 
 export type Navigation = {
@@ -103,6 +106,9 @@ export function buildNavigation(input: NavInput): Navigation {
         { key: 'budget', label: 'Budget', path: '/budget' },
         { key: 'reimbursements', label: 'Reimbursements', path: '/reimbursements' },
         { key: 'issues', label: 'Issues', path: '/issues' },
+        ...(input.canSeeOversight
+          ? [{ key: 'oversight' as const, label: 'Oversight', path: '/oversight' }]
+          : []),
       ],
     },
   ]

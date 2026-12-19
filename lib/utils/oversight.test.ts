@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
+  canViewOversight,
   effectiveOversightPermissions,
   hasOversightPermission,
+  oversightAudience,
+  setOversightAudience,
   setOversightPermission,
 } from './oversight'
 
@@ -137,5 +140,39 @@ describe('setOversightPermission', () => {
       true
     )
     expect(result.ok).toBe(false)
+  })
+})
+
+describe('oversight audience', () => {
+  const rel = (settings: unknown, status = 'active') => ({ status, settings })
+  const admin = { isAdmin: true, isOfficer: false }
+  const officer = { isAdmin: false, isOfficer: true }
+  const member = { isAdmin: false, isOfficer: false }
+
+  it('defaults to admins and officers', () => {
+    expect(oversightAudience({})).toBe('officers')
+    expect(oversightAudience(null)).toBe('officers')
+    expect(oversightAudience({ audience: 'everyone' })).toBe('officers')
+    expect(oversightAudience({ audience: 'admins' })).toBe('admins')
+  })
+
+  it('lets admins in always, officers unless narrowed, plain members never', () => {
+    expect(canViewOversight(admin, rel({}))).toBe(true)
+    expect(canViewOversight(admin, rel({ audience: 'admins' }))).toBe(true)
+    expect(canViewOversight(officer, rel({}))).toBe(true)
+    expect(canViewOversight(officer, rel({ audience: 'admins' }))).toBe(false)
+    expect(canViewOversight(member, rel({}))).toBe(false)
+  })
+
+  it('shows nothing through a relationship that is not active', () => {
+    expect(canViewOversight(admin, rel({}, 'pending'))).toBe(false)
+    expect(canViewOversight(officer, rel({}, 'ended'))).toBe(false)
+  })
+
+  it('stores only a narrowed audience and keeps the other settings', () => {
+    const base = { proposed_by: 'parent', permissions: { can_view_housing: false } }
+    expect(setOversightAudience(base, 'admins')).toEqual({ ...base, audience: 'admins' })
+    expect(setOversightAudience({ ...base, audience: 'admins' }, 'officers')).toEqual(base)
+    expect(setOversightAudience(null, 'officers')).toEqual({})
   })
 })

@@ -146,3 +146,23 @@ describe('rush period', () => {
     expect(base).toEqual({ terminology: { a: 'b' }, recruitment: { other: 1 } })
   })
 })
+
+describe('oversight entry', () => {
+  const all = (over: Parameters<typeof nav>[0]) => keys(nav(over).sections.flatMap((s) => s.items))
+
+  it('appears only for people who may see an overseen group', () => {
+    expect(all({})).not.toContain('oversight')
+    expect(all({ canSeeOversight: false })).not.toContain('oversight')
+    expect(all({ canSeeOversight: true })).toContain('oversight')
+  })
+
+  it('does not depend on any module being switched on', () => {
+    expect(all({ features: {}, canSeeOversight: true })).toEqual([
+      'home',
+      'requirements',
+      'polls',
+      'documents',
+      'oversight',
+    ])
+  })
+})

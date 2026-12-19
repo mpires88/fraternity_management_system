@@ -1,5 +1,6 @@
 import { cookies } from 'next/headers'
 import { cache } from 'react'
+import { canSeeOversightDal } from '@/dal/oversight'
 import { buildEffectiveSettingsDal } from '@/dal/platform-settings'
 import { getActiveSystemRolesForPersonDal } from '@/dal/positions'
 import type { DbClient } from '@/dal/types'
@@ -37,6 +38,9 @@ export type GroupContextData = {
   roles: ActiveRole[]
   allGroups: Array<{ group: Group; parentSlug: string | null; orgSlug: string }>
   moduleRoles: ModuleRoles
+  /** Offer the Oversight page: this group oversees another and the person is
+   * one of its admins or (where allowed) current officers (18.4). */
+  canSeeOversight: boolean
   isPlatformAdmin: boolean
   /** Three-tier resolved settings (group ?? national ?? platform, higher-tier
    * locks winning) — see lib/utils/settings.ts (16.2). */
@@ -259,7 +263,11 @@ async function loadGroupContext(
       }
     })
 
-  const effectiveSettings = await settingsPromise
+  const hasFullAccess = roles.some((r) => r.roleType.access_level === 'full')
+  const [effectiveSettings, canSeeOversight] = await Promise.all([
+    settingsPromise,
+    canSeeOversightDal(supabase, group.id, person.id, hasFullAccess),
+  ])
 
   return {
     parentOrg: parentOrgInfo,
@@ -269,6 +277,7 @@ async function loadGroupContext(
     roles,
     allGroups,
     moduleRoles,
+    canSeeOversight,
     isPlatformAdmin: !!adminRes.data,
     effectiveSettings,
   }

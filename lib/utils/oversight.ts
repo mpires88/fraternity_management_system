@@ -11,7 +11,11 @@
  *
  * So a per-relationship override can narrow what the type grants, and can
  * switch on an opt-in permission the type allows — it can never exceed the
- * type. Oversight is read-only and goes to the overseeing group's admins.
+ * type.
+ *
+ * WHO in the overseeing group sees it (user decision 2026-12-18, replacing
+ * "admins only"): its admins always; its current officers too unless the
+ * relationship's `settings.audience` is 'admins'. Oversight is read-only.
  */
 
 export const OVERSIGHT_PERMISSIONS = [
@@ -113,4 +117,44 @@ export function setOversightPermission(
   if (Object.keys(permissions).length === 0) delete settings.permissions
   else settings.permissions = permissions
   return { ok: true, settings }
+}
+
+/** Who in the overseeing group gets the oversight view. */
+export type OversightAudience = 'officers' | 'admins'
+
+export const OVERSIGHT_AUDIENCES: readonly OversightAudience[] = ['officers', 'admins']
+
+export const OVERSIGHT_AUDIENCE_LABELS: Record<OversightAudience, string> = {
+  officers: 'Admins and officers',
+  admins: 'Admins only',
+}
+
+/** `group_relationships.settings.audience` — officers unless narrowed. */
+export function oversightAudience(settings: unknown): OversightAudience {
+  return isRecord(settings) && settings.audience === 'admins' ? 'admins' : 'officers'
+}
+
+/**
+ * Whether a person in the overseeing group gets the oversight view of this
+ * relationship. Mirrors `get_my_overseen_group_ids`: an officer is someone
+ * holding a position in the overseeing group right now.
+ */
+export function canViewOversight(
+  viewer: { isAdmin: boolean; isOfficer: boolean },
+  relationship: Pick<RelationshipLike, 'status' | 'settings'>
+): boolean {
+  if (relationship.status !== 'active') return false
+  if (viewer.isAdmin) return true
+  return viewer.isOfficer && oversightAudience(relationship.settings) === 'officers'
+}
+
+/** Stores the audience, keeping every other key; the default is not stored. */
+export function setOversightAudience(
+  settings: unknown,
+  audience: OversightAudience
+): Record<string, unknown> {
+  const out: Record<string, unknown> = isRecord(settings) ? { ...settings } : {}
+  if (audience === 'officers') delete out.audience
+  else out.audience = audience
+  return out
 }

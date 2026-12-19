@@ -6,6 +6,42 @@ this document wins.
 
 ## Progress
 
+- **18.4 Oversight page BUILT (2026-12-18).** `/[group]/oversight` under the
+  overseeing group: pick an overseen group, then Roster / Officers / Rooms and
+  contracts — each section offered only if the relationship's permissions
+  open it (`lib/utils/oversight-views.ts`). Read-only: reuses `OfficerList`
+  and `OccupancyView` (`canManage={false}`), plus a plain roster table (name,
+  role, status, school email — no sensitive details) and a signed / not-signed
+  contract table. No separate "oversight context" loader was needed: the page
+  runs in the overseeing group's own context and loads the child by id
+  (`dal/oversight.ts`). Nav entry "Oversight" appears only when
+  `canSeeOversight` (new on the group context).
+  **AUDIENCE — user decision 2026-12-18, REPLACES Phase 18 decision 3
+  ("admins only"):** "house corp officers can see that information not just
+  the admins. Maybe this should be a setting to decide." Built as a
+  per-relationship setting `group_relationships.settings.audience`: default =
+  the overseeing group's admins AND its current officers (anyone holding a
+  position there now, incl. the handover period); `'admins'` = admins only.
+  The overseeing group's admins choose it on the Oversight page
+  (`setOversightAudienceAction`; the existing relationship guard already
+  limits settings changes to them). The default (officers included) is MY
+  reading of the user's sentence — confirm.
+  **NOT YET LIVE in the database:** migration
+  `20261218000004_oversight_audience.sql` (new `get_my_officer_group_ids()`,
+  and `get_my_overseen_group_ids()` admits officers unless narrowed) is
+  written and dry-run clean but NOT pushed. Until then officers get the nav
+  entry and page but the database returns them nothing; admins are unaffected.
+  Neither real nor test overseeing group has any positions today, so no one
+  gains access the moment it is pushed.
+  Verified: check green, 311 tests. Browser (admin@test.com, test housing
+  corp, prod build :3101): nav entry, roster (3 members), officers, rooms
+  (2 residents) and "no contracts" all render; changing the audience to
+  "Admins only" saved and survived a reload. NOT verified: an officer who is
+  not an admin (needs the migration), the contract table with real packets,
+  more than one overseen group, the RLS suite's overseer personas.
+  Found, not fixed: a signed-in person opening a group they do not belong to
+  appears to hang the tab (redirect to /login and back) — predates this work.
+
 - **Handover days is a GROUP-LEVEL setting (2026-12-18, user: "The handover
   days should be a chapter level item").** `general.handover_days` is no
   longer lockable or inherited: `handoverDays()` counts only a value whose
