@@ -30,6 +30,12 @@ this document wins.
   submit logic is unchanged; inputs gained ids, labels and autocomplete.
   Reset-password, update-password and claim still have the old card. Seen in
   a browser without a database, so an actual sign-in was NOT exercised.
+  Home screen bug fixed (same day): the pill button classes (`PILL`, …)
+  lived in the `'use client'` file `quick-status-button.tsx`, and the server
+  component `home-sections.tsx` imported them — a server component gets a
+  reference, not the string, so Receipt, Sign, Details, Log, Review and
+  Verify rendered unstyled. They are now in `components/home/pill-styles.ts`.
+  Seen in the dev server with sample data; not checked in a production build.
   Launch is invitation-only (user, same day): chapters cannot add
   themselves; once a chapter is in the system its members are invited by
   email. The landing page says so and offers no sign-up.

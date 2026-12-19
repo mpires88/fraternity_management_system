@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation'
 import { useState, useTransition } from 'react'
 import { updateAssignmentStatus } from '@/actions/requirements/manage-requirement.action'
+import { PILL, PILL_BRAND, PILL_DESTRUCTIVE } from '@/components/home/pill-styles'
 
 /** One-tap "Mark done" / "Submit" on a checklist row. */
 export function QuickStatusButton({
@@ -48,9 +49,3 @@ export function QuickStatusButton({
     </span>
   )
 }
-
-export const PILL =
-  'inline-flex items-center rounded-full px-3.5 py-1.5 text-[13px] font-semibold whitespace-nowrap transition-colors'
-export const PILL_BRAND = 'bg-brand text-brand-foreground hover:bg-brand-hover'
-export const PILL_DESTRUCTIVE = 'bg-destructive text-white hover:bg-destructive/90'
-export const PILL_QUIET = 'border border-border bg-background text-foreground hover:bg-accent'

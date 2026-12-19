@@ -1,12 +1,7 @@
 import { CheckCircle2, Receipt } from 'lucide-react'
 import Link from 'next/link'
-import {
-  PILL,
-  PILL_BRAND,
-  PILL_DESTRUCTIVE,
-  PILL_QUIET,
-  QuickStatusButton,
-} from '@/components/home/quick-status-button'
+import { PILL, PILL_BRAND, PILL_DESTRUCTIVE, PILL_QUIET } from '@/components/home/pill-styles'
+import { QuickStatusButton } from '@/components/home/quick-status-button'
 import type { PendingSignature, ReceiptToReview, SubmissionToVerify } from '@/dal/home-screen'
 import {
   type ChapterSummary,
