@@ -1053,6 +1053,16 @@ this document wins.
   title changes: Good Standing, House in Order. Rollcall was dropped — at
   least five attendance apps use it. Domain and trademark NOT checked.
   Sending domain still undecided.
+- **Name and domain decided (2026-12-19, user): "Chapter Portal",
+  chapterportal.app.** Supersedes the "Rho Call" working title above.
+  `PRODUCT_NAME`, README, CLAUDE.md and the legal drafts now say Chapter
+  Portal; the mockups and the roadmap page keep the old title (historical).
+  A DNS lookup showed the domain unregistered on the day — registration is
+  the user's to do and was NOT confirmed; trademark NOT checked. Still to
+  do once it is registered: Supabase auth redirect URLs, the email sending
+  domain (`EMAIL_FROM` in `lib/constants/notifications.ts` still uses a
+  placeholder address), and the `platform_settings` row, which the user
+  edits at /platform-admin/settings.
 - **Roadmap decisions recorded (2026-12-10, user).** Target: MVP for ONE
   chapter, designed to extend to other MIT chapters and beyond. Launch:
   officers AND the housing corporation go live mid-January 2027; members are
