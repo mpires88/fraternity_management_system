@@ -1,23 +1,31 @@
-import { createClient } from '@supabase/supabase-js'
 import { NextResponse } from 'next/server'
 import { Resend } from 'resend'
+import { resolveGroupSettingsDal } from '@/dal/platform-settings'
 import { EMAIL_FROM, NOTIFICATION_TYPES } from '@/lib/constants/notifications'
+import { createServiceRoleClient } from '@/lib/supabase/service-role'
+import { DEFAULT_TIME_ZONE } from '@/lib/utils/dates'
+import { escapeHtml } from '@/lib/utils/escape-html'
 import { buildGroupHref } from '@/lib/utils/hrefs'
+import { dueReminderTitle, recipientTimeZone } from '@/lib/utils/reminders'
+import { chapterTimeZone } from '@/lib/utils/settings'
 
 export async function GET(request: Request) {
+  // Fail closed: with CRON_SECRET unset the comparison below would accept the
+  // literal header "Bearer undefined".
+  const cronSecret = process.env.CRON_SECRET
+  if (!cronSecret) {
+    return NextResponse.json({ error: 'Cron is not configured' }, { status: 503 })
+  }
   const authHeader = request.headers.get('authorization')
-  if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+  if (authHeader !== `Bearer ${cronSecret}`) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
-  const supabase = createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!
-  )
+  const supabase = createServiceRoleClient()
 
   const now = new Date()
-  const threeDaysOut = new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
-  const today = now.toISOString().slice(0, 10)
+  // due_at is a timestamptz — compare instants, not UTC date strings.
+  const threeDaysOut = new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000).toISOString()
 
   const { data: dueSoon } = await supabase
     .from('requirement_assignments')
@@ -73,17 +81,38 @@ export async function GET(request: Request) {
       }
     }
 
+    // Dates are written for the recipient: their own zone, else the chapter's
+    // (Phase 19.6). A group whose settings fail to load falls back to the default.
+    const zoneByGroup = new Map<string, string>()
+    await Promise.all(
+      groupIds.map(async (id) => {
+        const zone = await resolveGroupSettingsDal(supabase, id)
+          .then((r) => chapterTimeZone(r.effective))
+          .catch(() => DEFAULT_TIME_ZONE)
+        zoneByGroup.set(id, zone)
+      })
+    )
+    const { data: zoneRows } = await supabase
+      .from('persons')
+      .select('id, time_zone')
+      .in('id', [...new Set(toNotify.map((a) => a.person_id))])
+    const zoneByPerson = new Map((zoneRows ?? []).map((p) => [p.id, p.time_zone]))
+
     const rows = toNotify.map((a) => {
       const req = a.requirements as unknown as ReqData
-      const isPast = req.due_at < today
+      const chapterZone = zoneByGroup.get(req.group_id) ?? DEFAULT_TIME_ZONE
       return {
         person_id: a.person_id,
         group_id: req.group_id,
         type: NOTIFICATION_TYPES.DUE_SOON,
         group_key: `${NOTIFICATION_TYPES.DUE_SOON}:${a.id}`,
-        title: isPast
-          ? `Overdue: "${req.title}" was due ${req.due_at}`
-          : `Due soon: "${req.title}" is due ${req.due_at}`,
+        title: dueReminderTitle(
+          req.title,
+          req.due_at,
+          now,
+          recipientTimeZone(zoneByPerson.get(a.person_id), chapterZone),
+          chapterZone
+        ),
         href: hrefByGroup.get(req.group_id) ?? '/',
       }
     })
@@ -139,14 +168,14 @@ export async function GET(request: Request) {
           const email = person?.personal_email ?? person?.school_email
           if (!person || !email) continue
 
-          const listHtml = titles.map((t) => `<li>${t}</li>`).join('')
+          const listHtml = titles.map((t) => `<li>${escapeHtml(t)}</li>`).join('')
           const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'https://app.example.com'
 
           await resend.emails.send({
             from: EMAIL_FROM,
             to: email,
             subject: `${titles.length} requirement${titles.length > 1 ? 's' : ''} due soon`,
-            html: `<p>Hi ${person.full_name},</p>
+            html: `<p>Hi ${escapeHtml(person.full_name ?? '')},</p>
 <p>You have upcoming requirements:</p>
 <ul>${listHtml}</ul>
 <p><a href="${appUrl}">Open the app to view your requirements</a></p>`,

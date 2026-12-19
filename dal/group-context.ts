@@ -1,6 +1,7 @@
 import { cookies } from 'next/headers'
 import { cache } from 'react'
-import { buildEffectiveSettingsDal } from '@/dal/platform-settings'
+import { canSeeOversightDal } from '@/dal/oversight'
+import { buildEffectiveSettingsDal, getOverseerTierDal } from '@/dal/platform-settings'
 import { getActiveSystemRolesForPersonDal } from '@/dal/positions'
 import type { DbClient } from '@/dal/types'
 import type { ActiveRole, ParentOrgInfo } from '@/lib/context/org-context'
@@ -37,8 +38,11 @@ export type GroupContextData = {
   roles: ActiveRole[]
   allGroups: Array<{ group: Group; parentSlug: string | null; orgSlug: string }>
   moduleRoles: ModuleRoles
+  /** Offer the Oversight page: this group oversees another and the person is
+   * one of its admins or (where allowed) current officers (18.4). */
+  canSeeOversight: boolean
   isPlatformAdmin: boolean
-  /** Three-tier resolved settings (group ?? national ?? platform, higher-tier
+  /** Resolved settings (group ?? overseer ?? national ?? platform, higher-tier
    * locks winning) — see lib/utils/settings.ts (16.2). */
   effectiveSettings: EffectiveSettings
 }
@@ -138,7 +142,7 @@ async function loadGroupContext(
       .maybeSingle(),
     // Person (platform-level) — resolve via auth_user_id, not id
     supabase.from('persons').select('*').eq('auth_user_id', userId).maybeSingle(),
-    supabase.from('platform_admins').select('id').eq('id', userId).maybeSingle(),
+    supabase.rpc('is_platform_admin'),
   ])
 
   const parentOrg = parentOrgRes.data
@@ -177,7 +181,7 @@ async function loadGroupContext(
     .maybeSingle()
   if (!group) return null
 
-  const isAdmin = !!adminRes.data
+  const isAdmin = adminRes.data === true
 
   // Active roles in this group
   const { data: membershipRows } = await supabase
@@ -211,11 +215,14 @@ async function loadGroupContext(
   // All three settings tiers are in hand — resolve in parallel with the
   // module-role lookup below (no early returns may occur after this line,
   // or the promise would float)
-  const settingsPromise = buildEffectiveSettingsDal(supabase, {
-    groupSettings: (group.settings as Record<string, unknown> | null) ?? null,
-    groupTerminology: (group.terminology as Record<string, unknown> | null) ?? null,
-    parentSettings: (parentOrg?.settings as Record<string, unknown> | null) ?? null,
-  })
+  const settingsPromise = getOverseerTierDal(supabase, group.id).then((overseer) =>
+    buildEffectiveSettingsDal(supabase, {
+      groupSettings: (group.settings as Record<string, unknown> | null) ?? null,
+      groupTerminology: (group.terminology as Record<string, unknown> | null) ?? null,
+      parentSettings: (parentOrg?.settings as Record<string, unknown> | null) ?? null,
+      overseerSettings: overseer?.settings ?? null,
+    })
+  )
 
   // Platform-admin affordances: browse any group; preview as officer/member.
   // Display + UI-permission preview only — RLS still governs data access.
@@ -259,7 +266,11 @@ async function loadGroupContext(
       }
     })
 
-  const effectiveSettings = await settingsPromise
+  const hasFullAccess = roles.some((r) => r.roleType.access_level === 'full')
+  const [effectiveSettings, canSeeOversight] = await Promise.all([
+    settingsPromise,
+    canSeeOversightDal(supabase, group.id, person.id, hasFullAccess),
+  ])
 
   return {
     parentOrg: parentOrgInfo,
@@ -269,7 +280,8 @@ async function loadGroupContext(
     roles,
     allGroups,
     moduleRoles,
-    isPlatformAdmin: !!adminRes.data,
+    canSeeOversight,
+    isPlatformAdmin: isAdmin,
     effectiveSettings,
   }
 }

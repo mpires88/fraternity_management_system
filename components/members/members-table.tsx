@@ -7,6 +7,7 @@ import { MemberAvatar } from '@/components/shared/member-avatar'
 import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
 import type { MemberRow } from '@/dal/members'
+import { buildGroupHref } from '@/lib/utils/hrefs'
 
 type SortKey = 'name' | 'number' | 'role' | 'status' | 'email'
 type SortDir = 'asc' | 'desc'
@@ -15,10 +16,12 @@ export function MembersTable({
   members,
   parentSlug,
   orgSlug,
+  groupSlug,
 }: {
   members: MemberRow[]
   parentSlug: string
   orgSlug: string
+  groupSlug: string
 }) {
   const [search, setSearch] = useState('')
   const [sortKey, setSortKey] = useState<SortKey>('name')
@@ -155,7 +158,10 @@ export function MembersTable({
                 <tr key={m.id} className="hover:bg-accent/50 transition-colors group">
                   <td className="px-4 py-3">
                     <Link
-                      href={`/${parentSlug}/${orgSlug}/members/${m.person_id}`}
+                      href={buildGroupHref(
+                        { parentSlug, orgSlug, groupSlug },
+                        `/members/${m.person_id}`
+                      )}
                       className="flex items-center gap-3"
                     >
                       <MemberAvatar

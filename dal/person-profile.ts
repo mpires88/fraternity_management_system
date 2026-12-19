@@ -11,10 +11,6 @@ export type PersonProfile = {
   school_email: string
   phone: string | null
   personal_email: string | null
-  street_address: string | null
-  city: string | null
-  state: string | null
-  country: string | null
   emergency_contact_relationship: string | null
   profile_photo: string | null
   bio: string | null
@@ -261,10 +257,6 @@ export async function getPersonProfile(
     school_email: person.school_email,
     phone: person.phone,
     personal_email: person.personal_email,
-    street_address: sensitive?.street_address ?? null,
-    city: sensitive?.city ?? null,
-    state: sensitive?.state ?? null,
-    country: sensitive?.country ?? null,
     emergency_contact_relationship: sensitive?.emergency_contact_relationship ?? null,
     profile_photo: person.profile_photo,
     bio: person.bio,
@@ -303,10 +295,8 @@ const SELF_EDITABLE_FIELDS = [
   'phone',
   'bio',
   'profile_photo',
+  'time_zone',
 ] as const
-
-// Address lives in person_sensitive_details (self + shared-group admins only)
-const SELF_EDITABLE_SENSITIVE_FIELDS = ['street_address', 'city', 'state', 'country'] as const
 
 export async function updateMyProfile(
   supabase: DbClient,
@@ -321,27 +311,4 @@ export async function updateMyProfile(
     const { error } = await supabase.from('persons').update(update).eq('id', personId)
     if (error) throw new Error(error.message)
   }
-
-  const sensitiveUpdate: Record<string, unknown> = {}
-  for (const key of SELF_EDITABLE_SENSITIVE_FIELDS) {
-    if (fields[key] !== undefined) sensitiveUpdate[key] = fields[key]
-  }
-  if (Object.keys(sensitiveUpdate).length > 0) {
-    await upsertSensitiveDetails(supabase, personId, sensitiveUpdate)
-  }
-}
-
-/** Upsert into person_sensitive_details (RLS: self or shared-group admin). */
-export async function upsertSensitiveDetails(
-  supabase: DbClient,
-  personId: string,
-  fields: Record<string, unknown>
-): Promise<void> {
-  const { error } = await supabase
-    .from('person_sensitive_details')
-    .upsert(
-      { person_id: personId, ...fields, updated_at: new Date().toISOString() },
-      { onConflict: 'person_id' }
-    )
-  if (error) throw new Error(error.message)
 }

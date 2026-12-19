@@ -19,7 +19,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 const EMAIL_OFFICER = process.env.E2E_EMAIL ?? 'officer@test.com'
 const EMAIL_MEMBER = 'member@test.com'
 const PASSWORD = process.env.E2E_PASSWORD ?? 'password123'
-const BASE = '/sigma-nu/epsilon-theta/chapter'
+const BASE = '/test-national/test-chapter/chapter'
 
 function loadEnv(): { url: string; anonKey: string; serviceKey: string } {
   const content = readFileSync(path.resolve(process.cwd(), '.env.local'), 'utf-8')
@@ -67,12 +67,12 @@ test.describe('Phase 14: housing contract signing round trip', () => {
     const { data: parent } = await service
       .from('parent_organizations')
       .select('id')
-      .eq('slug', 'sigma-nu')
+      .eq('slug', 'test-national')
       .single()
     const { data: org } = await service
       .from('organizations')
       .select('id')
-      .eq('slug', 'epsilon-theta')
+      .eq('slug', 'test-chapter')
       .eq('parent_organization_id', parent!.id)
       .single()
     const { data: group } = await service

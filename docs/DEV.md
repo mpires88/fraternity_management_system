@@ -7,9 +7,10 @@ environment it runs in.
 ## The stack at a glance
 
 - **App:** `npm run dev` → http://localhost:3000. Login page is `/login`.
-  URL shape after login: `/[parent]/[org]/[group]/<feature>` — live slugs (verified
-  2026-07-06): `/sigma-nu/epsilon-theta/chapter/dashboard` for the chapter and
-  `/sigma-nu/epsilon-theta/snhc/...` for the housing corp.
+  URL shape after login: `/[parent]/[org]/[group]/<feature>`. Verify as the test
+  personas in the **test tenant**: `/test-national/test-chapter/chapter/dashboard`
+  (also `/housing-corp/...` and `/alumni/...`). The real chapter lives at
+  `/sigma-nu/epsilon-theta/{chapter,snhc,alumni}` — real people, don't test there.
 - **Database:** a **hosted** Supabase dev project, ref `grojoxrglzkxpenizmax`, linked
   via the CLI (`supabase/.temp/project-ref`) and targeted by `.env.local`. There is
   **no local Docker database in use** — `supabase/config.toml` exists for CLI tooling,
@@ -61,24 +62,26 @@ scripts. It is not synthetic data. Two hard rules follow:
 - **Never trigger emails to roster addresses.** Password resets, invites, and (later)
   notification digests in dev must only target test personas or the owner's own
   address — real brothers must not receive mail from a dev session.
-- Treat roster rows as read-only fixtures: verify against them freely, but don't
-  mutate real people's records to test a flow — use the test personas.
+- Treat roster rows as read-only fixtures: verify agai**Logins — the test tenant (PLAN 17.7).** Dev and prod are one database, so the
+`@test.com` personas live in their own tenant, **Test National → Test Chapter**,
+and must never hold a membership in a real chapter (their password is public).
+`scripts/seed-dev.ts` builds it idempotently (`npx tsx --env-file=.env.local
+scripts/seed-dev.ts`; re-running only fills gaps). Groups: `chapter` (primary),
+`housing-corp` (oversees the chapter), `alumni` (supports it); every module is on;
+a Test House with Rooms 101/102. All passwords `password123`:
 
-**Logins:** the old `admin@test.com` seed users no longer exist. The only working
-login today is the owner's account (`pires.matthew@gmail.com`; password is his —
-ask). Task 0.9 (PLAN.md) creates proper test personas, all `@test.com`, password
-`password123`:
-1. **Officer**: active membership with a full-access (`access_level = 'full'`) role.
-2. **Member**: active membership, non-full access — sees own data only.
-3. **Outsider**: valid login with *no* membership in the target group — must see
-   nothing of it.
+| Login | What it is |
+|---|---|
+| `officer@test.com` | full access in the chapter and the alumni group; Room 101 |
+| `member@test.com` | plain (limited) chapter member — sees own data only; Room 102 |
+| `admin@test.com` | full access in the chapter and the housing corp (overseer) |
+| `outsider@test.com` | valid login, no membership anywhere — must see nothing |
 
-Until 0.9 lands, in-app verification runs on the owner's login plus Studio
-inspection — prioritize 0.9 early.
+None of them is a platform admin. `scripts/seed-features.ts` adds sample feature
+data (requirements, budgets, housing…) to the test chapter; e2e specs target
+`/test-national/test-chapter/chapter`.
 
-**Caveat:** `scripts/seed-dev.ts` predates the v3 schema (it writes to dropped tables
-like `orgs` and `membership_types`) and will fail if run. Task 0.9 rewrites it to
-*add* the personas above idempotently — against this database it must NOT create a
+ above idempotently — against this database it must NOT create a
 second org or touch roster data.
 
 ## Verifying in the running app

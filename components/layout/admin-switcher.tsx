@@ -2,7 +2,8 @@
 
 import { useParams, useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
-import { getOrgSwitcherData, type OrgSwitcherOrg } from '@/actions/platform-admin.action'
+import { getOrgSwitcherData } from '@/actions/platform-admin.action'
+import type { OrgSwitcherOrg } from '@/dal/platform-admin'
 
 type ViewAs = '' | 'officer' | 'member'
 

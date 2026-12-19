@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
 import { getHomeData } from '@/dal/home'
+import { getParentOrgBySlugDal } from '@/dal/orgs'
 import { getLabel, ORG_TYPE_LABELS } from '@/lib/constants/labels'
 import { createClient, getAuthUser } from '@/lib/supabase/server'
 
@@ -14,11 +15,7 @@ export default async function HomePage({ params }: { params: Promise<{ parent: s
   if (!user) redirect('/login')
 
   // Look up the parent org
-  const { data: parentOrg } = await supabase
-    .from('parent_organizations')
-    .select('id, name, slug')
-    .eq('slug', parentSlug)
-    .single()
+  const parentOrg = await getParentOrgBySlugDal(supabase, parentSlug)
 
   if (!parentOrg) redirect('/login')
 

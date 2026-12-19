@@ -1,8 +1,11 @@
-import { redirect } from 'next/navigation'
+import Link from 'next/link'
+import { notFound, redirect } from 'next/navigation'
 import { InviteMemberButton } from '@/components/members/invite-member-dialog'
 import { MembersTable } from '@/components/members/members-table'
+import { buttonVariants } from '@/components/ui/button'
 import { PageHeader } from '@/components/ui/page-header'
 import { getGroupContext } from '@/dal/group-context'
+import { getRoleTypeOptionsDal } from '@/dal/lookups'
 import { getMembersByOrg } from '@/dal/members'
 import { createClient, getAuthUser } from '@/lib/supabase/server'
 import { resolvePermissionsFromContext } from '@/lib/utils/resolve-permissions'
@@ -18,7 +21,7 @@ export default async function MembersPage({
   if (!user) redirect('/login')
 
   const ctx = await getGroupContext(supabase, { parentSlug, orgSlug, groupSlug }, user.id)
-  if (!ctx) redirect('/login')
+  if (!ctx) notFound()
   const perms = resolvePermissionsFromContext(ctx)
 
   if (!perms.can_view_roster) {
@@ -33,11 +36,7 @@ export default async function MembersPage({
 
   const members = await getMembersByOrg(supabase, ctx.group.id)
 
-  const { data: roleTypes } = await supabase
-    .from('role_types')
-    .select('id, name, slug, is_default')
-    .eq('group_id', ctx.group.id)
-    .order('display_order')
+  const roleTypes = await getRoleTypeOptionsDal(supabase, ctx.group.id)
 
   const canInvite = perms.access_level === 'full'
 
@@ -48,6 +47,12 @@ export default async function MembersPage({
         description={`${members.length} member${members.length !== 1 ? 's' : ''}`}
         info="View and search the full roster. Click any member to see their profile, role history, and requirement status."
       >
+        <Link
+          href={`/${parentSlug}/${orgSlug}/${groupSlug}/members/family-lines`}
+          className={buttonVariants({ variant: 'outline' })}
+        >
+          Family lines
+        </Link>
         {canInvite && (
           <InviteMemberButton
             membershipTypes={
@@ -62,7 +67,12 @@ export default async function MembersPage({
         )}
       </PageHeader>
 
-      <MembersTable members={members} parentSlug={parentSlug} orgSlug={orgSlug} />
+      <MembersTable
+        members={members}
+        parentSlug={parentSlug}
+        orgSlug={orgSlug}
+        groupSlug={groupSlug}
+      />
     </div>
   )
 }

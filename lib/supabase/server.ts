@@ -6,9 +6,9 @@ import type { Database } from './types'
 /**
  * Creates a typed Supabase server client.
  *
- * Reads currentOrgId from the cookie jar and injects it as the
- * x-org-id request header so Postgres RLS policies can scope queries
- * via current_setting('request.headers').
+ * Reads currentOrgId from the cookie jar and injects it as the x-org-id
+ * request header. That header is app-level UX state only — no RLS policy
+ * reads it; database security is auth.uid()-based.
  *
  * Wrapped in React cache() so layout + page share one client per request.
  */

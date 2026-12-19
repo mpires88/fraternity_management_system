@@ -276,11 +276,14 @@ export async function updateAssignmentStatusDal(
   if (progress !== undefined) {
     updates.progress = progress
   }
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('requirement_assignments')
     .update(updates)
     .eq('id', assignmentId)
+    .select('id')
   if (error) throw new UserFacingError(error.message)
+  // RLS matches 0 rows silently — never report success on a no-op
+  if (!data?.length) throw new UserFacingError('Could not update this requirement')
 }
 
 export async function updateAssignmentOfficerDal(
@@ -299,11 +302,13 @@ export async function updateAssignmentOfficerDal(
   if (updates.verified_by !== undefined) row.verified_by = updates.verified_by
   if (updates.progress !== undefined) row.progress = updates.progress
 
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('requirement_assignments')
     .update(row)
     .eq('id', assignmentId)
+    .select('id')
   if (error) throw new UserFacingError(error.message)
+  if (!data?.length) throw new UserFacingError('Could not update this requirement')
 }
 
 export async function bulkMarkAttendanceDal(
@@ -311,11 +316,15 @@ export async function bulkMarkAttendanceDal(
   assignmentIds: string[]
 ): Promise<void> {
   if (assignmentIds.length === 0) return
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('requirement_assignments')
     .update({ status: 'complete', completed_at: new Date().toISOString() })
     .in('id', assignmentIds)
+    .select('id')
   if (error) throw new UserFacingError(error.message)
+  if ((data?.length ?? 0) !== new Set(assignmentIds).size) {
+    throw new UserFacingError('Some attendance could not be marked — refresh and try again')
+  }
 }
 
 /** Context needed to notify officers when an assignment is submitted. */

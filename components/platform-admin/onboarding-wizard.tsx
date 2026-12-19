@@ -3,23 +3,27 @@
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { createNationalOrg, provisionChapter } from '@/actions/tenant-onboarding.action'
+import { AdvisoryGroupForm } from '@/components/platform-admin/advisory-group-form'
+import { todayLocal } from '@/lib/utils/dates'
 
 type National = { id: string; name: string; slug: string }
 type University = { id: string; name: string }
-
-const todayLocal = () => new Date().toLocaleDateString('en-CA')
+type RelationshipType = { slug: string; name: string; description: string | null }
 
 export function OnboardingWizard({
   nationals,
   universities,
+  relationshipTypes,
 }: {
   nationals: National[]
   universities: University[]
+  relationshipTypes: RelationshipType[]
 }) {
   const router = useRouter()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [claimPath, setClaimPath] = useState<string | null>(null)
+  const [provisioned, setProvisioned] = useState<{ id: string; name: string } | null>(null)
 
   // National selection (or inline create)
   const [nationalId, setNationalId] = useState(nationals[0]?.id ?? '')
@@ -89,6 +93,7 @@ export function OnboardingWizard({
       })
       if (result.success && result.data) {
         setClaimPath(result.data.claim_path)
+        setProvisioned({ id: result.data.organization_id, name: orgName.trim() })
         router.refresh()
       } else {
         setError(result.error ?? 'Provisioning failed')
@@ -101,30 +106,48 @@ export function OnboardingWizard({
   if (claimPath) {
     const url = typeof window !== 'undefined' ? `${window.location.origin}${claimPath}` : claimPath
     return (
-      <div className="rounded-lg border border-green-300 dark:border-green-800 bg-green-50 dark:bg-green-900/20 p-4 space-y-3">
-        <h2 className="text-sm font-semibold text-green-800 dark:text-green-300">
-          Chapter provisioned 🎉
-        </h2>
-        <p className="text-sm text-foreground">
-          Everything was created in one step: the organization, its chapter group with default
-          features, starter roles, the first term, and the first admin&apos;s account shell. Send
-          them this claim link — it lets them set a password and land on their new dashboard:
-        </p>
-        <div className="flex items-center gap-2">
-          <code className="flex-1 text-xs bg-background border border-border rounded px-2 py-1.5 break-all">
-            {url}
-          </code>
-          <button
-            type="button"
-            onClick={() => navigator.clipboard.writeText(url)}
-            className="text-xs px-2 py-1.5 rounded border border-border hover:bg-muted transition-colors"
-          >
-            Copy
-          </button>
+      <div className="space-y-8">
+        <div className="rounded-lg border border-green-300 dark:border-green-800 bg-green-50 dark:bg-green-900/20 p-4 space-y-3">
+          <h2 className="text-sm font-semibold text-green-800 dark:text-green-300">
+            Chapter provisioned 🎉
+          </h2>
+          <p className="text-sm text-foreground">
+            Everything was created in one step: the organization, its chapter group with default
+            features, starter roles, the first term, and the first admin&apos;s account shell. Send
+            them this claim link — it lets them set a password and land on their new dashboard:
+          </p>
+          <div className="flex items-center gap-2">
+            <code className="flex-1 text-xs bg-background border border-border rounded px-2 py-1.5 break-all">
+              {url}
+            </code>
+            <button
+              type="button"
+              onClick={() => navigator.clipboard.writeText(url)}
+              className="text-xs px-2 py-1.5 rounded border border-border hover:bg-muted transition-colors"
+            >
+              Copy
+            </button>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            The link expires in 14 days. This page will not show it again — copy it now.
+          </p>
         </div>
-        <p className="text-xs text-muted-foreground">
-          The link expires in 14 days. This page will not show it again — copy it now.
-        </p>
+        {provisioned && (
+          <section className="space-y-3">
+            <div>
+              <h2 className="text-sm font-semibold">5. Advisory groups (optional)</h2>
+              <p className="text-xs text-muted-foreground mt-1">
+                Add {provisioned.name}&apos;s housing corporation, alumni chapter or advisory board
+                now, or later from this page.
+              </p>
+            </div>
+            <AdvisoryGroupForm
+              chapters={[provisioned]}
+              relationshipTypes={relationshipTypes}
+              fixedChapterId={provisioned.id}
+            />
+          </section>
+        )}
       </div>
     )
   }

@@ -1,11 +1,16 @@
 'use server'
 
 import { createValidatedAction } from '@/actions/utils/action-helpers'
-import { createParentOrgDal, provisionChapterDal } from '@/dal/platform-admin'
+import {
+  createParentOrgDal,
+  provisionAdvisoryGroupDal,
+  provisionChapterDal,
+} from '@/dal/platform-admin'
 import { assertPlatformAdmin } from '@/lib/auth/org-context'
 import { UserFacingError } from '@/lib/errors'
 import {
   createNationalOrgSchema,
+  provisionAdvisoryGroupSchema,
   provisionChapterSchema,
 } from '@/lib/validations/tenant-onboarding'
 
@@ -62,6 +67,26 @@ export const provisionChapter = createValidatedAction(
       group_id: result.data.group_id,
       term_id: result.data.term_id,
       claim_path: `/claim/${result.data.claim_token}`,
+    }
+  },
+  { revalidatePaths: ['/platform-admin', '/platform-admin/chapters'] }
+)
+
+/**
+ * 18.7: an advisory group (housing corporation, alumni chapter, advisory
+ * board) beside an existing chapter, with its relationship to it. Atomic —
+ * the provision_advisory_group RPC does it all in one transaction.
+ */
+export const provisionAdvisoryGroup = createValidatedAction(
+  provisionAdvisoryGroupSchema,
+  async (supabase, _actor, input) => {
+    await assertPlatformAdmin(supabase)
+    const result = await provisionAdvisoryGroupDal(supabase, input)
+    if (!result.success) throw new UserFacingError(result.error)
+    return {
+      group_id: result.data.group_id,
+      admin_was_existing: result.data.admin_was_existing,
+      claim_path: result.data.claim_token ? `/claim/${result.data.claim_token}` : null,
     }
   },
   { revalidatePaths: ['/platform-admin', '/platform-admin/chapters'] }

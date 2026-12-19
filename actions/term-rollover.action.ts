@@ -4,23 +4,17 @@ import {
   createNoInputOrgQueryAction,
   createValidatedOrgAction,
 } from '@/actions/utils/action-helpers'
+import { assertGroupAdmin } from '@/actions/utils/assert-group-admin'
 import { termBelongsToGroupDal } from '@/dal/housing'
 import { getActiveMemberPersonIdsDal } from '@/dal/members'
+import { resolveGroupSettingsDal } from '@/dal/platform-settings'
 import { getPositionsForGroupDal } from '@/dal/positions'
 import type { RolloverStatus } from '@/dal/term-rollover'
 import { getRolloverStatusDal, turnoverPositionsDal } from '@/dal/term-rollover'
-import type { DbClient } from '@/dal/types'
 import { UserFacingError } from '@/lib/errors'
+import { addDays, dateInTimeZone } from '@/lib/utils/dates'
+import { chapterTimeZone, handoverDays } from '@/lib/utils/settings'
 import { turnoverPositionsSchema } from '@/lib/validations/term-rollover'
-
-/** Officer turnover ends every current assignment — full-admin work. RLS
- * enforces it too; this gives a clear denial instead of a silent no-op. */
-async function assertGroupAdmin(supabase: DbClient, groupId: string): Promise<void> {
-  const { data } = await supabase.rpc('get_my_admin_group_ids')
-  if (!((data as string[] | null) ?? []).includes(groupId)) {
-    throw new UserFacingError('Only group admins can run the rollover')
-  }
-}
 
 // ── Queries ────────────────────────────────────────────────────────────────
 
@@ -35,7 +29,7 @@ export const getRolloverChecklist = createNoInputOrgQueryAction<RolloverStatus>(
 export const turnoverPositions = createValidatedOrgAction(
   turnoverPositionsSchema,
   async (supabase, actor, groupId, input) => {
-    await assertGroupAdmin(supabase, groupId)
+    await assertGroupAdmin(supabase, groupId, 'Only group admins can run the rollover')
 
     // Bind everything to THIS group: the term, the positions, and the people
     if (!(await termBelongsToGroupDal(supabase, groupId, input.next_term_id)))
@@ -56,15 +50,22 @@ export const turnoverPositions = createValidatedOrgAction(
       }
     }
 
+    // Outgoing officers keep access for the group's handover period, counted
+    // in chapter time
+    const { effective } = await resolveGroupSettingsDal(supabase, groupId)
+    const today = dateInTimeZone(new Date(), chapterTimeZone(effective))
+    const outgoingEndsOn = addDays(today, handoverDays(effective))
+
     const result = await turnoverPositionsDal(
       supabase,
       groupId,
       input.next_term_id,
       actor.personId,
-      input.holders
+      input.holders,
+      { today, outgoingEndsOn }
     )
     if (!result.success) throw new UserFacingError(result.error ?? 'Turnover failed')
-    return result.data
+    return { ...result.data, outgoingEndsOn }
   },
-  { revalidatePaths: ['/admin'] }
+  { revalidatePaths: ['/admin', '/officers'] }
 )

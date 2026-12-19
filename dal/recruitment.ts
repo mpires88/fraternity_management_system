@@ -1,7 +1,8 @@
-import { buildEffectiveSettingsDal } from '@/dal/platform-settings'
+import { buildEffectiveSettingsDal, getOverseerTierDal } from '@/dal/platform-settings'
 import type { DbClient, MutationResult } from '@/dal/types'
 import { UserFacingError } from '@/lib/errors'
 import { createServiceRoleClient } from '@/lib/supabase/service-role'
+import { dateInTimeZone } from '@/lib/utils/dates'
 
 // ── Prospect types ──────────────────────────────────────────────────────────
 
@@ -320,9 +321,7 @@ export const DEFAULT_RECRUITMENT_CALENDAR_HOURS: RecruitmentCalendarHours = {
 export function readRecruitmentCalendarHours(
   settings: Record<string, unknown> | null | undefined
 ): RecruitmentCalendarHours {
-  const cal = (settings ?? {})?.recruitment_calendar as
-    | Partial<RecruitmentCalendarHours>
-    | undefined
+  const cal = settings?.recruitment_calendar as Partial<RecruitmentCalendarHours> | undefined
   const start = typeof cal?.start_hour === 'number' ? cal.start_hour : null
   const end = typeof cal?.end_hour === 'number' ? cal.end_hour : null
   if (start === null || end === null || end <= start) return DEFAULT_RECRUITMENT_CALENDAR_HOURS
@@ -477,6 +476,7 @@ export async function getBidVoteThresholdDal(
     groupSettings,
     groupTerminology: (group?.terminology as Record<string, unknown> | null) ?? null,
     parentSettings: org?.parent_organizations?.settings ?? null,
+    overseerSettings: (await getOverseerTierDal(supabase, groupId))?.settings ?? null,
   })
   const resolved = effective['governance.bid_vote_threshold']?.value
   if (typeof resolved === 'number') return resolved
@@ -615,7 +615,7 @@ export async function convertProspectDal(
     group_id: groupId,
     role_type_id: input.role_type_id,
     status_id: input.status_id,
-    joined_at: new Date().toISOString().split('T')[0],
+    joined_at: dateInTimeZone(),
   })
   if (membershipError) {
     throw new UserFacingError(`Failed to create membership: ${membershipError.message}`)

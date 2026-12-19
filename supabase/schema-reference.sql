@@ -3,8 +3,11 @@
 -- This file is NOT a migration and is never applied. Regenerate after schema
 -- changes per docs/DEV.md; if it disagrees with lib/supabase/types.ts,
 -- types.ts wins.
--- Last regenerated: 2026-08-17
+-- Last regenerated: 2026-12-19
 -- ============================================================================
+
+
+
 SET statement_timeout = 0;
 SET lock_timeout = 0;
 SET idle_in_transaction_session_timeout = 0;
@@ -871,7 +874,8 @@ CREATE OR REPLACE FUNCTION "public"."get_my_module_admin_group_ids"("p_module" "
   JOIN positions p ON p.id = pa.position_id
   JOIN system_position_roles spr ON spr.id = p.system_role_id
   WHERE pa.person_id = (SELECT get_my_person_id())
-    AND pa.term_end IS NULL
+    AND (pa.term_end IS NULL OR pa.term_end > CURRENT_DATE)
+    AND pa.group_id IN (SELECT get_my_group_ids())
     AND (
       (p_module = 'rush' AND spr.is_rush_chair IS TRUE)
       OR (p_module = 'treasurer' AND spr.is_treasurer IS TRUE)
@@ -881,6 +885,21 @@ $$;
 
 
 ALTER FUNCTION "public"."get_my_module_admin_group_ids"("p_module" "text") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."get_my_officer_group_ids"() RETURNS SETOF "uuid"
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+  SELECT DISTINCT pa.group_id
+  FROM position_assignments pa
+  WHERE pa.person_id = (SELECT get_my_person_id())
+    AND (pa.term_end IS NULL OR pa.term_end > CURRENT_DATE)
+    AND pa.group_id IN (SELECT get_my_group_ids())
+$$;
+
+
+ALTER FUNCTION "public"."get_my_officer_group_ids"() OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."get_my_org_ids"() RETURNS SETOF "uuid"
@@ -911,6 +930,63 @@ $$;
 ALTER FUNCTION "public"."get_my_organization_ids"() OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."get_my_overseen_group_ids"("p_permission" "text" DEFAULT NULL::"text") RETURNS SETOF "uuid"
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+  SELECT gr.child_group_id
+  FROM group_relationships gr
+  JOIN org_relationship_types rt ON rt.id = gr.relationship_type_id
+  WHERE gr.status = 'active'
+    AND (
+      gr.parent_group_id IN (SELECT get_my_admin_group_ids())
+      OR (
+        gr.settings ->> 'audience' IS DISTINCT FROM 'admins'
+        AND gr.parent_group_id IN (SELECT get_my_officer_group_ids())
+      )
+    )
+    AND (
+      p_permission IS NULL
+      OR (
+        rt.default_permissions ->> p_permission = 'true'
+        AND CASE
+          WHEN p_permission IN ('can_view_requirements')
+            THEN gr.settings -> 'permissions' ->> p_permission = 'true'
+          ELSE gr.settings -> 'permissions' ->> p_permission IS DISTINCT FROM 'false'
+        END
+      )
+    )
+$$;
+
+
+ALTER FUNCTION "public"."get_my_overseen_group_ids"("p_permission" "text") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."get_my_overseen_person_ids"() RETURNS SETOF "uuid"
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+  SELECT gm.person_id
+  FROM group_memberships gm
+  WHERE gm.group_id IN (SELECT get_my_overseen_group_ids('can_view_members'))
+  UNION
+  SELECT gm.person_id
+  FROM group_memberships gm
+  JOIN status_definitions sd ON sd.id = gm.status_id
+  WHERE sd.slug = 'alumni'
+    AND gm.ended_at IS NULL
+    AND gm.group_id IN (SELECT get_my_overseen_group_ids('can_view_alumni'))
+  UNION
+  SELECT pa.person_id
+  FROM position_assignments pa
+  WHERE (pa.term_end IS NULL OR pa.term_end > CURRENT_DATE)
+    AND pa.group_id IN (SELECT get_my_overseen_group_ids('can_view_leadership'))
+$$;
+
+
+ALTER FUNCTION "public"."get_my_overseen_person_ids"() OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."get_my_person_id"() RETURNS "uuid"
     LANGUAGE "sql" STABLE SECURITY DEFINER
     SET "search_path" TO 'public'
@@ -929,11 +1005,248 @@ CREATE OR REPLACE FUNCTION "public"."get_my_position_ids"() RETURNS SETOF "uuid"
   SELECT pa.position_id
   FROM position_assignments pa
   WHERE pa.person_id = (SELECT get_my_person_id())
-    AND pa.term_end IS NULL
+    AND (pa.term_end IS NULL OR pa.term_end > CURRENT_DATE)
+    AND pa.group_id IN (SELECT get_my_group_ids())
 $$;
 
 
 ALTER FUNCTION "public"."get_my_position_ids"() OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."guard_group_membership_write"() RETURNS "trigger"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+BEGIN
+  IF TG_OP = 'UPDATE' AND (
+    NEW.group_id IS DISTINCT FROM OLD.group_id OR NEW.person_id IS DISTINCT FROM OLD.person_id
+  ) THEN
+    RAISE EXCEPTION 'A membership cannot be moved to another group or person'
+      USING ERRCODE = '42501';
+  END IF;
+  IF NEW.role_type_id IS NOT NULL AND NOT EXISTS (
+    SELECT 1 FROM role_types WHERE id = NEW.role_type_id AND group_id = NEW.group_id
+  ) THEN
+    RAISE EXCEPTION 'That role does not belong to this group' USING ERRCODE = '42501';
+  END IF;
+  IF NEW.status_id IS NOT NULL AND NOT EXISTS (
+    SELECT 1 FROM status_definitions
+    WHERE id = NEW.status_id AND (group_id IS NULL OR group_id = NEW.group_id)
+  ) THEN
+    RAISE EXCEPTION 'That status does not belong to this group' USING ERRCODE = '42501';
+  END IF;
+  RETURN NEW;
+END $$;
+
+
+ALTER FUNCTION "public"."guard_group_membership_write"() OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."guard_group_relationship_write"() RETURNS "trigger"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+DECLARE
+  v_super boolean := is_relationship_superuser(NEW.child_group_id);
+  v_parent_admin boolean := NEW.parent_group_id IN (SELECT get_my_admin_group_ids());
+  v_child_admin boolean := NEW.child_group_id IN (SELECT get_my_admin_group_ids());
+  v_strong boolean;
+BEGIN
+  IF v_super THEN
+    RETURN NEW;
+  END IF;
+
+  IF TG_OP = 'INSERT' THEN
+    NEW.created_by := (SELECT get_my_person_id());
+    NEW.settings := jsonb_build_object(
+      'proposed_by', CASE WHEN v_parent_admin THEN 'parent' ELSE 'child' END
+    );
+    -- One person running both groups has both consents; otherwise the edge
+    -- waits for the other side.
+    IF NOT (v_parent_admin AND v_child_admin) THEN
+      NEW.status := 'pending';
+    END IF;
+    RETURN NEW;
+  END IF;
+
+  IF NEW.parent_group_id IS DISTINCT FROM OLD.parent_group_id
+     OR NEW.child_group_id IS DISTINCT FROM OLD.child_group_id
+     OR NEW.relationship_type_id IS DISTINCT FROM OLD.relationship_type_id
+     OR NEW.created_by IS DISTINCT FROM OLD.created_by
+     OR NEW.settings ->> 'proposed_by' IS DISTINCT FROM OLD.settings ->> 'proposed_by' THEN
+    RAISE EXCEPTION 'A relationship''s groups and type cannot be changed — remove it and create a new one'
+      USING ERRCODE = '42501';
+  END IF;
+
+  IF NEW.settings IS DISTINCT FROM OLD.settings AND v_parent_admin IS NOT TRUE THEN
+    RAISE EXCEPTION 'Only the overseeing group''s admins can change relationship settings'
+      USING ERRCODE = '42501';
+  END IF;
+
+  IF NEW.status IS DISTINCT FROM OLD.status THEN
+    SELECT slug IN ('oversees', 'governs') INTO v_strong
+      FROM org_relationship_types WHERE id = OLD.relationship_type_id;
+
+    IF NEW.status = 'active' THEN
+      -- Accepting: must come from the side that did NOT propose it.
+      -- (IS NOT TRUE: a missing proposed_by must fail closed, not pass as NULL.)
+      IF (
+        (v_parent_admin AND v_child_admin)
+        OR (OLD.settings ->> 'proposed_by' = 'parent' AND v_child_admin)
+        OR (OLD.settings ->> 'proposed_by' = 'child' AND v_parent_admin)
+      ) IS NOT TRUE THEN
+        RAISE EXCEPTION 'The other group''s admins must accept this relationship'
+          USING ERRCODE = '42501';
+      END IF;
+    ELSIF OLD.status = 'active' AND v_strong AND v_parent_admin IS NOT TRUE THEN
+      RAISE EXCEPTION 'Only the overseeing group''s admins can end this relationship'
+        USING ERRCODE = '42501';
+    END IF;
+  END IF;
+
+  RETURN NEW;
+END $$;
+
+
+ALTER FUNCTION "public"."guard_group_relationship_write"() OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."guard_group_write"() RETURNS "trigger"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+BEGIN
+  IF auth.uid() IS NOT NULL AND NOT is_platform_admin() AND (
+    NEW.id IS DISTINCT FROM OLD.id
+    OR NEW.organization_id IS DISTINCT FROM OLD.organization_id
+    OR NEW.group_type IS DISTINCT FROM OLD.group_type
+    OR NEW.is_primary IS DISTINCT FROM OLD.is_primary
+    OR NEW.slug IS DISTINCT FROM OLD.slug
+  ) THEN
+    RAISE EXCEPTION 'A group''s identity cannot be changed' USING ERRCODE = '42501';
+  END IF;
+  RETURN NEW;
+END $$;
+
+
+ALTER FUNCTION "public"."guard_group_write"() OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."guard_person_address_write"() RETURNS "trigger"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+BEGIN
+  IF auth.uid() IS NOT NULL AND (
+    NEW.person_id IS DISTINCT FROM OLD.person_id OR NEW.kind IS DISTINCT FROM OLD.kind
+  ) THEN
+    RAISE EXCEPTION 'An address cannot be moved to another person or kind' USING ERRCODE = '42501';
+  END IF;
+  NEW.updated_at := now();
+  RETURN NEW;
+END $$;
+
+
+ALTER FUNCTION "public"."guard_person_address_write"() OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."guard_person_write"() RETURNS "trigger"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+BEGIN
+  IF auth.uid() IS NOT NULL AND (
+    NEW.id IS DISTINCT FROM OLD.id OR NEW.auth_user_id IS DISTINCT FROM OLD.auth_user_id
+  ) THEN
+    RAISE EXCEPTION 'A person''s login link cannot be changed' USING ERRCODE = '42501';
+  END IF;
+  RETURN NEW;
+END $$;
+
+
+ALTER FUNCTION "public"."guard_person_write"() OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."guard_requirement_assignment_write"() RETURNS "trigger"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+DECLARE
+  v_req requirements%ROWTYPE;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RETURN NEW;  -- service role / cron / migrations
+  END IF;
+
+  IF NEW.requirement_id IS DISTINCT FROM OLD.requirement_id
+     OR NEW.person_id IS DISTINCT FROM OLD.person_id THEN
+    RAISE EXCEPTION 'An assignment cannot be moved to another requirement or person'
+      USING ERRCODE = '42501';
+  END IF;
+
+  SELECT * INTO v_req FROM requirements WHERE id = OLD.requirement_id;
+  IF v_req.group_id IN (SELECT get_my_admin_group_ids()) THEN
+    RETURN NEW;
+  END IF;
+
+  -- From here on the caller is the assignee, not an officer.
+  IF NEW.verified_by IS DISTINCT FROM OLD.verified_by
+     OR NEW.note IS DISTINCT FROM OLD.note
+     OR NEW.progress IS DISTINCT FROM OLD.progress THEN
+    RAISE EXCEPTION 'Only an officer can verify, annotate or change progress'
+      USING ERRCODE = '42501';
+  END IF;
+
+  IF NEW.status IS DISTINCT FROM OLD.status AND (
+    (OLD.status = 'pending' AND NEW.status = 'submitted' AND v_req.requires_verification)
+    OR (OLD.status = 'pending' AND NEW.status = 'complete'
+        AND NOT v_req.requires_verification AND v_req.kind = 'task')
+  ) IS NOT TRUE THEN
+    RAISE EXCEPTION 'Only an officer can make this change to a requirement'
+      USING ERRCODE = '42501';
+  END IF;
+
+  RETURN NEW;
+END $$;
+
+
+ALTER FUNCTION "public"."guard_requirement_assignment_write"() OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."guard_requirement_progress_entry_insert"() RETURNS "trigger"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+DECLARE
+  v_group uuid;
+  v_kind text;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RETURN NEW;
+  END IF;
+
+  SELECT r.group_id, r.kind INTO v_group, v_kind
+  FROM requirement_assignments ra
+  JOIN requirements r ON r.id = ra.requirement_id
+  WHERE ra.id = NEW.assignment_id;
+
+  IF v_group IN (SELECT get_my_admin_group_ids()) THEN
+    RETURN NEW;
+  END IF;
+
+  IF v_kind = 'payment' THEN
+    RAISE EXCEPTION 'Only an officer can record a payment' USING ERRCODE = '42501';
+  END IF;
+  IF NEW.approved_by IS NOT NULL
+     OR NEW.logged_by IS DISTINCT FROM (SELECT get_my_person_id()) THEN
+    RAISE EXCEPTION 'Progress you log needs an officer''s approval' USING ERRCODE = '42501';
+  END IF;
+
+  RETURN NEW;
+END $$;
+
+
+ALTER FUNCTION "public"."guard_requirement_progress_entry_insert"() OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."is_document_signing_party"("p_document_id" "uuid") RETURNS boolean
@@ -980,6 +1293,24 @@ $$;
 
 
 ALTER FUNCTION "public"."is_platform_admin"() OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."is_relationship_superuser"("p_child_group_id" "uuid") RETURNS boolean
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+  SELECT auth.uid() IS NULL            -- service role / migrations: no end user
+      OR is_platform_admin()
+      OR EXISTS (
+        SELECT 1 FROM organization_admins oa
+        JOIN groups g ON g.organization_id = oa.organization_id
+        WHERE g.id = p_child_group_id
+          AND oa.person_id = (SELECT get_my_person_id())
+      )
+$$;
+
+
+ALTER FUNCTION "public"."is_relationship_superuser"("p_child_group_id" "uuid") OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."lock_signed_document"() RETURNS "trigger"
@@ -1167,6 +1498,175 @@ $$;
 ALTER FUNCTION "public"."prevent_last_platform_admin"() OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."provision_advisory_group"("p_organization_id" "uuid", "p_group_name" "text", "p_group_slug" "text", "p_group_type" "text", "p_relationship_slug" "text", "p_active" boolean, "p_admin_email" "text", "p_admin_name" "text") RETURNS "jsonb"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $_$
+DECLARE
+  v_email text := lower(btrim(p_admin_email));
+  v_parent_org uuid;
+  v_chapter uuid;
+  v_type uuid;
+  v_group uuid;
+  v_features jsonb;
+  v_admin_role uuid;
+  v_status uuid;
+  v_definition uuid;
+  v_src_term terms%ROWTYPE;
+  v_src_def term_definitions%ROWTYPE;
+  v_term uuid;
+  v_matches int;
+  v_person uuid;
+  v_has_account boolean := false;
+  v_caller_person uuid;
+  v_token uuid;
+  v_relationship uuid;
+BEGIN
+  IF NOT is_platform_admin() THEN
+    RAISE EXCEPTION 'Only platform admins can provision groups';
+  END IF;
+
+  IF p_group_slug !~ '^[a-z0-9][a-z0-9-]{1,60}$' THEN
+    RAISE EXCEPTION 'Slugs must be lowercase letters, digits and dashes';
+  END IF;
+  IF p_group_type !~ '^[a-z][a-z0-9_]{1,40}$' OR p_group_type = 'chapter' THEN
+    RAISE EXCEPTION 'Invalid group type';
+  END IF;
+  IF btrim(p_group_name) = '' OR btrim(p_admin_name) = '' THEN
+    RAISE EXCEPTION 'Names cannot be empty';
+  END IF;
+  IF v_email !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' THEN
+    RAISE EXCEPTION 'Invalid admin email';
+  END IF;
+
+  SELECT parent_organization_id INTO v_parent_org
+    FROM organizations WHERE id = p_organization_id;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Organization not found';
+  END IF;
+
+  SELECT id INTO v_chapter FROM groups
+   WHERE organization_id = p_organization_id AND is_primary
+   LIMIT 1;
+  IF v_chapter IS NULL THEN
+    RAISE EXCEPTION 'This organization has no primary group to relate to';
+  END IF;
+
+  SELECT id INTO v_type FROM org_relationship_types WHERE slug = p_relationship_slug;
+  IF v_type IS NULL THEN
+    RAISE EXCEPTION 'Unknown relationship type';
+  END IF;
+
+  -- Same feature defaults a chapter gets: platform set, overlaid by national
+  SELECT default_features INTO v_features FROM platform_settings;
+  SELECT COALESCE(v_features, '{}'::jsonb) ||
+         CASE WHEN jsonb_typeof(settings->'features_default') = 'object'
+              THEN settings->'features_default'
+              ELSE '{}'::jsonb END
+    INTO v_features
+    FROM parent_organizations WHERE id = v_parent_org;
+
+  INSERT INTO groups (organization_id, name, slug, group_type, is_primary, features)
+  VALUES (p_organization_id, btrim(p_group_name), p_group_slug, p_group_type, false,
+          COALESCE(v_features, '{}'))
+  RETURNING id INTO v_group;
+
+  INSERT INTO role_types (group_id, name, slug, access_level, is_default,
+                          can_vote, can_hold_office, can_view_roster, can_view_documents,
+                          can_view_financials, can_view_minutes, can_attend_events,
+                          can_speak_at_meetings, can_submit_expenses)
+  VALUES (v_group, 'Admin', 'admin', 'full', false,
+          true, true, true, true, true, true, true, true, true)
+  RETURNING id INTO v_admin_role;
+
+  INSERT INTO role_types (group_id, name, slug, access_level, is_default,
+                          can_vote, can_hold_office, can_view_roster, can_view_documents,
+                          can_view_financials, can_view_minutes, can_attend_events,
+                          can_speak_at_meetings, can_submit_expenses)
+  VALUES (v_group, 'Member', 'member', 'limited', true,
+          true, true, true, true, false, true, true, true, false);
+
+  SELECT id INTO v_status FROM status_definitions
+  WHERE group_id IS NULL AND slug = 'active' AND COALESCE(is_base, false)
+  LIMIT 1;
+  IF v_status IS NULL THEN
+    INSERT INTO status_definitions (group_id, name, slug, is_base)
+    VALUES (v_group, 'Active', 'active', true)
+    RETURNING id INTO v_status;
+  END IF;
+
+  -- First term: a copy of the chapter's active term, so officers can be
+  -- entered straight away. The group's admins can change it in Settings.
+  SELECT * INTO v_src_term FROM terms
+   WHERE group_id = v_chapter AND status = 'active'
+   ORDER BY starts_on DESC LIMIT 1;
+  IF FOUND THEN
+    SELECT * INTO v_src_def FROM term_definitions WHERE id = v_src_term.definition_id;
+    INSERT INTO term_definitions (group_id, name, slug, ordinal,
+                                  start_month, start_day, end_month, end_day)
+    VALUES (v_group, v_src_def.name, v_src_def.slug, 1,
+            v_src_def.start_month, v_src_def.start_day,
+            v_src_def.end_month, v_src_def.end_day)
+    RETURNING id INTO v_definition;
+
+    INSERT INTO terms (group_id, definition_id, name, year, starts_on, ends_on, status,
+                       has_budget, has_elections, has_rollover, has_rush, officer_selection)
+    VALUES (v_group, v_definition, v_src_term.name, v_src_term.year,
+            v_src_term.starts_on, v_src_term.ends_on, 'active',
+            true, true, true, false, v_src_term.officer_selection)
+    RETURNING id INTO v_term;
+  END IF;
+
+  -- First admin: reuse the one person with this email, else create one
+  SELECT count(*) INTO v_matches FROM persons
+   WHERE lower(personal_email) = v_email OR lower(school_email) = v_email;
+  IF v_matches > 1 THEN
+    RAISE EXCEPTION 'More than one person has that email — use an address only one person has';
+  ELSIF v_matches = 1 THEN
+    SELECT id, auth_user_id IS NOT NULL INTO v_person, v_has_account FROM persons
+     WHERE lower(personal_email) = v_email OR lower(school_email) = v_email;
+  ELSE
+    v_person := gen_random_uuid();
+    INSERT INTO persons (id, full_name, personal_email, school_email)
+    VALUES (v_person, btrim(p_admin_name), v_email, v_email);
+  END IF;
+
+  INSERT INTO group_memberships (group_id, person_id, role_type_id, status_id, started_at)
+  VALUES (v_group, v_person, v_admin_role, v_status, CURRENT_DATE);
+
+  SELECT id INTO v_caller_person FROM persons WHERE auth_user_id = auth.uid() LIMIT 1;
+
+  IF NOT v_has_account THEN
+    v_token := gen_random_uuid();
+    INSERT INTO claim_tokens (token, email, person_id, group_id, created_by, expires_at)
+    VALUES (v_token, v_email, v_person, v_group,
+            COALESCE(v_caller_person, v_person), now() + interval '14 days');
+  END IF;
+
+  -- The new group is the overseeing (parent) side. `pending` keeps a dormant
+  -- group's relationship on record without granting it anything.
+  INSERT INTO group_relationships (parent_group_id, child_group_id, relationship_type_id,
+                                   status, created_by, settings)
+  VALUES (v_group, v_chapter, v_type,
+          CASE WHEN p_active THEN 'active' ELSE 'pending' END,
+          v_caller_person, jsonb_build_object('proposed_by', 'parent'))
+  RETURNING id INTO v_relationship;
+
+  RETURN jsonb_build_object(
+    'group_id', v_group,
+    'term_id', v_term,
+    'relationship_id', v_relationship,
+    'admin_person_id', v_person,
+    'admin_was_existing', v_matches = 1,
+    'claim_token', v_token::text
+  );
+END;
+$_$;
+
+
+ALTER FUNCTION "public"."provision_advisory_group"("p_organization_id" "uuid", "p_group_name" "text", "p_group_slug" "text", "p_group_type" "text", "p_relationship_slug" "text", "p_active" boolean, "p_admin_email" "text", "p_admin_name" "text") OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."provision_chapter"("p_parent_org_id" "uuid", "p_org_name" "text", "p_org_slug" "text", "p_university_id" "uuid", "p_group_name" "text", "p_group_slug" "text", "p_term_name" "text", "p_term_starts" "date", "p_term_ends" "date", "p_admin_email" "text", "p_admin_name" "text") RETURNS "jsonb"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO 'public'
@@ -1283,6 +1783,74 @@ $_$;
 
 
 ALTER FUNCTION "public"."provision_chapter"("p_parent_org_id" "uuid", "p_org_name" "text", "p_org_slug" "text", "p_university_id" "uuid", "p_group_name" "text", "p_group_slug" "text", "p_term_name" "text", "p_term_starts" "date", "p_term_ends" "date", "p_admin_email" "text", "p_admin_name" "text") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."save_person_address"("p_person_id" "uuid", "p_kind" "text", "p_street_address" "text", "p_street_address_2" "text", "p_city" "text", "p_state" "text", "p_zip_code" "text", "p_country" "text", "p_moved" boolean, "p_today" "date") RETURNS "uuid"
+    LANGUAGE "plpgsql"
+    SET "search_path" TO 'public'
+    AS $$
+DECLARE
+  v_open person_addresses%ROWTYPE;
+  v_id uuid;
+  v_street text := nullif(btrim(p_street_address), '');
+  v_street2 text := nullif(btrim(p_street_address_2), '');
+  v_city text := nullif(btrim(p_city), '');
+  v_state text := nullif(btrim(p_state), '');
+  v_zip text := nullif(btrim(p_zip_code), '');
+  v_country text := nullif(btrim(p_country), '');
+  v_blank boolean;
+BEGIN
+  v_blank := coalesce(v_street, v_street2, v_city, v_state, v_zip, v_country) IS NULL;
+
+  SELECT * INTO v_open FROM person_addresses
+   WHERE person_id = p_person_id AND kind = p_kind AND ended_on IS NULL
+   FOR UPDATE;
+
+  IF v_blank THEN
+    IF v_open.id IS NOT NULL THEN
+      UPDATE person_addresses
+         SET ended_on = greatest(p_today, coalesce(starts_on, p_today))
+       WHERE id = v_open.id
+      RETURNING id INTO v_id;
+      IF v_id IS NULL THEN
+        RAISE EXCEPTION 'Not allowed to change this address' USING ERRCODE = '42501';
+      END IF;
+    END IF;
+    RETURN NULL;
+  END IF;
+
+  IF v_open.id IS NOT NULL AND NOT p_moved THEN
+    UPDATE person_addresses
+       SET street_address = v_street, street_address_2 = v_street2, city = v_city,
+           state = v_state, zip_code = v_zip, country = v_country
+     WHERE id = v_open.id
+    RETURNING id INTO v_id;
+    IF v_id IS NULL THEN
+      RAISE EXCEPTION 'Not allowed to change this address' USING ERRCODE = '42501';
+    END IF;
+    RETURN v_id;
+  END IF;
+
+  IF v_open.id IS NOT NULL THEN
+    UPDATE person_addresses
+       SET ended_on = greatest(p_today, coalesce(starts_on, p_today))
+     WHERE id = v_open.id
+    RETURNING id INTO v_id;
+    IF v_id IS NULL THEN
+      RAISE EXCEPTION 'Not allowed to change this address' USING ERRCODE = '42501';
+    END IF;
+  END IF;
+
+  INSERT INTO person_addresses
+    (person_id, kind, street_address, street_address_2, city, state, zip_code, country, starts_on)
+  VALUES
+    (p_person_id, p_kind, v_street, v_street2, v_city, v_state, v_zip, v_country, p_today)
+  RETURNING id INTO v_id;
+  RETURN v_id;
+END $$;
+
+
+ALTER FUNCTION "public"."save_person_address"("p_person_id" "uuid", "p_kind" "text", "p_street_address" "text", "p_street_address_2" "text", "p_city" "text", "p_state" "text", "p_zip_code" "text", "p_country" "text", "p_moved" boolean, "p_today" "date") OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."stamp_first_lottery_turn"() RETURNS "trigger"
@@ -1459,110 +2027,6 @@ CREATE TABLE IF NOT EXISTS "public"."comments" (
 
 
 ALTER TABLE "public"."comments" OWNER TO "postgres";
-
-
-CREATE TABLE IF NOT EXISTS "public"."persons" (
-    "id" "uuid" NOT NULL,
-    "full_name" "text" NOT NULL,
-    "school_email" "text" NOT NULL,
-    "phone" "text",
-    "personal_email" "text",
-    "profile_photo" "text",
-    "bio" "text",
-    "nickname" "text",
-    "big_id" "uuid",
-    "initiation_date" "date",
-    "member_number" "text",
-    "expected_grad_year" integer,
-    "major" "text",
-    "quickbooks_customer_id" "text",
-    "quickbooks_vendor_id" "text",
-    "created_at" timestamp with time zone DEFAULT "now"(),
-    "first_name" "text",
-    "middle_name" "text",
-    "last_name" "text",
-    "preferred_name" "text",
-    "bid_date" "date",
-    "auth_user_id" "uuid"
-);
-
-
-ALTER TABLE "public"."persons" OWNER TO "postgres";
-
-
-CREATE TABLE IF NOT EXISTS "public"."position_assignments" (
-    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
-    "position_id" "uuid" NOT NULL,
-    "person_id" "uuid" NOT NULL,
-    "group_id" "uuid" NOT NULL,
-    "term_id" "uuid" NOT NULL,
-    "term_start" "date",
-    "term_end" "date",
-    "is_acting" boolean DEFAULT false,
-    "assigned_by" "uuid"
-);
-
-
-ALTER TABLE "public"."position_assignments" OWNER TO "postgres";
-
-
-CREATE TABLE IF NOT EXISTS "public"."positions" (
-    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
-    "group_id" "uuid" NOT NULL,
-    "title" "text" NOT NULL,
-    "slug" "text" NOT NULL,
-    "system_role_id" "uuid",
-    "type" "text",
-    "permission_level" "text",
-    "max_holders" integer DEFAULT 1,
-    "has_budget" boolean DEFAULT false,
-    "is_presiding_officer" boolean DEFAULT false,
-    "semester_scope" "text"[],
-    "officer_selection" "text",
-    "is_locked" boolean DEFAULT false,
-    "can_rename" boolean DEFAULT true,
-    "display_order" integer,
-    CONSTRAINT "positions_officer_selection_check" CHECK (("officer_selection" = ANY (ARRAY['elected'::"text", 'appointed'::"text", 'carried_over'::"text"]))),
-    CONSTRAINT "positions_permission_level_check" CHECK (("permission_level" = ANY (ARRAY['exec'::"text", 'officer'::"text"]))),
-    CONSTRAINT "positions_type_check" CHECK (("type" = ANY (ARRAY['exec'::"text", 'committee'::"text", 'house'::"text", 'board'::"text", 'other'::"text"])))
-);
-
-
-ALTER TABLE "public"."positions" OWNER TO "postgres";
-
-
-CREATE TABLE IF NOT EXISTS "public"."system_position_roles" (
-    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
-    "slug" "text" NOT NULL,
-    "default_name" "text" NOT NULL,
-    "description" "text",
-    "is_presiding_officer" boolean DEFAULT false,
-    "is_treasurer" boolean DEFAULT false,
-    "is_secretary" boolean DEFAULT false,
-    "is_vice_president" boolean DEFAULT false,
-    "is_house_manager" boolean DEFAULT false,
-    "is_rush_chair" boolean DEFAULT false,
-    "is_required" boolean DEFAULT false
-);
-
-
-ALTER TABLE "public"."system_position_roles" OWNER TO "postgres";
-
-
-CREATE OR REPLACE VIEW "public"."current_system_role_holders" AS
- SELECT "pa"."group_id" AS "org_id",
-    "spr"."slug" AS "system_role",
-    "pa"."person_id",
-    "p"."full_name",
-    "pos"."title" AS "position_title"
-   FROM ((("public"."position_assignments" "pa"
-     JOIN "public"."positions" "pos" ON (("pos"."id" = "pa"."position_id")))
-     JOIN "public"."system_position_roles" "spr" ON (("spr"."id" = "pos"."system_role_id")))
-     JOIN "public"."persons" "p" ON (("p"."id" = "pa"."person_id")))
-  WHERE ("pa"."term_end" IS NULL);
-
-
-ALTER VIEW "public"."current_system_role_holders" OWNER TO "postgres";
 
 
 CREATE TABLE IF NOT EXISTS "public"."data_change_log" (
@@ -1753,12 +2217,17 @@ CREATE TABLE IF NOT EXISTS "public"."group_relationships" (
     "status" "text" DEFAULT 'active'::"text",
     "created_by" "uuid",
     "created_at" timestamp with time zone DEFAULT "now"(),
+    "settings" "jsonb" DEFAULT '{}'::"jsonb" NOT NULL,
     CONSTRAINT "group_relationships_check" CHECK (("parent_group_id" <> "child_group_id")),
     CONSTRAINT "group_relationships_status_check" CHECK (("status" = ANY (ARRAY['pending'::"text", 'active'::"text", 'rejected'::"text"])))
 );
 
 
 ALTER TABLE "public"."group_relationships" OWNER TO "postgres";
+
+
+COMMENT ON COLUMN "public"."group_relationships"."settings" IS 'permissions: {can_view_*: bool} overrides of the type defaults (can only narrow, except opt-in keys the type allows); audience: ''admins'' restricts the oversight view to the overseeing group''s admins (default: admins and current officers); proposed_by: parent|child (trigger-owned); terminology/governance/locked: overseer settings tier, same shape as parent_organizations.settings (Phase 18.6).';
+
 
 
 CREATE TABLE IF NOT EXISTS "public"."groups" (
@@ -1986,6 +2455,28 @@ CREATE TABLE IF NOT EXISTS "public"."parent_organizations" (
 ALTER TABLE "public"."parent_organizations" OWNER TO "postgres";
 
 
+CREATE TABLE IF NOT EXISTS "public"."person_addresses" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "person_id" "uuid" NOT NULL,
+    "kind" "text" NOT NULL,
+    "street_address" "text",
+    "street_address_2" "text",
+    "city" "text",
+    "state" "text",
+    "zip_code" "text",
+    "country" "text",
+    "starts_on" "date",
+    "ended_on" "date",
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "updated_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "person_addresses_dates" CHECK ((("ended_on" IS NULL) OR ("starts_on" IS NULL) OR ("ended_on" >= "starts_on"))),
+    CONSTRAINT "person_addresses_kind_check" CHECK (("kind" = ANY (ARRAY['current'::"text", 'mailing'::"text"])))
+);
+
+
+ALTER TABLE "public"."person_addresses" OWNER TO "postgres";
+
+
 CREATE TABLE IF NOT EXISTS "public"."person_sensitive_details" (
     "person_id" "uuid" NOT NULL,
     "date_of_birth" "date",
@@ -2001,6 +2492,61 @@ CREATE TABLE IF NOT EXISTS "public"."person_sensitive_details" (
 
 
 ALTER TABLE "public"."person_sensitive_details" OWNER TO "postgres";
+
+
+COMMENT ON COLUMN "public"."person_sensitive_details"."street_address" IS 'DEPRECATED 2026-12-14: use person_addresses.';
+
+
+
+COMMENT ON COLUMN "public"."person_sensitive_details"."city" IS 'DEPRECATED 2026-12-14: use person_addresses.';
+
+
+
+COMMENT ON COLUMN "public"."person_sensitive_details"."state" IS 'DEPRECATED 2026-12-14: use person_addresses.';
+
+
+
+COMMENT ON COLUMN "public"."person_sensitive_details"."country" IS 'DEPRECATED 2026-12-14: use person_addresses.';
+
+
+
+COMMENT ON COLUMN "public"."person_sensitive_details"."zip_code" IS 'DEPRECATED 2026-12-14: use person_addresses.';
+
+
+
+CREATE TABLE IF NOT EXISTS "public"."persons" (
+    "id" "uuid" NOT NULL,
+    "full_name" "text" NOT NULL,
+    "school_email" "text" NOT NULL,
+    "phone" "text",
+    "personal_email" "text",
+    "profile_photo" "text",
+    "bio" "text",
+    "nickname" "text",
+    "big_id" "uuid",
+    "initiation_date" "date",
+    "member_number" "text",
+    "expected_grad_year" integer,
+    "major" "text",
+    "quickbooks_customer_id" "text",
+    "quickbooks_vendor_id" "text",
+    "created_at" timestamp with time zone DEFAULT "now"(),
+    "first_name" "text",
+    "middle_name" "text",
+    "last_name" "text",
+    "preferred_name" "text",
+    "bid_date" "date",
+    "auth_user_id" "uuid",
+    "time_zone" "text",
+    CONSTRAINT "persons_time_zone_format" CHECK ((("time_zone" IS NULL) OR (("length"("time_zone") <= 64) AND ("time_zone" ~ '^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+)*$'::"text"))))
+);
+
+
+ALTER TABLE "public"."persons" OWNER TO "postgres";
+
+
+COMMENT ON COLUMN "public"."persons"."time_zone" IS 'IANA time zone the person reads times in; NULL = device zone in the app, chapter zone in emails (Phase 19).';
+
 
 
 CREATE TABLE IF NOT EXISTS "public"."platform_admins" (
@@ -2086,6 +2632,47 @@ CREATE TABLE IF NOT EXISTS "public"."polls" (
 
 
 ALTER TABLE "public"."polls" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."position_assignments" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "position_id" "uuid" NOT NULL,
+    "person_id" "uuid" NOT NULL,
+    "group_id" "uuid" NOT NULL,
+    "term_id" "uuid" NOT NULL,
+    "term_start" "date",
+    "term_end" "date",
+    "is_acting" boolean DEFAULT false,
+    "assigned_by" "uuid"
+);
+
+
+ALTER TABLE "public"."position_assignments" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."positions" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "group_id" "uuid" NOT NULL,
+    "title" "text" NOT NULL,
+    "slug" "text" NOT NULL,
+    "system_role_id" "uuid",
+    "type" "text",
+    "permission_level" "text",
+    "max_holders" integer DEFAULT 1,
+    "has_budget" boolean DEFAULT false,
+    "is_presiding_officer" boolean DEFAULT false,
+    "semester_scope" "text"[],
+    "officer_selection" "text",
+    "is_locked" boolean DEFAULT false,
+    "can_rename" boolean DEFAULT true,
+    "display_order" integer,
+    CONSTRAINT "positions_officer_selection_check" CHECK (("officer_selection" = ANY (ARRAY['elected'::"text", 'appointed'::"text", 'carried_over'::"text"]))),
+    CONSTRAINT "positions_permission_level_check" CHECK (("permission_level" = ANY (ARRAY['exec'::"text", 'officer'::"text"]))),
+    CONSTRAINT "positions_type_check" CHECK (("type" = ANY (ARRAY['exec'::"text", 'committee'::"text", 'house'::"text", 'board'::"text", 'other'::"text"])))
+);
+
+
+ALTER TABLE "public"."positions" OWNER TO "postgres";
 
 
 CREATE TABLE IF NOT EXISTS "public"."profile_change_requests" (
@@ -2368,6 +2955,24 @@ CREATE TABLE IF NOT EXISTS "public"."subgroups" (
 
 
 ALTER TABLE "public"."subgroups" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."system_position_roles" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "slug" "text" NOT NULL,
+    "default_name" "text" NOT NULL,
+    "description" "text",
+    "is_presiding_officer" boolean DEFAULT false,
+    "is_treasurer" boolean DEFAULT false,
+    "is_secretary" boolean DEFAULT false,
+    "is_vice_president" boolean DEFAULT false,
+    "is_house_manager" boolean DEFAULT false,
+    "is_rush_chair" boolean DEFAULT false,
+    "is_required" boolean DEFAULT false
+);
+
+
+ALTER TABLE "public"."system_position_roles" OWNER TO "postgres";
 
 
 CREATE TABLE IF NOT EXISTS "public"."term_definitions" (
@@ -2676,6 +3281,11 @@ ALTER TABLE ONLY "public"."organization_admins"
 
 ALTER TABLE ONLY "public"."organizations"
     ADD CONSTRAINT "orgs_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."person_addresses"
+    ADD CONSTRAINT "person_addresses_pkey" PRIMARY KEY ("id");
 
 
 
@@ -3095,6 +3705,14 @@ CREATE UNIQUE INDEX "parent_organizations_slug_idx" ON "public"."parent_organiza
 
 
 
+CREATE UNIQUE INDEX "person_addresses_one_open_per_kind" ON "public"."person_addresses" USING "btree" ("person_id", "kind") WHERE ("ended_on" IS NULL);
+
+
+
+CREATE INDEX "person_addresses_person_id_idx" ON "public"."person_addresses" USING "btree" ("person_id");
+
+
+
 CREATE UNIQUE INDEX "status_definitions_org_slug_idx" ON "public"."status_definitions" USING "btree" (COALESCE("group_id", '00000000-0000-0000-0000-000000000000'::"uuid"), "slug");
 
 
@@ -3151,6 +3769,18 @@ CREATE OR REPLACE TRIGGER "events_audit" AFTER DELETE OR UPDATE ON "public"."eve
 
 
 
+CREATE OR REPLACE TRIGGER "group_memberships_guard" BEFORE INSERT OR UPDATE ON "public"."group_memberships" FOR EACH ROW EXECUTE FUNCTION "public"."guard_group_membership_write"();
+
+
+
+CREATE OR REPLACE TRIGGER "group_relationships_guard" BEFORE INSERT OR UPDATE ON "public"."group_relationships" FOR EACH ROW EXECUTE FUNCTION "public"."guard_group_relationship_write"();
+
+
+
+CREATE OR REPLACE TRIGGER "groups_guard" BEFORE UPDATE ON "public"."groups" FOR EACH ROW EXECUTE FUNCTION "public"."guard_group_write"();
+
+
+
 CREATE OR REPLACE TRIGGER "housing_lotteries_activate" AFTER UPDATE OF "status" ON "public"."housing_lotteries" FOR EACH ROW WHEN ((("new"."status" = 'active'::"text") AND ("old"."status" IS DISTINCT FROM 'active'::"text"))) EXECUTE FUNCTION "public"."stamp_first_lottery_turn"();
 
 
@@ -3191,6 +3821,14 @@ CREATE OR REPLACE TRIGGER "issues_integrity" BEFORE INSERT OR UPDATE ON "public"
 
 
 
+CREATE OR REPLACE TRIGGER "person_addresses_guard" BEFORE UPDATE ON "public"."person_addresses" FOR EACH ROW EXECUTE FUNCTION "public"."guard_person_address_write"();
+
+
+
+CREATE OR REPLACE TRIGGER "persons_guard" BEFORE UPDATE ON "public"."persons" FOR EACH ROW EXECUTE FUNCTION "public"."guard_person_write"();
+
+
+
 CREATE OR REPLACE TRIGGER "platform_admins_audit" AFTER DELETE OR UPDATE ON "public"."platform_admins" FOR EACH ROW EXECUTE FUNCTION "public"."log_data_change"();
 
 
@@ -3227,7 +3865,15 @@ CREATE OR REPLACE TRIGGER "requirement_assignments_audit" AFTER DELETE OR UPDATE
 
 
 
+CREATE OR REPLACE TRIGGER "requirement_assignments_guard" BEFORE UPDATE ON "public"."requirement_assignments" FOR EACH ROW EXECUTE FUNCTION "public"."guard_requirement_assignment_write"();
+
+
+
 CREATE OR REPLACE TRIGGER "requirement_progress_entries_audit" AFTER DELETE OR UPDATE ON "public"."requirement_progress_entries" FOR EACH ROW EXECUTE FUNCTION "public"."log_data_change"();
+
+
+
+CREATE OR REPLACE TRIGGER "requirement_progress_entries_guard" BEFORE INSERT ON "public"."requirement_progress_entries" FOR EACH ROW EXECUTE FUNCTION "public"."guard_requirement_progress_entry_insert"();
 
 
 
@@ -3698,6 +4344,11 @@ ALTER TABLE ONLY "public"."organizations"
 
 
 
+ALTER TABLE ONLY "public"."person_addresses"
+    ADD CONSTRAINT "person_addresses_person_id_fkey" FOREIGN KEY ("person_id") REFERENCES "public"."persons"("id") ON DELETE CASCADE;
+
+
+
 ALTER TABLE ONLY "public"."person_sensitive_details"
     ADD CONSTRAINT "person_sensitive_details_emergency_contact_person_id_fkey" FOREIGN KEY ("emergency_contact_person_id") REFERENCES "public"."persons"("id");
 
@@ -4141,6 +4792,10 @@ CREATE POLICY "document_packages_insert" ON "public"."document_packages" FOR INS
 
 
 
+CREATE POLICY "document_packages_oversight_select" ON "public"."document_packages" FOR SELECT USING (("group_id" IN ( SELECT "public"."get_my_overseen_group_ids"('can_view_housing'::"text") AS "get_my_overseen_group_ids")));
+
+
+
 CREATE POLICY "document_packages_select" ON "public"."document_packages" FOR SELECT USING (("group_id" IN ( SELECT "public"."get_my_group_ids"() AS "get_my_group_ids")));
 
 
@@ -4170,6 +4825,12 @@ CREATE POLICY "document_signatures_insert" ON "public"."document_signatures" FOR
 
 
 
+CREATE POLICY "document_signatures_oversight_select" ON "public"."document_signatures" FOR SELECT USING (("package_id" IN ( SELECT "document_packages"."id"
+   FROM "public"."document_packages"
+  WHERE ("document_packages"."group_id" IN ( SELECT "public"."get_my_overseen_group_ids"('can_view_housing'::"text") AS "get_my_overseen_group_ids")))));
+
+
+
 CREATE POLICY "document_signatures_select" ON "public"."document_signatures" FOR SELECT USING (("package_id" IN ( SELECT "document_packages"."id"
    FROM "public"."document_packages"
   WHERE ("document_packages"."group_id" IN ( SELECT "public"."get_my_group_ids"() AS "get_my_group_ids")))));
@@ -4190,6 +4851,10 @@ CREATE POLICY "documents_delete" ON "public"."documents" FOR DELETE TO "authenti
 
 
 CREATE POLICY "documents_insert" ON "public"."documents" FOR INSERT WITH CHECK ((("group_id" IN ( SELECT "public"."get_my_admin_group_ids"() AS "get_my_admin_group_ids")) OR (("kind" = 'contract'::"text") AND ("group_id" IN ( SELECT "public"."get_my_module_admin_group_ids"('house_manager'::"text") AS "get_my_module_admin_group_ids")))));
+
+
+
+CREATE POLICY "documents_oversight_select" ON "public"."documents" FOR SELECT USING (((("kind" = 'contract'::"text") AND ("group_id" IN ( SELECT "public"."get_my_overseen_group_ids"('can_view_housing'::"text") AS "get_my_overseen_group_ids"))) OR (("kind" <> 'contract'::"text") AND ("group_id" IN ( SELECT "public"."get_my_overseen_group_ids"('can_view_documents'::"text") AS "get_my_overseen_group_ids")))));
 
 
 
@@ -4262,14 +4927,30 @@ CREATE POLICY "facilities_update" ON "public"."facilities" FOR UPDATE USING (("m
 ALTER TABLE "public"."group_memberships" ENABLE ROW LEVEL SECURITY;
 
 
+CREATE POLICY "group_memberships_insert" ON "public"."group_memberships" FOR INSERT WITH CHECK (("group_id" IN ( SELECT "public"."get_my_admin_group_ids"() AS "get_my_admin_group_ids")));
+
+
+
+CREATE POLICY "group_memberships_oversight_select" ON "public"."group_memberships" FOR SELECT USING ((("group_id" IN ( SELECT "public"."get_my_overseen_group_ids"('can_view_members'::"text") AS "get_my_overseen_group_ids")) OR (("ended_at" IS NULL) AND ("group_id" IN ( SELECT "public"."get_my_overseen_group_ids"('can_view_alumni'::"text") AS "get_my_overseen_group_ids")) AND ("status_id" IN ( SELECT "status_definitions"."id"
+   FROM "public"."status_definitions"
+  WHERE ("status_definitions"."slug" = 'alumni'::"text"))))));
+
+
+
+CREATE POLICY "group_memberships_update" ON "public"."group_memberships" FOR UPDATE USING (("group_id" IN ( SELECT "public"."get_my_admin_group_ids"() AS "get_my_admin_group_ids"))) WITH CHECK (("group_id" IN ( SELECT "public"."get_my_admin_group_ids"() AS "get_my_admin_group_ids")));
+
+
+
 ALTER TABLE "public"."group_relationships" ENABLE ROW LEVEL SECURITY;
 
 
-CREATE POLICY "group_relationships_delete" ON "public"."group_relationships" FOR DELETE USING ((("parent_group_id" IN ( SELECT "public"."get_my_group_ids"() AS "get_my_group_ids")) OR ("child_group_id" IN ( SELECT "public"."get_my_group_ids"() AS "get_my_group_ids"))));
+CREATE POLICY "group_relationships_delete" ON "public"."group_relationships" FOR DELETE USING ((("parent_group_id" IN ( SELECT "public"."get_my_admin_group_ids"() AS "get_my_admin_group_ids")) OR "public"."is_relationship_superuser"("child_group_id") OR (("child_group_id" IN ( SELECT "public"."get_my_admin_group_ids"() AS "get_my_admin_group_ids")) AND (NOT (("status" = 'active'::"text") AND ("relationship_type_id" IN ( SELECT "org_relationship_types"."id"
+   FROM "public"."org_relationship_types"
+  WHERE ("org_relationship_types"."slug" = ANY (ARRAY['oversees'::"text", 'governs'::"text"])))))))));
 
 
 
-CREATE POLICY "group_relationships_insert" ON "public"."group_relationships" FOR INSERT WITH CHECK ((("parent_group_id" IN ( SELECT "public"."get_my_group_ids"() AS "get_my_group_ids")) OR ("child_group_id" IN ( SELECT "public"."get_my_group_ids"() AS "get_my_group_ids"))));
+CREATE POLICY "group_relationships_insert" ON "public"."group_relationships" FOR INSERT WITH CHECK ((("parent_group_id" IN ( SELECT "public"."get_my_admin_group_ids"() AS "get_my_admin_group_ids")) OR ("child_group_id" IN ( SELECT "public"."get_my_admin_group_ids"() AS "get_my_admin_group_ids")) OR "public"."is_relationship_superuser"("child_group_id")));
 
 
 
@@ -4277,7 +4958,7 @@ CREATE POLICY "group_relationships_select" ON "public"."group_relationships" FOR
 
 
 
-CREATE POLICY "group_relationships_update" ON "public"."group_relationships" FOR UPDATE USING ((("parent_group_id" IN ( SELECT "public"."get_my_group_ids"() AS "get_my_group_ids")) OR ("child_group_id" IN ( SELECT "public"."get_my_group_ids"() AS "get_my_group_ids"))));
+CREATE POLICY "group_relationships_update" ON "public"."group_relationships" FOR UPDATE USING ((("parent_group_id" IN ( SELECT "public"."get_my_admin_group_ids"() AS "get_my_admin_group_ids")) OR ("child_group_id" IN ( SELECT "public"."get_my_admin_group_ids"() AS "get_my_admin_group_ids")) OR "public"."is_relationship_superuser"("child_group_id"))) WITH CHECK ((("parent_group_id" IN ( SELECT "public"."get_my_admin_group_ids"() AS "get_my_admin_group_ids")) OR ("child_group_id" IN ( SELECT "public"."get_my_admin_group_ids"() AS "get_my_admin_group_ids")) OR "public"."is_relationship_superuser"("child_group_id")));
 
 
 
@@ -4298,6 +4979,10 @@ CREATE POLICY "groups_insert" ON "public"."groups" FOR INSERT WITH CHECK (("orga
 
 
 
+CREATE POLICY "groups_oversight_select" ON "public"."groups" FOR SELECT USING (("id" IN ( SELECT "public"."get_my_overseen_group_ids"() AS "get_my_overseen_group_ids")));
+
+
+
 CREATE POLICY "groups_platform_admin_select" ON "public"."groups" FOR SELECT USING ("public"."is_platform_admin"());
 
 
@@ -4306,9 +4991,11 @@ CREATE POLICY "groups_select" ON "public"."groups" FOR SELECT USING (("id" IN ( 
 
 
 
-CREATE POLICY "groups_update" ON "public"."groups" FOR UPDATE USING (("organization_id" IN ( SELECT "organization_admins"."organization_id"
+CREATE POLICY "groups_update" ON "public"."groups" FOR UPDATE USING ((("id" IN ( SELECT "public"."get_my_admin_group_ids"() AS "get_my_admin_group_ids")) OR ("organization_id" IN ( SELECT "organization_admins"."organization_id"
    FROM "public"."organization_admins"
-  WHERE ("organization_admins"."person_id" = ( SELECT "public"."get_my_person_id"() AS "get_my_person_id")))));
+  WHERE ("organization_admins"."person_id" = ( SELECT "public"."get_my_person_id"() AS "get_my_person_id")))))) WITH CHECK ((("id" IN ( SELECT "public"."get_my_admin_group_ids"() AS "get_my_admin_group_ids")) OR ("organization_id" IN ( SELECT "organization_admins"."organization_id"
+   FROM "public"."organization_admins"
+  WHERE ("organization_admins"."person_id" = ( SELECT "public"."get_my_person_id"() AS "get_my_person_id"))))));
 
 
 
@@ -4445,15 +5132,7 @@ CREATE POLICY "notifications_update" ON "public"."notifications" FOR UPDATE USIN
 
 
 
-CREATE POLICY "org_memberships_insert" ON "public"."group_memberships" FOR INSERT WITH CHECK (("group_id" IN ( SELECT "public"."get_my_org_ids"() AS "get_my_org_ids")));
-
-
-
 CREATE POLICY "org_memberships_select" ON "public"."group_memberships" FOR SELECT USING (("group_id" IN ( SELECT "public"."get_my_org_ids"() AS "get_my_org_ids")));
-
-
-
-CREATE POLICY "org_memberships_update" ON "public"."group_memberships" FOR UPDATE USING (("group_id" IN ( SELECT "public"."get_my_org_ids"() AS "get_my_org_ids"))) WITH CHECK (("group_id" IN ( SELECT "public"."get_my_org_ids"() AS "get_my_org_ids")));
 
 
 
@@ -4489,9 +5168,7 @@ CREATE POLICY "organization_admins_insert" ON "public"."organization_admins" FOR
 
 
 
-CREATE POLICY "organization_admins_select" ON "public"."organization_admins" FOR SELECT USING (("organization_id" IN ( SELECT "g"."organization_id"
-   FROM "public"."groups" "g"
-  WHERE ("g"."id" IN ( SELECT "public"."get_my_group_ids"() AS "get_my_group_ids")))));
+CREATE POLICY "organization_admins_select" ON "public"."organization_admins" FOR SELECT USING (("organization_id" IN ( SELECT "public"."get_my_organization_ids"() AS "get_my_organization_ids")));
 
 
 
@@ -4547,6 +5224,25 @@ CREATE POLICY "parent_organizations_update" ON "public"."parent_organizations" F
 
 
 
+ALTER TABLE "public"."person_addresses" ENABLE ROW LEVEL SECURITY;
+
+
+CREATE POLICY "person_addresses_delete" ON "public"."person_addresses" FOR DELETE USING ("public"."can_admin_view_person"("person_id"));
+
+
+
+CREATE POLICY "person_addresses_insert" ON "public"."person_addresses" FOR INSERT WITH CHECK ((("person_id" = ( SELECT "public"."get_my_person_id"() AS "get_my_person_id")) OR "public"."can_admin_view_person"("person_id")));
+
+
+
+CREATE POLICY "person_addresses_select" ON "public"."person_addresses" FOR SELECT USING ((("person_id" = ( SELECT "public"."get_my_person_id"() AS "get_my_person_id")) OR "public"."can_admin_view_person"("person_id")));
+
+
+
+CREATE POLICY "person_addresses_update" ON "public"."person_addresses" FOR UPDATE USING ((("person_id" = ( SELECT "public"."get_my_person_id"() AS "get_my_person_id")) OR "public"."can_admin_view_person"("person_id"))) WITH CHECK ((("person_id" = ( SELECT "public"."get_my_person_id"() AS "get_my_person_id")) OR "public"."can_admin_view_person"("person_id")));
+
+
+
 ALTER TABLE "public"."person_sensitive_details" ENABLE ROW LEVEL SECURITY;
 
 
@@ -4569,6 +5265,10 @@ CREATE POLICY "person_sensitive_details_update" ON "public"."person_sensitive_de
 ALTER TABLE "public"."persons" ENABLE ROW LEVEL SECURITY;
 
 
+CREATE POLICY "persons_oversight_select" ON "public"."persons" FOR SELECT USING (("id" IN ( SELECT "public"."get_my_overseen_person_ids"() AS "get_my_overseen_person_ids")));
+
+
+
 CREATE POLICY "persons_select" ON "public"."persons" FOR SELECT USING ((("id" IN ( SELECT "gm2"."person_id"
    FROM ("public"."group_memberships" "gm1"
      JOIN "public"."group_memberships" "gm2" ON (("gm2"."group_id" = "gm1"."group_id")))
@@ -4576,7 +5276,7 @@ CREATE POLICY "persons_select" ON "public"."persons" FOR SELECT USING ((("id" IN
 
 
 
-CREATE POLICY "persons_update" ON "public"."persons" FOR UPDATE USING (("id" = ( SELECT "public"."get_my_person_id"() AS "get_my_person_id")));
+CREATE POLICY "persons_update" ON "public"."persons" FOR UPDATE USING ((("id" = ( SELECT "public"."get_my_person_id"() AS "get_my_person_id")) OR "public"."can_admin_view_person"("id"))) WITH CHECK ((("id" = ( SELECT "public"."get_my_person_id"() AS "get_my_person_id")) OR "public"."can_admin_view_person"("id")));
 
 
 
@@ -4676,6 +5376,10 @@ CREATE POLICY "position_assignments_insert" ON "public"."position_assignments" F
 
 
 
+CREATE POLICY "position_assignments_oversight_select" ON "public"."position_assignments" FOR SELECT USING (("group_id" IN ( SELECT "public"."get_my_overseen_group_ids"('can_view_leadership'::"text") AS "get_my_overseen_group_ids")));
+
+
+
 CREATE POLICY "position_assignments_select" ON "public"."position_assignments" FOR SELECT USING (("group_id" IN ( SELECT "public"."get_my_org_ids"() AS "get_my_org_ids")));
 
 
@@ -4692,6 +5396,10 @@ CREATE POLICY "positions_delete" ON "public"."positions" FOR DELETE USING (("gro
 
 
 CREATE POLICY "positions_insert" ON "public"."positions" FOR INSERT WITH CHECK (("group_id" IN ( SELECT "public"."get_my_admin_group_ids"() AS "get_my_admin_group_ids")));
+
+
+
+CREATE POLICY "positions_oversight_select" ON "public"."positions" FOR SELECT USING (("group_id" IN ( SELECT "public"."get_my_overseen_group_ids"('can_view_leadership'::"text") AS "get_my_overseen_group_ids")));
 
 
 
@@ -4784,6 +5492,12 @@ CREATE POLICY "requirement_assignments_insert" ON "public"."requirement_assignme
 
 
 
+CREATE POLICY "requirement_assignments_oversight_select" ON "public"."requirement_assignments" FOR SELECT USING (("requirement_id" IN ( SELECT "requirements"."id"
+   FROM "public"."requirements"
+  WHERE ("requirements"."group_id" IN ( SELECT "public"."get_my_overseen_group_ids"('can_view_requirements'::"text") AS "get_my_overseen_group_ids")))));
+
+
+
 CREATE POLICY "requirement_assignments_select" ON "public"."requirement_assignments" FOR SELECT USING ((("person_id" = ( SELECT "public"."get_my_person_id"() AS "get_my_person_id")) OR ("requirement_id" IN ( SELECT "requirements"."id"
    FROM "public"."requirements"
   WHERE ("requirements"."group_id" IN ( SELECT "public"."get_my_admin_group_ids"() AS "get_my_admin_group_ids"))))));
@@ -4840,6 +5554,10 @@ CREATE POLICY "requirements_insert" ON "public"."requirements" FOR INSERT WITH C
 
 
 
+CREATE POLICY "requirements_oversight_select" ON "public"."requirements" FOR SELECT USING (("group_id" IN ( SELECT "public"."get_my_overseen_group_ids"('can_view_requirements'::"text") AS "get_my_overseen_group_ids")));
+
+
+
 CREATE POLICY "requirements_select" ON "public"."requirements" FOR SELECT USING (("group_id" IN ( SELECT "public"."get_my_group_ids"() AS "get_my_group_ids")));
 
 
@@ -4856,6 +5574,10 @@ CREATE POLICY "role_types_delete" ON "public"."role_types" FOR DELETE USING (("g
 
 
 CREATE POLICY "role_types_insert" ON "public"."role_types" FOR INSERT WITH CHECK (("group_id" IN ( SELECT "public"."get_my_admin_group_ids"() AS "get_my_admin_group_ids")));
+
+
+
+CREATE POLICY "role_types_oversight_select" ON "public"."role_types" FOR SELECT USING (("group_id" IN ( SELECT "public"."get_my_overseen_group_ids"() AS "get_my_overseen_group_ids")));
 
 
 
@@ -4933,6 +5655,10 @@ CREATE POLICY "status_definitions_delete" ON "public"."status_definitions" FOR D
 
 
 CREATE POLICY "status_definitions_insert" ON "public"."status_definitions" FOR INSERT WITH CHECK (("group_id" IN ( SELECT "public"."get_my_admin_group_ids"() AS "get_my_admin_group_ids")));
+
+
+
+CREATE POLICY "status_definitions_oversight_select" ON "public"."status_definitions" FOR SELECT USING (("group_id" IN ( SELECT "public"."get_my_overseen_group_ids"() AS "get_my_overseen_group_ids")));
 
 
 
@@ -5020,6 +5746,10 @@ CREATE POLICY "terms_delete" ON "public"."terms" FOR DELETE USING (("group_id" I
 
 
 CREATE POLICY "terms_insert" ON "public"."terms" FOR INSERT WITH CHECK (("group_id" IN ( SELECT "public"."get_my_admin_group_ids"() AS "get_my_admin_group_ids")));
+
+
+
+CREATE POLICY "terms_oversight_select" ON "public"."terms" FOR SELECT USING (("group_id" IN ( SELECT "public"."get_my_overseen_group_ids"() AS "get_my_overseen_group_ids")));
 
 
 
@@ -5192,6 +5922,13 @@ GRANT ALL ON FUNCTION "public"."get_my_module_admin_group_ids"("p_module" "text"
 
 
 
+REVOKE ALL ON FUNCTION "public"."get_my_officer_group_ids"() FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."get_my_officer_group_ids"() TO "anon";
+GRANT ALL ON FUNCTION "public"."get_my_officer_group_ids"() TO "authenticated";
+GRANT ALL ON FUNCTION "public"."get_my_officer_group_ids"() TO "service_role";
+
+
+
 GRANT ALL ON FUNCTION "public"."get_my_org_ids"() TO "anon";
 GRANT ALL ON FUNCTION "public"."get_my_org_ids"() TO "authenticated";
 GRANT ALL ON FUNCTION "public"."get_my_org_ids"() TO "service_role";
@@ -5204,6 +5941,18 @@ GRANT ALL ON FUNCTION "public"."get_my_organization_ids"() TO "service_role";
 
 
 
+REVOKE ALL ON FUNCTION "public"."get_my_overseen_group_ids"("p_permission" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."get_my_overseen_group_ids"("p_permission" "text") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."get_my_overseen_group_ids"("p_permission" "text") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."get_my_overseen_person_ids"() FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."get_my_overseen_person_ids"() TO "authenticated";
+GRANT ALL ON FUNCTION "public"."get_my_overseen_person_ids"() TO "service_role";
+
+
+
 GRANT ALL ON FUNCTION "public"."get_my_person_id"() TO "anon";
 GRANT ALL ON FUNCTION "public"."get_my_person_id"() TO "authenticated";
 GRANT ALL ON FUNCTION "public"."get_my_person_id"() TO "service_role";
@@ -5213,6 +5962,48 @@ GRANT ALL ON FUNCTION "public"."get_my_person_id"() TO "service_role";
 GRANT ALL ON FUNCTION "public"."get_my_position_ids"() TO "anon";
 GRANT ALL ON FUNCTION "public"."get_my_position_ids"() TO "authenticated";
 GRANT ALL ON FUNCTION "public"."get_my_position_ids"() TO "service_role";
+
+
+
+GRANT ALL ON FUNCTION "public"."guard_group_membership_write"() TO "anon";
+GRANT ALL ON FUNCTION "public"."guard_group_membership_write"() TO "authenticated";
+GRANT ALL ON FUNCTION "public"."guard_group_membership_write"() TO "service_role";
+
+
+
+GRANT ALL ON FUNCTION "public"."guard_group_relationship_write"() TO "anon";
+GRANT ALL ON FUNCTION "public"."guard_group_relationship_write"() TO "authenticated";
+GRANT ALL ON FUNCTION "public"."guard_group_relationship_write"() TO "service_role";
+
+
+
+GRANT ALL ON FUNCTION "public"."guard_group_write"() TO "anon";
+GRANT ALL ON FUNCTION "public"."guard_group_write"() TO "authenticated";
+GRANT ALL ON FUNCTION "public"."guard_group_write"() TO "service_role";
+
+
+
+GRANT ALL ON FUNCTION "public"."guard_person_address_write"() TO "anon";
+GRANT ALL ON FUNCTION "public"."guard_person_address_write"() TO "authenticated";
+GRANT ALL ON FUNCTION "public"."guard_person_address_write"() TO "service_role";
+
+
+
+GRANT ALL ON FUNCTION "public"."guard_person_write"() TO "anon";
+GRANT ALL ON FUNCTION "public"."guard_person_write"() TO "authenticated";
+GRANT ALL ON FUNCTION "public"."guard_person_write"() TO "service_role";
+
+
+
+GRANT ALL ON FUNCTION "public"."guard_requirement_assignment_write"() TO "anon";
+GRANT ALL ON FUNCTION "public"."guard_requirement_assignment_write"() TO "authenticated";
+GRANT ALL ON FUNCTION "public"."guard_requirement_assignment_write"() TO "service_role";
+
+
+
+GRANT ALL ON FUNCTION "public"."guard_requirement_progress_entry_insert"() TO "anon";
+GRANT ALL ON FUNCTION "public"."guard_requirement_progress_entry_insert"() TO "authenticated";
+GRANT ALL ON FUNCTION "public"."guard_requirement_progress_entry_insert"() TO "service_role";
 
 
 
@@ -5231,6 +6022,12 @@ GRANT ALL ON FUNCTION "public"."is_person_in_group"("p_person_id" "uuid", "p_gro
 GRANT ALL ON FUNCTION "public"."is_platform_admin"() TO "anon";
 GRANT ALL ON FUNCTION "public"."is_platform_admin"() TO "authenticated";
 GRANT ALL ON FUNCTION "public"."is_platform_admin"() TO "service_role";
+
+
+
+GRANT ALL ON FUNCTION "public"."is_relationship_superuser"("p_child_group_id" "uuid") TO "anon";
+GRANT ALL ON FUNCTION "public"."is_relationship_superuser"("p_child_group_id" "uuid") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."is_relationship_superuser"("p_child_group_id" "uuid") TO "service_role";
 
 
 
@@ -5270,9 +6067,21 @@ GRANT ALL ON FUNCTION "public"."prevent_last_platform_admin"() TO "service_role"
 
 
 
+REVOKE ALL ON FUNCTION "public"."provision_advisory_group"("p_organization_id" "uuid", "p_group_name" "text", "p_group_slug" "text", "p_group_type" "text", "p_relationship_slug" "text", "p_active" boolean, "p_admin_email" "text", "p_admin_name" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."provision_advisory_group"("p_organization_id" "uuid", "p_group_name" "text", "p_group_slug" "text", "p_group_type" "text", "p_relationship_slug" "text", "p_active" boolean, "p_admin_email" "text", "p_admin_name" "text") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."provision_advisory_group"("p_organization_id" "uuid", "p_group_name" "text", "p_group_slug" "text", "p_group_type" "text", "p_relationship_slug" "text", "p_active" boolean, "p_admin_email" "text", "p_admin_name" "text") TO "service_role";
+
+
+
 GRANT ALL ON FUNCTION "public"."provision_chapter"("p_parent_org_id" "uuid", "p_org_name" "text", "p_org_slug" "text", "p_university_id" "uuid", "p_group_name" "text", "p_group_slug" "text", "p_term_name" "text", "p_term_starts" "date", "p_term_ends" "date", "p_admin_email" "text", "p_admin_name" "text") TO "anon";
 GRANT ALL ON FUNCTION "public"."provision_chapter"("p_parent_org_id" "uuid", "p_org_name" "text", "p_org_slug" "text", "p_university_id" "uuid", "p_group_name" "text", "p_group_slug" "text", "p_term_name" "text", "p_term_starts" "date", "p_term_ends" "date", "p_admin_email" "text", "p_admin_name" "text") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."provision_chapter"("p_parent_org_id" "uuid", "p_org_name" "text", "p_org_slug" "text", "p_university_id" "uuid", "p_group_name" "text", "p_group_slug" "text", "p_term_name" "text", "p_term_starts" "date", "p_term_ends" "date", "p_admin_email" "text", "p_admin_name" "text") TO "service_role";
+
+
+
+GRANT ALL ON FUNCTION "public"."save_person_address"("p_person_id" "uuid", "p_kind" "text", "p_street_address" "text", "p_street_address_2" "text", "p_city" "text", "p_state" "text", "p_zip_code" "text", "p_country" "text", "p_moved" boolean, "p_today" "date") TO "anon";
+GRANT ALL ON FUNCTION "public"."save_person_address"("p_person_id" "uuid", "p_kind" "text", "p_street_address" "text", "p_street_address_2" "text", "p_city" "text", "p_state" "text", "p_zip_code" "text", "p_country" "text", "p_moved" boolean, "p_today" "date") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."save_person_address"("p_person_id" "uuid", "p_kind" "text", "p_street_address" "text", "p_street_address_2" "text", "p_city" "text", "p_state" "text", "p_zip_code" "text", "p_country" "text", "p_moved" boolean, "p_today" "date") TO "service_role";
 
 
 
@@ -5327,36 +6136,6 @@ GRANT ALL ON TABLE "public"."comment_requirement_links" TO "service_role";
 GRANT ALL ON TABLE "public"."comments" TO "anon";
 GRANT ALL ON TABLE "public"."comments" TO "authenticated";
 GRANT ALL ON TABLE "public"."comments" TO "service_role";
-
-
-
-GRANT ALL ON TABLE "public"."persons" TO "anon";
-GRANT ALL ON TABLE "public"."persons" TO "authenticated";
-GRANT ALL ON TABLE "public"."persons" TO "service_role";
-
-
-
-GRANT ALL ON TABLE "public"."position_assignments" TO "anon";
-GRANT ALL ON TABLE "public"."position_assignments" TO "authenticated";
-GRANT ALL ON TABLE "public"."position_assignments" TO "service_role";
-
-
-
-GRANT ALL ON TABLE "public"."positions" TO "anon";
-GRANT ALL ON TABLE "public"."positions" TO "authenticated";
-GRANT ALL ON TABLE "public"."positions" TO "service_role";
-
-
-
-GRANT ALL ON TABLE "public"."system_position_roles" TO "anon";
-GRANT ALL ON TABLE "public"."system_position_roles" TO "authenticated";
-GRANT ALL ON TABLE "public"."system_position_roles" TO "service_role";
-
-
-
-GRANT ALL ON TABLE "public"."current_system_role_holders" TO "anon";
-GRANT ALL ON TABLE "public"."current_system_role_holders" TO "authenticated";
-GRANT ALL ON TABLE "public"."current_system_role_holders" TO "service_role";
 
 
 
@@ -5498,9 +6277,21 @@ GRANT ALL ON TABLE "public"."parent_organizations" TO "service_role";
 
 
 
+GRANT ALL ON TABLE "public"."person_addresses" TO "anon";
+GRANT ALL ON TABLE "public"."person_addresses" TO "authenticated";
+GRANT ALL ON TABLE "public"."person_addresses" TO "service_role";
+
+
+
 GRANT ALL ON TABLE "public"."person_sensitive_details" TO "anon";
 GRANT ALL ON TABLE "public"."person_sensitive_details" TO "authenticated";
 GRANT ALL ON TABLE "public"."person_sensitive_details" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."persons" TO "anon";
+GRANT ALL ON TABLE "public"."persons" TO "authenticated";
+GRANT ALL ON TABLE "public"."persons" TO "service_role";
 
 
 
@@ -5531,6 +6322,18 @@ GRANT ALL ON TABLE "public"."poll_participants" TO "service_role";
 GRANT ALL ON TABLE "public"."polls" TO "anon";
 GRANT ALL ON TABLE "public"."polls" TO "authenticated";
 GRANT ALL ON TABLE "public"."polls" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."position_assignments" TO "anon";
+GRANT ALL ON TABLE "public"."position_assignments" TO "authenticated";
+GRANT ALL ON TABLE "public"."position_assignments" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."positions" TO "anon";
+GRANT ALL ON TABLE "public"."positions" TO "authenticated";
+GRANT ALL ON TABLE "public"."positions" TO "service_role";
 
 
 
@@ -5609,6 +6412,12 @@ GRANT ALL ON TABLE "public"."subgroup_members" TO "service_role";
 GRANT ALL ON TABLE "public"."subgroups" TO "anon";
 GRANT ALL ON TABLE "public"."subgroups" TO "authenticated";
 GRANT ALL ON TABLE "public"."subgroups" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."system_position_roles" TO "anon";
+GRANT ALL ON TABLE "public"."system_position_roles" TO "authenticated";
+GRANT ALL ON TABLE "public"."system_position_roles" TO "service_role";
 
 
 

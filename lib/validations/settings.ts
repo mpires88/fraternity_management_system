@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { isValidTimeZone } from '@/lib/utils/dates'
 
 // Review tightening #5: every jsonb settings write surface validates — three
 // tiers of free-form jsonb flow into getGroupContext on every page load.
@@ -14,6 +15,25 @@ export const governanceSchema = z
   .object({
     bid_vote_threshold: z.number().min(0).max(1).optional(),
     quorum: z.number().min(0).max(1).optional(),
+  })
+  .strict()
+
+const timeZoneField = z
+  .string()
+  .max(60)
+  .refine(isValidTimeZone, { message: 'Pick a time zone from the list' })
+  .optional()
+
+/** Phase 19: basics an overseeing group may set or lock for the group below
+ * it. Not offered to the national tier — its chapters span every time zone. */
+export const generalSettingsSchema = z.object({ time_zone: timeZoneField }).strict()
+
+/** The group's own basics — adds the settings only a group decides. */
+export const groupGeneralSettingsSchema = z
+  .object({
+    time_zone: timeZoneField,
+    // Days an outgoing officer keeps access after rollover (0 = none)
+    handover_days: z.number().int().min(0).max(60).optional(),
   })
   .strict()
 
@@ -35,12 +55,29 @@ export const nationalSettingsSchema = z
   })
   .strict()
 
+/** The overseer tier inside group_relationships.settings (18.6): a full-form
+ * save, so every section is present (empty = nothing set). */
+export const overseerSettingsSchema = z
+  .object({
+    terminology: terminologySchema,
+    governance: governanceSchema,
+    general: generalSettingsSchema,
+    locked: lockedSchema,
+  })
+  .strict()
+
+export const updateOverseerSettingsSchema = z.object({
+  relationship_id: z.string().uuid(),
+  settings: overseerSettingsSchema,
+})
+
 /** groups.settings shape (group tier — no locked marker; groups are the
  * bottom of the hierarchy). */
 export const groupSettingsSchema = z
   .object({
     terminology: terminologySchema.optional(),
     governance: governanceSchema.optional(),
+    general: groupGeneralSettingsSchema.optional(),
   })
   .strict()
 
@@ -78,3 +115,13 @@ export const platformSettingsSchema = z.object({
   default_terminology: terminologySchema.optional(),
   default_governance: governanceSchema.optional(),
 })
+
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date')
+
+/** Rush period on a group (groups.settings.recruitment). null clears it. */
+export const rushPeriodSchema = z
+  .object({ period: z.object({ starts_on: isoDate, ends_on: isoDate }).strict().nullable() })
+  .strict()
+  .refine((v) => v.period === null || v.period.ends_on >= v.period.starts_on, {
+    message: 'The last day cannot be before the first day',
+  })

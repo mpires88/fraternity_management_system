@@ -7,6 +7,8 @@ import {
   createIssueDal,
   deleteIssueDal,
   escalateIssueDal,
+  findMemberGroupAmongDal,
+  getGroupNameDal,
   getIssueByIdDal,
   getIssueOwnerDal,
   getIssuesForGroupDal,
@@ -16,17 +18,17 @@ import {
   updateIssueStatusDal,
 } from '@/dal/issues'
 import { getFullAccessPersonIdsDal } from '@/dal/members'
-import { getHouseManagerPersonIdsDal } from '@/dal/positions'
-import type { DbClient } from '@/dal/types'
-import { UserFacingError } from '@/lib/errors'
 import {
   notifyIssueAssigned,
   notifyIssueEscalated,
   notifyIssueReported,
   notifyIssueStatusChanged,
-} from '@/lib/notifications/triggers'
+} from '@/dal/notification-triggers'
+import { getHouseManagerPersonIdsDal } from '@/dal/positions'
+import type { DbClient } from '@/dal/types'
+import { UserFacingError } from '@/lib/errors'
 import { createServiceRoleClient } from '@/lib/supabase/service-role'
-import type { Database } from '@/lib/supabase/types'
+import { bestEffort } from '@/lib/utils/best-effort'
 import {
   assignIssueSchema,
   deleteIssueSchema,
@@ -128,7 +130,7 @@ export const reportIssue = createValidatedOrgAction(
 
     const id = await createIssueDal(supabase, groupId, actor.personId, input)
 
-    try {
+    await bestEffort('notify:reportIssue', async () => {
       const managerIds = await findManagerIds(supabase, groupId)
       if (managerIds.length > 0) {
         await notifyIssueReported(
@@ -140,9 +142,7 @@ export const reportIssue = createValidatedOrgAction(
           managerIds
         )
       }
-    } catch {
-      // Notifications are best-effort
-    }
+    })
 
     return id
   },
@@ -167,7 +167,7 @@ export const updateIssueStatus = createValidatedOrgAction(
     )
     if (!result.success) throw new UserFacingError(result.error ?? 'Update failed')
 
-    try {
+    await bestEffort('notify:updateIssueStatus', async () => {
       const issue = await getIssueByIdDal(supabase, input.id)
       if (issue) {
         // The reporter lives in the issue's REPORTING group — when the
@@ -182,9 +182,7 @@ export const updateIssueStatus = createValidatedOrgAction(
           owner.reported_by
         )
       }
-    } catch {
-      // Notifications are best-effort
-    }
+    })
   },
   { revalidatePaths: ['/issues'] }
 )
@@ -202,35 +200,27 @@ export const assignIssue = createValidatedOrgAction(
     const result = await assignIssueDal(supabase, input.id, input.assigned_to)
     if (!result.success) throw new UserFacingError(result.error ?? 'Assign failed')
 
-    try {
+    await bestEffort('notify:assignIssue', async () => {
       if (input.assigned_to) {
         const issue = await getIssueByIdDal(supabase, input.id)
         if (issue) {
           // Deliver into a group the assignee actually belongs to
           const admin = serviceRoleClient()
-          const { data: membership } = await admin
-            .from('group_memberships')
-            .select('group_id')
-            .eq('person_id', input.assigned_to)
-            .in(
-              'group_id',
-              [owner.group_id, owner.escalated_to_group_id].filter(Boolean) as string[]
-            )
-            .is('ended_at', null)
-            .limit(1)
-            .maybeSingle()
+          const memberGroupId = await findMemberGroupAmongDal(
+            admin,
+            input.assigned_to,
+            [owner.group_id, owner.escalated_to_group_id].filter(Boolean) as string[]
+          )
           await notifyIssueAssigned(
             admin,
-            membership?.group_id ?? owner.group_id,
+            memberGroupId ?? owner.group_id,
             issue.title,
             '/issues',
             input.assigned_to
           )
         }
       }
-    } catch {
-      // Notifications are best-effort
-    }
+    })
   },
   { revalidatePaths: ['/issues'] }
 )
@@ -254,14 +244,10 @@ export const escalateIssue = createValidatedOrgAction(
     const result = await escalateIssueDal(supabase, input.id, oversight.id, actor.personId)
     if (!result.success) throw new UserFacingError(result.error ?? 'Escalate failed')
 
-    try {
+    await bestEffort('notify:escalateIssue', async () => {
       const issue = await getIssueByIdDal(supabase, input.id)
       if (issue) {
-        const { data: fromGroup } = await supabase
-          .from('groups')
-          .select('name')
-          .eq('id', groupId)
-          .single()
+        const fromGroupName = await getGroupNameDal(supabase, groupId)
         // The escalated group's managers are invisible to the actor's RLS —
         // the service role both finds them and delivers to their group
         const admin = serviceRoleClient()
@@ -271,15 +257,13 @@ export const escalateIssue = createValidatedOrgAction(
             admin,
             oversight.id,
             issue.title,
-            fromGroup?.name ?? 'another group',
+            fromGroupName ?? 'another group',
             '/issues',
             escalatedManagerIds
           )
         }
       }
-    } catch {
-      // Notifications are best-effort
-    }
+    })
   },
   { revalidatePaths: ['/issues'] }
 )

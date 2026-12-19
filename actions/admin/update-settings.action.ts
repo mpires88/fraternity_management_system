@@ -4,6 +4,7 @@ import {
   createOrgAuthenticatedAction,
   createValidatedOrgAction,
 } from '@/actions/utils/action-helpers'
+import { assertGroupAdmin } from '@/actions/utils/assert-group-admin'
 import {
   activateTermDal,
   createTermDal,
@@ -20,8 +21,13 @@ import {
 } from '@/dal/admin'
 import { resolveGroupSettingsDal } from '@/dal/platform-settings'
 import { UserFacingError } from '@/lib/errors'
+import { withRushPeriod } from '@/lib/utils/navigation'
 import { applyGroupSettingsWrite } from '@/lib/utils/settings'
-import { groupSettingsSchema, groupSettingsWriteSchema } from '@/lib/validations/settings'
+import {
+  groupSettingsSchema,
+  groupSettingsWriteSchema,
+  rushPeriodSchema,
+} from '@/lib/validations/settings'
 
 // ── Org Details ─────────────────────────────────────────────────────────────
 
@@ -53,6 +59,7 @@ export const updateGroupSettings = createValidatedOrgAction(
     if (applied.settings.terminology !== undefined)
       managed.terminology = applied.settings.terminology
     if (applied.settings.governance !== undefined) managed.governance = applied.settings.governance
+    if (applied.settings.general !== undefined) managed.general = applied.settings.general
     const parsed = groupSettingsSchema.safeParse(managed)
     if (!parsed.success) {
       const detail = parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')
@@ -62,6 +69,22 @@ export const updateGroupSettings = createValidatedOrgAction(
     await updateGroupSettingsDal(supabase, groupId, {
       settings: applied.settings,
       terminology: applied.terminology,
+    })
+  }
+)
+
+// ── Rush period ─────────────────────────────────────────────────────────────
+// While today falls inside it, the recruitment tab joins the phone bottom bar
+// (lib/utils/navigation.ts). Stored in groups.settings.recruitment.
+
+export const updateRushPeriod = createValidatedOrgAction(
+  rushPeriodSchema,
+  async (supabase, _actor, groupId, input) => {
+    await assertGroupAdmin(supabase, groupId, 'Only group admins can set the rush period')
+    const { columns } = await resolveGroupSettingsDal(supabase, groupId)
+    await updateGroupSettingsDal(supabase, groupId, {
+      settings: withRushPeriod(columns.settings, input.period),
+      terminology: columns.terminology,
     })
   }
 )

@@ -1,5 +1,6 @@
 import { notFound, redirect } from 'next/navigation'
 import { AppSidebar } from '@/components/layout/app-sidebar'
+import { MobileBottomBar, MobileTopBar } from '@/components/layout/mobile-nav'
 import { SetOrgCookie } from '@/components/layout/set-org-cookie'
 import { BrandColorProvider } from '@/components/providers/brand-color-provider'
 import { getGroupContext } from '@/dal/group-context'
@@ -27,9 +28,12 @@ export default async function GroupLayout({
     <OrgProvider value={ctx}>
       <BrandColorProvider>
         <SetOrgCookie groupId={ctx.group.id} />
-        <div className="flex h-screen overflow-hidden">
+        {/* Phone: top bar, page, bottom bar stacked. Desktop: sidebar beside the page. */}
+        <div className="flex flex-col md:flex-row h-dvh overflow-hidden">
           <AppSidebar />
-          <main className="flex-1 overflow-y-auto bg-background">{children}</main>
+          <MobileTopBar />
+          <main className="flex-1 min-h-0 overflow-y-auto bg-background">{children}</main>
+          <MobileBottomBar />
         </div>
       </BrandColorProvider>
     </OrgProvider>

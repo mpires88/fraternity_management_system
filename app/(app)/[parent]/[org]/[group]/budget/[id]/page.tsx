@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { redirect } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 import { BudgetDetail, type PollSummary } from '@/components/budget/budget-detail'
 import { PageHeader } from '@/components/ui/page-header'
 import { getBudgetDetailDal } from '@/dal/budgets'
@@ -23,7 +23,7 @@ export default async function BudgetDetailPage({
   const user = await getAuthUser()
   if (!user) redirect('/login')
   const ctx = await getGroupContext(supabase, { parentSlug, orgSlug, groupSlug }, user.id)
-  if (!ctx) redirect('/login')
+  if (!ctx) notFound()
 
   const canManage = canManageFromContext(ctx, 'treasurer')
 

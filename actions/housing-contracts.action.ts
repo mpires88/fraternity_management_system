@@ -6,7 +6,9 @@ import {
   createOrgQueryAction,
   createValidatedOrgAction,
 } from '@/actions/utils/action-helpers'
+import { resolveContractVariables } from '@/dal/contract-variables'
 import { sealPackageDal } from '@/dal/document-signing'
+import { createDocumentDal } from '@/dal/documents'
 import { termBelongsToGroupDal } from '@/dal/housing'
 import {
   type ContractPacketRollup,
@@ -15,17 +17,20 @@ import {
   findHouseResidentsSubgroupDal,
   getContractedPersonIdsDal,
   getContractPacketsDal,
+  getFacilitiesForOrganizationDal,
+  getFacilityAndTermNamesDal,
+  getGroupOrganizationIdDal,
   getResidentsForFacilityTermDal,
 } from '@/dal/housing-contracts'
+import { notifySignatureRequested } from '@/dal/notification-triggers'
+import { resolveGroupSettingsDal } from '@/dal/platform-settings'
 import { createRequirementDal } from '@/dal/requirements'
 import type { DbClient } from '@/dal/types'
 import { UserFacingError } from '@/lib/errors'
-import { notifySignatureRequested } from '@/lib/notifications/triggers'
-import {
-  findUnresolvedTokens,
-  renderTemplate,
-  resolveContractVariables,
-} from '@/lib/templates/contract'
+import { findUnresolvedTokens, renderTemplate } from '@/lib/templates/contract'
+import { bestEffort } from '@/lib/utils/best-effort'
+import { zonedDayEndIso } from '@/lib/utils/dates'
+import { chapterTimeZone } from '@/lib/utils/settings'
 import { createContractPacketSchema } from '@/lib/validations/housing-contracts'
 
 async function assertHouseManager(supabase: DbClient, groupId: string): Promise<void> {
@@ -61,21 +66,9 @@ export const getResidentsForContract = createOrgQueryAction<
 
 export const getFacilitiesForGroup = createNoInputOrgQueryAction(
   async (supabase, _actor, groupId) => {
-    const { data: group } = await supabase
-      .from('groups')
-      .select('organization_id')
-      .eq('id', groupId)
-      .single()
-
-    if (!group) return []
-
-    const { data } = await supabase
-      .from('facilities')
-      .select('id, name, street_address')
-      .eq('organization_id', group.organization_id)
-      .order('name')
-
-    return data ?? []
+    const organizationId = await getGroupOrganizationIdDal(supabase, groupId)
+    if (!organizationId) return []
+    return getFacilitiesForOrganizationDal(supabase, organizationId)
   }
 )
 
@@ -90,12 +83,8 @@ export const createContractPacket = createValidatedOrgAction(
     if (!(await termBelongsToGroupDal(supabase, groupId, input.term_id)))
       throw new UserFacingError('That term does not belong to this group')
 
-    const { data: group } = await supabase
-      .from('groups')
-      .select('organization_id')
-      .eq('id', groupId)
-      .single()
-    if (!group) throw new UserFacingError('Group not found')
+    const organizationId = await getGroupOrganizationIdDal(supabase, groupId)
+    if (!organizationId) throw new UserFacingError('Group not found')
 
     const residents = await getResidentsForFacilityTermDal(
       supabase,
@@ -122,18 +111,9 @@ export const createContractPacket = createValidatedOrgAction(
       )
     }
 
-    const { data: facility } = await supabase
-      .from('facilities')
-      .select('name')
-      .eq('id', input.facility_id)
-      .single()
-    const { data: term } = await supabase
-      .from('terms')
-      .select('name')
-      .eq('id', input.term_id)
-      .single()
-    const facilityName = facility?.name ?? 'Housing'
-    const termName = term?.name ?? 'Term'
+    const names = await getFacilityAndTermNamesDal(supabase, input.facility_id, input.term_id)
+    const facilityName = names.facilityName ?? 'Housing'
+    const termName = names.termName ?? 'Term'
 
     let created = 0
     const failures: string[] = []
@@ -147,7 +127,7 @@ export const createContractPacket = createValidatedOrgAction(
 
       try {
         const variables = await resolveContractVariables(supabase, {
-          organization_id: group.organization_id,
+          organization_id: organizationId,
           facility_id: input.facility_id,
           term_id: input.term_id,
           person_id: resident.person_id,
@@ -167,23 +147,16 @@ export const createContractPacket = createValidatedOrgAction(
           throw new UserFacingError(`Template has unknown placeholders: ${unresolved.join(', ')}`)
         }
 
-        const { data: doc, error: docErr } = await supabase
-          .from('documents')
-          .insert({
-            group_id: groupId,
-            created_by: actor.personId,
-            title: `Housing Contract — ${resident.person_name} — ${termName}`,
-            kind: 'contract',
-            body: renderedBody,
-            term_id: input.term_id,
-          })
-          .select('id')
-          .single()
-        if (docErr || !doc) throw new Error(docErr?.message ?? 'document insert failed')
+        const documentId = await createDocumentDal(supabase, groupId, actor.personId, {
+          title: `Housing Contract — ${resident.person_name} — ${termName}`,
+          kind: 'contract',
+          body: renderedBody,
+          term_id: input.term_id,
+        })
 
         const packetResult = await createContractPacketDal(supabase, {
           group_id: groupId,
-          document_id: doc.id,
+          document_id: documentId,
           facility_id: input.facility_id,
           term_id: input.term_id,
           manager_person_id: actor.personId,
@@ -202,16 +175,14 @@ export const createContractPacket = createValidatedOrgAction(
 
         created += 1
 
-        try {
+        await bestEffort('notify:createContractPacket', async () => {
           await notifySignatureRequested(supabase, groupId, `Housing Contract — ${termName}`, [
             resident.person_id,
           ])
-        } catch {
-          // Notifications are best-effort
-        }
+        })
       } catch (err) {
         failures.push(
-          `${resident.person_name}: ${err instanceof Error ? err.message : 'unknown error'}`
+          `${resident.person_name}: ${(err as { message?: string } | null)?.message ?? 'unknown error'}`
         )
         // Template errors will repeat for every resident — stop early
         if (err instanceof UserFacingError) throw err
@@ -236,7 +207,14 @@ export const createContractPacket = createValidatedOrgAction(
           description: `Housing payment for ${facilityName}, ${termName}`,
           kind: 'payment',
           amount_cents: input.payment_amount ? Math.round(input.payment_amount * 100) : null,
-          due_at: input.payment_due_at ?? null,
+          // A due DATE means the end of that day in chapter time (Phase 19);
+          // passing the bare date stored UTC midnight — the evening before in EST
+          due_at: input.payment_due_at
+            ? zonedDayEndIso(
+                input.payment_due_at,
+                chapterTimeZone((await resolveGroupSettingsDal(supabase, groupId)).effective)
+              )
+            : null,
           assign_to: 'subgroups',
           audience_subgroup_ids: [subgroupId],
           term_id: input.term_id,

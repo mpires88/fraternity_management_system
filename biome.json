@@ -6,7 +6,7 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!lib/supabase/types.ts", "!public"]
+    "includes": ["**", "!lib/supabase/types.ts", "!public", "!docs/mockups", "!docs/roadmap"]
   },
   "formatter": {
     "enabled": true,
@@ -43,6 +43,16 @@
     }
   },
   "overrides": [
+    {
+      "includes": ["**/*.test.ts", "**/*.test.tsx", "test/**", "e2e/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noNonNullAssertion": "off"
+          }
+        }
+      }
+    },
     {
       "includes": ["scripts/**"],
       "linter": {

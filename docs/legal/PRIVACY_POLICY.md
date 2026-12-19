@@ -1,4 +1,4 @@
-# Privacy Policy — Chapter Management Platform
+# Privacy Policy — Rho Call
 
 > **DRAFT TEMPLATE — NOT LEGAL ADVICE.** Generated as a starting point;
 > not reviewed by a lawyer. Before publishing, have counsel review it —
@@ -10,7 +10,7 @@
 **Effective date:** [EFFECTIVE DATE]
 
 This Privacy Policy explains what [COMPANY LEGAL NAME] ("**[COMPANY]**,"
-"we," "us") collects when you use the Chapter Management Platform (the
+"we," "us") collects when you use the Rho Call (the
 "**Service**"), how we use it, who can see it, and the choices you have. It
 is part of our [Terms of Service]([TERMS OF SERVICE URL]).
 

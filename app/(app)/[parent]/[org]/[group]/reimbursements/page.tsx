@@ -1,4 +1,4 @@
-import { redirect } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 import { ReimbursementList } from '@/components/reimbursements/reimbursement-list'
 import { PageHeader } from '@/components/ui/page-header'
 import { getGroupContext } from '@/dal/group-context'
@@ -18,7 +18,7 @@ export default async function ReimbursementsPage({
   const user = await getAuthUser()
   if (!user) redirect('/login')
   const ctx = await getGroupContext(supabase, { parentSlug, orgSlug, groupSlug }, user.id)
-  if (!ctx) redirect('/login')
+  if (!ctx) notFound()
 
   const isTreasurer = canManageFromContext(ctx, 'treasurer')
 

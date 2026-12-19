@@ -1,4 +1,4 @@
-import { redirect } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 import { ContractsPanel } from '@/components/housing/contracts-panel'
 import { OccupancyView } from '@/components/housing/occupancy-view'
 import { PageHeader } from '@/components/ui/page-header'
@@ -20,7 +20,7 @@ export default async function HousingPage({
   const user = await getAuthUser()
   if (!user) redirect('/login')
   const ctx = await getGroupContext(supabase, { parentSlug, orgSlug, groupSlug }, user.id)
-  if (!ctx) redirect('/login')
+  if (!ctx) notFound()
 
   const canManage = canManageFromContext(ctx, 'houseManager')
 

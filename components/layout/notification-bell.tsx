@@ -33,7 +33,7 @@ function timeAgo(iso: string) {
   return `${Math.floor(hours / 24)}d ago`
 }
 
-export function NotificationBell() {
+export function NotificationBell({ placement = 'above' }: { placement?: 'above' | 'below' } = {}) {
   const [open, setOpen] = useState(false)
   const [notifications, setNotifications] = useState<Notification[]>([])
   const [emailEnabled, setEmailEnabled] = useState(false)
@@ -117,7 +117,11 @@ export function NotificationBell() {
       {open && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div className="absolute left-0 bottom-full mb-2 w-80 bg-popover border border-border rounded-xl shadow-xl z-50 overflow-hidden">
+          <div
+            className={`absolute w-80 max-w-[calc(100vw-1.5rem)] bg-popover border border-border rounded-xl shadow-xl z-50 overflow-hidden ${
+              placement === 'below' ? 'right-0 top-full mt-2' : 'left-0 bottom-full mb-2'
+            }`}
+          >
             <div className="flex items-center justify-between px-4 py-3 border-b border-border">
               <h3 className="text-sm font-semibold text-foreground">Notifications</h3>
               {unreadCount > 0 && (

@@ -2,7 +2,7 @@ import { expect, type Page, test } from '@playwright/test'
 
 const EMAIL = process.env.E2E_EMAIL ?? 'officer@test.com'
 const PASSWORD = process.env.E2E_PASSWORD ?? 'password123'
-const BASE = '/sigma-nu/epsilon-theta/chapter'
+const BASE = '/test-national/test-chapter/chapter'
 const BUDGET_TITLE = `E2E Budget ${Date.now()}`
 
 async function login(page: Page) {

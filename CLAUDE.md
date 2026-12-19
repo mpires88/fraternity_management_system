@@ -1,6 +1,6 @@
 # Project context
 
-This is the Chapter Management Platform.
+This is Rho Call (working title), the chapter management platform.
 
 - **`docs/PLAN.md` is the active implementation plan — read it before making changes.**
   Its §0 session protocol (git rules, escalation rules, progress ledger) is binding.

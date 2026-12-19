@@ -1,7 +1,30 @@
 import { getGroupSlugPathDal } from '@/dal/orgs'
 import type { DbClient } from '@/dal/types'
 import { NOTIFICATION_TYPES } from '@/lib/constants/notifications'
+import { logger } from '@/lib/logging'
+import type { Database } from '@/lib/supabase/types'
 import { buildGroupHref } from '@/lib/utils/hrefs'
+
+const log = logger.child({ feature: 'notifications' })
+
+type NotificationInsert = Database['public']['Tables']['notifications']['Insert']
+
+/**
+ * Notifications are best-effort: a failed insert must not fail the action
+ * that triggered it, but it must not vanish either (an RLS rejection here is
+ * how the cross-group delivery bug stayed hidden — recurring finding #3).
+ */
+async function insertNotifications(
+  supabase: DbClient,
+  rows: NotificationInsert | NotificationInsert[]
+): Promise<void> {
+  const list = Array.isArray(rows) ? rows : [rows]
+  if (list.length === 0) return
+  const { error } = await supabase.from('notifications').insert(list)
+  if (error) {
+    log.error(error, { type: list[0]?.type, groupId: list[0]?.group_id, count: list.length })
+  }
+}
 
 /**
  * All notification hrefs must be group-prefixed (/[parent]/[org]/[group]/…) —
@@ -36,7 +59,7 @@ export async function notifyRequirementAssigned(
     href,
   }))
 
-  await supabase.from('notifications').insert(rows)
+  await insertNotifications(supabase, rows)
 }
 
 export async function notifySubmissionToVerify(
@@ -59,7 +82,7 @@ export async function notifySubmissionToVerify(
     href,
   }))
 
-  await supabase.from('notifications').insert(rows)
+  await insertNotifications(supabase, rows)
 }
 
 export async function notifyPollPublished(
@@ -81,7 +104,7 @@ export async function notifyPollPublished(
     href,
   }))
 
-  await supabase.from('notifications').insert(rows)
+  await insertNotifications(supabase, rows)
 }
 
 export async function notifyPollClosed(
@@ -103,7 +126,7 @@ export async function notifyPollClosed(
     href,
   }))
 
-  await supabase.from('notifications').insert(rows)
+  await insertNotifications(supabase, rows)
 }
 
 export async function notifyDocumentInReview(
@@ -125,7 +148,7 @@ export async function notifyDocumentInReview(
     href,
   }))
 
-  await supabase.from('notifications').insert(rows)
+  await insertNotifications(supabase, rows)
 }
 
 export async function notifyBudgetProposalSubmitted(
@@ -147,7 +170,7 @@ export async function notifyBudgetProposalSubmitted(
     href,
   }))
 
-  await supabase.from('notifications').insert(rows)
+  await insertNotifications(supabase, rows)
 }
 
 export async function notifyBudgetReturned(
@@ -157,7 +180,7 @@ export async function notifyBudgetReturned(
   featurePath: string,
   holderPersonId: string
 ) {
-  await supabase.from('notifications').insert({
+  await insertNotifications(supabase, {
     person_id: holderPersonId,
     group_id: groupId,
     type: NOTIFICATION_TYPES.BUDGET_RETURNED,
@@ -185,7 +208,7 @@ export async function notifyBudgetRatified(
     href,
   }))
 
-  await supabase.from('notifications').insert(rows)
+  await insertNotifications(supabase, rows)
 }
 
 export async function notifyReimbursementSubmitted(
@@ -207,7 +230,7 @@ export async function notifyReimbursementSubmitted(
     href,
   }))
 
-  await supabase.from('notifications').insert(rows)
+  await insertNotifications(supabase, rows)
 }
 
 export async function notifyReimbursementToTreasurer(
@@ -229,7 +252,7 @@ export async function notifyReimbursementToTreasurer(
     href,
   }))
 
-  await supabase.from('notifications').insert(rows)
+  await insertNotifications(supabase, rows)
 }
 
 export async function notifyReimbursementResolved(
@@ -245,7 +268,7 @@ export async function notifyReimbursementResolved(
     rejected: 'Your reimbursement request was declined',
   }
 
-  await supabase.from('notifications').insert({
+  await insertNotifications(supabase, {
     person_id: submitterPersonId,
     group_id: groupId,
     type: NOTIFICATION_TYPES.REIMBURSEMENT_RESOLVED,
@@ -261,7 +284,7 @@ export async function notifyProgressApproved(
   requirementTitle: string,
   featurePath: string
 ) {
-  await supabase.from('notifications').insert({
+  await insertNotifications(supabase, {
     person_id: personId,
     group_id: groupId,
     type: NOTIFICATION_TYPES.PROGRESS_APPROVED,
@@ -293,7 +316,7 @@ export async function notifyIssueReported(
     href,
   }))
 
-  await supabase.from('notifications').insert(rows)
+  await insertNotifications(supabase, rows)
 }
 
 export async function notifyIssueStatusChanged(
@@ -311,7 +334,7 @@ export async function notifyIssueStatusChanged(
     wont_fix: "closed (won't fix)",
   }
 
-  await supabase.from('notifications').insert({
+  await insertNotifications(supabase, {
     person_id: reporterPersonId,
     group_id: groupId,
     type: NOTIFICATION_TYPES.ISSUE_STATUS_CHANGED,
@@ -327,7 +350,7 @@ export async function notifyIssueAssigned(
   featurePath: string,
   assigneePersonId: string
 ) {
-  await supabase.from('notifications').insert({
+  await insertNotifications(supabase, {
     person_id: assigneePersonId,
     group_id: groupId,
     type: NOTIFICATION_TYPES.ISSUE_ASSIGNED,
@@ -353,7 +376,7 @@ export async function notifySignatureRequested(
     title: `Your signature is requested: ${documentTitle}`,
     href,
   }))
-  await supabase.from('notifications').insert(rows)
+  await insertNotifications(supabase, rows)
 }
 
 export async function notifyDocumentSigned(
@@ -363,7 +386,7 @@ export async function notifyDocumentSigned(
   signerName: string,
   creatorPersonId: string
 ) {
-  await supabase.from('notifications').insert({
+  await insertNotifications(supabase, {
     person_id: creatorPersonId,
     group_id: groupId,
     type: NOTIFICATION_TYPES.DOCUMENT_SIGNED,
@@ -388,7 +411,7 @@ export async function notifyDocumentFullySigned(
     title: `Fully signed: ${documentTitle}`,
     href,
   }))
-  await supabase.from('notifications').insert(rows)
+  await insertNotifications(supabase, rows)
 }
 
 export async function notifySignatureDeclined(
@@ -398,7 +421,7 @@ export async function notifySignatureDeclined(
   signerName: string,
   creatorPersonId: string
 ) {
-  await supabase.from('notifications').insert({
+  await insertNotifications(supabase, {
     person_id: creatorPersonId,
     group_id: groupId,
     type: NOTIFICATION_TYPES.SIGNATURE_DECLINED,
@@ -427,5 +450,5 @@ export async function notifyIssueEscalated(
     href,
   }))
 
-  await supabase.from('notifications').insert(rows)
+  await insertNotifications(supabase, rows)
 }

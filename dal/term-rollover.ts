@@ -1,4 +1,5 @@
 import type { DbClient, MutationResult } from '@/dal/types'
+import { dateInTimeZone } from '@/lib/utils/dates'
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -25,8 +26,6 @@ export type PositionTurnoverEntry = {
   person_id: string
   is_acting?: boolean
 }
-
-const todayLocal = () => new Date().toLocaleDateString('en-CA')
 
 async function countRows(
   query: PromiseLike<{ count: number | null; error: { message: string } | null }>,
@@ -231,9 +230,15 @@ export async function turnoverPositionsDal(
   groupId: string,
   nextTermId: string,
   assignedBy: string,
-  newHolders: PositionTurnoverEntry[]
+  newHolders: PositionTurnoverEntry[],
+  /** `today` in chapter time, and the first day outgoing officers are WITHOUT
+   * access (today + the handover period; equal to `today` for no handover). */
+  dates: { today: string; outgoingEndsOn: string } = {
+    today: dateInTimeZone(),
+    outgoingEndsOn: dateInTimeZone(),
+  }
 ): Promise<MutationResult<{ created: number; skipped: number; ended: number }>> {
-  const today = todayLocal()
+  const { today, outgoingEndsOn } = dates
 
   const { data: existing, error: existingErr } = await supabase
     .from('position_assignments')
@@ -265,11 +270,12 @@ export async function turnoverPositionsDal(
       return { success: false, error: 'No assignments were created — not yours to manage' }
   }
 
-  // End every open assignment that is not part of the new term. Two passes
+  // End every open assignment that is not part of the new term — on
+  // `outgoingEndsOn`, so outgoing officers overlap with the new ones. Two passes
   // because .neq() does not match NULL term_id rows (legacy assignments).
   const { data: endedA, error: endErrA } = await supabase
     .from('position_assignments')
-    .update({ term_end: today })
+    .update({ term_end: outgoingEndsOn })
     .eq('group_id', groupId)
     .is('term_end', null)
     .neq('term_id', nextTermId)
@@ -278,7 +284,7 @@ export async function turnoverPositionsDal(
 
   const { data: endedB, error: endErrB } = await supabase
     .from('position_assignments')
-    .update({ term_end: today })
+    .update({ term_end: outgoingEndsOn })
     .eq('group_id', groupId)
     .is('term_end', null)
     .is('term_id', null)

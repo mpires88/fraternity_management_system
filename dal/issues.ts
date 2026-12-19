@@ -303,3 +303,29 @@ export async function getRoomsForFacilityDal(
     .order('name')
   return (data ?? []) as Array<{ id: string; name: string }>
 }
+
+/**
+ * The first of the candidate groups the person has a current membership in.
+ * Pass the SERVICE-ROLE client: the actor cannot read another group's roster.
+ */
+export async function findMemberGroupAmongDal(
+  admin: DbClient,
+  personId: string,
+  groupIds: string[]
+): Promise<string | null> {
+  if (groupIds.length === 0) return null
+  const { data } = await admin
+    .from('group_memberships')
+    .select('group_id')
+    .eq('person_id', personId)
+    .in('group_id', groupIds)
+    .is('ended_at', null)
+    .limit(1)
+    .maybeSingle()
+  return data?.group_id ?? null
+}
+
+export async function getGroupNameDal(supabase: DbClient, groupId: string): Promise<string | null> {
+  const { data } = await supabase.from('groups').select('name').eq('id', groupId).maybeSingle()
+  return data?.name ?? null
+}

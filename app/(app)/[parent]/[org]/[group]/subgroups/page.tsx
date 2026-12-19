@@ -1,6 +1,6 @@
 import { ChevronRight, GitBranch, Home, Shield, UserPlus, Users } from 'lucide-react'
 import Link from 'next/link'
-import { redirect } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 import { CreateSubgroupButton } from '@/components/subgroups/create-subgroup-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
@@ -31,7 +31,7 @@ export default async function SubgroupsPage({
   if (!user) redirect('/login')
 
   const ctx = await getGroupContext(supabase, { parentSlug, orgSlug, groupSlug }, user.id)
-  if (!ctx) redirect('/login')
+  if (!ctx) notFound()
   const perms = resolvePermissionsFromContext(ctx)
 
   const subgroups = await getSubgroupsByOrg(supabase, ctx.group.id)

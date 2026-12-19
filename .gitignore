@@ -51,3 +51,4 @@ scripts/export-v3-data.json
 
 # supabase CLI local state
 /supabase/.temp/
+test/rls-local/.last-error

@@ -7,6 +7,11 @@ import {
 } from '@/actions/utils/action-helpers'
 import { getBudgetByPollIdDal, ratifyBudgetDal } from '@/dal/budgets'
 import { getActiveMemberPersonIdsDal } from '@/dal/members'
+import {
+  notifyBudgetRatified,
+  notifyPollClosed,
+  notifyPollPublished,
+} from '@/dal/notification-triggers'
 import type { CreatePollInput, PollRow } from '@/dal/polls'
 import {
   addParticipantsDal,
@@ -25,13 +30,8 @@ import {
 } from '@/dal/polls'
 import { getProspectByPollIdDal, setProspectStatusDal } from '@/dal/recruitment'
 import type { DbClient } from '@/dal/types'
-import {
-  notifyBudgetRatified,
-  notifyPollClosed,
-  notifyPollPublished,
-} from '@/lib/notifications/triggers'
 import { createServiceRoleClient } from '@/lib/supabase/service-role'
-import type { Database } from '@/lib/supabase/types'
+import { bestEffort } from '@/lib/utils/best-effort'
 import type { ApprovalMode } from '@/lib/utils/budgets'
 import { pollRatifiesFrom } from '@/lib/utils/budgets'
 import { calculateResults } from '@/lib/utils/voting/calculator'
@@ -109,12 +109,10 @@ async function applyBudgetRatificationOutcome(supabase: DbClient, poll: PollRow)
   const ratified = await ratifyBudgetDal(admin, budget.id, ratifiesFrom)
   if (!ratified.success) return
 
-  try {
+  await bestEffort('notify:unknown', async () => {
     const memberIds = await getActiveMemberPersonIdsDal(supabase, budget.group_id)
     await notifyBudgetRatified(supabase, budget.group_id, budget.title, '/budget', memberIds)
-  } catch {
-    // Notifications are best-effort
-  }
+  })
 }
 
 export const getPolls = createOrgQueryAction<{ termId?: string }, PollRow[]>(

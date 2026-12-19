@@ -9,6 +9,7 @@ import {
 } from 'lucide-react'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
+import { PRODUCT_NAME } from '@/lib/constants/product'
 import { createClient } from '@/lib/supabase/server'
 
 export default async function LandingPage() {
@@ -22,7 +23,7 @@ export default async function LandingPage() {
       <nav className="border-b border-border/60">
         <div className="max-w-5xl mx-auto px-6 h-14 flex items-center justify-between">
           <span className="text-sm font-semibold text-foreground tracking-tight">
-            Chapter Management Platform
+            {PRODUCT_NAME}
           </span>
           <Link
             href="/login"
@@ -116,7 +117,7 @@ export default async function LandingPage() {
       {/* Footer */}
       <footer className="border-t border-border/60">
         <div className="max-w-5xl mx-auto px-6 py-6 flex items-center justify-between">
-          <p className="text-xs text-muted-foreground">Chapter Management Platform</p>
+          <p className="text-xs text-muted-foreground">{PRODUCT_NAME}</p>
           <Link
             href="/login"
             className="text-xs text-muted-foreground hover:text-foreground transition-colors"

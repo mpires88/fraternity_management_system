@@ -39,7 +39,6 @@ import {
 } from '@/dal/recruitment'
 import type { DbClient } from '@/dal/types'
 import { createServiceRoleClient } from '@/lib/supabase/service-role'
-import type { Database } from '@/lib/supabase/types'
 import {
   addFeedbackSchema,
   convertProspectSchema,

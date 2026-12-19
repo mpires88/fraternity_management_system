@@ -5,6 +5,7 @@ import { getAdminSettings } from '@/dal/admin'
 import { getPendingChangeRequests } from '@/dal/change-requests'
 import { getGroupContext } from '@/dal/group-context'
 import { getAssignableMembersDal } from '@/dal/housing'
+import { getOverseerTierDal } from '@/dal/platform-settings'
 import { getPositionsForGroupDal } from '@/dal/positions'
 import { isPlatformAdmin } from '@/lib/auth/org-context'
 import { createClient, getAuthUser } from '@/lib/supabase/server'
@@ -21,17 +22,18 @@ export default async function AdminPage({
   if (!user) redirect('/login')
 
   const ctx = await getGroupContext(supabase, { parentSlug, orgSlug, groupSlug }, user.id)
-  if (!ctx) redirect('/login')
+  if (!ctx) notFound()
   const perms = resolvePermissionsFromContext(ctx)
 
   if (perms.access_level !== 'full') notFound()
 
-  const [settings, changeRequests, isSuperUser, positions, members] = await Promise.all([
+  const [settings, changeRequests, isSuperUser, positions, members, overseer] = await Promise.all([
     getAdminSettings(supabase, ctx.group.id),
     getPendingChangeRequests(supabase, ctx.group.id),
     isPlatformAdmin(supabase),
     getPositionsForGroupDal(supabase, ctx.group.id),
     getAssignableMembersDal(supabase, ctx.group.id),
+    getOverseerTierDal(supabase, ctx.group.id),
   ])
   if (!settings) notFound()
 
@@ -51,6 +53,7 @@ export default async function AdminPage({
         members={members}
         effectiveSettings={ctx.effectiveSettings}
         nationalName={ctx.parentOrg?.name ?? null}
+        overseerName={overseer?.overseerName ?? null}
       />
     </div>
   )

@@ -1,54 +1,24 @@
 'use client'
 
-import {
-  Calendar,
-  ChevronDown,
-  CircleUser,
-  ClipboardCheck,
-  FileText,
-  GitBranch,
-  Home,
-  LayoutDashboard,
-  Lock,
-  LogOut,
-  Menu,
-  Receipt,
-  Settings,
-  Shield,
-  UserPlus,
-  Users,
-  Vote,
-  Wallet,
-  Wrench,
-} from 'lucide-react'
+import { ChevronDown, CircleUser, LogOut, Menu } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { AdminSwitcher } from '@/components/layout/admin-switcher'
+import { NavIcon } from '@/components/layout/nav-icons'
 import { NotificationBell } from '@/components/layout/notification-bell'
 import { ThemeSelector } from '@/components/layout/theme-selector'
 import { ThemeToggle } from '@/components/layout/theme-toggle'
+import { useNavigation } from '@/components/layout/use-navigation'
 import { useOrg } from '@/lib/context/org-context'
 import { createClient } from '@/lib/supabase/client'
-import { isEnabled } from '@/lib/utils/features'
-
-type NavItem = {
-  label: string
-  href: string
-  icon: React.ReactNode
-  locked?: boolean
-}
-
-type NavSection = {
-  label: string
-  items: NavItem[]
-}
+import { isNavActive, type NavItem, navHref } from '@/lib/utils/navigation'
 
 const STORAGE_KEY = 'sidebar-collapsed'
 
 export function AppSidebar() {
-  const { parentOrg, org, group, person, allGroups, switchGroup, permissions, isPlatformAdmin } =
-    useOrg()
+  const { parentOrg, org, group, person, allGroups, switchGroup, isPlatformAdmin } = useOrg()
+  const { nav, base } = useNavigation()
   const pathname = usePathname()
   const router = useRouter()
   const [switcherOpen, setSwitcherOpen] = useState(false)
@@ -64,88 +34,6 @@ export function AppSidebar() {
     localStorage.setItem(STORAGE_KEY, next ? '1' : '0')
   }
 
-  const base = parentOrg
-    ? `/${parentOrg.slug}/${org.slug}/${group.slug}`
-    : `/${org.slug}/${org.slug}/${group.slug}`
-
-  const recruitmentLabel =
-    (group.terminology as Record<string, string> | null)?.recruitment ?? 'Recruitment'
-
-  const sections: NavSection[] = [
-    {
-      label: 'Overview',
-      items: [
-        { label: 'Dashboard', href: `${base}/dashboard`, icon: <LayoutDashboard size={16} /> },
-      ],
-    },
-    {
-      label: 'Chapter',
-      items: [
-        { label: 'Requirements', href: `${base}/requirements`, icon: <ClipboardCheck size={16} /> },
-        {
-          label: 'Events',
-          href: `${base}/events`,
-          icon: <Calendar size={16} />,
-          locked: !isEnabled(group, 'events'),
-        },
-        {
-          label: recruitmentLabel,
-          href: `${base}/recruitment`,
-          icon: <UserPlus size={16} />,
-          locked: !isEnabled(group, 'recruitment'),
-        },
-        { label: 'Polls', href: `${base}/polls`, icon: <Vote size={16} /> },
-        { label: 'Documents', href: `${base}/documents`, icon: <FileText size={16} /> },
-      ],
-    },
-    {
-      label: 'Members',
-      items: [
-        {
-          label: 'Roster',
-          href: `${base}/members`,
-          icon: <Users size={16} />,
-          locked: !isEnabled(group, 'members'),
-        },
-        {
-          label: 'Subgroups',
-          href: `${base}/subgroups`,
-          icon: <GitBranch size={16} />,
-          locked: !isEnabled(group, 'subgroups'),
-        },
-      ],
-    },
-    {
-      label: 'Operations',
-      items: [
-        {
-          label: 'Housing',
-          href: `${base}/housing`,
-          icon: <Home size={16} />,
-          locked: !isEnabled(group, 'house'),
-        },
-        {
-          label: 'Budget',
-          href: `${base}/budget`,
-          icon: <Wallet size={16} />,
-          locked: !isEnabled(group, 'budget'),
-        },
-        {
-          label: 'Reimbursements',
-          href: `${base}/reimbursements`,
-          icon: <Receipt size={16} />,
-          locked: !isEnabled(group, 'budget'),
-        },
-        {
-          label: 'Issues',
-          href: `${base}/issues`,
-          icon: <Wrench size={16} />,
-          locked: !isEnabled(group, 'issues'),
-        },
-      ],
-    },
-  ]
-
   async function handleSignOut() {
     const supabase = createClient()
     await supabase.auth.signOut()
@@ -154,7 +42,7 @@ export function AppSidebar() {
 
   return (
     <aside
-      className={`flex flex-col shrink-0 bg-sidebar border-r border-sidebar-border h-screen transition-[width] duration-200 ${
+      className={`hidden md:flex flex-col shrink-0 bg-sidebar border-r border-sidebar-border h-screen transition-[width] duration-200 ${
         collapsed ? 'w-14' : 'w-56'
       }`}
     >
@@ -261,21 +149,20 @@ export function AppSidebar() {
 
       {/* Nav */}
       <nav className={`flex-1 overflow-y-auto py-2 ${collapsed ? 'px-1.5' : 'px-2'}`}>
-        {sections.map((section) => (
+        {nav.sections.map((section, index) => (
           <div key={section.label}>
             {!collapsed && (
               <p className="px-2.5 pt-3 pb-1 text-[10px] font-semibold tracking-wider uppercase text-muted-foreground/60">
                 {section.label}
               </p>
             )}
-            {collapsed && section.label !== 'Overview' && (
-              <div className="h-px bg-sidebar-border mx-1 my-1.5" />
-            )}
+            {collapsed && index > 0 && <div className="h-px bg-sidebar-border mx-1 my-1.5" />}
             <div className="space-y-0.5">
               {section.items.map((item) => (
                 <SidebarLink
-                  key={item.href}
+                  key={item.key}
                   item={item}
+                  base={base}
                   pathname={pathname}
                   collapsed={collapsed}
                 />
@@ -283,38 +170,6 @@ export function AppSidebar() {
             </div>
           </div>
         ))}
-
-        {/* Admin */}
-        {permissions.access_level === 'full' && (
-          <div>
-            {!collapsed && (
-              <p className="px-2.5 pt-3 pb-1 text-[10px] font-semibold tracking-wider uppercase text-muted-foreground/60">
-                Admin
-              </p>
-            )}
-            {collapsed && <div className="h-px bg-sidebar-border mx-1 my-1.5" />}
-            <SidebarLink
-              item={{ label: 'Settings', href: `${base}/admin`, icon: <Settings size={16} /> }}
-              pathname={pathname}
-              collapsed={collapsed}
-            />
-          </div>
-        )}
-
-        {isPlatformAdmin && (
-          <div>
-            {collapsed && <div className="h-px bg-sidebar-border mx-1 my-1.5" />}
-            <SidebarLink
-              item={{
-                label: 'Platform Admin',
-                href: '/platform-admin',
-                icon: <Shield size={16} />,
-              }}
-              pathname={pathname}
-              collapsed={collapsed}
-            />
-          </div>
-        )}
       </nav>
 
       {/* User footer */}
@@ -376,36 +231,19 @@ export function AppSidebar() {
 
 function SidebarLink({
   item,
+  base,
   pathname,
   collapsed,
 }: {
   item: NavItem
+  base: string
   pathname: string
   collapsed: boolean
 }) {
-  if (item.locked) {
-    return (
-      <div
-        title={
-          collapsed
-            ? `${item.label} (locked)`
-            : `${item.label} is turned off — an admin can enable it in Settings › Features`
-        }
-        className={`flex items-center gap-2.5 rounded-md text-sm text-muted-foreground/45 cursor-default select-none ${
-          collapsed ? 'justify-center py-2 px-0' : 'px-2.5 py-1.5'
-        }`}
-      >
-        {item.icon}
-        {!collapsed && <span className="flex-1 truncate">{item.label}</span>}
-        {!collapsed && <Lock size={12} className="shrink-0 opacity-80" aria-label="Locked" />}
-      </div>
-    )
-  }
-
-  const active = pathname.startsWith(item.href)
+  const active = isNavActive(item, base, pathname)
   return (
     <Link
-      href={item.href}
+      href={navHref(item, base)}
       title={collapsed ? item.label : undefined}
       className={`flex items-center gap-2.5 rounded-md text-sm transition-colors ${
         active
@@ -413,7 +251,7 @@ function SidebarLink({
           : 'text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground'
       } ${collapsed ? 'justify-center py-2 px-0' : 'px-2.5 py-1.5'}`}
     >
-      {item.icon}
+      <NavIcon navKey={item.key} />
       {!collapsed && item.label}
     </Link>
   )

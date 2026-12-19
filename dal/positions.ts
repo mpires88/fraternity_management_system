@@ -1,4 +1,17 @@
 import type { DbClient } from '@/dal/types'
+import { dateInTimeZone } from '@/lib/utils/dates'
+
+/**
+ * PostgREST `.or()` filter for "holds the position now": no end date, or an
+ * end date still ahead — an outgoing officer keeps access through the handover
+ * period (`general.handover_days`). `term_end` is the first day WITHOUT access.
+ * Keep in step with the SQL helpers (`pa.term_end IS NULL OR pa.term_end >
+ * CURRENT_DATE` — the database's date is UTC, so the two can differ by a few
+ * hours on the last evening).
+ */
+export function currentHolderFilter(today: string = dateInTimeZone()): string {
+  return `term_end.is.null,term_end.gt.${today}`
+}
 
 export type SystemRoleFlags = {
   is_rush_chair: boolean
@@ -20,7 +33,7 @@ export async function getActiveSystemRolesForPersonDal(
     .select('positions!inner(system_position_roles(is_rush_chair, is_treasurer, is_house_manager))')
     .eq('person_id', personId)
     .eq('group_id', groupId)
-    .is('term_end', null)
+    .or(currentHolderFilter())
 
   if (!data) return []
 
@@ -90,7 +103,7 @@ export async function getTreasurerPersonIdsDal(
     .from('position_assignments')
     .select('person_id, positions!inner(system_position_roles!inner(is_treasurer))')
     .eq('group_id', groupId)
-    .is('term_end', null)
+    .or(currentHolderFilter())
     .eq('positions.system_position_roles.is_treasurer', true)
   return [...new Set((data ?? []).map((row) => row.person_id))]
 }
@@ -104,12 +117,12 @@ export async function getHouseManagerPersonIdsDal(
     .from('position_assignments')
     .select('person_id, positions!inner(system_position_roles!inner(is_house_manager))')
     .eq('group_id', groupId)
-    .is('term_end', null)
+    .or(currentHolderFilter())
     .eq('positions.system_position_roles.is_house_manager', true)
   return [...new Set((data ?? []).map((row) => row.person_id))]
 }
 
-/** Current holders (term_end IS NULL) of a group's positions. */
+/** Current holders of a group's positions (see currentHolderFilter). */
 export async function getActivePositionHoldersDal(
   supabase: DbClient,
   groupId: string
@@ -120,7 +133,7 @@ export async function getActivePositionHoldersDal(
       'position_id, person_id, is_acting, persons!position_assignments_person_id_fkey(full_name)'
     )
     .eq('group_id', groupId)
-    .is('term_end', null)
+    .or(currentHolderFilter())
 
   return (data ?? []).map((row) => ({
     position_id: row.position_id,
@@ -128,4 +141,20 @@ export async function getActivePositionHoldersDal(
     person_name: (row.persons as { full_name: string } | null)?.full_name ?? 'Unknown',
     is_acting: row.is_acting ?? false,
   }))
+}
+
+/** Whether the person holds any position in the group right now. */
+export async function holdsCurrentPositionDal(
+  supabase: DbClient,
+  personId: string,
+  groupId: string
+): Promise<boolean> {
+  const { data } = await supabase
+    .from('position_assignments')
+    .select('id')
+    .eq('person_id', personId)
+    .eq('group_id', groupId)
+    .or(currentHolderFilter())
+    .limit(1)
+  return (data?.length ?? 0) > 0
 }

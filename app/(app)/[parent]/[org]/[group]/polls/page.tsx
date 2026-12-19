@@ -1,6 +1,7 @@
-import { redirect } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 import { PollsView } from '@/components/polls/polls-view'
 import { getGroupContext } from '@/dal/group-context'
+import { getGroupPersonNamesDal } from '@/dal/members'
 import { getPollsForGroup } from '@/dal/polls'
 import { createClient, getAuthUser } from '@/lib/supabase/server'
 import { resolvePermissionsFromContext } from '@/lib/utils/resolve-permissions'
@@ -16,24 +17,14 @@ export default async function PollsPage({
   if (!user) redirect('/login')
 
   const ctx = await getGroupContext(supabase, { parentSlug, orgSlug, groupSlug }, user.id)
-  if (!ctx) redirect('/login')
+  if (!ctx) notFound()
   const perms = resolvePermissionsFromContext(ctx)
   const isAdmin = perms.access_level === 'full'
 
   const polls = await getPollsForGroup(supabase, ctx.group.id)
 
   let members: { id: string; full_name: string }[] = []
-  if (isAdmin) {
-    const { data } = await supabase
-      .from('group_memberships')
-      .select('person_id, persons!org_memberships_person_id_fkey(full_name)')
-      .eq('group_id', ctx.group.id)
-
-    members = (data ?? []).map((m) => ({
-      id: m.person_id,
-      full_name: (m.persons as unknown as { full_name: string })?.full_name ?? '',
-    }))
-  }
+  if (isAdmin) members = await getGroupPersonNamesDal(supabase, ctx.group.id)
 
   return (
     <div className="p-8">

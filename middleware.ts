@@ -1,7 +1,18 @@
 import { createServerClient } from '@supabase/ssr'
 import { type NextRequest, NextResponse } from 'next/server'
+import { buildCsp } from '@/lib/utils/csp'
 
 export async function middleware(request: NextRequest) {
+  // Per-request CSP nonce. Set on the REQUEST headers so Next.js stamps the
+  // nonce onto its own scripts (it reads it from the CSP header) and the root
+  // layout can pass it to next-themes via x-nonce. Skipped in dev, where
+  // React needs eval and the LAN dev origin would be blocked.
+  const csp = process.env.NODE_ENV === 'development' ? null : buildCsp(btoa(crypto.randomUUID()))
+  if (csp) {
+    request.headers.set('x-nonce', csp.match(/'nonce-([^']+)'/)?.[1] ?? '')
+    request.headers.set('Content-Security-Policy', csp)
+  }
+
   let supabaseResponse = NextResponse.next({ request })
 
   const supabase = createServerClient(
@@ -47,6 +58,8 @@ export async function middleware(request: NextRequest) {
     url.pathname = '/login'
     return NextResponse.redirect(url)
   }
+
+  if (csp) supabaseResponse.headers.set('Content-Security-Policy', csp)
 
   return supabaseResponse
 }

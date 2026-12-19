@@ -18,13 +18,16 @@ import type { PositionRow } from '@/dal/positions'
 import type { EffectiveSettings } from '@/lib/utils/settings'
 import { ChangeRequestsTab } from './tabs/change-requests-tab'
 import { FeatureFlagsTab } from './tabs/feature-flags-tab'
+import { HandoverCard } from './tabs/handover-card'
 import { OrgDetailsTab } from './tabs/org-details-tab'
 import { PositionsTab } from './tabs/positions-tab'
 import { RoleTypesTab } from './tabs/role-types-tab'
 import { RolloverTab } from './tabs/rollover-tab'
+import { RushPeriodCard } from './tabs/rush-period-card'
 import { StatusDefinitionsTab } from './tabs/status-definitions-tab'
 import { TermDefinitionsTab } from './tabs/term-definitions-tab'
 import { TerminologyTab } from './tabs/terminology-tab'
+import { TimeZoneCard } from './tabs/time-zone-card'
 
 const ALL_TABS = [
   { id: 'org', label: 'Org Details', icon: <Settings size={15} />, superOnly: false },
@@ -58,6 +61,7 @@ export function AdminPanel({
   members,
   effectiveSettings,
   nationalName,
+  overseerName,
 }: {
   settings: AdminSettingsData
   isSuperUser: boolean
@@ -66,6 +70,7 @@ export function AdminPanel({
   members: Array<{ id: string; name: string }>
   effectiveSettings: EffectiveSettings
   nationalName: string | null
+  overseerName: string | null
 }) {
   const tabs = useMemo(() => ALL_TABS.filter((t) => !t.superOnly || isSuperUser), [isSuperUser])
   const [activeTab, setActiveTab] = useState<TabId>(tabs[0].id)
@@ -95,15 +100,30 @@ export function AdminPanel({
       </nav>
 
       <div className="flex-1 min-w-0">
-        {activeTab === 'org' && <OrgDetailsTab settings={settings} />}
+        {activeTab === 'org' && (
+          <div className="space-y-6">
+            <OrgDetailsTab settings={settings} />
+            <TimeZoneCard />
+            <HandoverCard />
+          </div>
+        )}
         {activeTab === 'features' && isSuperUser && <FeatureFlagsTab settings={settings} />}
         {activeTab === 'terminology' && (
-          <TerminologyTab effectiveSettings={effectiveSettings} nationalName={nationalName} />
+          <TerminologyTab
+            effectiveSettings={effectiveSettings}
+            nationalName={nationalName}
+            overseerName={overseerName}
+          />
         )}
         {activeTab === 'roles' && <RoleTypesTab settings={settings} />}
         {activeTab === 'statuses' && <StatusDefinitionsTab settings={settings} />}
         {activeTab === 'positions' && <PositionsTab settings={settings} />}
-        {activeTab === 'terms' && <TermDefinitionsTab settings={settings} />}
+        {activeTab === 'terms' && (
+          <div className="space-y-6">
+            <TermDefinitionsTab settings={settings} />
+            <RushPeriodCard />
+          </div>
+        )}
         {activeTab === 'rollover' && <RolloverTab positions={positions} members={members} />}
         {activeTab === 'change-requests' && <ChangeRequestsTab requests={changeRequests} />}
       </div>

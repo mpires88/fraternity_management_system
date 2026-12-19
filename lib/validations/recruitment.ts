@@ -45,8 +45,11 @@ export type RecruitmentCalendarHoursInput = z.infer<typeof recruitmentCalendarHo
 export const createRecruitmentEventSchema = z.object({
   title: z.string().min(1, 'Title is required'),
   description: z.string().nullable().optional(),
-  starts_at: z.string().min(1, 'Start time is required'),
-  ends_at: z.string().nullable().optional(),
+  starts_at: z.iso.datetime({ offset: true, message: 'Must be a date-time with a time zone' }),
+  ends_at: z.iso
+    .datetime({ offset: true, message: 'Must be a date-time with a time zone' })
+    .nullable()
+    .optional(),
   location: z.string().nullable().optional(),
   term_id: z.string().uuid().nullable().optional(),
   category_id: z.string().uuid().nullable().optional(),
@@ -58,8 +61,13 @@ export const updateEventSchema = z.object({
   id: z.string().uuid(),
   title: z.string().min(1).optional(),
   description: z.string().nullable().optional(),
-  starts_at: z.string().optional(),
-  ends_at: z.string().nullable().optional(),
+  starts_at: z.iso
+    .datetime({ offset: true, message: 'Must be a date-time with a time zone' })
+    .optional(),
+  ends_at: z.iso
+    .datetime({ offset: true, message: 'Must be a date-time with a time zone' })
+    .nullable()
+    .optional(),
   location: z.string().nullable().optional(),
   category_id: z.string().uuid().nullable().optional(),
 })

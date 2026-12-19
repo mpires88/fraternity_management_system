@@ -1,11 +1,21 @@
 import { describe, expect, it } from 'vitest'
+import { groupSettingsSchema, nationalSettingsSchema } from '@/lib/validations/settings'
+import { DEFAULT_TIME_ZONE } from './dates'
 import {
   applyGroupSettingsWrite,
+  chapterTimeZone,
+  checkOverseerSettings,
+  DEFAULT_HANDOVER_DAYS,
+  describeSettingsTier,
   type EffectiveSettings,
   extractLockedJson,
   flattenSettingsJson,
+  handoverDays,
   mergeNationalSettingsSections,
+  mergeOverseerSettingsSections,
   nationalTierFromJson,
+  OVERSEER_SETTINGS,
+  overseerTierFromJson,
   resolveSetting,
   resolveSettings,
   type SettingsTiers,
@@ -100,6 +110,87 @@ describe('resolveSetting', () => {
     )
     expect(r.value).toBe('candidate')
     expect(r.locked).toBe(false)
+  })
+})
+
+describe('overseer tier (18.6)', () => {
+  it('an overseer value beats national and platform, and yields to the group', () => {
+    const base = {
+      national: { values: { [KEY]: 'associate' } },
+      overseer: { values: { [KEY]: 'candidate' } },
+    }
+    expect(resolveSetting(KEY, tiers(base))).toEqual({
+      value: 'candidate',
+      source: 'overseer',
+      locked: false,
+    })
+    expect(resolveSetting(KEY, tiers({ ...base, group: { values: { [KEY]: 'pledge' } } }))).toEqual(
+      { value: 'pledge', source: 'group', locked: false }
+    )
+  })
+
+  it('an overseer LOCK beats a group override', () => {
+    const r = resolveSetting(
+      KEY,
+      tiers({
+        overseer: { values: { [KEY]: 'candidate' }, locked: { [KEY]: true } },
+        group: { values: { [KEY]: 'pledge' } },
+      })
+    )
+    expect(r).toEqual({ value: 'candidate', source: 'overseer', locked: true })
+  })
+
+  it('a national lock beats an overseer lock', () => {
+    const r = resolveSetting(
+      KEY,
+      tiers({
+        national: { values: { [KEY]: 'associate' }, locked: { [KEY]: true } },
+        overseer: { values: { [KEY]: 'candidate' }, locked: { [KEY]: true } },
+      })
+    )
+    expect(r).toEqual({ value: 'associate', source: 'national', locked: true })
+  })
+
+  it('an overseer lock without a value does not swallow the key', () => {
+    const r = resolveSetting(
+      KEY,
+      tiers({
+        overseer: { values: {}, locked: { [KEY]: true } },
+        group: { values: { [KEY]: 'x' } },
+      })
+    )
+    expect(r).toEqual({ value: 'x', source: 'group', locked: false })
+  })
+
+  it('reads the tier from relationship settings, ignoring the permission keys', () => {
+    expect(overseerTierFromJson(null)).toBeNull()
+    expect(
+      overseerTierFromJson({
+        proposed_by: 'parent',
+        permissions: { can_view_requirements: true },
+        terminology: { new_member_label: 'candidate' },
+        locked: { 'terminology.new_member_label': true, 'governance.quorum': 'yes' },
+      })
+    ).toEqual({
+      values: { 'terminology.new_member_label': 'candidate' },
+      locked: { 'terminology.new_member_label': true },
+    })
+  })
+
+  it('names the locking tier in the write error', () => {
+    const effective = resolveSettings(
+      [KEY],
+      tiers({ overseer: { values: { [KEY]: 'candidate' }, locked: { [KEY]: true } } })
+    )
+    const result = applyGroupSettingsWrite({ settings: {}, terminology: {} }, effective, {
+      set: { [KEY]: 'pledge' },
+    })
+    expect(result).toEqual({
+      ok: false,
+      error: '"New-member label" is locked by the overseeing group and cannot be overridden',
+    })
+    expect(describeSettingsTier('overseer', { overseer: 'SNHC, Inc.' })).toBe('SNHC, Inc.')
+    expect(describeSettingsTier('national')).toBe('the national organization')
   })
 })
 
@@ -290,5 +381,185 @@ describe('applyGroupSettingsWrite', () => {
   it('rejects an empty write', () => {
     const r = applyGroupSettingsWrite(current, unlocked, {})
     expect(r.ok).toBe(false)
+  })
+})
+
+describe('chapter time zone (Phase 19)', () => {
+  const tiers = (
+    group?: Record<string, unknown>,
+    overseer?: Record<string, unknown>,
+    locked = false
+  ): SettingsTiers => ({
+    platform: { values: {} },
+    overseer: overseer
+      ? { values: overseer, locked: locked ? { 'general.time_zone': true } : {} }
+      : null,
+    group: group ? { values: group } : null,
+  })
+  const tz = (t: SettingsTiers) => chapterTimeZone(resolveSettings(['general.time_zone'], t))
+
+  it('falls back to the platform default when unset or invalid', () => {
+    expect(tz(tiers())).toBe(DEFAULT_TIME_ZONE)
+    expect(tz(tiers({ 'general.time_zone': 'Mars/Base' }))).toBe(DEFAULT_TIME_ZONE)
+  })
+
+  it('takes the group override, unless the overseeing group locked it', () => {
+    expect(tz(tiers({ 'general.time_zone': 'America/Chicago' }))).toBe('America/Chicago')
+    expect(
+      tz(
+        tiers(
+          { 'general.time_zone': 'America/Chicago' },
+          { 'general.time_zone': 'America/Denver' },
+          true
+        )
+      )
+    ).toBe('America/Denver')
+  })
+
+  it('reads the stored general section', () => {
+    expect(flattenSettingsJson({ general: { time_zone: 'America/Los_Angeles' } })).toEqual({
+      'general.time_zone': 'America/Los_Angeles',
+    })
+  })
+
+  it('accepts a time-zone write and validates the zone name', () => {
+    const applied = applyGroupSettingsWrite(
+      { settings: {}, terminology: {} },
+      {},
+      { set: { 'general.time_zone': 'America/Los_Angeles' } }
+    )
+    expect(applied.ok && applied.settings).toEqual({
+      general: { time_zone: 'America/Los_Angeles' },
+    })
+    expect(
+      groupSettingsSchema.safeParse({ general: { time_zone: 'America/Los_Angeles' } }).success
+    ).toBe(true)
+    expect(groupSettingsSchema.safeParse({ general: { time_zone: 'Mars/Base' } }).success).toBe(
+      false
+    )
+  })
+})
+
+describe('handoverDays', () => {
+  const eff = (value: unknown): EffectiveSettings => ({
+    'general.handover_days': { value, source: 'group', locked: false },
+  })
+
+  it('defaults to 14 when unset or not a sane whole number', () => {
+    expect(DEFAULT_HANDOVER_DAYS).toBe(14)
+    expect(handoverDays(null)).toBe(14)
+    expect(handoverDays({})).toBe(14)
+    for (const bad of ['7', 3.5, -1, 61, Number.NaN, null]) expect(handoverDays(eff(bad))).toBe(14)
+  })
+
+  it('accepts 0 (no overlap) through the maximum', () => {
+    expect(handoverDays(eff(0))).toBe(0)
+    expect(handoverDays(eff(30))).toBe(30)
+    expect(handoverDays(eff(60))).toBe(60)
+  })
+
+  it("counts only the group's own value — never one from a tier above", () => {
+    for (const source of ['national', 'overseer', 'platform'] as const)
+      expect(handoverDays({ 'general.handover_days': { value: 3, source, locked: true } })).toBe(14)
+    expect(nationalSettingsSchema.safeParse({ general: { handover_days: 3 } }).success).toBe(false)
+  })
+
+  it('the national tier has no say in the time zone', () => {
+    expect(
+      nationalSettingsSchema.safeParse({ general: { time_zone: 'America/Chicago' } }).success
+    ).toBe(false)
+    // …and anything already stored there is ignored, lock included
+    const national = nationalTierFromJson({
+      general: { time_zone: 'America/Chicago', handover_days: 3 },
+      terminology: { house_label: 'Lodge' },
+      locked: { 'general.time_zone': true, 'terminology.house_label': true },
+    })
+    expect(national).toEqual({
+      values: { 'terminology.house_label': 'Lodge' },
+      locked: { 'terminology.house_label': true },
+    })
+    const resolved = resolveSettings(['general.time_zone'], {
+      platform: { values: {} },
+      national,
+      group: { values: { 'general.time_zone': 'America/Denver' } },
+    })
+    expect(chapterTimeZone(resolved)).toBe('America/Denver')
+  })
+
+  it('is validated where group settings are written', () => {
+    expect(groupSettingsSchema.safeParse({ general: { handover_days: 7 } }).success).toBe(true)
+    for (const bad of [-1, 61, 2.5, '7'])
+      expect(groupSettingsSchema.safeParse({ general: { handover_days: bad } }).success).toBe(false)
+  })
+})
+
+describe('overseer settings write surface (18.6)', () => {
+  const empty = { terminology: {}, governance: {}, general: {}, locked: {} }
+
+  it('offers only lockable settings — never the group-only handover period', () => {
+    const keys = OVERSEER_SETTINGS.map((d) => d.key)
+    expect(keys).toContain('terminology.house_label')
+    expect(keys).toContain('general.time_zone')
+    expect(keys).not.toContain('general.handover_days')
+  })
+
+  it('accepts values with and without locks', () => {
+    expect(
+      checkOverseerSettings({
+        ...empty,
+        terminology: { house_label: 'Lodge' },
+        governance: { quorum: 0.5 },
+        locked: { 'terminology.house_label': true },
+      })
+    ).toBeNull()
+  })
+
+  it('refuses a lock with no value behind it', () => {
+    expect(checkOverseerSettings({ ...empty, locked: { 'governance.quorum': true } })).toMatch(
+      /value before locking/
+    )
+  })
+
+  it('refuses a setting an overseer may not set', () => {
+    expect(
+      checkOverseerSettings({ ...empty, general: { handover_days: '3' } as Record<string, string> })
+    ).toMatch(/not a setting/)
+    expect(checkOverseerSettings({ ...empty, locked: { 'general.handover_days': true } })).toMatch(
+      /cannot be locked/
+    )
+  })
+
+  it('replaces the tier and keeps the relationship keys', () => {
+    const merged = mergeOverseerSettingsSections(
+      {
+        proposed_by: 'parent',
+        audience: 'admins',
+        permissions: { can_view_requirements: true },
+        terminology: { house_label: 'Old' },
+        locked: { 'terminology.house_label': true },
+      },
+      { ...empty, governance: { quorum: 0.5 }, locked: { 'governance.quorum': true, x: false } }
+    )
+    expect(merged).toEqual({
+      proposed_by: 'parent',
+      audience: 'admins',
+      permissions: { can_view_requirements: true },
+      governance: { quorum: 0.5 },
+      locked: { 'governance.quorum': true },
+    })
+  })
+
+  it('an overseer lock set this way beats the group value', () => {
+    const stored = mergeOverseerSettingsSections(null, {
+      ...empty,
+      terminology: { house_label: 'Lodge' },
+      locked: { 'terminology.house_label': true },
+    })
+    const resolved = resolveSetting('terminology.house_label', {
+      platform: { values: {} },
+      overseer: overseerTierFromJson(stored),
+      group: { values: { 'terminology.house_label': 'Mansion' } },
+    })
+    expect(resolved).toEqual({ value: 'Lodge', source: 'overseer', locked: true })
   })
 })

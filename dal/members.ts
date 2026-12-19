@@ -1,8 +1,8 @@
-import { upsertSensitiveDetails } from '@/dal/person-profile'
 import type { DbClient } from '@/dal/types'
 import { UserFacingError } from '@/lib/errors'
 import { createServiceRoleClient } from '@/lib/supabase/service-role'
 import type { OrgMembership, Person, RoleType, StatusDefinition } from '@/lib/types/db'
+import { dateInTimeZone } from '@/lib/utils/dates'
 import type { InviteMemberInput, UpdateMemberInput } from '@/lib/validations/member'
 
 export type InviteResult = { personId: string; claimToken: string }
@@ -153,7 +153,7 @@ export async function inviteMemberDal(
     group_id: groupId,
     role_type_id,
     status_id: activeStatus?.id,
-    joined_at: new Date().toISOString().split('T')[0],
+    joined_at: dateInTimeZone(),
   })
 
   if (membershipError) {
@@ -184,9 +184,6 @@ export async function inviteMemberDal(
   return { personId, claimToken: tokenRow.token }
 }
 
-// These live in person_sensitive_details, not persons (PII minimization)
-const SENSITIVE_MEMBER_FIELDS = new Set(['street_address', 'city', 'state', 'country'])
-
 export async function updateMemberDal(
   supabase: DbClient,
   groupId: string,
@@ -194,26 +191,19 @@ export async function updateMemberDal(
 ): Promise<void> {
   const { personId, role_type_id, status_id, ...personFields } = input
 
-  const sensitiveUpdate: Record<string, unknown> = {}
-  for (const key of SENSITIVE_MEMBER_FIELDS) {
-    const value = (personFields as Record<string, unknown>)[key]
-    if (value !== undefined) {
-      sensitiveUpdate[key] = value
-      delete (personFields as Record<string, unknown>)[key]
-    }
-  }
-  if (Object.keys(sensitiveUpdate).length > 0) {
-    await upsertSensitiveDetails(supabase, personId, sensitiveUpdate)
-  }
-
   const personUpdate: Record<string, unknown> = {}
   for (const [k, v] of Object.entries(personFields)) {
     if (v !== undefined) personUpdate[k] = v
   }
 
   if (Object.keys(personUpdate).length > 0) {
-    const { error } = await supabase.from('persons').update(personUpdate).eq('id', personId)
+    const { data, error } = await supabase
+      .from('persons')
+      .update(personUpdate)
+      .eq('id', personId)
+      .select('id')
     if (error) throw new UserFacingError(error.message)
+    if (!data?.length) throw new UserFacingError('Could not update this profile')
   }
 
   const membershipUpdate: Record<string, unknown> = {}
@@ -221,11 +211,30 @@ export async function updateMemberDal(
   if (status_id !== undefined) membershipUpdate.status_id = status_id
 
   if (Object.keys(membershipUpdate).length > 0) {
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from('group_memberships')
       .update(membershipUpdate)
       .eq('person_id', personId)
       .eq('group_id', groupId)
+      .select('id')
     if (error) throw new UserFacingError(error.message)
+    // RLS matches 0 rows silently — never report success on a no-op
+    if (!data?.length) throw new UserFacingError('Could not update this membership')
   }
+}
+
+/** Everyone with a membership row in the group, as id + name (poll participant picker). */
+export async function getGroupPersonNamesDal(
+  supabase: DbClient,
+  groupId: string
+): Promise<{ id: string; full_name: string }[]> {
+  const { data } = await supabase
+    .from('group_memberships')
+    .select('person_id, persons!org_memberships_person_id_fkey(full_name)')
+    .eq('group_id', groupId)
+
+  return (data ?? []).map((m) => ({
+    id: m.person_id,
+    full_name: (m.persons as unknown as { full_name: string })?.full_name ?? '',
+  }))
 }

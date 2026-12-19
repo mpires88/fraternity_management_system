@@ -1,10 +1,23 @@
 /**
  * Dev seed script — v3 schema.
  *
- * Idempotently creates three test personas in the existing sigma-nu / epsilon-theta
- * org. Never creates orgs/groups or modifies roster rows.
+ * Idempotently builds a self-contained TEST TENANT and puts the @test.com
+ * personas in it. Dev and prod are one database (user decision 2026-12-12), so
+ * the personas must never belong to a real chapter: their password is public
+ * (docs/DEV.md).
+ *
+ *   Test National (parent_organizations, slug test-national)
+ *     └─ Test Chapter (organizations, slug test-chapter)
+ *          ├─ Chapter            (chapter, primary)     ← member, officer, admin
+ *          ├─ Test Housing Corp  (housing_corp)  oversees the chapter  ← admin
+ *          └─ Test Alumni Chapter (alumni_chapter) supports the chapter ← officer
+ *
+ * Also: role types, the current term, officer positions, and a test house with
+ * two rooms (officer in 101, member in 102). Re-running only fills gaps.
+ * Never touches another tenant and never grants platform admin.
  *
  * Run:  npx tsx --env-file=.env.local scripts/seed-dev.ts
+ * App:  /test-national/test-chapter/chapter/dashboard
  */
 
 import { createClient } from '@supabase/supabase-js'
@@ -23,32 +36,127 @@ const supabase = createClient(url, serviceKey, {
 
 const PASSWORD = 'password123'
 
-const PERSONAS = [
+const TEST_TENANT = {
+  parentSlug: 'test-national',
+  orgSlug: 'test-chapter',
+  chapterSlug: 'chapter',
+} as const
+
+type GroupKey = 'chapter' | 'housing' | 'alumni'
+
+const GROUPS: Record<
+  GroupKey,
+  {
+    name: string
+    slug: string
+    group_type: string
+    is_primary: boolean
+    roles: { full: string; limited: string }
+  }
+> = {
+  chapter: {
+    name: 'Chapter',
+    slug: 'chapter',
+    group_type: 'chapter',
+    is_primary: true,
+    roles: { full: 'Admin', limited: 'Member' },
+  },
+  housing: {
+    name: 'Test Housing Corp',
+    slug: 'housing-corp',
+    group_type: 'housing_corp',
+    is_primary: false,
+    roles: { full: 'Director', limited: 'Member' },
+  },
+  alumni: {
+    name: 'Test Alumni Chapter',
+    slug: 'alumni',
+    group_type: 'alumni_chapter',
+    is_primary: false,
+    roles: { full: 'Alumni Officer', limited: 'Alumnus' },
+  },
+}
+
+/** Every module on, so each feature can be exercised in the test tenant. */
+const ALL_FEATURES = {
+  dues: true,
+  rush: true,
+  house: true,
+  tasks: true,
+  budget: true,
+  events: true,
+  issues: true,
+  voting: true,
+  members: true,
+  meetings: true,
+  documents: true,
+  elections: true,
+  subgroups: true,
+  recruitment: true,
+  announcements: true,
+}
+
+const PERSONAS: {
+  email: string
+  name: string
+  memberships: { group: GroupKey; level: 'full' | 'limited' }[]
+}[] = [
   {
     email: 'admin@test.com',
-    name: 'Platform Admin',
-    needsMembership: 'full',
-    platformAdmin: true,
+    name: 'Test Admin',
+    memberships: [
+      { group: 'chapter', level: 'full' },
+      { group: 'housing', level: 'full' },
+    ],
   },
   {
     email: 'officer@test.com',
     name: 'Test Officer',
-    needsMembership: 'full',
-    platformAdmin: false,
+    memberships: [
+      { group: 'chapter', level: 'full' },
+      { group: 'alumni', level: 'full' },
+    ],
   },
   {
     email: 'member@test.com',
     name: 'Test Member',
-    needsMembership: 'limited',
-    platformAdmin: false,
+    memberships: [{ group: 'chapter', level: 'limited' }],
   },
-  {
-    email: 'outsider@test.com',
-    name: 'Test Outsider',
-    needsMembership: null,
-    platformAdmin: false,
-  },
-] as const
+  { email: 'outsider@test.com', name: 'Test Outsider', memberships: [] },
+]
+
+/** Officer positions created in the chapter, matched to system roles by slug. */
+const POSITIONS = [
+  { title: 'President', slug: 'president', systemRole: 'presiding_officer' },
+  { title: 'Treasurer', slug: 'treasurer', systemRole: 'treasurer' },
+  { title: 'Rush Chair', slug: 'rush-chair', systemRole: 'rush_chair' },
+  { title: 'House Manager', slug: 'house-manager', systemRole: 'house_manager' },
+]
+
+function fail(what: string, error: { message: string } | null): never {
+  throw new Error(`${what}: ${error?.message ?? 'no row returned'}`)
+}
+
+/** Select by `match`; insert `row` (merged with `match`) when nothing matches. */
+async function ensure(
+  table: string,
+  match: Record<string, string | boolean | null>,
+  row: Record<string, unknown> = {}
+): Promise<string> {
+  let q = supabase.from(table).select('id')
+  for (const [k, v] of Object.entries(match)) q = v === null ? q.is(k, null) : q.eq(k, v)
+  const { data: found, error: findErr } = await q.limit(1).maybeSingle()
+  if (findErr) fail(`${table} lookup`, findErr)
+  if (found) return found.id as string
+  const { data, error } = await supabase
+    .from(table)
+    .insert({ ...match, ...row })
+    .select('id')
+    .single()
+  if (error || !data) fail(`${table} insert`, error)
+  console.log(`  + ${table} ${JSON.stringify(match)}`)
+  return data.id as string
+}
 
 async function ensureAuthUser(email: string): Promise<string> {
   const { data, error } = await supabase.auth.admin.createUser({
@@ -66,61 +174,208 @@ async function ensureAuthUser(email: string): Promise<string> {
   throw new Error(`Failed to create auth user ${email}: ${error.message}`)
 }
 
+/** The academic term covering today: Fall = Sep 1 – Jan 15, Spring = Jan 16 – May 31. */
+function currentTerm(today = new Date()) {
+  const y = today.getFullYear()
+  const m = today.getMonth() + 1
+  const d = today.getDate()
+  const inFall = m >= 6 || (m === 1 && d <= 15)
+  if (inFall) {
+    const startYear = m === 1 ? y - 1 : y
+    return {
+      name: `Fall ${startYear}`,
+      year: startYear,
+      starts_on: `${startYear}-09-01`,
+      ends_on: `${startYear + 1}-01-15`,
+      definition: 'fall',
+    }
+  }
+  return {
+    name: `Spring ${y}`,
+    year: y,
+    starts_on: `${y}-01-16`,
+    ends_on: `${y}-05-31`,
+    definition: 'spring',
+  }
+}
+
 async function main() {
-  console.log('Seeding dev personas (v3 schema)...\n')
+  console.log('Seeding the test tenant (v3 schema)...\n')
 
-  // ── Look up existing org structure ────────────────────────────────────────
-  const { data: parentOrg } = await supabase
-    .from('parent_organizations')
-    .select('id')
-    .eq('slug', 'sigma-nu')
-    .single()
-  if (!parentOrg) throw new Error('parent_organizations "sigma-nu" not found — is the DB seeded?')
+  // ── Tenant ────────────────────────────────────────────────────────────────
+  const parentId = await ensure(
+    'parent_organizations',
+    { slug: TEST_TENANT.parentSlug },
+    { name: 'Test National', org_type: 'fraternity', status: 'active' }
+  )
+  const orgId = await ensure(
+    'organizations',
+    { slug: TEST_TENANT.orgSlug, parent_organization_id: parentId },
+    { name: 'Test Chapter', org_type: 'chapter' }
+  )
 
-  const { data: org } = await supabase
-    .from('organizations')
-    .select('id')
-    .eq('slug', 'epsilon-theta')
-    .eq('parent_organization_id', parentOrg.id)
-    .single()
-  if (!org) throw new Error('organizations "epsilon-theta" not found')
+  const groupIds = {} as Record<GroupKey, string>
+  const roleIds = {} as Record<GroupKey, { full: string; limited: string }>
+  for (const [key, g] of Object.entries(GROUPS) as [GroupKey, (typeof GROUPS)[GroupKey]][]) {
+    const groupId = await ensure(
+      'groups',
+      { organization_id: orgId, slug: g.slug },
+      { name: g.name, group_type: g.group_type, is_primary: g.is_primary, features: ALL_FEATURES }
+    )
+    groupIds[key] = groupId
+    // Same permission flags provision_chapter gives a new chapter
+    const full = await ensure(
+      'role_types',
+      { group_id: groupId, access_level: 'full' },
+      {
+        name: g.roles.full,
+        slug: 'admin',
+        is_default: false,
+        can_vote: true,
+        can_hold_office: true,
+        can_view_roster: true,
+        can_view_documents: true,
+        can_view_financials: true,
+        can_view_minutes: true,
+        can_attend_events: true,
+        can_speak_at_meetings: true,
+        can_submit_expenses: true,
+      }
+    )
+    const limited = await ensure(
+      'role_types',
+      { group_id: groupId, access_level: 'limited' },
+      {
+        name: g.roles.limited,
+        slug: 'member',
+        is_default: true,
+        can_vote: true,
+        can_hold_office: true,
+        can_view_roster: true,
+        can_view_documents: true,
+        can_view_financials: false,
+        can_view_minutes: true,
+        can_attend_events: true,
+        can_speak_at_meetings: true,
+        can_submit_expenses: false,
+      }
+    )
+    roleIds[key] = { full, limited }
 
-  const { data: group } = await supabase
-    .from('groups')
-    .select('id')
-    .eq('organization_id', org.id)
-    .eq('group_type', 'chapter')
-    .single()
-  if (!group) throw new Error('chapter group not found')
-  console.log(`Found: sigma-nu / epsilon-theta / chapter (${group.id})`)
+    // Term definitions + the current term
+    const fallDef = await ensure(
+      'term_definitions',
+      { group_id: groupId, slug: 'fall' },
+      { name: 'Fall', ordinal: 1, start_month: 9, start_day: 1, end_month: 1, end_day: 15 }
+    )
+    const springDef = await ensure(
+      'term_definitions',
+      { group_id: groupId, slug: 'spring' },
+      { name: 'Spring', ordinal: 2, start_month: 1, start_day: 16, end_month: 5, end_day: 31 }
+    )
+    const t = currentTerm()
+    await ensure(
+      'terms',
+      { group_id: groupId, name: t.name },
+      {
+        definition_id: t.definition === 'fall' ? fallDef : springDef,
+        year: t.year,
+        starts_on: t.starts_on,
+        ends_on: t.ends_on,
+        status: 'active',
+        has_budget: true,
+        has_elections: true,
+        has_rollover: true,
+        has_rush: key === 'chapter',
+        officer_selection: 'elected',
+      }
+    )
+  }
 
-  // ── Look up role types by access_level ────────────────────────────────────
-  const { data: roleTypes } = await supabase
-    .from('role_types')
-    .select('id, slug, access_level')
-    .eq('group_id', group.id)
-
-  const fullRole = roleTypes?.find((r) => r.access_level === 'full')
-  const limitedRole = roleTypes?.find((r) => r.access_level === 'limited')
-  if (!fullRole) throw new Error('No role_type with access_level = "full" found')
-  if (!limitedRole) throw new Error('No role_type with access_level = "limited" found')
-  console.log(`Roles: full → ${fullRole.slug}, limited → ${limitedRole.slug}`)
-
-  // ── Look up the "active" status_definition ────────────────────────────────
-  const { data: statusDefs } = await supabase
+  const { data: activeStatus } = await supabase
     .from('status_definitions')
-    .select('id, slug')
-    .or(`group_id.eq.${group.id},group_id.is.null`)
+    .select('id')
+    .is('group_id', null)
+    .eq('slug', 'active')
+    .eq('is_base', true)
+    .single()
+  if (!activeStatus) throw new Error('Base "active" status_definition not found')
 
-  const activeStatus = statusDefs?.find((s) => s.slug === 'active')
-  if (!activeStatus) throw new Error('No status_definition with slug = "active" found')
+  // ── Relationships: housing corp oversees, alumni chapter supports ─────────
+  const { data: relTypes } = await supabase.from('org_relationship_types').select('id, slug')
+  const relType = (slug: string) => {
+    const r = relTypes?.find((t) => t.slug === slug)
+    if (!r) throw new Error(`org_relationship_types "${slug}" not found`)
+    return r.id
+  }
+  for (const [parent, type] of [
+    ['housing', 'oversees'],
+    ['alumni', 'supports'],
+  ] as const) {
+    await ensure(
+      'group_relationships',
+      {
+        parent_group_id: groupIds[parent],
+        child_group_id: groupIds.chapter,
+        relationship_type_id: relType(type),
+      },
+      { status: 'active', settings: { proposed_by: 'parent' } }
+    )
+  }
 
-  // ── Create personas ───────────────────────────────────────────────────────
+  // ── Officer positions in the chapter ──────────────────────────────────────
+  const { data: systemRoles } = await supabase.from('system_position_roles').select('id, slug')
+  for (const [i, p] of POSITIONS.entries()) {
+    await ensure(
+      'positions',
+      { group_id: groupIds.chapter, slug: p.slug },
+      {
+        title: p.title,
+        display_order: i + 1,
+        system_role_id: systemRoles?.find((r) => r.slug === p.systemRole)?.id ?? null,
+      }
+    )
+  }
+
+  // ── A test house with two rooms ───────────────────────────────────────────
+  const facilityId = await ensure(
+    'facilities',
+    { organization_id: orgId, name: 'Test House' },
+    {
+      managed_by_group_id: groupIds.housing,
+      street_address: '1 Test Street',
+      city: 'Testville',
+      state: 'MA',
+      zip_code: '00000',
+      is_active: true,
+    }
+  )
+  const roomIds = {
+    '101': await ensure(
+      'rooms',
+      { facility_id: facilityId, room_number: '101' },
+      { name: 'Room 101', capacity: 2 }
+    ),
+    '102': await ensure(
+      'rooms',
+      { facility_id: facilityId, room_number: '102' },
+      { name: 'Room 102', capacity: 2 }
+    ),
+  }
+  const { data: chapterTerm } = await supabase
+    .from('terms')
+    .select('id, starts_on')
+    .eq('group_id', groupIds.chapter)
+    .eq('status', 'active')
+    .limit(1)
+    .single()
+  if (!chapterTerm) throw new Error('No active chapter term')
+
+  // ── Personas ──────────────────────────────────────────────────────────────
   for (const persona of PERSONAS) {
     const userId = await ensureAuthUser(persona.email)
-    console.log(`\n${persona.name} (${persona.email}): auth ${userId}`)
+    console.log(`\n${persona.name} (${persona.email})`)
 
-    // Upsert person
     const { error: personErr } = await supabase.from('persons').upsert(
       {
         id: userId,
@@ -131,112 +386,44 @@ async function main() {
       },
       { onConflict: 'id' }
     )
-    if (personErr) throw new Error(`persons upsert failed: ${personErr.message}`)
-    console.log('  person: ok')
+    if (personErr) fail('persons upsert', personErr)
 
-    if (persona.platformAdmin) {
-      const { error: adminErr } = await supabase
-        .from('platform_admins')
-        .upsert({ id: userId, email: persona.email }, { onConflict: 'id' })
-      if (adminErr) throw new Error(`platform_admins upsert failed: ${adminErr.message}`)
-      console.log('  platform_admin: ok')
-    }
-
-    if (persona.needsMembership) {
-      const roleId = persona.needsMembership === 'full' ? fullRole.id : limitedRole.id
-
-      // Check for existing membership
-      const { data: existing } = await supabase
-        .from('group_memberships')
-        .select('id')
-        .eq('person_id', userId)
-        .eq('group_id', group.id)
-        .is('ended_at', null)
-        .limit(1)
-        .maybeSingle()
-
-      if (existing) {
-        // Update role if needed
-        await supabase
-          .from('group_memberships')
-          .update({ role_type_id: roleId, status_id: activeStatus.id })
-          .eq('id', existing.id)
-        console.log(`  membership: updated (${persona.needsMembership})`)
-      } else {
-        const { error: memErr } = await supabase.from('group_memberships').insert({
-          person_id: userId,
-          group_id: group.id,
-          role_type_id: roleId,
+    for (const m of persona.memberships) {
+      await ensure(
+        'group_memberships',
+        { person_id: userId, group_id: groupIds[m.group], ended_at: null },
+        {
+          role_type_id: roleIds[m.group][m.level],
           status_id: activeStatus.id,
           joined_at: '2024-08-20',
-        })
-        if (memErr) throw new Error(`group_memberships insert failed: ${memErr.message}`)
-        console.log(`  membership: created (${persona.needsMembership})`)
-      }
-    } else {
-      console.log('  membership: none (outsider)')
-    }
-  }
-
-  // ── Ensure a current term exists ──────────────────────────────────────────
-  const { data: activeTerm } = await supabase
-    .from('terms')
-    .select('id, name')
-    .eq('group_id', group.id)
-    .eq('status', 'active')
-    .limit(1)
-    .maybeSingle()
-
-  if (activeTerm) {
-    console.log(`\nActive term already exists: ${activeTerm.name}`)
-  } else {
-    // Look for a term definition to create from
-    const { data: termDef } = await supabase
-      .from('term_definitions')
-      .select(
-        'id, name, start_month, start_day, end_month, end_day, has_elections, has_budget, has_rollover, has_rush, officer_selection'
+        }
       )
-      .eq('group_id', group.id)
-      .order('ordinal')
-      .limit(1)
-      .maybeSingle()
+    }
 
-    if (termDef) {
-      const year = new Date().getFullYear()
-      const startsOn = `${year}-${String(termDef.start_month).padStart(2, '0')}-${String(termDef.start_day).padStart(2, '0')}`
-      const endsYear = termDef.end_month < termDef.start_month ? year + 1 : year
-      const endsOn = `${endsYear}-${String(termDef.end_month).padStart(2, '0')}-${String(termDef.end_day).padStart(2, '0')}`
-
-      const { error: termErr } = await supabase.from('terms').insert({
-        group_id: group.id,
-        definition_id: termDef.id,
-        name: `${termDef.name} ${year}`,
-        year,
-        starts_on: startsOn,
-        ends_on: endsOn,
-        status: 'active',
-        has_elections: termDef.has_elections ?? true,
-        has_budget: termDef.has_budget ?? true,
-        has_rollover: termDef.has_rollover ?? true,
-        has_rush: termDef.has_rush ?? false,
-        officer_selection: termDef.officer_selection ?? 'elected',
-      })
-      if (termErr) throw new Error(`term insert failed: ${termErr.message}`)
-      console.log(`\nCreated active term: ${termDef.name} ${year}`)
-    } else {
-      console.log(
-        '\nNo term definitions found — skipping term creation. Create one in admin first.'
+    const room =
+      persona.email === 'officer@test.com'
+        ? '101'
+        : persona.email === 'member@test.com'
+          ? '102'
+          : null
+    if (room) {
+      await ensure(
+        'room_assignments',
+        { member_id: userId, room_id: roomIds[room], term_id: chapterTerm.id },
+        { starts_on: chapterTerm.starts_on }
       )
     }
   }
 
-  console.log('\n--- Done! ---')
-  console.log('Logins (all password123):')
-  console.log('  admin@test.com    — platform super-admin + full-access member')
-  console.log('  officer@test.com  — full-access, sees admin/settings')
-  console.log('  member@test.com   — limited, sees own data')
+  console.log('\n--- Done ---')
+  console.log('Logins (all password123), test tenant only:')
+  console.log('  admin@test.com    — admin of the chapter and the housing corp')
+  console.log('  officer@test.com  — admin of the chapter and the alumni chapter; Room 101')
+  console.log('  member@test.com   — plain chapter member; Room 102')
   console.log('  outsider@test.com — no membership, sees nothing')
-  console.log('URL: /sigma-nu/epsilon-theta/chapter/dashboard')
+  console.log(
+    `URL: /${TEST_TENANT.parentSlug}/${TEST_TENANT.orgSlug}/${TEST_TENANT.chapterSlug}/dashboard`
+  )
 }
 
 main().catch((err) => {

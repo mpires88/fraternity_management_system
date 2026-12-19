@@ -6,6 +6,1156 @@ this document wins.
 
 ## Progress
 
+- **Prospect photo privacy PUSHED (2026-12-19, user: "yes").** The 10-Dec
+  proposal is now `20261219000001_prospect_photo_privacy.sql` and live (one
+  edit on adoption: the object name is qualified as `objects.name` so a
+  future `prospects.name` column cannot shadow it). Reads of the
+  `prospect-photos` bucket are limited to the uploader and to members of the
+  prospect's group; the bucket takes images only, 5 MB. Probes with a
+  temporary prospect and two temporary objects in the test chapter (all
+  removed): photo attached to a prospect → uploader yes, chapter member yes,
+  outsider no; upload not attached to a prospect → uploader yes, another
+  chapter member no, outsider no; a text file upload → refused; outsider
+  listing the folder → nothing. Live RLS suite 45/45. Storage is outside the
+  public-schema dump, so types and `schema-reference.sql` are unchanged;
+  harness `REF_UPTO` bumped so the offline run does not try to load it.
+  This closes the "STILL OPEN" note in the entry below. Not checked: the
+  recruitment board in a browser after the change (it reads through the same
+  signed-URL call the probe used).
+
+- **PR #1 opened into main; offline RLS harness fixed (2026-12-19).** The
+  branch's first CI run failed `rls-local` 5 of 87. Cause: a stale test
+  fixture, not an access bug — the Phase 18 migration's DATA changes
+  (`can_view_requirements` / `can_view_alumni` on the relationship types,
+  `proposed_by` on relationships) used to be applied on top of the fixture;
+  once `schema-reference.sql` was regenerated through that migration (schema
+  only, no rows) they no longer were. `test/rls-local/fixture.sql` now
+  carries them. Added 10 offline assertions for the oversight audience
+  (officer sees roster/officers, cannot write or change settings; admins-only
+  hides it from officers but not admins; ended today → nothing; inside the
+  handover period → still visible). 106/106, run in a throwaway
+  `postgres:16` container (`docker run … postgres:16`, then `run.sh` inside
+  it) — this machine has no `psql`, but that works.
+  Second CI failure, same job: `run.sh proposed` loads every file in
+  `supabase/proposed/`, and `prospect_photo_privacy.sql` touches the storage
+  schema the harness does not have. `run.sh` now skips proposals that touch
+  storage (and says so). STILL OPEN, and not a test matter: that proposal has
+  never been applied, so prospect headshots remain readable by any signed-in
+  user platform-wide (recurring finding #4).
+
+- **18.7 migration PUSHED (2026-12-19, user: "yes").**
+  `20261218000005_provision_advisory_group.sql` is live. Probes: anonymous
+  call → permission denied; a group admin who is not a platform admin →
+  "Only platform admins can provision groups", nothing created. Live RLS
+  suite 45/45. Regenerated types are identical to the hand-added entry;
+  `schema-reference.sql` regenerated; harness `REF_UPTO` bumped. NOT
+  verified: the SUCCESS path and the onboarding form — both need a platform
+  admin session, and no test persona is (or should be made) one. First real
+  use should be against the test organization.
+
+- **Time zone is not a national setting (2026-12-19, user: a national's
+  chapters span every US time zone, so a national default makes no sense).**
+  `SETTINGS_REGISTRY` entries gain `national: false` (time zone, handover
+  days): `nationalTierFromJson` drops any value or lock stored for those
+  keys, and `nationalSettingsSchema` no longer accepts a `general` section.
+  The chapter sets its own zone; the overseeing group (local, like the
+  chapter) may still set or lock it; unset falls back to the built-in
+  default. This closes the "national `general` section is dropped on save"
+  note in the 18.6 entry — it is now by design. No schema change, no stored
+  data affected (no national had one).
+
+- **Browser pass on the 2026-12-18 work (production build on :3101, test
+  tenant only).** Seen working: (1) 18.6 — as the test housing corp's admin,
+  Oversight → "Settings and locks": set House label "Lodge" + Lock → Saved;
+  the test chapter's Settings → Terminology row then read "Locked by Test
+  Housing Corp / Lodge" with no input; clearing the value and saving removed
+  it (relationship settings back to `{"proposed_by":"parent"}`). (2) 18.4 as
+  a NON-ADMIN OFFICER (outsider persona with a temporary member role +
+  position in the test housing corp): Oversight in the nav, roster and
+  officers visible, no audience control, no settings tab, `?view=settings`
+  falls back to the roster. (3) "Outgoing · helping until Dec 27" tag on the
+  chapter's Officers page and in the oversight officers view (temporary
+  assignment ending 12-28 in a temporary earlier term). (4) The handover
+  card ("Default (14 days)."). (5) The no-access page for a signed-in
+  person opening a group they are not in (two different pages). All
+  temporary rows deleted; the tenant re-inspected and unchanged. NOT seen:
+  the handover note inside the rollover form (needs an upcoming term plus
+  current holders), the contract table with real packets (the test tenant
+  has none), more than one overseen group, and `/platform-admin/onboarding`
+  with the 18.7 form (no test persona is a platform admin, and none should
+  be made one).
+
+- **No-access page for a group you do not belong to (2026-12-18).** The 23
+  group pages sent a signed-in person with no context to `/login`
+  (`if (!ctx) redirect('/login')`), racing the group layout's `notFound()` —
+  a signed-in outsider landed on the sign-in form, or bounced. They now call
+  `notFound()`, and a new `app/not-found.tsx` says the page does not exist or
+  the account has no access (deliberately the same message for both), with a
+  link to `/home`. `if (!user) redirect('/login')` is unchanged.
+
+- **17.9 auth-check consolidation DONE (2026-12-18, user go-ahead: "let's do
+  2 and 3").** No schema change. `isPlatformAdmin` and `assertPlatformAdmin`
+  are now one implementation, the database's `is_platform_admin()`
+  (`getGroupContext` uses it too instead of its own table read).
+  `getCurrentOrgId` asks `get_my_group_ids()` instead of hand-rolling the
+  membership test. BEHAVIOUR CHANGE, intended: the old check ignored
+  `ended_at` and judged a person by one arbitrary membership row, so an
+  ENDED membership passed the app check (RLS then refused the write
+  silently) and a person with one expelled row among several could be
+  wrongly refused. Now the action layer and RLS agree exactly. Platform
+  admins who are not members of a group still cannot run that group's
+  actions — unchanged. 5 unit tests (`lib/auth/org-context.test.ts`).
+
+- **18.7 advisory-group setup step BUILT — migration NOT PUSHED
+  (2026-12-18).** `/platform-admin/onboarding` gains "Add an advisory group
+  to an existing chapter", and the wizard's success panel offers the same
+  form as step 5 for the chapter just created (`AdvisoryGroupForm` →
+  `provisionAdvisoryGroup` → `provisionAdvisoryGroupDal`). One new database
+  function, `provision_advisory_group`
+  (`20261218000005_provision_advisory_group.sql`, written, awaiting the
+  user's go-ahead to push): platform admins only, one transaction — the
+  group (non-primary, same default features a chapter gets), Admin/Member
+  roles, a first term copied from the chapter's active term, the first
+  admin's membership, and the relationship with the new group as the parent
+  side (`active`, or `pending` for a dormant group). The first admin is
+  matched by email to an existing person when exactly one has it (an alumnus
+  already on a roster) instead of creating a duplicate; a claim link comes
+  back only when that person has no account. Nothing sends email.
+  `lib/supabase/types.ts` carries a HAND-ADDED entry for the function until
+  types are regenerated after the push. Until the push the form fails with
+  "function not found". Not exercised at all yet.
+
+- **18.6 overseer lock UI BUILT (2026-12-18, user: "let's do 2 and 3").** No
+  schema change. `getOverseerTierDal` (dal/platform-settings) reads the
+  oldest ACTIVE `oversees`/`governs` relationship with the group as child;
+  the tier now feeds every resolution path (group context,
+  `resolveGroupSettingsDal`, the bid-threshold lookup), so an overseer's
+  value is the group's default and an overseer's lock beats the group's own
+  value — including at the group's write action, which already refused
+  locked keys. Write surface: Oversight page → "Settings and locks" (admins
+  of the overseeing group, `oversees`/`governs` only) →
+  `updateOverseerSettingsAction` → `group_relationships.settings`
+  (`terminology` / `governance` / `general` / `locked`, beside
+  `permissions` / `audience` / `proposed_by`, which are kept). Full-form
+  save; a lock needs a value; only `lockable` registry keys are offered, so
+  the group-only handover period is not. The chapter's Terminology tab names
+  the overseeing group as the source. 6 unit tests. NOT done: the STRUCTURAL
+  locks the user asked for on 2026-12-10 (national, school, the advisory
+  relationships) — those are columns and rows, not settings, and need a
+  database guard (schema change — ask first). Noticed, not fixed:
+  `mergeNationalSettingsSections` drops the national `general` section, so a
+  national time zone cannot be saved (no UI sends one today). Not yet seen
+  in a browser at commit time.
+
+- **Oversight audience migration PUSHED (2026-12-18, user: "yes").**
+  `20261218000004_oversight_audience.sql` is live. Probes as
+  `outsider@test.com` with a temporary non-admin membership, position and
+  assignment in the test housing corp (all deleted; relationship settings
+  restored): plain member → sees nothing of the chapter; officer, default
+  audience → roster 3 / positions 4; officer write to the chapter's positions
+  → 0 rows; officer changing the relationship's settings → 0 rows; audience
+  `admins` → nothing; assignment ended today → nothing; outgoing with 5 days
+  left → roster and positions again. Live RLS suite 45/45. Types regenerated
+  (adds `get_my_officer_group_ids`), `schema-reference.sql` regenerated,
+  harness `REF_UPTO` bumped. Still not verified: the page in a browser AS a
+  non-admin officer, the contract table with real packets, more than one
+  overseen group.
+
+- **18.4 Oversight page BUILT (2026-12-18).** `/[group]/oversight` under the
+  overseeing group: pick an overseen group, then Roster / Officers / Rooms and
+  contracts — each section offered only if the relationship's permissions
+  open it (`lib/utils/oversight-views.ts`). Read-only: reuses `OfficerList`
+  and `OccupancyView` (`canManage={false}`), plus a plain roster table (name,
+  role, status, school email — no sensitive details) and a signed / not-signed
+  contract table. No separate "oversight context" loader was needed: the page
+  runs in the overseeing group's own context and loads the child by id
+  (`dal/oversight.ts`). Nav entry "Oversight" appears only when
+  `canSeeOversight` (new on the group context).
+  **AUDIENCE — user decision 2026-12-18, REPLACES Phase 18 decision 3
+  ("admins only"):** "house corp officers can see that information not just
+  the admins. Maybe this should be a setting to decide." Built as a
+  per-relationship setting `group_relationships.settings.audience`: default =
+  the overseeing group's admins AND its current officers (anyone holding a
+  position there now, incl. the handover period); `'admins'` = admins only.
+  The overseeing group's admins choose it on the Oversight page
+  (`setOversightAudienceAction`; the existing relationship guard already
+  limits settings changes to them). The default (officers included) is MY
+  reading of the user's sentence — confirm.
+  **NOT YET LIVE in the database:** migration
+  `20261218000004_oversight_audience.sql` (new `get_my_officer_group_ids()`,
+  and `get_my_overseen_group_ids()` admits officers unless narrowed) is
+  written and dry-run clean but NOT pushed. Until then officers get the nav
+  entry and page but the database returns them nothing; admins are unaffected.
+  Neither real nor test overseeing group has any positions today, so no one
+  gains access the moment it is pushed.
+  Verified: check green, 311 tests. Browser (admin@test.com, test housing
+  corp, prod build :3101): nav entry, roster (3 members), officers, rooms
+  (2 residents) and "no contracts" all render; changing the audience to
+  "Admins only" saved and survived a reload. NOT verified: an officer who is
+  not an admin (needs the migration), the contract table with real packets,
+  more than one overseen group, the RLS suite's overseer personas.
+  Found, not fixed: a signed-in person opening a group they do not belong to
+  appears to hang the tab (redirect to /login and back) — predates this work.
+
+- **Handover days is a GROUP-LEVEL setting (2026-12-18, user: "The handover
+  days should be a chapter level item").** `general.handover_days` is no
+  longer lockable or inherited: `handoverDays()` counts only a value whose
+  source is the group itself (else the built-in 14), and
+  `nationalSettingsSchema` rejects the key (group settings use the new
+  `groupGeneralSettingsSchema`). The admin card dropped its "inherited /
+  locked" states. So the earlier "no national screen for the value" gap is
+  closed by design — there is deliberately none. No schema change. Check
+  green, 302 tests. Card still not exercised in a browser.
+
+- **Officer handover migration PUSHED (2026-12-18, user: "yes").**
+  `20261218000003_officer_handover_period.sql` is live. Probes with temporary
+  treasurer assignments in the test chapter (all deleted): member with an
+  assignment ending in 10 days / tomorrow / open → module admin and position
+  holder; ending today or 10 days ago → neither; non-member ending in 10 days
+  → neither. Live RLS suite 45/45. Types unchanged; `schema-reference.sql`
+  regenerated, harness `REF_UPTO` bumped. Still open from the entry below:
+  browser run of the card / rollover form / Officers tag, no national screen
+  for the value, UTC-vs-chapter-time cutoff on the last day.
+
+- **Officer handover period BUILT (2026-12-18; user approved: window in
+  rollover, 14-day default, full access for the outgoing officer).**
+  Setting `general.handover_days` (0–60, default 14, lockable; card on
+  Admin → Organization next to the time zone). Rollover
+  (`turnoverPositionsDal`) now ends outgoing assignments on today + N in
+  chapter time instead of today; `term_end` = first day WITHOUT access.
+  "Holds it now" = `term_end IS NULL OR term_end > today`, in one place
+  app-side (`currentHolderFilter`, `dal/positions.ts`; used by the four
+  position helpers and the proposal-holders query). Officers page lists the
+  outgoing officer as "Outgoing · helping until <date>"; a position held only
+  by an outgoing officer still counts as vacant. Check green, 301 tests; the
+  filter probed live on temporary test-chapter rows (deleted).
+  **NOT YET LIVE in the database:** migration
+  `20261218000003_officer_handover_period.sql` (same rule in
+  `get_my_module_admin_group_ids`, `get_my_position_ids`,
+  `get_my_overseen_person_ids`) is written and dry-run clean but NOT pushed —
+  until it is, an outgoing officer sees the module screens but the database
+  refuses their writes. No assignment has a future end date today, so nothing
+  is broken meanwhile. Not done: no national-level screen to set or lock the
+  value (same as the time zone — the resolver honours it, nothing writes it);
+  rollover and the Officers page not exercised in a browser; the database
+  compares against the UTC date, the app against chapter time.
+
+- **Past-officer access CLOSED (2026-12-18; user: "1. drop 2. set each
+  assignment end date to its term's end date 3. add the check").** Migration
+  `20261218000002_close_past_officer_access.sql`, pushed to the live database:
+  (1) `DROP VIEW current_system_role_holders` — an unauthenticated read now
+  fails; (2) every assignment in a `completed` term gets `term_end` = the
+  term's `ends_on` — 244 of 244, none open; (3)
+  `get_my_module_admin_group_ids()` and `get_my_position_ids()` also require
+  `group_id IN (SELECT get_my_group_ids())`. Live probes with temporary
+  treasurer assignments in the test chapter (deleted): a member with one →
+  module admin and position holder; `outsider@test.com` with one → neither.
+  Live RLS suite 45/45 before and after. Types and `schema-reference.sql`
+  regenerated (view gone), harness `REF_UPTO` bumped. Consequences: nobody in
+  the real chapter holds a module role (treasurer / house manager / rush
+  chair) until officers are entered for the active term — full-access admins
+  are unaffected; the Officers page still shows Spring 2025 with its notice.
+  Note: the membership check admits any non-expelled, non-ended membership,
+  so an ALUMNI-status member with an open assignment still passes.
+  **OPEN DESIGN QUESTION (user, 2026-12-18): handover overlap** — an outgoing
+  officer should be able to help the incoming one for a short period.
+  Today rollover (`applyPositionTurnover`) ends every outgoing assignment the
+  day it runs. Not built; recommendation given to the user.
+
+- **Past-officer exposure TRACED (2026-12-18, read-only; nothing changed).**
+  The design is sound — "current" = `term_end IS NULL`, and rollover closes
+  old assignments — but the 244 imported assignments (Spring 2011 – Spring
+  2025) were never closed. Live counts, real chapter: 86 people hold an open
+  assignment (70 now alumni); open treasurer 7 (6 alumni), house manager 10
+  (all alumni), rush chair 12 (11 alumni); 39 on a `has_budget` position.
+  What trusts it: `get_my_module_admin_group_ids()` (24 policies + 5 trigger
+  checks + 7 action gates: budgets, reimbursements, events, prospects,
+  housing lotteries/points, facilities, issues, documents, signing packages —
+  and it does not check membership status at all), `get_my_position_ids()`
+  (budget proposals + line items), `get_my_overseen_person_ids()` (overseers
+  see every past officer's person row), `getActiveSystemRolesForPersonDal`
+  (module UI), treasurer / house-manager notification audiences, the
+  reimbursement approver fallback, and the "holders" shown on budget and
+  reimbursement pages. **Latent today:** all 404 persons have a confirmed auth
+  account, but only 4 have ever signed in and none of the 86. It goes live the
+  moment one of them signs in (password reset works).
+  **Live today, separate issue:** the view `current_system_role_holders`
+  (2026-04 phase-1 migration; no app code uses it) is granted to `anon` and
+  bypasses RLS — 77 rows of full name + position title are readable with the
+  public anon key, no login. Verified with an unauthenticated count.
+  Fixes NOT made (data + RLS — user's call): close the imported assignments
+  (`term_end` = their term's end date), drop or lock the view, and consider a
+  membership check inside `get_my_module_admin_group_ids()`.
+
+- **Task 18.5 COMPLETE (2026-12-18): current-officers page.**
+  `/[parent]/[org]/[group]/officers`, open to every member of the group, in the
+  sidebar under Members ("Officers", gated on the `members` feature like the
+  roster). Positions grouped by type (exec, board, house, committee, other),
+  each with its holders (photo, name → profile when the viewer may open the
+  roster, email, "Acting"), vacancies shown. `lib/utils/officers.ts` (pure,
+  3 tests) + `dal/officers.ts` `getOfficerRosterDal(supabase, groupId)` +
+  `components/members/officer-list.tsx` — all keyed on a group id and with an
+  optional `memberBase`, so **18.4 reuses them for the overseer view** (the
+  `*_oversight_select` policies already admit `can_view_leadership`).
+  **Which term:** the ACTIVE term's assignments, else the most recent term
+  that has any, with a notice saying so. Live data (read-only probe): the real
+  chapter resolves to Spring 2025 (29 holders, 31 positions, 6 vacant) because
+  nothing is entered since — and its active term is still "Spring 2026".
+  Home's "All N officers →" link now goes here (it went to the roster).
+  Browser-verified in the test chapter as officer and as plain member with two
+  temporary assignments (since deleted). `npm run check` green, 294 tests.
+  **Finding, NOT fixed (authorization — ask first):** assignments are per
+  term, but `getActivePositionHoldersDal`, `getTreasurerPersonIdsDal`,
+  `getHouseManagerPersonIdsDal` and `getActiveSystemRolesForPersonDal`
+  (`dal/positions.ts`) treat `term_end IS NULL` as "current". All 244 imported
+  assignments in the real chapter have `term_end` NULL, so every past
+  treasurer / house manager since 2011 may count as a current one wherever
+  those helpers gate something. Home's own officers card duplicates the term
+  logic in `dal/dashboard.ts` (left as is).
+
+- **`npm run check` green again (2026-12-18).** Added `.gitattributes`
+  (`* text=auto eol=lf`) and converted the 139 CRLF working files to LF — no
+  content change in git. That unmasked three real formatting slips from 19.5
+  (dashboard page, home sections, requirement detail), now formatted. Biome 0
+  errors, typecheck clean, 291 tests pass.
+
+- **`supabase/schema-reference.sql` regenerated (2026-12-18)** from the live
+  database, through `20261218000001`. Docker Desktop IS available on this
+  machine (the "needs Docker" notes were stale). The first `supabase db dump`
+  pulled the Postgres image and then failed at the pooler (`EAUTHQUERY
+  unsupported or invalid secret format`); an immediate retry succeeded.
+  `test/rls-local/run.sh` `REF_UPTO` bumped to `20261218000001` so migrations
+  are not loaded twice. **The offline harness was NOT run afterwards** (no
+  `psql` here): its fixture now loads AFTER the hardening triggers instead of
+  before them, so it may need adjusting the first time it runs.
+
+- **Group-settings write fix APPLIED (2026-12-18; user: "yes" to deleting the
+  row and pushing).** The stale `organization_admins` row (`admin@test.com` on
+  `epsilon-theta`) was deleted with the service role — the table is now empty
+  — then `20261218000001_group_settings_write.sql` was pushed (dry run: only
+  pending migration): `organization_admins_select` via
+  `get_my_organization_ids()`; `groups_update` = full-access admins of the
+  group OR organization admins, with WITH CHECK; `groups_guard` trigger freezes
+  `id`, `organization_id`, `group_type`, `is_primary`, `slug` for end users
+  (platform admins and the service role exempt). Live probes as the personas,
+  same-value writes: officer and admin@test update the test chapter (1 row);
+  member, outsider → 0 rows; officer and admin@test on the REAL chapter → 0
+  rows; slug / organization_id change → 42501; both groups unchanged after.
+  Live RLS suite 45/45 before and after; types unchanged. Browser: the chapter
+  time-zone card now saves (Central → "Set here. It is now 2:53 PM chapter
+  time.") and "Use default" restores it; the test chapter is back on the
+  default. Fixed in the card: the dropdown kept showing the cleared zone.
+  No offline harness test (no local Postgres). `groups` INSERT/DELETE policies
+  still read `organization_admins` (now empty) — unchanged, so only the
+  service role / platform admin can create or delete groups.
+
+- **Group-settings write fix: PROPOSED, not applied (2026-12-18).** The user
+  approved fixing `organization_admins_select` and pushing; before pushing, a
+  data check showed that is not enough and not safe on its own:
+  `organization_admins` holds exactly one row — `admin@test.com` (public
+  password) on the REAL organization `epsilon-theta`, granted 2026-04-06 — and
+  none for any real person or the test org. So (a) with the recursion gone,
+  real officers would still be refused (policy = organization admins; app gate
+  = full-access group admin), and (b) the test persona could rewrite the real
+  chapter's group rows over REST; the recursion is what blocks that today.
+  It is ALREADY a "relationship superuser" for the real chapter's groups via
+  `is_relationship_superuser()` (SECURITY DEFINER, reads that table).
+  `supabase/proposed/group_settings_write.sql` holds the full fix: delete the
+  stale row, break the recursion, let full-access group admins update their
+  group, freeze identity columns in a `groups_guard` trigger. Live RLS suite
+  45/45 before (nothing changed). **Waiting on the user** for: deleting the
+  row, and the wider `groups_update` boundary.
+
+- **Phase 19 browser pass (2026-12-18), as `officer@test.com` in the test
+  tenant, production build on :3101.** PASS: My Profile time-zone card (save
+  Pacific → "It is now 12:12 PM for you"; back to device); requirement dialog
+  (hint, create, edit prefill = chapter dates; stored `due_at`
+  2026-12-23T04:59:59.999Z, `occurs_at` 05:00Z); my requirements, manage list
+  and requirement detail ("Due Dec 22, 8:59 PM your time (11:59 PM ET)" as a
+  Pacific viewer, "Due Dec 22" on the chapter clock, event day "Dec 21"); home
+  ("Due Tue, Dec 22"); recruitment add-event (7:00 PM typed → stored 00:00Z →
+  "Mon, Dec 21, 4:00 PM your time (7:00 PM ET)" in list and calendar detail);
+  no console errors. Test rows deleted afterwards.
+  **FAIL — 19.2 chapter time-zone card cannot save: `infinite recursion detected
+  in policy for relation "groups"`.** Not a Phase 19 bug: `groups_update` reads
+  `organization_admins`, and `organization_admins_select` reads `groups`, so
+  EVERY end-user UPDATE on `groups` is rejected (settings, terminology,
+  features, rush period — anything via `updateGroupSettingsDal` /
+  `updateOrgDetailsDal`). Both policies date from the v3 migration and are in
+  `schema-reference.sql`. Fix is an RLS change (e.g. `organization_admins_select`
+  via the SECURITY DEFINER `get_my_organization_ids()`) — **§0 stop-and-ask;
+  waiting on the user.** Until then every chapter runs on the platform default
+  zone (America/New_York), which is correct for the real chapter.
+  Also seen: with a personal zone that differs from the device, calendar grid
+  pills still show device time ("7:00 PM") while the detail shows the personal
+  zone — the grid is device-zone by the Phase 19 adopted default.
+  NOT covered: housing-contract payment date (creating a packet sends signature
+  requests and uses `confirm()`), reminder cron text.
+
+- **Task 19.6 COMPLETE (2026-12-18): server text in the recipient's zone —
+  PHASE 19 CODE COMPLETE.** The reminder cron (`app/api/cron/reminders`) is the
+  only server code that writes a date into text; its due-soon/overdue titles
+  (which the reminder email reuses) were `YYYY-MM-DD` in `DEFAULT_TIME_ZONE`.
+  Now `dueReminderTitle` / `recipientTimeZone` (`lib/utils/reminders.ts`):
+  personal zone ?? the group's chapter zone — "is due Dec 17" on the chapter
+  clock, "is due Dec 17, 8:59 PM your time (11:59 PM ET)" off it. Notifications
+  already written keep their old text. 3 new tests (291 total); lint, typecheck
+  pass. One earlier full run reported a worker error on a slow machine and
+  passed clean on rerun. **Still owed for Phase 19:** a browser pass over
+  19.2–19.5 (chapter card, profile card, entry forms, dual display), the CRLF
+  fix for `npm run check`, and `supabase/schema-reference.sql`.
+
+- **Task 19.3 COMPLETE (2026-12-18): personal time zone.** User approved the
+  push ("yes", 2026-12-18): `20261217000001_person_time_zone.sql` applied to the
+  live database with the installed CLI 2.84.2 (dry run showed it as the only
+  pending migration; **`npx supabase` now resolves to 3.7.0, which rejects
+  `[inbucket]` in `supabase/config.toml` — use the installed `supabase`**).
+  Types regenerated (3 lines, `persons.time_zone`). `Person.time_zone`,
+  `updateProfileSchema.time_zone` (IANA-validated, null = device),
+  `updateMyProfile` self-editable field, My Profile → "Time zone" card
+  (`components/profile/personal-time-zone-card.tsx`: "This device's time zone"
+  first, then the same zone list as the chapter card). `useViewerTimeZone()` =
+  personal setting ?? device. 2 new schema tests (288 total); lint, typecheck
+  pass. `supabase/schema-reference.sql` NOT regenerated (needs Docker).
+  NOT browser-verified.
+
+- **Task 19.5 COMPLETE (2026-12-18): dual display.** (Also ahead of 19.3 — see
+  19.4.) New pure formatters `dualTimeText` / `dualDeadlineText` in
+  `lib/utils/dates.ts`, a `useViewerTimeZone()` hook in `org-context.tsx`
+  (device zone today; **19.3 plugs `persons.time_zone` in here**; server render
+  and hydration use the chapter zone, so no hydration mismatch) and three client
+  components in `components/ui/zoned-time.tsx`: `DeadlineText`, `EventTimeText`,
+  `ChapterDayText`. On the chapter's clock a reader sees what they saw before
+  ("Due Dec 17", "Thu, Dec 17, 7:00 PM"); off it, "Dec 17, 8:59 PM your time
+  (11:59 PM ET)" / "Thu, Dec 17, 4:00 PM your time (7:00 PM ET)" — the chapter
+  date is repeated only when the day differs. Used in: my requirements,
+  requirement detail, manage list, recruitment event list + calendar detail.
+  A requirement's event day (`occurs_at`) shows as the chapter's calendar day,
+  no dual. **Home is server-rendered, so it shows chapter dates only** ("Due
+  Thu, Dec 17" — adopted default, user may veto): the page now buckets and
+  labels with the group's zone instead of `DEFAULT_TIME_ZONE`. Also fixed:
+  progress-entry `occurred_on` (a bare date) showed the day before in US zones
+  on requirement detail. 4 new tests (286 total); lint, typecheck pass;
+  `npm run check` still red on CRLF only (see 19.4). NOT browser-verified.
+
+- **Task 19.4 COMPLETE (2026-12-18): entry in chapter time.** (Done ahead of 19.3,
+  whose migration `20261217000001_person_time_zone.sql` is written but NOT pushed
+  — waiting on the user's go-ahead.) The recruitment add-event form and the
+  requirement create/edit dialog read `useOrg().chapterTimeZone` and convert with
+  `zonedDateTimeToIso` / `zonedDayEndIso` / `zonedDayStartIso` / `isoToZonedDate`;
+  `createContractPacket` resolves the group's zone server-side and stores the
+  payment due date as the END of that chapter day (it was UTC midnight — the
+  evening before in Eastern). Each form says "chapter time (Eastern Time)". The
+  2026-12-16 browser-zone shims (`local*`) and their 5 tests are deleted — no
+  call sites left. Lint (0 errors), typecheck, 282 tests pass. **`npm run check`
+  itself fails at `biome check`** on 97 files this task did not touch: they are
+  checked out with CRLF (`core.autocrlf=true`, no `.gitattributes`) and Biome
+  wants LF — an environment issue, fix pending the user's choice. Browser check
+  still owed for 19.2 + 19.4.
+
+- **Task 19.2 COMPLETE (2026-12-17): chapter time-zone setting.** Registry key
+  `general.time_zone` (lockable; stored at `groups.settings.general.time_zone`,
+  national may set/lock it later — no national UI yet), `general` section added to
+  the flattener and to the group + national Zod schemas (IANA name validated via
+  `isValidTimeZone`), write action validates it, `chapterTimeZone(effective)`
+  falls back to `DEFAULT_TIME_ZONE` (America/New_York). `useOrg().chapterTimeZone`
+  on every page. Admin → Org Details → "Time zone" card (US zones first, all IANA
+  zones after; shows source/lock; "Use default" clears). Terminology tab now lists
+  only terminology/governance keys. No schema change. 4 new settings tests (287
+  total) + typecheck pass. Browser check deferred to after 19.4.
+
+- **Phase 19 APPROVED (2026-12-16); task 19.1 COMPLETE: zone-aware helpers.**
+  `lib/utils/dates.ts`: `zonedDateTimeToIso`, `isoToZonedDateTime`,
+  `zonedDayStartIso`/`zonedDayEndIso`, `isoToZonedDate`, `formatInZone`,
+  `zoneShortLabel`/`zoneLongLabel`, `sameWallClock`, `formatDual`,
+  `isValidTimeZone`, `deviceTimeZone` — pure Intl, DST rule = JS Date
+  "compatible" (skipped time moves forward, repeated time takes the first). The
+  2026-12-16 browser-zone helpers are now thin shims over these until 19.4 moves
+  their call sites to chapter time. 15 date tests pass locally and with TZ=UTC
+  (the user's example: 7 PM ET → 4 PM PT; both 2026 DST changes; Sydney).
+
+- **Timezone fix for event times and requirement dates (2026-12-16, user: "fix
+  the timezone bug next").** Forms sent zone-less strings that Postgres stored
+  as UTC: a 7:00 PM recruitment event showed as 2:00 PM (EST), and a requirement
+  "due Dec 17" showed as Dec 16 and counted as overdue at 7 PM the night before.
+  New browser-side helpers in `lib/utils/dates.ts` (`localDateTimeToIso`,
+  `isoToLocalDateTime`, `localDayStartIso`, `localDayEndIso`,
+  `isoToLocalDate`) parse by parts; the recruitment add-event form and the
+  requirement create/edit dialog use them. **Adopted default (user may veto):**
+  a requirement's due date = END of that local day (23:59:59.999); its event
+  date = start of the day. Server schemas (`createRecruitmentEventSchema`,
+  `updateEventSchema`, `create/updateRequirementSchema`) now require an ISO
+  date-time WITH a zone, so a naive string is rejected instead of silently
+  stored as UTC. No data migration needed: probe found no real rows affected
+  (only the 17.8 test event). Tests: 5 helper tests (pass in UTC and Eastern) +
+  3 schema tests; 275 unit tests, typecheck pass. **NOT browser-verified:** the
+  Chrome extension's navigations to app pages failed ("error page") while an
+  in-page fetch of the same URL returned 200 — browser-side problem, left for
+  the next session. The 17.8 week-title quirk is still open.
+
+- **Task 17.8 COMPLETE (2026-12-16): the four largest client components split.**
+  No behavior change intended; JSX moved verbatim, then seams wired.
+  `events-panel` 1,065 → 162 lines + `components/recruitment/events/`
+  (add-event-form, event-check-in, event-list, event-calendar,
+  calendar-hours-settings, month-grid, time-grid); the calendar math moved to
+  `lib/utils/calendar-layout.ts` (+12 unit tests: hour window, lane layout,
+  month cells, navigation). `budget-detail` 934 → ~170 + `components/budget/detail/`
+  (status bar, summary, add-proposal form, proposal card, line-items table,
+  add-line-item form); status maps shared with `budget-list` via
+  `components/budget/budget-status.ts` (they were duplicated). `issue-list` 758
+  → 127 + report form, card, photos, manage panel, labels. `reimbursement-list`
+  740 → 107 + submit form, card, receipt links, actions panel, status.
+  `FilterButton` (identical copies in issues + reimbursements) →
+  `components/shared/filter-button.tsx`. One deliberate nuance: the manage /
+  actions panels now remount when reopened, so a half-typed note is cleared on
+  reopen (previously kept). Verified in a production build (`next start`) as
+  officer@test.com in the test chapter, driving the UI with DOM events (the
+  Chrome extension's synthetic clicks did not reach React handlers on this
+  machine): events — create, list expand + check-in body, month/week/day,
+  navigation, hours settings incl. invalid range; budget — create, add
+  proposal, add/edit/delete line items, totals + by-category, submit, return
+  with note, resubmit, compile, review buttons, return to draft; issues —
+  report with facility→room lookup and a photo, signed-URL photo view,
+  acknowledge, in progress, assign, resolve with note; reimbursements — two
+  requests (one with receipt), signed-URL receipt, approve, pay out with note,
+  reject with reason. NOT exercised (they raise `confirm()` dialogs that block
+  the browser session): budget approve/ratify/start vote/delete, issue
+  escalate/delete, reimbursement withdraw/apply credit. Typecheck + 267 unit
+  tests pass. Test rows left in the test chapter (named "Split check: …").
+  **Found, NOT fixed (pre-existing, need the user):**
+  (a) recruitment event times are saved as UTC — the form sends a naive
+  `datetime-local` string, so 7:00 PM shows as 2:00 PM in EST (same likely in
+  other datetime-local forms); (b) the calendar week title within one month
+  renders "Dec 13 – 2026 (day: 19)" (Intl format with day+year only);
+  (c) **`seed-features.ts` sample data from an earlier run sits in the REAL
+  epsilon-theta chapter** under fixed `00000000-5eed-…` ids (8 events, 5 fake
+  prospects, 3 polls, 1 budget, 3 reimbursements, 4 requirements, a fake
+  facility + 6 rooms) — do NOT run seed-features against the test chapter until
+  that is cleaned up, or its upserts will rewrite those rows.
+
+- **Task 17.7 COMPLETE (2026-12-15): synthetic test personas in their own tenant.**
+  `scripts/seed-dev.ts` idempotently builds **Test National → Test Chapter** with
+  groups `chapter` (primary), `housing-corp` (oversees) and `alumni` (supports),
+  role types, Fall/Spring term definitions + the current term, four officer
+  positions, every module on, and a Test House (Rooms 101/102). Personas:
+  officer (chapter + alumni full; Room 101), member (chapter limited; Room 102),
+  admin (chapter + housing-corp full), outsider (nothing). `seed-features.ts` and
+  the e2e specs now target `/test-national/test-chapter/chapter`. **Production
+  cleanup (user-approved 2026-12-15):** the personas' 5 still-active memberships
+  in the real `epsilon-theta` groups (chapter, alumni, snhc) were ENDED
+  (`ended_at` = today, not deleted); the owner's account was added to
+  `platform_admins` and then `admin@test.com` removed (it had been the only
+  platform admin, with a public password). Verified: anon-key logins as each
+  persona see only test-chapter groups and 0 real-chapter memberships, none is
+  platform admin; `npm run test:rls` 45/45; seed re-run inserts nothing;
+  typecheck + 255 unit tests pass. Biome passes on the changed files; on this
+  Windows worktree `biome check .` flags every untouched file as CRLF
+  (`core.autocrlf=true` checkout, blobs are LF) — environment, not code.
+  DEV.md test-user section rewritten. NOT clicked through in the browser.
+
+- **Person addresses BUILT and applied (2026-12-14, user: "the hold is lifted, go
+  ahead with the address table").** Migration `20261214000001_person_addresses`:
+  table `person_addresses` (kind `current` | `mailing`, street + line 2, city,
+  state, ZIP, country, `starts_on`/`ended_on`), one open address per person and
+  kind (partial unique index), history kept as ended rows. RLS = self +
+  `can_admin_view_person` (same as `person_sensitive_details`; oversight not
+  widened); delete is admin-only; guard trigger freezes `person_id`/`kind`.
+  `save_person_address(...)` (SECURITY INVOKER, one transaction): correct in place,
+  or `p_moved` = end the old row and open a new one; all-blank = end it.
+  Backfill: 137 existing addresses became the open MAILING address (none matched a
+  house). App: `lib/utils/addresses.ts` (7 tests), `dal/person-addresses.ts`,
+  action `saveAddress` (self, or group admin + target in the group),
+  `components/profile/address-card.tsx` on My Profile and on a member's page
+  (self or full admin only). A house resident's CURRENT address is shown from the
+  active room assignment (not stored). Housing contracts' tenant address = mailing,
+  else current. The old address fields were removed from the profile/member forms
+  and validations; the `person_sensitive_details` address columns are marked
+  DEPRECATED but NOT dropped (scripts `import-v3`/`export-v3` still name them) —
+  drop in a later migration. Verified: RLS probes as the personas (own save /
+  correct / move, officer reads, outsider 0, cross-person write 403, kind change
+  403, member delete 0); in the running app (production build) as
+  member@test.com — residence shown from Room 102, mailing address added, then
+  "Save as a move" put the old one under Past addresses. Test rows deleted. NOT
+  clicked as an officer on another member's page. Decisions taken without asking
+  (user may veto): kinds limited to two; keep history; contract uses mailing first.
+  Dev server note: `npm run dev` (Turbopack) panicked "Input image not found" and
+  the page never hydrated; `next build` + `next start` worked.
+
+- **Security fixes + Phase 18.1–18.3 APPLIED to the live database (2026-12-13,
+  user: "apply security fixes").** Backup first: JSON export of all 57 public
+  tables (3,669 rows) + 404 auth users, kept OUTSIDE the repo (real data) at
+  `C:\Users\pires\Documents\rho-call-db-backups\2026-12-12-before-security-fixes\`
+  (Docker Desktop is broken on this machine — `docker.exe` missing — so no
+  `supabase db dump`). Pushed one at a time, each probed as the `@test.com`
+  personas with same-value writes (no real data changed):
+  `20261212000001_membership_write_hardening` (member self-update 0 rows, officer
+  1), `…02_requirement_write_hardening` (member setting `verified_by` → 403 "Only
+  an officer can verify…", officer 1), `…03_person_admin_edit` (officer edits a
+  member 1, member edits self 1, member edits officer 0),
+  `…04_phase18_oversight` (member update of a relationship 0). Live suite
+  `npm run test:rls` 45/45 before and after. `npm run types:db` regenerated with
+  CLI 2.84.2, whose output types NOT NULL jsonb as `NonNullable<Json>`; six
+  `as Json` casts in `dal/{platform-admin,platform-settings,polls}.ts` updated.
+  Typecheck, 248 unit tests and the production build pass. **The overseeing
+  group's admins can now read the chapter's roster, officers, documents and
+  contract status** (requirement progress stays off until switched on).
+  **NOT done:** `schema-reference.sql` not regenerated (needs Docker); the
+  offline harness instead loads migrations newer than `REF_UPTO` on top of the
+  snapshot, and the three applied test files moved to `test/rls-local/applied/`
+  — this runner change is NOT run locally (no psql here) and the CI job has
+  still never been seen green. Not clicked through in the running app.
+
+- **Database decision (2026-12-12, user): "we have a database. it's just the dev and
+  prod all in one. Let's keep it that way for now."** The existing hosted project
+  (`grojox…`) is the ONLY database, holding the real roster; no fresh dev project.
+  Consequences: 17.7 is re-scoped (below) — add synthetic personas in their own
+  organization beside the real roster, never replace it; every migration is a
+  production change, so the DEV.md rules (no email to roster addresses, roster rows
+  are read-only fixtures) apply to every push. The project was auto-paused on
+  2026-12-12 (DNS gone); the user resumed it.
+
+- **Requirement noted: members need more than one address (2026-12-12, user).** A
+  member may have a current address (e.g. the chapter house) AND a secondary mailing
+  address (e.g. a parent's house). Today `person_sensitive_details` holds one
+  unlabelled address per person; there is no address table (chapter addresses are
+  `facilities` rows with acquired/vacated dates). Direction suggested, NOT approved,
+  nothing written: a per-person addresses table with a kind (current / mailing), with
+  "current" derived from `room_assignments` for house residents; same visibility as
+  today (self + `can_admin_view_person`). OPEN: more than two kinds; keep history.
+  Needs a schema change -> on hold with the rest.
+
+- **Who owns which setting, decided (2026-12-12, user); admin mockup updated.**
+  NATIONAL settings, inherited by the chapter (chapter cannot change): what a new
+  member is called; what a bid passes with. CHAPTER settings: what choosing rooms is
+  called; quorum. This differs from today's three-tier "group ?? national ?? platform"
+  model, where every key can be set at any level with a lock - when built, these four
+  keys need a fixed owning level. **Chapters can have several addresses over time**
+  (the user's chapter has had 4): the mockup adds an address history to Chapter
+  details and to the platform Houses list; facilities already carry acquired/vacated
+  dates. Ownership of "a chapter is called" / "the house is called" not yet stated.
+
+- **Admin mockup: platform admin and chapter admin (2026-12-12). Design only.**
+  `docs/mockups/admin/` (artifact "Rho Call admin mockup"). Laptop frame with a
+  two-way switch. Platform admin: Overview, Chapters, one chapter, National
+  organizations (+ detail), Onboard a chapter, Houses, Platform admins, Integrations,
+  Settings, Activity log. Chapter admin: Settings with 12 tabs. Items that do not
+  exist in the app are tagged New: needs-attention list, per-chapter page (groups,
+  admins, new claim link, pause), richer chapter list, add-a-national button,
+  waiting-to-be-claimed list, activity logs, People and access (invite / import /
+  admins), "can manage" per office, Who we work with. The internal Progress page is
+  left out of the sidebar. OPEN (user): may a chapter admin toggle modules (today
+  platform-admin only); should pausing a chapter exist; should "look in" stay a
+  preview or become a recorded support sign-in. Phase 16 review faults (PLAN L601-606)
+  are still unfixed and are listed on the mockup page.
+
+- **Desktop Chores tab brought up to the current chore rules (2026-12-12). Design
+  only.** Now matches the phone mockup: time windows, house-level fines-or-points
+  with an end-of-term tally (new Term tally card), missed chores opening to anyone
+  (reward < penalty, 1 hour to finish once taken, closes-for-good time), no opening
+  while waiting for a check, extra time when sent back, miss recorded by the app with
+  Excuse for the house manager.
+
+- **Chore rules, part 6 (2026-12-12, user); phone mockup updated.** Whoever picks up
+  an opened chore has a set time to complete and mark it done (default 1 hour,
+  configurable); otherwise it returns to the group, until it is completed or time
+  runs out. EVERY chore, opened to the group or not, has a drop-dead time after which
+  it is no longer available and is marked missed. This answers the saved question
+  "nobody picks it up": it closes at the drop-dead time and stays missed (original
+  penalty stands). OPEN: does a claimant who lets the hour lapse lose anything
+  (mockup: no); manual "mark missed" for chores with no window.
+
+- **Chore rules, part 5 (2026-12-12, user); phone mockup updated.** A chore the house
+  manager sends back gets ADDITIONAL TIME to fix (house manager picks the new
+  deadline when sending back); it is not a miss and is not offered to the group
+  meanwhile. **SAVED QUESTION, work through later (user): what happens to a missed
+  chore that nobody picks up?**
+
+- **Chore rules decided, part 4 (2026-12-12, user); phone mockup updated (desktop
+  Chores tab NOT yet updated). Design only.** (a) A chore may have a time window
+  (e.g. 6 pm to midnight); Mark done and the camera are locked until it opens.
+  (b) A house uses fines OR points; amounts tally over the term and are applied once
+  at the end (fines to the bill, points to the lottery total). (c) House setting: a
+  chore not done by the end of its window opens to anyone, including the person who
+  missed it, to claim for a reward (e.g. miss = -1 pt / -$10, pick-up = +0.5 pt /
+  +$5). The reward MUST be less than the penalty; reject otherwise. Points therefore
+  need decimals. (d) A chore marked done but not yet checked by the house manager is
+  never offered to the group. Mockup assumes a miss is recorded automatically when
+  the window closes and the house manager can excuse it. OPEN: manual "mark missed"
+  for chores with no window; how long a missed chore stays open; nobody picks it up;
+  a chore sent back after its window closed.
+
+- **Phone mockup: chores (2026-12-12). Design only.** `docs/mockups/chores/` (artifact
+  "Rho Call chores mockup"). Brother: Chores under the House tab, one chore and its
+  rules, the in-app live camera with a time stamp, sent back, a no-photo chore that
+  counts when marked, swap a turn. House manager: the week, check a photo (check off
+  or send back with a reason), an overdue chore (remind / reassign / mark missed ->
+  fine on the bill), new chore from a preset, chore rules (swapping, trash pickup
+  days, night-before deadline, reminder time), the rotation and swaps to OK. Same
+  rules as the desktop Chores tab. STILL OPEN: who can excuse a turn; late-but-done
+  vs missed; whether an "ask" swap needs the other brother's yes first (assumed yes).
+
+- **Chore rules decided, part 3 (2026-12-12, user); mockup updated. Design only.**
+  A chore fine goes on the member's bill (ties chores to dues/billing when built).
+  Photos are either required or not asked for (no "optional"). The system ships
+  preset chores; the Trash and recycling preset reads the house's pickup days (a house
+  setting, entered by hand: pickup is by a private vendor, so there is no lookup) and
+  is due the night before each pickup, by a house-set time.
+
+- **Chore rules decided, part 2 (2026-12-12, user); mockup updated. Design only.**
+  (4) Swapping is a house-level setting owned by the house manager: brothers ask and a
+  house manager OKs it / brothers trade freely / no swapping. (5) On a shared chore
+  each person marks his own part done. STILL OPEN: where a fine lands.
+
+- **Chore rules decided (2026-12-12, user); mockup updated. Design only.** (1) Each
+  chore is set, when created, to count either as soon as the brother marks it or only
+  after a house manager checks it. (2) When a photo is required it must be taken live
+  in the app on a phone and time-stamped: no upload, no picking from the photo
+  library, so a photo-required chore cannot be completed from a laptop. (3) Not every
+  house uses points: the consequence for a miss is per chore and is lottery points OR
+  a money fine (or nothing). OPEN: where a fine lands (the member's bill via the
+  treasurer?), swaps, and per-person marking on shared chores are still assumptions.
+
+- **Desktop mockup: Chores tab on the House page (2026-12-12). Design only, nothing
+  built, no schema.** House manager: this week's turns (who, due, status; Check off /
+  Send back / Remind / Mark missed), the chore list with a New chore form (how often,
+  due day, people per turn, who takes turns, photo, checked-before-it-counts switch,
+  what happens on a miss), and a "who is up next" rotation with Swap and Excuse.
+  Brother: sees only his own chore with a "what done looks like" list; Mark done ->
+  optional photo and note -> Send to the house manager -> waiting -> Checked or Sent
+  back with a reason. Consistent with the §11 chores note (requirements engine +
+  recurring template; that table still needs approval). ASSUMPTIONS TO CONFIRM: a
+  house manager checks most chores before they count; photo optional by default; a
+  miss costs 2 lottery points; swaps go through the house manager; each person in a
+  two-person chore marks done separately.
+
+- **Desktop mockup: two more profile views (2026-12-11). Design only.** (1) A brother
+  looking at another active brother: contact, about, timeline, family, membership and
+  room; no edit buttons; a card lists what he does not see (checklist, contract,
+  lottery points, badge number, street address, emergency contact, date of birth).
+  (2) The Housing Corporation opening a member from its roster: read-only; contact,
+  chapter record, room, contract and invoice; individual checklist not shown while
+  that sharing switch is off. ASSUMPTION TO CONFIRM: the Housing Corporation does not
+  see an active member's street address, emergency contact or date of birth.
+
+- **Desktop mockup: member profile page (2026-12-11). Design only.** Reached from
+  "Open" on the Members table. Header (photo, name, nickname, standing, office, room),
+  then two columns: Contact, Chapter record, About, Timeline | This term (checklist
+  summary), Family (mini tree + link to the whole line), Membership, House, and an
+  officers-only card (street address, emergency contact, date of birth). Same edit
+  rules as the app and the phone profile mockup: a member edits personal fields
+  directly, requests a change to school email / class / major, and sees officer-set
+  fields read-only; an officer edits all and approves change requests on the page.
+
+- **Prospect carry-over rule DECIDED (user, 2026-12-11: "yes, that rule for prospects
+  works").** A prospect stays on the list until he is given a bid, declines, or the
+  rush chair removes him, whichever term he was added in. Consequences for the rush
+  schema batch (not written, DB hold stands): `prospects.term_id` can no longer mean
+  "the rush he belongs to" (make it "term added" or nullable and key rush membership
+  on status); the after-rush close-out must leave still-open prospects alone; lists
+  need a "this rush / for a later rush" filter. Roadmap updated.
+
+- **Roadmap updated with the desktop and family lines work (2026-12-11).**
+  `docs/roadmap/index.html` and the roadmap artifact: Family lines row, "Recruitment
+  all year" row, a Laptop layout module group, stage 7d, two weak-spot cards and three
+  decisions. Docs only.
+
+- **Family tree: single-little connector fixed (2026-12-11).** With one little the
+  stem and the drop were two segments a pixel apart. `.ftree` now hides the drop for
+  an only child and runs the stem straight down (`ul:has(> li:only-child)::before`).
+  Viewed at 3x zoom in the mockup, which uses the same CSS; `npm run check` passes.
+
+- **Family lines drawn as collapsible top-down trees (user, 2026-12-11).** The chapter
+  has 4 or 5 lines and brothers often have several littles. Each line is now a native
+  `<details>` (first one open) holding a top-down tree: big brother above, littles
+  branching side by side, wide lines scroll sideways. Tree connectors are plain CSS
+  (`.ftree` in `app/globals.css`). **Line names are deferred** (user: decide when real
+  data is imported) — a line is labelled "Starts with <nickname>" for now; the
+  `family_line` subgroup name is the likely source later. Verified: `npm run check`
+  (248 tests); the same `.ftree` CSS was viewed in the desktop mockup with a
+  three-level, multi-branch line. Not seen in the running app.
+
+- **Family lines show nicknames (user, 2026-12-11).** "When a candidate becomes a
+  brother they get a nickname and a big brother"; the tree usually shows the nickname,
+  with the name and graduating year on hover. `components/members/family-lines.tsx`
+  now shows `persons.nickname` first (full name when there is none), a CSS hover/focus
+  label "Full name · Class of YYYY" (also the link's aria-label), names a line after
+  its top person's nickname, and marks people without `initiation_date` as "Not a
+  brother yet" in the officers' gap list instead of treating them as missing a big
+  brother. Verified: `npm run check` (248 tests) + one-off server render. Not seen in
+  the running app. Mockup tree updated to match (candidates are not in a line).
+
+- **Roster row link fixed (2026-12-11, user: "yes fix the member link").**
+  `members-table.tsx` built `/${parent}/${org}/members/${id}` (no group segment, so
+  no such route); it now uses `buildGroupHref` with the group slug passed from the
+  page. Verified by `npm run check` only, not clicked in the running app.
+
+- **Family lines page built; founder flag proposed (user, 2026-12-11: "Let's mark
+  founders and add a tree view").** New `lib/utils/family-lines.ts`
+  (`buildFamilyLines`, pure, 8 tests: nesting, loops, repeats, off-roster bigs) →
+  `components/members/family-lines.tsx` → page `/[group]/members/family-lines`,
+  linked from the roster header. Reads the roster through `getMembersByOrg` and
+  `persons.big_id`; no schema change. Admins (`access_level === 'full'`) also see why
+  a line starts where it does and a "Not in a family line" list. **Founders cannot be
+  marked yet:** `supabase/proposed/founder_flag.sql` adds
+  `group_memberships.is_founder` — NOT applied (DB hold); until then a founder shows
+  to officers as "No big brother on record". Verified: `npm run check` (248 tests)
+  and a one-off server render of the component. NOT verified in the running app (no
+  database in this session). (The per-profile Family Tree card already existed.)
+  **Found, not fixed:** `components/members/members-table.tsx` links rows to
+  `/${parent}/${org}/members/${id}` — the group segment is missing; needs a look in
+  the running app.
+- **More user decisions (2026-12-11), mockup only.** Alumni email is hidden from
+  chapter members along with phone and address; the Housing Corporation sees all
+  alumni contact details. Calendar events belong to the officer who plans them
+  (Commander: chapter meetings, composite photo; Lt. Commander: exec team meetings;
+  community service chair: service events; and so on) and each officer edits only his
+  own. Shift sign-up for service events is deferred.
+
+- **User decisions (2026-12-11), reflected in the desktop mockup only; nothing built.**
+  (1) On a laptop a prospect shows the phone number with Copy; "Add a note" is the
+  main button; no Call/Text buttons there (phone keeps them). (2) **Chapter members
+  must not see alumni phone numbers or addresses "for now"**; how members use the
+  alumni list is a later decision. Today's state: addresses are already limited
+  (`person_sensitive_details` = self + `can_admin_view_person`), but `persons.phone`
+  and `personal_email` are readable by anyone sharing a group (`persons_select`), so
+  an alumnus kept on the chapter roster exposes his phone to every member. A real fix
+  is a schema/RLS change (column move or a view) — needs approval, DB hold stands.
+  (3) **Family lines:** every brother has a big brother unless marked a founder.
+  `persons.big_id` and the `family_line` subgroup type exist; there is no founder
+  flag, no "missing big brother" check and no lineage view. Mockup: Members gets a
+  Big brother column, a Family lines tab (tree per line) and a "Needs a big brother"
+  list for officers. (4) Calendar shows service and philanthropy events with spots
+  and the service hours they count for (event sign-up is not built).
+
+- **Desktop mockup now covers every page (2026-12-11). Design only, not built.**
+  `docs/mockups/desktop/`: each sidebar link opens its page inside the one laptop
+  window. Chapter: Checklist (mine + officer "Everyone" grid), Recruitment (list +
+  prospect detail, year-round), Members, Calendar (month, proposed events dashed),
+  Votes, Documents, House (problems / who lives where / contracts, visits, door
+  codes), Budget (whole budget + my proposal), Reimbursements, Settings (modules,
+  terms, roles, budget rules, house, recruitment dates). Housing Corp: Roster, Rooms
+  and contracts, House problems, Documents, Our members, Who we work with
+  (relationship switches incl. FCI), Settings. Content follows the phone mockups; no
+  new product decisions were made here. Not approved to build.
+
+- **Recruitment is year-round; rush is a period (user, 2026-12-11).** "Rush is a
+  certain period but recruitment is year round" — brothers must be able to add an
+  incoming freshman they meet in April (campus preview weekend). Desktop mockup
+  updated: the sidebar item is "Recruitment" all year and gains a "Rush" marker only
+  inside the rush dates; a "+ New" menu on every page offers Receipt / House problem /
+  Prospect. The built app already keeps Recruitment in the nav year-round (the Rush
+  tab only joins the phone bottom bar during the period). **Gap, not designed yet:**
+  `prospects.term_id` is required, so a prospect met in April is filed under the
+  spring term although he is rushed in a later one, and the "after rush" close-out in
+  the rush mockup must not clear people added for a future rush. Needs a decision
+  (carry-forward vs. a target rush) before the rush schema batch; no change made.
+
+- **Desktop frame + home mockup (2026-12-11). Design only, not built.**
+  `docs/mockups/desktop/` (`python build.py`). One laptop window, switchable between
+  member, officer and Housing Corp: sidebar cut from 13 links in 5 groups to 10 in 3
+  using the phone's words (Checklist, House, Votes; "Reimbursements" kept, user 2026-12-11); group switcher at the
+  top; two-column home (checklist left, "Coming up" + recent right); officers get the
+  Mine / Chapter switch in the top bar; "+ Receipt" and "Report a problem" on every
+  page; a read-only Housing Corp home. Awaiting the user's reaction before any app
+  change. Renaming nav items and the Housing Corp home are NOT approved to build.
+
+- **Roadmap + design mockups saved to the repo (2026-12-11). Docs only, no code or
+  database change.** `docs/roadmap/index.html` is the current roadmap page (open it in
+  a browser). `docs/mockups/{home,rush,profile,lottery,budget,house}/` each hold the
+  phone mockup (`index.html`) and the script that generates it (`python build.py`, run
+  from inside that folder; each script borrows its CSS from a sibling folder's
+  `index.html`). These are static designs, not app code. What they cover and what is
+  already built vs. only designed is in the roadmap's module table. New since the last
+  entry: housing lottery (groups with averaged points, contract before entry, set
+  rooms, confirm rooms, treasurer invoice list), budget (events in proposals, per-person
+  split, chapter meeting with attendance/quorum/notes, vote by members present,
+  payback on a phone), house (report a problem with quick picks, FCI contractor,
+  vendor visits, door codes). **Nothing here is approved to build that needs a schema
+  change: the user's hold on database changes stands, and FCI is a fourth group type
+  that touches the frozen tenancy model and needs explicit sign-off (stop-and-ask
+  rule, §0).** User-decided definition to apply when built: an active member is a
+  brother or candidate who is a current student (in the house or elsewhere on campus);
+  alumni are not, so `get_my_group_ids()` is too wide for door codes. Agreed build
+  order for spring: lottery (January), then budget and meetings, then house. Open
+  decisions are listed at the bottom of the roadmap page.
+
+- **Rush privacy finding + proposed fix (2026-12-10).** User rule: "only brothers in
+  this chapter should be able to see prospects." Checked the schema dump: `prospects`
+  and `prospect_feedback` SELECT are already limited to `get_my_group_ids()`, and the
+  Phase 18 oversight policies do not expose prospects. Gap: `prospect_photos_select`
+  is bucket-wide for every authenticated user, with no size/MIME limits (recurring
+  finding #4). Fix written as `supabase/proposed/prospect_photo_privacy.sql`,
+  mirroring the issue-photos hardening. NOT applied (user's hold on DB changes) and
+  NOT covered by the offline harness (no storage schema). Open question for the
+  user: `get_my_group_ids()` includes any open, non-expelled membership, so an
+  alumnus whose chapter membership was never ended still sees prospects.
+- **UI task B COMPLETE (2026-12-10): checklist-first home with an officer
+  "Chapter" view.** `/dashboard` now opens to the person's own checklist:
+  progress bar; "Needs your signature" (pending document signatures);
+  Overdue / This week / Later / Waiting for an officer, each row with one
+  action (Mark done / Submit in one tap for tasks; Log / Details link for
+  quotas and payments — mirrors what the proposed requirement guard lets a
+  member do). Group admins get a Mine | Chapter switch (`?view=chapter`):
+  % complete, submissions to verify, receipts to review (when budget is
+  on), and "Who's behind" per requirement with counts. Logic in
+  `lib/utils/home.ts` (13 tests, local-date bucketing, whole-cent sums);
+  data in `dal/home-screen.ts`; presentational `components/home/*`. The
+  desktop rail (membership, officers, documents) is kept. From the mockup
+  NOT built (need schema/approval): chores, meeting check-in, Remind
+  button, activity feed, per-member grid, contract counts on the Chapter
+  tab. Chapter view is full-admin only — treasurers/house managers who are
+  not full admins do not get it yet. Verified by render at 390px and
+  1180px with made-up data, production build passes; NOT run against a
+  database, so the three new queries in `dal/home-screen.ts` are untested
+  against PostgREST.
+- **UI task A COMPLETE (2026-12-10): phone navigation + rush tab.**
+  `lib/utils/navigation.ts` (13 tests) is the single source for both the
+  desktop sidebar and the new phone bars: switched-off modules are HIDDEN
+  (no more locked rows); phone bottom bar = Home, Checklist, House, More;
+  during the group's rush period the recruitment tab (group's own label)
+  joins it. `components/layout/mobile-nav.tsx`: top bar (group + bell),
+  bottom bar, More sheet (other modules, group switch, profile, sign out);
+  sidebar is `md+` only; group layout stacks on phones (`h-dvh`). Rush
+  period is stored WITHOUT a schema change in
+  `groups.settings.recruitment.{rush_starts_on,rush_ends_on}` (inclusive
+  local dates) — set in Settings › Terms (`RushPeriodCard`, action
+  `updateRushPeriod`, admin-gated). Everyone with the recruitment module
+  sees the tab (user did not narrow it). Caveats: `groups_update` RLS
+  admits organization admins only, so a group admin who is not one gets
+  "Settings not saved"; other pages still use desktop padding (`p-8`) and
+  have not had a phone pass. Verified by rendering the components with
+  made-up data at 390px in light and dark; NOT run against a database.
+- **UI decision (2026-12-10, user): Rush joins the bottom bar automatically
+  during the rush period** and leaves afterwards (mockup updated; laptop
+  sidebar gets the same entry; label follows the group's recruitment
+  terminology). NOT built. Design consequence: `terms.has_rush` is only a
+  flag — there is no rush start/end date. Needs two date columns on the
+  term (or equivalent), set by an officer; comes back for schema approval
+  with the home-screen work. Open: who sees the tab — every member, or only
+  those the recruitment module already admits.
+- **UI direction + chore visibility decided (2026-12-10, user).** Mockup
+  (artifact "Rho Call home screens mockup", not code): everyone opens to
+  their OWN checklist; officers get a second "Chapter" tab (waiting on me +
+  who's behind); phone-first with a four-item bottom bar; switched-off
+  modules hidden, not shown locked; feel borrowed from Venmo/Signal.
+  Officers use both laptop and phone. NOT built — no task approved yet.
+  **Chores sit under the house manager:** a member sees only their own;
+  who has/hasn't done a chore is visible ONLY to house managers, and
+  several people may hold that role (all see the same). Design consequence
+  for recurring requirements: a requirement needs an owning module (e.g.
+  `house_manager`) and assignment visibility must use
+  `get_my_module_admin_group_ids(<module>)` — today
+  `requirement_assignments_select` admits only the assignee and full
+  admins, so a house manager who is not a full admin sees nothing. Schema +
+  RLS change; comes back for approval with the recurring-requirements task.
+- **Findings #2 and #3 fixed (user, 2026-12-10: "fix it" / "yes admins can
+  edit").** Proposed SQL, locally proven, NOT applied to any database:
+  `requirement_write_hardening.sql` — guard triggers so the assignee may
+  only submit a verified requirement, complete a no-verification `task`,
+  and log UNAPPROVED non-payment progress; verify/waive/note/progress/
+  payments are officer-only; assignment identity frozen. Also closed while
+  there: a member could insert a pre-approved progress entry or record
+  their own payment. `person_admin_edit.sql` — `persons_update` now admits
+  admins of a group the person belongs to (`can_admin_view_person`), and a
+  trigger freezes `id`/`auth_user_id` for end users.
+  `test/rls-local/proposed/requirements.test.sql`: 21 checks; whole
+  proposed suite 84 pass. App side (live now): every org-scoped mutation in
+  `actions/requirements/manage-requirement.action.ts` asserts group admin
+  (waive, verify, bulk attendance, record payment, approve/reject entry had
+  no gate); the assignment and person updates in the DAL verify a row
+  changed. Until the SQL is applied, a member calling the database directly
+  can still do these things in the current dev project. NOT verified in the
+  running app (no database in this session).
+- **Membership fix APPROVED by the user (2026-12-10); app side done.**
+  `supabase/proposed/membership_write_hardening.sql` is approved and becomes
+  a migration with the first dev-database push (still NOT applied anywhere —
+  the hole stays open in the current dev project until then). App side:
+  shared `actions/utils/assert-group-admin.ts` (3 tests) now gates
+  `updateMember` and `inviteMember` (both had no admin check) and replaces
+  the local copy in term-rollover; `updateMemberDal` verifies the membership
+  row actually changed. Still open from the findings entry below: #2
+  self-completed verified requirements, #3 admin edits to `persons`.
+- **SECURITY FINDINGS (2026-12-10) — confirmed on local Postgres against the
+  schema dump; NOT FIXED in any database. Fixes need user approval (RLS).**
+  1. **Any group member can rewrite memberships.** `org_memberships_insert`
+     / `_update` admit every member: a plain member promoted themselves to
+     the full-access role, expelled the officer, and could add people. Also
+     reachable through the app: `actions/members/update-member.action.ts`
+     has no admin gate. Fix drafted and proven (9 checks):
+     `supabase/proposed/membership_write_hardening.sql` — admin-only
+     policies + guard trigger (frozen group/person, role and status must
+     belong to the group). AWAITING APPROVAL. The action still needs an
+     admin assertion (recurring finding #5).
+  2. **A member can mark their own verified requirement complete.**
+     `requirement_assignments_update` lets the assignee update their row,
+     any column. No fix drafted — member-side progress recompute writes the
+     same row, so the fix needs a design (move self-updates behind a
+     SECURITY DEFINER function, or a guard trigger on status/verified_by).
+  3. **Officer edits to another member's profile silently do nothing.**
+     `persons_update` is own-row only; `updateMemberDal` does not check rows
+     changed (recurring finding #1), so the form reports success. Needs a
+     decision: may admins edit members' person fields at all (persons are
+     platform-level)?
+  4. Relationship writes by any member — fixed in the proposed Phase 18 SQL.
+  5. `persons_select` queries `group_memberships` directly and does not
+     exclude expelled members — low severity, unconfirmed impact.
+- **Task 18.6 (logic only) COMPLETE (2026-12-10): overseer settings tier.**
+  `lib/utils/settings.ts` resolves platform → national → overseer → group;
+  an overseer lock beats the group, a national lock beats the overseer.
+  `overseerTierFromJson` reads the tier from `group_relationships.settings`
+  (same sectioned shape as the national tier); `describeSettingsTier` names
+  the locking tier in the write error and the settings tab. 6 new tests.
+  NOT wired: `dal/platform-settings.ts` does not load the tier (the column
+  exists only in the proposed SQL), there is no UI for an overseer to set
+  or lock values, and the structural locks the user asked for (national,
+  school, advisory relationships) are not registry keys yet — they are
+  columns/rows, not settings, so they need a guard design (next session).
+- **Phase 18 approved in principle; 18.1–18.3 written and locally proven
+  (2026-12-10).** User answers recorded in the Phase 18 section.
+  `supabase/proposed/phase18_oversight.sql`: `group_relationships.settings`
+  jsonb; flags `can_view_requirements` (opt-in) and `can_view_alumni`;
+  helpers `get_my_overseen_group_ids(p_permission)` and
+  `get_my_overseen_person_ids()` (admin-keyed, SECURITY DEFINER);
+  relationship write hardening (admin-only policies + guard trigger: frozen
+  identity, two-sided consent, parent-only settings and dissolution);
+  read-only `*_oversight_select` policies on groups, role_types,
+  status_definitions, terms, group_memberships, persons, positions,
+  position_assignments, documents, document_packages, document_signatures,
+  requirements, requirement_assignments. `lib/utils/oversight.ts` mirrors
+  the permission rule for the UI (11 unit tests).
+  `test/rls-local/proposed/oversight.test.sql`: 44 checks as overseer admin,
+  overseer non-admin, supporter, pending adviser, chapter member/officer,
+  unrelated org and outsider — all pass on local Postgres 16. NOT applied to
+  any Supabase project; `lib/supabase/types.ts` unchanged. A bug the tests
+  caught: the first guard trigger passed on NULL (`NOT (… OR NULL)`); it now
+  uses `IS NOT TRUE` and legacy rows are backfilled `proposed_by = parent`.
+- **Offline RLS harness added (2026-12-10) — `test/rls-local/`.** Loads
+  `supabase/schema-reference.sql` plus Supabase stand-ins (`auth.uid()`,
+  roles) and a synthetic tenant (chapter, housing corp, alumni chapter,
+  advisory group, an unrelated org; nine personas) into any local Postgres
+  and runs SQL assertions as signed-in personas. `npm run test:rls:local`
+  (needs PGHOST/PGPORT/PGUSER; drops and recreates database `rls_local`);
+  CI job `rls-local` runs it against a postgres:16 service (job written but
+  NOT yet seen green on GitHub). `baseline.test.sql` = today's schema, 13
+  checks pass. `proposed` mode also loads `supabase/proposed/*.sql` — SQL
+  that is written and locally proven but NOT a migration (see that folder's
+  README; adopt by moving into `supabase/migrations/` once a dev database
+  exists). Limits: it is plain Postgres, so storage policies, PostgREST
+  behaviour and auth flows are not covered — `npm run test:rls` against the
+  hosted project remains the final proof.
+- **Working title chosen (2026-12-10, user): "Rho Call".** One constant,
+  `lib/constants/product.ts`, now feeds the page title, landing and login
+  pages, the email sender display name and the platform-settings fallback;
+  README, CLAUDE.md and the legal drafts use it too. The pushed migration's
+  default and the dev `platform_settings` row still say "Chapter Management
+  Platform" — change the row in /platform-admin/settings once a database is
+  available (never edit the pushed migration). Shortlist kept in case the
+  title changes: Good Standing, House in Order. Rollcall was dropped — at
+  least five attendance apps use it. Domain and trademark NOT checked.
+  Sending domain still undecided.
+- **Roadmap decisions recorded (2026-12-10, user).** Target: MVP for ONE
+  chapter, designed to extend to other MIT chapters and beyond. Launch:
+  officers AND the housing corporation go live mid-January 2027; members are
+  invited before classes start in February. Staged module set — mid-January:
+  members, requirements, notifications, dashboard, settings, subgroups,
+  housing, housing contracts, alumni oversight view; 1 February:
+  reimbursements, documents; during the pilot: budget approval, recurring
+  requirements (chores, weekly meetings), review-and-approval on tasks
+  (user's generalization: any task can name a reviewer/approver incl. the
+  other group — covers rush budget → report → feedback → approval),
+  attendance check-in. Housing contracts are issued by whichever group the
+  organization chooses (pilot: the chapter's house manager). Dev database:
+  will be a fresh project with synthetic people — ON HOLD by user ("nothing
+  is production yet"); 17.7 waits on it. Product name: see the working-title entry above. Phase 18
+  (group oversight, §14) was approved in principle the same day.
+- **Task 17.6 COMPLETE (2026-12-10): offline action + DAL tests.**
+  `test/fake-db.ts` is a scripted stand-in for the Supabase client (replies
+  per table + operation, records payloads and filters). New suites: the
+  action engine (auth, person/group requirements, Zod validation, null →
+  error, error mapping incl. no-leak of unexpected errors, revalidation —
+  15 tests) and the compare-and-set paths that have bitten before:
+  reimbursement approval, budget approve/ratify, document signing (signer
+  identity, sealed-hash match, 0-row no-op, package completion), invite
+  claim linking (19 tests). Unit suite 153 → 194, still offline and in CI.
+  Limits, by design: the fake checks the code's own logic (which filters it
+  sends, how it reads replies), not RLS or SQL — `npm run test:rls` remains
+  the only proof of those. Next up in Phase 17: 17.7 (needs the user).
+- **Task 17.5 COMPLETE (2026-12-10): revalidation targets real routes.**
+  Actions keep declaring feature paths (`/budget`); the action core now
+  resolves them through `lib/utils/revalidate-targets` (unit-tested): group
+  features revalidate the group layout route
+  `/(app)/[parent]/[org]/[group]` (type `layout`, so detail pages and the
+  dashboard are covered), platform-admin paths pass through as the real
+  routes they are. No call site changed. Cannot be observed today — every
+  page is dynamic — so this is verified by unit test + build only; it
+  matters the day a page is cached.
+- **Task 17.4 COMPLETE (2026-12-10): best-effort notifications log.** The 17
+  silent `try {} catch {}` blocks around notification sends (budgets,
+  reimbursements, issues, signing, polls, housing contracts) are now
+  `bestEffort('notify:<action>', …)` (`lib/utils/best-effort`, unit-tested):
+  same never-fail behaviour, but the error reaches the logs/Sentry. The two
+  remaining try/catch blocks in actions are real control flow (credit
+  rollback; per-resident failure collection) and stay. Housing-contract
+  per-resident failures now report the database message for non-Error
+  throws instead of "unknown error".
+- **Task 17.3 COMPLETE (2026-12-10): actions and lib stop querying Supabase.**
+  Inline queries moved to the DAL with the same selects/filters:
+  `dal/claims.ts` (invite-claim token read, link, mark), `getOrgSwitcherDataDal`
+  (platform-admin), `getSignatureSignerDal` (signing), group/facility/term
+  lookups in dal/housing-contracts (the contract document insert now reuses
+  `createDocumentDal`), `findMemberGroupAmongDal`/`getGroupNameDal` (issues).
+  `lib/notifications/triggers.ts` → `dal/notification-triggers.ts` and the
+  DB half of `lib/templates/contract.ts` → `dal/contract-variables.ts` (the
+  pure render functions stay in lib). ONE deliberate behaviour change, flagged
+  because it is in the invite-claim flow: `linkPersonToAuthUserDal` now
+  verifies a row changed (recurring finding #1) — a lost race used to report
+  success. Notification inserts now go through one `insertNotifications`
+  that logs a failed insert (previously 20 unchecked inserts). Remaining
+  `.from(` outside dal/: the action core and lib/auth/org-context (auth
+  plumbing, see 17.9), app/api routes, and four client components that call
+  `supabase.storage.from(...)` for browser uploads (storage, not tables —
+  accepted). Typecheck + unit suite green; not clicked through.
+- **Task 17.2 COMPLETE (2026-12-10): pages stop querying Supabase.** The
+  seven page/layout files with inline reads now call the DAL: new
+  `dal/lookups.ts` (role-type, status, subgroup, other-term and parent-group
+  option lists), `getParentOrgBySlugDal`/`isStandaloneOrgSlugDal` in
+  dal/orgs, `getGroupPersonNamesDal` in dal/members; the requirements page
+  reuses `getActiveTermDal` and `getPositionsForGroupDal`. Queries are
+  byte-for-byte the same selects/filters — no behaviour change intended.
+  Accept met: no `.from(` under `app/` outside `app/api`. Typecheck + unit
+  suite green; NOT clicked through (no DB access in that session).
+- **Task 17.1 COMPLETE (2026-12-10): CI + housekeeping.** Pilot (4.3) is ON
+  HOLD by user decision; Phase 17 (§14, cleanup + testing) is the active
+  phase. `.github/workflows/ci.yml` runs `npm run check` + a production build
+  on every PR and push to main (offline; RLS/e2e stay manual). Lint: unused
+  imports and two auto-fixables cleared, `noNonNullAssertion` off for
+  tests/e2e only — 103 warnings → 23, all in app plumbing. The five private
+  `todayLocal`/`todayIso` copies now import `lib/utils/dates`. The cron and
+  calendar-feed routes use `createServiceRoleClient` (the last two inline
+  service-role constructions). Reminder emails HTML-escape titles and names
+  (`lib/utils/escape-html`, unit-tested). README rewritten (was
+  create-next-app boilerplate). No schema change.
+- **Project-review fix pass (2026-12-10, user-directed).** Four findings from a
+  whole-repo review. (1) Open redirect: `/api/auth/callback` appended the
+  unvalidated `next` param to the origin (`?next=@evil.com` resolved to
+  evil.com) — now goes through `safeRedirectPath` (`lib/utils/safe-redirect`,
+  unit-tested). (2) `/api/cron/reminders` accepted `Bearer undefined` when
+  `CRON_SECRET` was unset — now fails closed with 503. (3) Recurring finding
+  #6: the remaining UTC-date sites use `lib/utils/dates` (`todayLocal` in the
+  two requirements components; `dateInTimeZone` in dal/members, recruitment,
+  subgroups — `DEFAULT_TIME_ZONE`, env `APP_TIME_ZONE`, default
+  America/New_York, because there is no per-group time zone yet); the cron
+  compares `due_at` as instants (it string-compared a timestamptz against a
+  UTC date) and prints the due date in that zone. (4) CSP: script-src dropped
+  `'unsafe-inline'`/`'unsafe-eval'` for a per-request nonce +
+  `'strict-dynamic'`, minted in middleware (`lib/utils/csp`, unit-tested) and
+  passed to next-themes via the root layout; adds frame-ancestors,
+  form-action, worker-src. Dev still sends no CSP. Verified on a production
+  build of /login in Chromium: page hydrates, zero CSP violations, injected
+  inline handlers blocked. NOT verified: authenticated pages under the new
+  CSP (no DB access in that session) — click through after deploy. Also
+  corrected the stale x-org-id comment in `lib/supabase/server.ts`. No schema
+  change.
 - **Task 16.7 COMPLETE (2026-08-17) — PHASE 16 DONE.** `/platform-admin/settings`
   (new nav entry) edits the `platform_settings` singleton: product identity
   (name, logo + preview, support email, primary domain), the default-on
@@ -1792,6 +2942,214 @@ no plan tables) — explicitly groundwork.
   `C:\Users\pires\Projects\Git Clones\business-data-platform\supabase\migrations\00050_documents_extensions.sql`
   (lines 223–411: `document_packages`, `document_signatures`, immutability triggers)
   and `src\dal\documents\document-signatures.ts` (DAL pattern for 14.3)
+
+### Phase 17 — Cleanup & testing (user-directed 2026-12-10; pilot 4.3 on hold)
+
+Goal: pay down the drift from CLAUDE.md that accumulated across phases 9–16
+and make regressions catchable offline, BEFORE real users arrive. No new
+features, no schema changes, no behaviour changes unless a task says so.
+
+- **17.1 CI + housekeeping.** GitHub Action (`check` + build), lint triage,
+  shared date helper, README. DONE.
+- **17.2 Pages stop querying Supabase.** The seven page/layout files with
+  inline `.from(...)` reads call DAL functions instead. Accept: no
+  `supabase.from` under `app/` outside `app/api`. DONE.
+- **17.3 Actions and lib stop querying Supabase.** Inline queries in
+  `actions/{platform-admin,auth/claim-record,document-signing,
+  housing-contracts,issues}.action.ts` move to the DAL;
+  `lib/notifications/triggers.ts` and `lib/templates/contract.ts` (DB access
+  living under `lib/`) move to `dal/`. Accept: `.from(` appears only in
+  `dal/`, `app/api`, and the action core. DONE.
+- **17.4 Best-effort notifications log instead of swallowing.** The 19
+  `try {} catch {}` blocks around notification sends become one
+  `bestEffort()` helper that logs the failure (recurring finding #3 was
+  hidden by exactly these catches); notification inserts check `error`. DONE.
+- **17.5 Revalidation paths.** 57 `revalidatePaths` entries name
+  `/budget`, `/members`, … — paths that do not exist (real routes are
+  `/[parent]/[org]/[group]/…`). It works today only because every page is
+  dynamic. Resolve group-relative paths in the action core. DONE.
+- **17.6 Offline action/DAL tests.** A fake `DbClient` harness so the action
+  engine (auth, validation, null→error, error mapping) and the
+  highest-risk DAL compare-and-set paths (reimbursements, budgets, signing)
+  are unit-tested without a database. DONE.
+- **17.7 Synthetic test personas.** Re-scoped 2026-12-12: dev and prod are
+  one database (user decision), so the real roster STAYS. Seed idempotent
+  `@test.com` personas in their own test organization so RLS/e2e runs never
+  touch real people. DONE (2026-12-15).
+- **17.8 Split the largest client components** (`events-panel`,
+  `budget-detail`, `issue-list`, `reimbursement-list`; 700–1,000 lines each).
+  Do AFTER 17.6/17.7 — these need in-browser verification. DONE (2026-12-16).
+- **17.9 Auth-check consolidation.** DONE (2026-12-18).
+  `isPlatformAdmin` vs `assertPlatformAdmin` are two implementations;
+  `getCurrentOrgId` rejects only expelled members while `get_my_group_ids()`
+  also requires active status.
+
+### Phase 18 — Group oversight (APPROVED IN PRINCIPLE by the user 2026-12-10)
+
+**Status (2026-12-18).** 18.1–18.6 are built and live (18.6 without the
+structural locks — see the Progress ledger). 18.7 is built and its migration
+is live; its success path is not yet exercised.
+
+**User decisions (2026-12-10):**
+1. Approved in principle; build what does not need a database.
+2. Lockable by the overseer: the national and school designations, the
+   advisory relationships themselves, and the existing terminology and
+   voting-threshold settings.
+3. The oversight view goes to the overseeing group's admins AND its current
+   officers; each relationship can be narrowed to admins only (revised by
+   the user 2026-12-18 — originally admins only). Never every member.
+4. The Alumni Chapter (`supports`) DOES get the alumni contact list — new
+   flag `can_view_alumni`: alumni-status members only.
+5. Requirement progress (`can_view_requirements`) is off by default and
+   switched on per relationship by the overseeing group's admins.
+
+**Rules the SQL encodes (keep `lib/utils/oversight.ts` in step):**
+- effective permission = the relationship TYPE allows it AND (opt-in key ?
+  the relationship switched it on : the relationship has not switched it
+  off). An override can never exceed the type.
+- A relationship is active only once both sides agreed: a one-sided insert
+  is forced to `pending`; only the side that did not propose can accept.
+  Only the parent side can end an active `oversees`/`governs` link or change
+  its settings. Parent, child and type are frozen.
+- Read-only: only SELECT policies were added, each as a separate
+  `<table>_oversight_select` policy. `person_sensitive_details` is not
+  widened. `persons` rows (name, emails, phone) are visible for people on a
+  visible roster — RLS cannot hide individual columns.
+- Not covered yet: storage objects (viewing the signed contract FILE),
+  budgets/reimbursements/events for overseers, rooms for an overseer in a
+  DIFFERENT organization (same-organization overseers already see rooms).
+
+**Why.** The app has two purposes, not one: (1) the chapter runs its own
+semester; (2) the alumni bodies get transparency into membership and housing
+without asking. Purpose 2 is not built. The schema anticipated it —
+`org_relationship_types` carries per-type visibility flags
+(`can_view_members/leadership/financials/events/documents/housing/roster_count`)
+for `oversees / governs / advises / supports` — but no policy or app code
+reads the flags. Today a person sees only groups they are a member of; the
+relationship is used only by budgets (`approver_group_id`) and issue
+escalation.
+
+**The user's model (2026-12-10), which this phase must fit:**
+- The chapter is the primary group of every organization. Members carry
+  statuses (active, alumni, …).
+- The chapter has relationships outward: a national fraternity
+  (`parent_organizations`), a school (`universities`; some fraternities span
+  several schools — one `university_id` per organization today), and advisory
+  groups, each with a DIFFERENT relationship.
+- The pilot chapter's three advisory groups:
+  | Group | What it does | Relationship |
+  |---|---|---|
+  | SNHC, Inc. (formal state entity) | Manages the house, long-term financial planning, formal minutes, approves budgets | `oversees` — may also LOCK chapter settings |
+  | Alumni Chapter (informal) | Plans alumni events | `supports` |
+  | Alumni Advisory Group (dormant) | Guidance to chapter officers | `advises`, relationship row kept `pending` until revived |
+- Whoever sets up a chapter designates its national, its school and its
+  advisory group; the overseeing group controls those designations long-term
+  by locking them (user: "they can lock certain settings").
+- Housing contracts: which group issues them is the ORGANIZATION's choice
+  (pilot: the chapter's house manager). Already works — the creating group
+  owns the packet.
+
+**Security finding to fix first (exists today, becomes serious once a
+relationship grants access).** `group_relationships` insert/update/delete
+policies admit ANY member of either group, with no WITH CHECK. A chapter
+member could create an `oversees` edge to a group they belong to, or delete
+the housing corp's edge. Tighten: writes only by full-access admins; an
+`oversees`/`governs` edge can be created or removed only from the parent
+side (or platform admin); freeze `parent_group_id`/`child_group_id`/type on
+update (recurring finding #2).
+
+**Tasks (each schema/RLS item needs explicit approval — this touches the
+frozen RLS helpers, PLAN §0):**
+- **18.1 Relationship write-policy hardening** (the finding above) + RLS
+  tests.
+- **18.2 `get_my_overseen_group_ids(p_permission text)`** — SECURITY DEFINER
+  helper returning child groups reachable from my groups through an ACTIVE
+  relationship whose type grants `p_permission`. Same shape as
+  `get_my_module_admin_group_ids`. No policy queries `group_memberships`
+  directly.
+- **18.3 Read-only SELECT widening**, one flag per surface, never a write
+  path: roster (`group_memberships`, `persons` display fields — NOT
+  `person_sensitive_details`) ← `can_view_members`; `positions` /
+  `position_assignments` ← `can_view_leadership`; contract packets,
+  signature status and contract documents ← `can_view_housing`; `documents`
+  ← `can_view_documents`; budgets already covered. RLS suite gains three
+  personas (overseer, adviser, supporter — none a chapter member) proving
+  each sees exactly its flags and none can write.
+- **18.4 Oversight pages** under the overseeing group
+  (`/[parent]/[org]/[group]/oversight/...`): chapter roster, current
+  officers, rooms, contract status (signed / unsigned). Read-only, reusing
+  existing components against the child group id. Needs an "oversight
+  context" loader — `getGroupContext` requires membership.
+- **18.5 Current-officers list** visible to the group's own members and to
+  overseers (today officers appear only in admin settings). Officers change
+  every semester; this is a named user need.
+- **18.6 Overseer lock tier.** Settings resolution becomes
+  platform → national → overseer → group; a lock set by the overseeing group
+  wins over the chapter. Needs ONE schema addition (a jsonb `settings`
+  column on `group_relationships`, values + locked, same shape as the
+  national tier) and new lockable registry keys for the structural
+  designations (national, school, advisory relationships). Which keys are
+  lockable is a user decision.
+- **18.7 Setup step** for advisory groups and relationships in the
+  onboarding flow.
+
+**Sequencing against the mid-January launch:** 18.1–18.5 before officers and
+the housing corp go live; 18.6 in February; 18.7 before a second chapter.
+All of it needs a dev database to apply and prove — required by ~20 Dec.
+
+**Deferred, not in this phase:** multi-school fraternities (link table);
+requirements pushed down from national/school; per-group legal name and a
+"keeps formal minutes" setting for formal entities.
+
+**Open questions:** none — all five answered above.
+
+### Phase 19 — Time zones: chapter time + personal time (APPROVED by the user 2026-12-16)
+
+**Why.** Brothers work over breaks from all over the country. User, 2026-12-16:
+"We should have a timezone setting per chapter and each user can have a setting
+for their own timezone. That way if a deadline is 7pm it's 7pm on the chapter's
+time which for us is EST. If a brother has to sign a housing contract while at
+home in California the deadline would be 4pm for them."
+
+**Decisions (user, 2026-12-16):**
+- Chapter zone = a group setting `general.time_zone` (IANA name) in the Phase 16
+  settings registry — platform default `America/New_York`, national may set or lock
+  it, a group may override. No schema change.
+- Personal zone = a setting on My Profile, **blank = use the device's zone** in the
+  app; server-side output (emails, reminders) uses personal ?? chapter zone. Needs
+  `persons.time_zone text` (migration — confirm before pushing).
+- Display = **viewer's time plus chapter time when they differ**:
+  "Due 4:00 PM your time (7:00 PM Eastern)".
+- Order: time zones before the officers page (user: "Time zones first").
+
+**Rules every surface follows.**
+- Officers ENTER wall-clock times in chapter time, labelled as such, even when
+  travelling. A date-only deadline = 23:59:59.999 chapter time; a date-only event
+  day = 00:00 chapter time.
+- Stored values are absolute instants (timestamptz); the server rejects zone-less
+  strings (done 2026-12-16).
+- Calendar grids (day/week/month) place events in the DEVICE zone (adopted default,
+  user may veto: zone-aware grid math is a large change for little gain).
+
+**Tasks.**
+- **19.1 Zone-aware pure helpers** in `lib/utils/dates.ts`: wall time in zone ↔
+  instant (DST-correct via Intl), day start/end in zone, format in zone, short zone
+  label, dual-zone formatter. Replace the browser-zone helpers of 2026-12-16.
+  Unit tests incl. DST transitions and a non-US zone.
+- **19.2 Chapter setting.** Registry key + IANA validation, admin control (General
+  tab), exposed via `getGroupContext` → `useOrg()`; server code resolves it for a
+  group (`DEFAULT_TIME_ZONE` stays the final fallback).
+- **19.3 Personal setting.** Migration `persons.time_zone` (nullable; app-validated
+  IANA), types regen, My Profile control, `useOrg()` exposes the viewer zone
+  (setting ?? device).
+- **19.4 Entry in chapter time.** Recruitment event form, requirement dialog, and the
+  housing-contract payment due date (today converted server-side as UTC midnight —
+  same bug) use the chapter zone; forms say "chapter time (Eastern)".
+- **19.5 Dual display** where deadlines/times are read: my requirements, requirement
+  detail + manage list, recruitment event list/card, home/dashboard deadlines,
+  housing contract + payment surfaces.
+- **19.6 Server output in the recipient's zone**: reminder cron and notification/
+  email text use personal ?? chapter zone.
 
 ## 15. Future considerations (beyond the approved 9–16 roadmap; captured 2026-07-23)
 

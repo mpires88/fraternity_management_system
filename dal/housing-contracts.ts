@@ -1,4 +1,5 @@
 import type { DbClient, MutationResult } from '@/dal/types'
+import { dateInTimeZone } from '@/lib/utils/dates'
 
 export type ResidentContractStatus = {
   package_id: string
@@ -21,8 +22,6 @@ export type ContractPacketRollup = {
   fully_signed_count: number
   residents: ResidentContractStatus[]
 }
-
-const todayIso = () => new Date().toLocaleDateString('en-CA')
 
 /**
  * All active (non-canceled) per-resident contract packages for a
@@ -70,7 +69,7 @@ export async function getContractPacketsDal(
         .select('member_id, room_id')
         .in('room_id', roomIds)
         .eq('term_id', termId)
-        .or(`ends_on.is.null,ends_on.gte.${todayIso()}`)
+        .or(`ends_on.is.null,ends_on.gte.${dateInTimeZone()}`)
     : { data: [] }
 
   const roomByPerson = new Map<string, string>()
@@ -138,7 +137,7 @@ export async function getResidentsForFacilityTermDal(
     )
     .in('room_id', roomIds)
     .eq('term_id', termId)
-    .or(`ends_on.is.null,ends_on.gte.${todayIso()}`)
+    .or(`ends_on.is.null,ends_on.gte.${dateInTimeZone()}`)
   if (aErr) throw new Error(`Failed to load residents: ${aErr.message}`)
 
   const seen = new Set<string>()
@@ -284,4 +283,42 @@ export async function facilityBelongsToGroupOrgDal(
     .eq('organization_id', group.organization_id)
     .maybeSingle()
   return !!data
+}
+
+/** The organization a group belongs to. */
+export async function getGroupOrganizationIdDal(
+  supabase: DbClient,
+  groupId: string
+): Promise<string | null> {
+  const { data } = await supabase
+    .from('groups')
+    .select('organization_id')
+    .eq('id', groupId)
+    .maybeSingle()
+  return data?.organization_id ?? null
+}
+
+export async function getFacilitiesForOrganizationDal(
+  supabase: DbClient,
+  organizationId: string
+): Promise<{ id: string; name: string; street_address: string | null }[]> {
+  const { data } = await supabase
+    .from('facilities')
+    .select('id, name, street_address')
+    .eq('organization_id', organizationId)
+    .order('name')
+  return data ?? []
+}
+
+/** Display names for a contract packet's facility and term. */
+export async function getFacilityAndTermNamesDal(
+  supabase: DbClient,
+  facilityId: string,
+  termId: string
+): Promise<{ facilityName: string | null; termName: string | null }> {
+  const [{ data: facility }, { data: term }] = await Promise.all([
+    supabase.from('facilities').select('name').eq('id', facilityId).maybeSingle(),
+    supabase.from('terms').select('name').eq('id', termId).maybeSingle(),
+  ])
+  return { facilityName: facility?.name ?? null, termName: term?.name ?? null }
 }

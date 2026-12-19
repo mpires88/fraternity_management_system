@@ -1,3 +1,4 @@
+import { currentHolderFilter } from '@/dal/positions'
 import type { DbClient, MutationResult } from '@/dal/types'
 
 // ── Types ──────────────────────────────────────────────────────────────────
@@ -477,7 +478,7 @@ export async function getProposalPositionHoldersDal(
     .select('person_id')
     .eq('position_id', proposal.position_id)
     .eq('group_id', groupId)
-    .is('term_end', null)
+    .or(currentHolderFilter())
 
   return (holders ?? []).map((h) => h.person_id)
 }

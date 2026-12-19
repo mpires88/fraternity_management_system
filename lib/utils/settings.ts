@@ -1,7 +1,11 @@
 /**
- * Three-tier settings resolution (Phase 16.2):
+ * Tiered settings resolution (Phase 16.2; overseer tier added in 18.6):
  *
- *   effective = group override ?? national override ?? platform default
+ *   effective = group override ?? overseer ?? national override ?? platform default
+ *
+ * The overseer tier is the group that `oversees` this one (for the pilot, the
+ * housing corporation over the chapter). It sits between national and group:
+ * national can lock it, it can lock the group.
  *
  * …except that a HIGHER tier may mark a key `locked`, which forces its value
  * on every tier below (e.g. the national org locks the new-member label to
@@ -9,18 +13,23 @@
  * status-overrides-role in lib/utils/permissions.ts: a higher tier can only
  * restrict, never be overridden from below.
  *
- * Pure module — no DB access. dal/platform-settings.ts loads the three
- * tiers; this file decides.
+ * Pure module — no DB access. dal/platform-settings.ts loads the tiers;
+ * this file decides.
  */
 
-export type SettingsTier = 'platform' | 'national' | 'group'
+import { DEFAULT_TIME_ZONE, isValidTimeZone } from '@/lib/utils/dates'
+
+export type SettingsTier = 'platform' | 'national' | 'overseer' | 'group'
 
 export type SettingDefinition = {
   /** Dot-path key, e.g. 'terminology.new_member_label' */
   key: string
   label: string
-  /** Whether national/platform may lock this key against lower overrides */
+  /** Whether a higher tier may lock this key against lower overrides */
   lockable: boolean
+  /** False = the national organization neither sets nor locks it; anything
+   * stored for the key at that tier is ignored. Default true. */
+  national?: boolean
 }
 
 /**
@@ -35,6 +44,19 @@ export const SETTINGS_REGISTRY: SettingDefinition[] = [
   { key: 'terminology.room_draw_label', label: 'Room-draw label', lockable: true },
   { key: 'governance.bid_vote_threshold', label: 'Bid vote threshold', lockable: true },
   { key: 'governance.quorum', label: 'Voting quorum', lockable: true },
+  // Phase 19: deadlines and event times are entered in chapter time (IANA
+  // name). Local to the chapter: a national's chapters span every time zone,
+  // so the national tier has no say (user decision 2026-12-19) — the
+  // overseeing group, which is local too, may still set or lock it.
+  { key: 'general.time_zone', label: 'Time zone', lockable: true, national: false },
+  // Days an outgoing officer keeps access after term rollover. The group's
+  // own call (user decision 2026-12-18): never inherited or locked from above
+  {
+    key: 'general.handover_days',
+    label: 'Officer handover period',
+    lockable: false,
+    national: false,
+  },
 ]
 
 export type TierValues = {
@@ -55,6 +77,8 @@ export type ResolvedSetting = {
 export type SettingsTiers = {
   platform: TierValues
   national?: TierValues | null
+  /** The overseeing group's tier (`group_relationships.settings`), if any */
+  overseer?: TierValues | null
   group?: TierValues | null
 }
 
@@ -62,17 +86,21 @@ const has = (tier: TierValues | null | undefined, key: string) =>
   tier != null && tier.values[key] !== undefined
 
 export function resolveSetting(key: string, tiers: SettingsTiers): ResolvedSetting {
-  const { platform, national, group } = tiers
+  const { platform, national, overseer, group } = tiers
 
-  // A higher tier's lock wins outright — platform above national above group
+  // A higher tier's lock wins outright — platform, then national, then overseer
   if (platform.locked?.[key] && has(platform, key)) {
     return { value: platform.values[key], source: 'platform', locked: true }
   }
   if (national?.locked?.[key] && has(national, key)) {
     return { value: national.values[key], source: 'national', locked: true }
   }
+  if (overseer?.locked?.[key] && has(overseer, key)) {
+    return { value: overseer.values[key], source: 'overseer', locked: true }
+  }
 
   if (has(group, key)) return { value: group!.values[key], source: 'group', locked: false }
+  if (has(overseer, key)) return { value: overseer!.values[key], source: 'overseer', locked: false }
   if (has(national, key)) return { value: national!.values[key], source: 'national', locked: false }
   if (has(platform, key)) return { value: platform.values[key], source: 'platform', locked: false }
   return { value: undefined, source: 'none', locked: false }
@@ -97,7 +125,7 @@ export type EffectiveSettings = Record<string, ResolvedSetting>
  */
 export function flattenSettingsJson(
   raw: Record<string, unknown> | null | undefined,
-  sections: string[] = ['terminology', 'governance']
+  sections: string[] = ['terminology', 'governance', 'general']
 ): Record<string, unknown> {
   const out: Record<string, unknown> = {}
   if (!raw || typeof raw !== 'object') return out
@@ -149,7 +177,38 @@ export function nationalTierFromJson(
   ) {
     values['governance.bid_vote_threshold'] = raw.bid_vote_threshold
   }
-  return { values, locked: extractLockedJson(raw) }
+  const locked = extractLockedJson(raw)
+  // Settings the national has no say in: drop whatever is stored for them
+  for (const def of SETTINGS_REGISTRY) {
+    if (def.national === false) {
+      delete values[def.key]
+      delete locked[def.key]
+    }
+  }
+  return { values, locked }
+}
+
+/**
+ * Overseer tier from `group_relationships.settings` — the same sectioned
+ * shape as the national tier ({ terminology, governance, locked }), living
+ * beside the relationship's `permissions` / `proposed_by` keys.
+ */
+export function overseerTierFromJson(
+  raw: Record<string, unknown> | null | undefined
+): TierValues | null {
+  if (!isRecord(raw)) return null
+  return { values: flattenSettingsJson(raw), locked: extractLockedJson(raw) }
+}
+
+/** Who a locked or inherited value comes from, for messages and badges. */
+export function describeSettingsTier(
+  source: SettingsTier | 'none',
+  names: { national?: string | null; overseer?: string | null } = {}
+): string {
+  if (source === 'national') return names.national ?? 'the national organization'
+  if (source === 'overseer') return names.overseer ?? 'the overseeing group'
+  if (source === 'group') return 'this group'
+  return 'the platform'
 }
 
 export type NationalSettingsSections = {
@@ -158,6 +217,28 @@ export type NationalSettingsSections = {
   features_default?: Record<string, boolean>
   locked?: Record<string, boolean>
 }
+
+/** Replaces the named sections of a settings json, keeping every other key. */
+function replaceSections(
+  current: Record<string, unknown> | null | undefined,
+  sections: Record<string, Record<string, unknown> | undefined>
+): Record<string, unknown> {
+  const out: Record<string, unknown> = isRecord(current) ? { ...current } : {}
+  for (const [name, entries] of Object.entries(sections)) {
+    if (entries === undefined) continue
+    const clean = Object.fromEntries(
+      Object.entries(entries).filter(([, v]) => v !== undefined && v !== null)
+    )
+    if (Object.keys(clean).length === 0) delete out[name]
+    else out[name] = clean
+  }
+  return out
+}
+
+const onlyTrue = (locked: Record<string, boolean> | undefined) =>
+  locked === undefined
+    ? undefined
+    : Object.fromEntries(Object.entries(locked).filter(([, v]) => v === true))
 
 /**
  * Replaces the managed sections of `parent_organizations.settings` from a
@@ -170,25 +251,62 @@ export function mergeNationalSettingsSections(
   current: Record<string, unknown> | null | undefined,
   sections: NationalSettingsSections
 ): Record<string, unknown> {
-  const out: Record<string, unknown> = isRecord(current) ? { ...current } : {}
-  const setSection = (name: string, entries: Record<string, unknown> | undefined) => {
-    if (entries === undefined) return
-    const clean = Object.fromEntries(
-      Object.entries(entries).filter(([, v]) => v !== undefined && v !== null)
-    )
-    if (Object.keys(clean).length === 0) delete out[name]
-    else out[name] = clean
+  return replaceSections(current, {
+    terminology: sections.terminology,
+    governance: sections.governance,
+    features_default: sections.features_default,
+    locked: onlyTrue(sections.locked),
+  })
+}
+
+// ── Overseer tier write surface (18.6) ────────────────────────────────────
+
+/** The settings an overseeing group may set or lock for the group below it. */
+export const OVERSEER_SETTINGS: SettingDefinition[] = SETTINGS_REGISTRY.filter((d) => d.lockable)
+
+export type OverseerSettingsSections = {
+  terminology: Record<string, string>
+  governance: Record<string, number | undefined>
+  general: Record<string, string | undefined>
+  locked: Record<string, boolean>
+}
+
+/**
+ * Checks a full-form overseer save: every value must be for a setting an
+ * overseer may set, and a lock needs a value to force (the resolver ignores
+ * a lock with nothing behind it — refuse it here so the form cannot claim a
+ * lock that does nothing).
+ */
+export function checkOverseerSettings(sections: OverseerSettingsSections): string | null {
+  const allowed = new Map(OVERSEER_SETTINGS.map((d) => [d.key, d]))
+  const values = flattenSettingsJson(sections)
+  for (const key of Object.keys(values)) {
+    if (!allowed.has(key)) return `"${key}" is not a setting an overseeing group can set`
   }
-  setSection('terminology', sections.terminology)
-  setSection('governance', sections.governance)
-  setSection('features_default', sections.features_default)
-  setSection(
-    'locked',
-    sections.locked === undefined
-      ? undefined
-      : Object.fromEntries(Object.entries(sections.locked).filter(([, v]) => v === true))
-  )
-  return out
+  for (const [key, on] of Object.entries(sections.locked)) {
+    if (!on) continue
+    const def = allowed.get(key)
+    if (!def) return `"${key}" cannot be locked`
+    if (values[key] === undefined) return `Give "${def.label}" a value before locking it`
+  }
+  return null
+}
+
+/**
+ * Replaces the overseer tier inside `group_relationships.settings` from a
+ * full-form save, keeping the relationship's other keys (`permissions`,
+ * `audience`, `proposed_by`).
+ */
+export function mergeOverseerSettingsSections(
+  current: Record<string, unknown> | null | undefined,
+  sections: OverseerSettingsSections
+): Record<string, unknown> {
+  return replaceSections(current, {
+    terminology: sections.terminology,
+    governance: sections.governance,
+    general: sections.general,
+    locked: onlyTrue(sections.locked),
+  })
 }
 
 export type GroupSettingsWrite = {
@@ -229,10 +347,9 @@ export function applyGroupSettingsWrite(
   for (const [key] of setEntries) {
     const resolved = effective[key]
     if (resolved?.locked) {
-      const tier = resolved.source === 'national' ? 'the national organization' : 'the platform'
       return {
         ok: false,
-        error: `"${registry.get(key)?.label}" is locked by ${tier} and cannot be overridden`,
+        error: `"${registry.get(key)?.label}" is locked by ${describeSettingsTier(resolved.source)} and cannot be overridden`,
       }
     }
   }
@@ -262,4 +379,38 @@ export function applyGroupSettingsWrite(
   }
 
   return { ok: true, settings, terminology }
+}
+
+/**
+ * The chapter's time zone (setting `general.time_zone`), falling back to the
+ * platform default when unset or not a zone this runtime knows. Officers enter
+ * deadlines and event times in this zone (Phase 19).
+ */
+export function chapterTimeZone(effective: EffectiveSettings | null | undefined): string {
+  const value = effective?.['general.time_zone']?.value
+  return typeof value === 'string' && isValidTimeZone(value) ? value : DEFAULT_TIME_ZONE
+}
+
+/** Platform default for `general.handover_days`. */
+export const DEFAULT_HANDOVER_DAYS = 14
+export const MAX_HANDOVER_DAYS = 60
+
+/**
+ * How many days an outgoing officer keeps their position's access after term
+ * rollover, so they can help the incoming officer (user decision 2026-12-18).
+ * 0 = access ends the day rollover runs.
+ *
+ * A group-level setting: only the group's own value counts. Anything a higher
+ * tier holds for the key is ignored (and the national write surface rejects
+ * it), so the fallback is always the built-in default.
+ */
+export function handoverDays(effective: EffectiveSettings | null | undefined): number {
+  const resolved = effective?.['general.handover_days']
+  const value = resolved?.source === 'group' ? resolved.value : undefined
+  return typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= 0 &&
+    value <= MAX_HANDOVER_DAYS
+    ? value
+    : DEFAULT_HANDOVER_DAYS
 }

@@ -23,7 +23,9 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { ChapterDayText, DeadlineText } from '@/components/ui/zoned-time'
 import type { ProgressEntryRow, RequirementDetailRow } from '@/dal/requirements'
+import { todayLocal } from '@/lib/utils/dates'
 
 type Requirement = {
   id: string
@@ -74,7 +76,10 @@ function statusVariant(s: string): 'default' | 'secondary' | 'outline' | 'destru
 
 function formatDate(iso: string | null) {
   if (!iso) return '—'
-  return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+  // A bare date (occurred_on) is a calendar day, not an instant: parsing it as
+  // UTC midnight showed the day before in US zones
+  const timeZone = /^\d{4}-\d{2}-\d{2}$/.test(iso) ? 'UTC' : undefined
+  return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone })
 }
 
 export function RequirementDetailView({ requirement: req, assignees, pendingEntries }: Props) {
@@ -151,7 +156,7 @@ export function RequirementDetailView({ requirement: req, assignees, pendingEntr
       await recordPayment({
         assignmentId: paymentTarget,
         amount: cents,
-        occurredOn: new Date().toISOString().slice(0, 10),
+        occurredOn: todayLocal(),
         note: paymentNote || null,
       })
       setPaymentTarget(null)
@@ -185,8 +190,16 @@ export function RequirementDetailView({ requirement: req, assignees, pendingEntr
         </div>
         {req.description && <p className="text-sm text-muted-foreground mt-1">{req.description}</p>}
         <div className="flex items-center gap-4 mt-3 text-sm text-muted-foreground">
-          {req.due_at && <span>Due {formatDate(req.due_at)}</span>}
-          {req.occurs_at && <span>Event {formatDate(req.occurs_at)}</span>}
+          {req.due_at && (
+            <span>
+              Due <DeadlineText iso={req.due_at} />
+            </span>
+          )}
+          {req.occurs_at && (
+            <span>
+              Event <ChapterDayText iso={req.occurs_at} />
+            </span>
+          )}
           {isPayment && req.amount_cents && <span>${(req.amount_cents / 100).toFixed(2)}</span>}
           {req.kind === 'quota' && req.quota_target && (
             <span>

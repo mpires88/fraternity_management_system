@@ -1,7 +1,7 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { createContext, useCallback, useContext } from 'react'
+import { createContext, useCallback, useContext, useSyncExternalStore } from 'react'
 import type { Group } from '@/dal/group-context'
 import type {
   EffectivePermissions,
@@ -12,8 +12,9 @@ import type {
   RoleType,
   StatusDefinition,
 } from '@/lib/types/db'
+import { deviceTimeZone, isValidTimeZone } from '@/lib/utils/dates'
 import { canManageModule, getEffectivePermissions, mergePermissions } from '@/lib/utils/permissions'
-import type { EffectiveSettings } from '@/lib/utils/settings'
+import { chapterTimeZone, type EffectiveSettings } from '@/lib/utils/settings'
 
 export type ParentOrgInfo = {
   id: string
@@ -44,12 +45,16 @@ export type OrgContextValue = {
   permissions: EffectivePermissions
   allGroups: Array<{ group: Group; parentSlug: string | null; orgSlug: string }>
   moduleRoles: ModuleRoles
+  /** Offer the Oversight page (18.4) */
+  canSeeOversight: boolean
   canManage: (module: keyof ModuleRoles) => boolean
   switchGroup: (groupSlug: string, orgSlug?: string, parentSlug?: string) => void
   isPlatformAdmin: boolean
   /** Three-tier resolved settings (16.2): group ?? national ?? platform,
    * with higher-tier locks winning. */
   effectiveSettings: EffectiveSettings
+  /** The chapter's IANA time zone — officers enter times in it (Phase 19). */
+  chapterTimeZone: string
 }
 
 const OrgContext = createContext<OrgContextValue | null>(null)
@@ -67,6 +72,7 @@ export function OrgProvider({
     | 'roleType'
     | 'statusDefinition'
     | 'membership'
+    | 'chapterTimeZone'
   >
   children: React.ReactNode
 }) {
@@ -106,6 +112,7 @@ export function OrgProvider({
         permissions,
         canManage,
         switchGroup,
+        chapterTimeZone: chapterTimeZone(value.effectiveSettings),
       }}
     >
       {children}
@@ -117,4 +124,18 @@ export function useOrg(): OrgContextValue {
   const ctx = useContext(OrgContext)
   if (!ctx) throw new Error('useOrg must be used within OrgProvider')
   return ctx
+}
+
+const subscribeNever = () => () => {}
+
+/**
+ * The zone the viewer reads times in (Phase 19): their My Profile setting
+ * (`persons.time_zone`), else the device's zone. With no setting, the server
+ * render and hydration use the chapter zone, then the client switches — so
+ * there is no hydration mismatch.
+ */
+export function useViewerTimeZone(): string {
+  const { chapterTimeZone: chapterZone, person } = useOrg()
+  const device = useSyncExternalStore(subscribeNever, deviceTimeZone, () => chapterZone)
+  return person.time_zone && isValidTimeZone(person.time_zone) ? person.time_zone : device
 }
