@@ -6,6 +6,13 @@ this document wins.
 
 ## Progress
 
+- **Default in-app accent is now the logo's indigo (2026-12-19, user).** The
+  `default` entry in `STATIC_PALETTES` (`lib/utils/color.ts`) changed from
+  purple `#7C3AED` to indigo `#3848A6` and is named "Indigo"; the id is
+  unchanged so stored choices carry over. A national organization with its
+  own `primary_color` still opens in that colour, as before. Seen on the
+  home page with sample data only (light mode).
+
 - **Home (group dashboard) redesigned (2026-12-19, user picked layout "B").**
   Title bar ("Home", name · role · term) with the Mine/Chapter switch and
   "Add receipt"; the Mine view opens with summary cards (progress ring, next
