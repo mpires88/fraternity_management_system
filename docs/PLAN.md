@@ -6,6 +6,22 @@ this document wins.
 
 ## Progress
 
+- **Requirements page restyled to match the new home (2026-12-19, user).**
+  One "Requirements" header; admins get a Mine / Manage switch
+  (`?view=manage`) instead of both stacked on one long page, and only the
+  shown view's data is loaded. Mine: progress card, then Overdue / To do /
+  Waiting for an officer / Done as grouped lists (sorted with
+  `bucketChecklist`, chapter time), same two actions as before (mark
+  done/submit, log quota progress) which now show the action's error
+  instead of failing silently. Manage: unchanged apart from its heading.
+  New `components/ui/segmented-links.tsx` (the home switch uses it too).
+  Presentation only: no DAL or action changes. Seen at 1440px with sample
+  data only; NOT seen signed in, buttons not exercised (no database), not
+  looked at on a phone width or in dark mode.
+  FOUND, NOT FIXED: `requirements/[id]` is admin-only, but the home page
+  links every member's requirement rows and its "Log" / "Details" buttons
+  there, so a non-admin lands on "You don't have permission".
+
 - **Notification bell stays visible in the collapsed sidebar (2026-12-19,
   user).** `components/layout/app-sidebar.tsx`: the bell used to render only
   when the sidebar was expanded; it now sits under the avatar when

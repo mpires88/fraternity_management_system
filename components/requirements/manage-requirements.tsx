@@ -123,17 +123,19 @@ export function ManageRequirements({
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="relative flex items-center gap-2">
-            <h2 className="text-xl font-semibold text-foreground">Manage Requirements</h2>
+            <h2 className="text-base font-semibold tracking-tight text-foreground">
+              This term&rsquo;s requirements
+            </h2>
             <InfoHint
               label="About managing requirements"
               text="Create what members owe this term — tasks, dues payments, event attendance, or hour quotas. Target everyone or a specific role, position, or subgroup (position-targeted requirements follow the office, so they transfer automatically when officers turn over). Turn on verification to require officer sign-off. Clone last term's set to avoid retyping, and export completion as a CSV for national reporting."
             />
           </div>
-          <p className="text-sm text-muted-foreground mt-1">
-            {termName} &middot; {active.length} active requirement{active.length !== 1 ? 's' : ''}
+          <p className="text-sm text-muted-foreground mt-0.5">
+            {active.length} active &middot; what members owe in {termName}
           </p>
         </div>
         <div className="flex items-center gap-2">

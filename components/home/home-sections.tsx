@@ -2,6 +2,7 @@ import { CheckCircle2, FileText, Receipt } from 'lucide-react'
 import Link from 'next/link'
 import { PILL, PILL_BRAND, PILL_DESTRUCTIVE, PILL_QUIET } from '@/components/home/pill-styles'
 import { QuickStatusButton } from '@/components/home/quick-status-button'
+import { SegmentedLinks } from '@/components/ui/segmented-links'
 import type { PendingSignature, ReceiptToReview, SubmissionToVerify } from '@/dal/home-screen'
 import { formatDay } from '@/lib/utils/dates'
 import {
@@ -48,32 +49,19 @@ export function ViewSwitch({
   view: 'mine' | 'chapter'
   waitingCount: number
 }) {
-  const tab = (active: boolean) =>
-    `inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-semibold transition-colors ${
-      active ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
-    }`
   return (
-    <nav aria-label="Home view" className="inline-flex gap-1 rounded-full bg-muted p-1">
-      <Link
-        href={`${base}/dashboard`}
-        className={tab(view === 'mine')}
-        aria-current={view === 'mine' ? 'page' : undefined}
-      >
-        Mine
-      </Link>
-      <Link
-        href={`${base}/dashboard?view=chapter`}
-        className={tab(view === 'chapter')}
-        aria-current={view === 'chapter' ? 'page' : undefined}
-      >
-        Chapter
-        {waitingCount > 0 && (
-          <span className="rounded-full bg-brand text-brand-foreground text-[11px] px-1.5 py-px tabular-nums">
-            {waitingCount}
-          </span>
-        )}
-      </Link>
-    </nav>
+    <SegmentedLinks
+      label="Home view"
+      items={[
+        { href: `${base}/dashboard`, label: 'Mine', active: view === 'mine' },
+        {
+          href: `${base}/dashboard?view=chapter`,
+          label: 'Chapter',
+          active: view === 'chapter',
+          count: waitingCount,
+        },
+      ]}
+    />
   )
 }
 
