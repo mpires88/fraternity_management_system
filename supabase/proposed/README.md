@@ -12,7 +12,6 @@ it becomes a migration.
 
 | File | Status |
 |---|---|
-| `prospect_photo_privacy.sql` | Prospect photos readable only by the prospect's group (were platform-wide). Written 2026-12-10 on the user's rule "only brothers in this chapter should be able to see prospects". Not harness-tested (no storage schema locally). |
 | `founder_flag.sql` | `group_memberships.is_founder`, so family lines can tell a founder from a missing big brother. Requested 2026-12-11. Not harness-tested. (`membership_write_hardening` is now applied, so this can go next.) |
 
 **Adopted 2026-12-13** (now `supabase/migrations/20261212000001`–`…04`, pushed to
@@ -22,3 +21,6 @@ the live database; their offline tests moved to `test/rls-local/applied/`):
 
 **Adopted 2026-12-18** (now `supabase/migrations/20261218000001`, pushed to the
 live database): `group_settings_write`.
+
+**Adopted 2026-12-19** (now `supabase/migrations/20261219000001`, pushed to the
+live database): `prospect_photo_privacy`.

@@ -6,6 +6,23 @@ this document wins.
 
 ## Progress
 
+- **Prospect photo privacy PUSHED (2026-12-19, user: "yes").** The 10-Dec
+  proposal is now `20261219000001_prospect_photo_privacy.sql` and live (one
+  edit on adoption: the object name is qualified as `objects.name` so a
+  future `prospects.name` column cannot shadow it). Reads of the
+  `prospect-photos` bucket are limited to the uploader and to members of the
+  prospect's group; the bucket takes images only, 5 MB. Probes with a
+  temporary prospect and two temporary objects in the test chapter (all
+  removed): photo attached to a prospect → uploader yes, chapter member yes,
+  outsider no; upload not attached to a prospect → uploader yes, another
+  chapter member no, outsider no; a text file upload → refused; outsider
+  listing the folder → nothing. Live RLS suite 45/45. Storage is outside the
+  public-schema dump, so types and `schema-reference.sql` are unchanged;
+  harness `REF_UPTO` bumped so the offline run does not try to load it.
+  This closes the "STILL OPEN" note in the entry below. Not checked: the
+  recruitment board in a browser after the change (it reads through the same
+  signed-URL call the probe used).
+
 - **PR #1 opened into main; offline RLS harness fixed (2026-12-19).** The
   branch's first CI run failed `rls-local` 5 of 87. Cause: a stale test
   fixture, not an access bug — the Phase 18 migration's DATA changes

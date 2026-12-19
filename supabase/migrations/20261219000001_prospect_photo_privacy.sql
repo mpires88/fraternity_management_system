@@ -9,8 +9,8 @@
 --
 -- Reads are now limited to the uploader and to members of the group the
 -- photo's prospect belongs to — the same audience as prospects_select.
--- NOT covered by the offline harness (it has no storage schema); verify with
--- two users in different groups after applying.
+-- NOT covered by the offline harness (it has no storage schema); verified
+-- against the hosted project with users in different groups after applying.
 -- ============================================================================
 
 DROP POLICY "prospect_photos_select" ON storage.objects;
@@ -24,7 +24,8 @@ CREATE POLICY "prospect_photos_select" ON storage.objects
       -- Member of the group the photo's prospect belongs to
       OR EXISTS (
         SELECT 1 FROM prospects p
-        WHERE p.photo_path = name
+        -- qualified: a future prospects.name column must not shadow the object name
+        WHERE p.photo_path = objects.name
           AND p.group_id IN (SELECT get_my_group_ids())
       )
     )
