@@ -3,12 +3,12 @@
 import { BarChart3, FileEdit, Plus, Vote } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { type ReactNode, useState, useTransition } from 'react'
-import { addParticipants, closePoll, createPoll, publishPoll } from '@/actions/polls.action'
+import { addParticipants, closePoll, publishPoll } from '@/actions/polls.action'
 import { PILL, PILL_BRAND, PILL_QUIET } from '@/components/home/pill-styles'
 import { DeadlineText } from '@/components/ui/zoned-time'
 import type { PollRow } from '@/dal/polls'
+import { CreatePollWizard } from './create-poll-wizard'
 import { PollBallot } from './poll-ballot'
-import { FIELD_INPUT, FIELD_LABEL, PollDialog } from './poll-dialog'
 import { PollResults } from './poll-results'
 
 type Props = {
@@ -239,7 +239,7 @@ export function PollsView({ polls, isAdmin, members, groupName }: Props) {
       )}
 
       {showCreate && (
-        <CreatePollDialog
+        <CreatePollWizard
           onClose={() => setShowCreate(false)}
           onCreated={() => {
             setShowCreate(false)
@@ -260,180 +260,5 @@ export function PollsView({ polls, isAdmin, members, groupName }: Props) {
 
       {showResults && <PollResults pollId={showResults} onClose={() => setShowResults(null)} />}
     </div>
-  )
-}
-
-function CreatePollDialog({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
-  const [isPending, startTransition] = useTransition()
-  const [title, setTitle] = useState('')
-  const [description, setDescription] = useState('')
-  const [method, setMethod] = useState('plurality')
-  const [privacy, setPrivacy] = useState('public')
-  const [quorum, setQuorum] = useState('')
-  const [threshold, setThreshold] = useState('0.667')
-  const [options, setOptions] = useState([
-    { key: 0, value: '' },
-    { key: 1, value: '' },
-  ])
-  const [nextKey, setNextKey] = useState(2)
-  const [error, setError] = useState<string | null>(null)
-
-  function addOption() {
-    setOptions([...options, { key: nextKey, value: '' }])
-    setNextKey(nextKey + 1)
-  }
-
-  function handleSubmit() {
-    const validOptions = options.filter((o) => o.value.trim())
-    if (!title.trim() || validOptions.length < 2) return
-
-    setError(null)
-    startTransition(async () => {
-      const result = await createPoll({
-        title: title.trim(),
-        description: description.trim() || undefined,
-        voting_method: method,
-        vote_privacy: privacy,
-        quorum: quorum ? Number.parseInt(quorum, 10) : undefined,
-        method_settings:
-          method === 'supermajority' ? { threshold: Number.parseFloat(threshold) } : {},
-        options: validOptions.map((o) => ({ label: o.value.trim() })),
-      })
-      if (result.success) onCreated()
-      else setError('The poll was not created. Try again.')
-    })
-  }
-
-  const ready = Boolean(title.trim()) && options.filter((o) => o.value.trim()).length >= 2
-
-  return (
-    <PollDialog
-      title="New poll"
-      description="It is saved as a draft. Nobody can vote until you open voting."
-      onClose={onClose}
-      footer={
-        <>
-          <button type="button" className={`${PILL} ${PILL_QUIET}`} onClick={onClose}>
-            Cancel
-          </button>
-          <button
-            type="button"
-            className={`${PILL} ${PILL_BRAND} disabled:opacity-50`}
-            disabled={isPending || !ready}
-            onClick={handleSubmit}
-          >
-            {isPending ? 'Saving…' : 'Save draft'}
-          </button>
-        </>
-      }
-    >
-      <label className="block">
-        <span className={FIELD_LABEL}>Title</span>
-        <input
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          className={FIELD_INPUT}
-          placeholder="e.g. Spring formal venue"
-        />
-      </label>
-
-      <label className="block">
-        <span className={FIELD_LABEL}>Description (optional)</span>
-        <textarea
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          className={FIELD_INPUT}
-          rows={2}
-        />
-      </label>
-
-      <div className="grid grid-cols-2 gap-3">
-        <label className="block">
-          <span className={FIELD_LABEL}>How people vote</span>
-          <select
-            value={method}
-            onChange={(e) => setMethod(e.target.value)}
-            className={FIELD_INPUT}
-          >
-            <option value="plurality">Pick one</option>
-            <option value="approval">Pick any number</option>
-            <option value="supermajority">Motion</option>
-            <option value="rcv">Ranked choice</option>
-          </select>
-        </label>
-        <label className="block">
-          <span className={FIELD_LABEL}>Ballots</span>
-          <select
-            value={privacy}
-            onChange={(e) => setPrivacy(e.target.value)}
-            className={FIELD_INPUT}
-          >
-            <option value="public">Open</option>
-            <option value="private">Secret ballot</option>
-          </select>
-        </label>
-      </div>
-
-      <div className="grid grid-cols-2 gap-3">
-        <label className="block">
-          <span className={FIELD_LABEL}>Quorum (optional)</span>
-          <input
-            type="number"
-            min={1}
-            value={quorum}
-            onChange={(e) => setQuorum(e.target.value)}
-            className={FIELD_INPUT}
-            placeholder="Votes needed"
-          />
-        </label>
-        {method === 'supermajority' && (
-          <label className="block">
-            <span className={FIELD_LABEL}>Needed to pass</span>
-            <select
-              value={threshold}
-              onChange={(e) => setThreshold(e.target.value)}
-              className={FIELD_INPUT}
-            >
-              <option value="0.5">Simple majority (50%)</option>
-              <option value="0.667">Two-thirds (66.7%)</option>
-              <option value="0.75">Three-quarters (75%)</option>
-            </select>
-          </label>
-        )}
-      </div>
-
-      <div>
-        <span className={FIELD_LABEL}>Options (at least two)</span>
-        <div className="space-y-2">
-          {options.map((opt, i) => (
-            <input
-              key={opt.key}
-              aria-label={`Option ${i + 1}`}
-              value={opt.value}
-              onChange={(e) => {
-                const next = [...options]
-                next[i] = { ...opt, value: e.target.value }
-                setOptions(next)
-              }}
-              className={FIELD_INPUT}
-              placeholder={`Option ${i + 1}`}
-            />
-          ))}
-        </div>
-        <button
-          type="button"
-          onClick={addOption}
-          className="mt-2 text-[13px] font-semibold text-brand hover:underline"
-        >
-          + Add option
-        </button>
-      </div>
-
-      {error && (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      )}
-    </PollDialog>
   )
 }

@@ -6,6 +6,15 @@ this document wins.
 
 ## Progress
 
+- **New poll is a five-step wizard (2026-12-19, user).** Question → How
+  people vote → Choices → Rules → Review
+  (`components/polls/create-poll-wizard.tsx`), each option with a short
+  explanation written from what the calculator and RLS actually do (a
+  motion's first choice is the Yes side; quorum counts abstentions). A
+  motion pre-fills Yes / No; the wizard also sets `allow_abstain`, which
+  the old form never exposed. No action, DAL or schema change. Seen with
+  sample data; Save draft was not pressed against the database.
+
 - **Polls page restyled (2026-12-19, user).** `/polls` now groups polls
   into Open for voting / Drafts / Closed in the shared list style, with
   plain-word voting methods and the closing time. The vote, results and
