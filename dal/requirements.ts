@@ -136,6 +136,35 @@ export async function getMyAssignments(
   }))
 }
 
+/** The viewer's own assignment for one requirement, or null when it isn't assigned to them. */
+export async function getMyAssignmentForRequirement(
+  supabase: DbClient,
+  personId: string,
+  requirementId: string
+): Promise<AssignmentRow | null> {
+  const { data: row } = await supabase
+    .from('requirement_assignments')
+    .select(
+      'id, requirement_id, person_id, status, progress, completed_at, note, requirements!inner(id, title, kind, due_at, occurs_at, amount_cents, quota_target, quota_unit, requires_verification)'
+    )
+    .eq('person_id', personId)
+    .eq('requirement_id', requirementId)
+    .maybeSingle()
+
+  if (!row) return null
+
+  return {
+    id: row.id,
+    requirement_id: row.requirement_id,
+    person_id: row.person_id,
+    status: row.status ?? 'pending',
+    progress: row.progress ?? 0,
+    completed_at: row.completed_at,
+    note: row.note,
+    requirement: row.requirements as AssignmentRow['requirement'],
+  }
+}
+
 export async function getRequirementById(supabase: DbClient, requirementId: string) {
   const { data } = await supabase.from('requirements').select('*').eq('id', requirementId).single()
   return data

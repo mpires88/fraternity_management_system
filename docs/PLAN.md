@@ -6,6 +6,24 @@ this document wins.
 
 ## Progress
 
+- **Members can open a requirement's page (2026-12-19, user: "admins are
+  the only ones that can create requirements but members should be able to
+  see their requirements").** `requirements/[id]` used to answer every
+  non-admin with "You don't have permission", yet the home page links
+  members there. Non-admins now get `MyRequirementDetail`: the title, kind,
+  due date and description, their own standing with the same one action as
+  the list, and (quota) their own logged entries. They do NOT see other
+  members' assignments. Admins keep the existing everyone-at-once view;
+  creating/editing stays admin-only (Manage view). The page now also
+  answers "not found" when the requirement belongs to a different group
+  than the URL. New DAL read `getMyAssignmentForRequirement`. NO RLS or
+  action changes: the existing policies already let a member read their
+  group's requirements, their own assignment and its entries
+  (`requirements_select`, `requirement_assignments_select`,
+  `requirement_progress_entries_select` in schema-reference.sql). Rows in
+  the Mine list now link to this page. Seen with sample data only; the
+  member path has NOT been run against the database.
+
 - **Requirements page restyled to match the new home (2026-12-19, user).**
   One "Requirements" header; admins get a Mine / Manage switch
   (`?view=manage`) instead of both stacked on one long page, and only the
@@ -18,9 +36,8 @@ this document wins.
   Presentation only: no DAL or action changes. Seen at 1440px with sample
   data only; NOT seen signed in, buttons not exercised (no database), not
   looked at on a phone width or in dark mode.
-  FOUND, NOT FIXED: `requirements/[id]` is admin-only, but the home page
-  links every member's requirement rows and its "Log" / "Details" buttons
-  there, so a non-admin lands on "You don't have permission".
+  (The admin-only `requirements/[id]` dead end found here is fixed in the
+  entry above.)
 
 - **Notification bell stays visible in the collapsed sidebar (2026-12-19,
   user).** `components/layout/app-sidebar.tsx`: the bell used to render only

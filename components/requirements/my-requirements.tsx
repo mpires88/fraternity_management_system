@@ -1,7 +1,8 @@
 'use client'
 
 import { Calendar, CheckCircle2, CircleCheck, DollarSign, Hash, Hourglass } from 'lucide-react'
-import { useRouter } from 'next/navigation'
+import Link from 'next/link'
+import { usePathname, useRouter } from 'next/navigation'
 import { useState, useTransition } from 'react'
 import {
   logQuotaProgress,
@@ -20,7 +21,7 @@ type Props = {
   timeZone: string
 }
 
-type Tone = 'overdue' | 'open' | 'waiting' | 'done'
+export type Tone = 'overdue' | 'open' | 'waiting' | 'done'
 
 const HEADING = 'text-base font-semibold tracking-tight mb-2.5'
 const CARD = 'rounded-2xl border border-border bg-card'
@@ -57,6 +58,7 @@ function KindIcon({ kind, tone }: { kind: string; tone: Tone }) {
 }
 
 export function MyRequirements({ assignments, today, timeZone }: Props) {
+  const pathname = usePathname()
   const buckets = bucketChecklist(assignments, today, timeZone)
   const done = assignments.filter((a) => a.status === 'complete' || a.status === 'waived')
   const total = assignments.length
@@ -112,7 +114,12 @@ export function MyRequirements({ assignments, today, timeZone }: Props) {
             </h2>
             <ul className={LIST}>
               {s.rows.map((a) => (
-                <AssignmentItem key={a.id} assignment={a} tone={s.tone} />
+                <AssignmentItem
+                  key={a.id}
+                  assignment={a}
+                  tone={s.tone}
+                  href={`${pathname}/${a.requirement.id}`}
+                />
               ))}
             </ul>
           </section>
@@ -121,7 +128,16 @@ export function MyRequirements({ assignments, today, timeZone }: Props) {
   )
 }
 
-function AssignmentItem({ assignment: a, tone }: { assignment: AssignmentRow; tone: Tone }) {
+export function AssignmentItem({
+  assignment: a,
+  tone,
+  href,
+}: {
+  assignment: AssignmentRow
+  tone: Tone
+  /** the requirement's own page; omitted when the row is already on it */
+  href?: string
+}) {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
   const [logOpen, setLogOpen] = useState(false)
@@ -187,7 +203,13 @@ function AssignmentItem({ assignment: a, tone }: { assignment: AssignmentRow; to
           <p
             className={`text-[15px] font-semibold truncate ${tone === 'done' ? 'text-muted-foreground' : 'text-foreground'}`}
           >
-            {req.title}
+            {href ? (
+              <Link href={href} className="hover:text-brand transition-colors">
+                {req.title}
+              </Link>
+            ) : (
+              req.title
+            )}
           </p>
           <p className="text-[13px] text-muted-foreground truncate">
             {detail}

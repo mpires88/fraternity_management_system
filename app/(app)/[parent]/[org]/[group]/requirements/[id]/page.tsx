@@ -1,15 +1,20 @@
 import { ArrowLeft } from 'lucide-react'
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
+import { MyRequirementDetail } from '@/components/requirements/my-requirement-detail'
 import { RequirementDetailView } from '@/components/requirements/requirement-detail'
 import { getGroupContext } from '@/dal/group-context'
 import {
+  getMyAssignmentForRequirement,
   getPendingEntriesForRequirement,
+  getProgressEntries,
   getRequirementById,
   getRequirementDetail,
 } from '@/dal/requirements'
 import { createClient, getAuthUser } from '@/lib/supabase/server'
+import { dateInTimeZone } from '@/lib/utils/dates'
 import { resolvePermissionsFromContext } from '@/lib/utils/resolve-permissions'
+import { chapterTimeZone } from '@/lib/utils/settings'
 
 export default async function RequirementDetailPage({
   params,
@@ -25,19 +30,47 @@ export default async function RequirementDetailPage({
   if (!ctx) notFound()
   const perms = resolvePermissionsFromContext(ctx)
 
-  if (perms.access_level !== 'full') {
+  const base = `/${parentSlug}/${orgSlug}/${groupSlug}`
+
+  const requirement = await getRequirementById(supabase, id)
+  // A requirement from another group must not open under this group's URL.
+  if (!requirement || requirement.group_id !== ctx.group.id) {
     return (
-      <div className="p-8">
-        <p className="text-muted-foreground">You don&apos;t have permission to view this page.</p>
+      <div className="p-4 md:p-8">
+        <p className="text-muted-foreground">Requirement not found.</p>
       </div>
     )
   }
 
-  const requirement = await getRequirementById(supabase, id)
-  if (!requirement) {
+  const backLink = (
+    <Link
+      href={`${base}/requirements`}
+      className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground mb-6"
+    >
+      <ArrowLeft size={14} />
+      Back to Requirements
+    </Link>
+  )
+
+  // Members see the requirement and their own standing on it; only admins
+  // get the everyone-at-once view below.
+  if (perms.access_level !== 'full') {
+    const assignment = await getMyAssignmentForRequirement(supabase, ctx.person.id, id)
+    const entries =
+      assignment && requirement.kind === 'quota'
+        ? await getProgressEntries(supabase, assignment.id)
+        : []
+    const timeZone = chapterTimeZone(ctx.effectiveSettings)
     return (
-      <div className="p-8">
-        <p className="text-muted-foreground">Requirement not found.</p>
+      <div className="p-4 md:p-8 max-w-[1240px] mx-auto">
+        {backLink}
+        <MyRequirementDetail
+          requirement={requirement}
+          assignment={assignment}
+          entries={entries}
+          today={dateInTimeZone(new Date(), timeZone)}
+          timeZone={timeZone}
+        />
       </div>
     )
   }
@@ -46,17 +79,10 @@ export default async function RequirementDetailPage({
     getRequirementDetail(supabase, id),
     getPendingEntriesForRequirement(supabase, id),
   ])
-  const base = `/${parentSlug}/${orgSlug}/${groupSlug}`
 
   return (
     <div className="p-8">
-      <Link
-        href={`${base}/requirements`}
-        className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground mb-6"
-      >
-        <ArrowLeft size={14} />
-        Back to Requirements
-      </Link>
+      {backLink}
 
       <RequirementDetailView
         requirement={requirement}
