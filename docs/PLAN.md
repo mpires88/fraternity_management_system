@@ -6,6 +6,16 @@ this document wins.
 
 ## Progress
 
+- **18.7 migration PUSHED (2026-12-19, user: "yes").**
+  `20261218000005_provision_advisory_group.sql` is live. Probes: anonymous
+  call → permission denied; a group admin who is not a platform admin →
+  "Only platform admins can provision groups", nothing created. Live RLS
+  suite 45/45. Regenerated types are identical to the hand-added entry;
+  `schema-reference.sql` regenerated; harness `REF_UPTO` bumped. NOT
+  verified: the SUCCESS path and the onboarding form — both need a platform
+  admin session, and no test persona is (or should be made) one. First real
+  use should be against the test organization.
+
 - **Time zone is not a national setting (2026-12-19, user: a national's
   chapters span every US time zone, so a national default makes no sense).**
   `SETTINGS_REGISTRY` entries gain `national: false` (time zone, handover
@@ -2940,8 +2950,8 @@ features, no schema changes, no behaviour changes unless a task says so.
 ### Phase 18 — Group oversight (APPROVED IN PRINCIPLE by the user 2026-12-10)
 
 **Status (2026-12-18).** 18.1–18.6 are built and live (18.6 without the
-structural locks — see the Progress ledger). 18.7 is built; its migration
-awaits a push.
+structural locks — see the Progress ledger). 18.7 is built and its migration
+is live; its success path is not yet exercised.
 
 **User decisions (2026-12-10):**
 1. Approved in principle; build what does not need a database.
