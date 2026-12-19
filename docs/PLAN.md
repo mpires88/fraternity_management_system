@@ -19,6 +19,12 @@ this document wins.
   handover period → still visible). 106/106, run in a throwaway
   `postgres:16` container (`docker run … postgres:16`, then `run.sh` inside
   it) — this machine has no `psql`, but that works.
+  Second CI failure, same job: `run.sh proposed` loads every file in
+  `supabase/proposed/`, and `prospect_photo_privacy.sql` touches the storage
+  schema the harness does not have. `run.sh` now skips proposals that touch
+  storage (and says so). STILL OPEN, and not a test matter: that proposal has
+  never been applied, so prospect headshots remain readable by any signed-in
+  user platform-wide (recurring finding #4).
 
 - **18.7 migration PUSHED (2026-12-19, user: "yes").**
   `20261218000005_provision_advisory_group.sql` is live. Probes: anonymous

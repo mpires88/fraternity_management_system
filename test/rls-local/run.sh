@@ -31,7 +31,12 @@ for f in "$ROOT"/supabase/migrations/*.sql; do
   if [ "$v" -gt "$REF_UPTO" ]; then load "$f"; fi
 done
 if [ "$MODE" = proposed ]; then
-  for f in "$ROOT"/supabase/proposed/*.sql; do load "$f"; done
+  for f in "$ROOT"/supabase/proposed/*.sql; do
+    # This harness has no storage schema: a proposal that touches storage
+    # cannot be loaded or proven here — verify it against the hosted project.
+    if grep -q 'storage\.' "$f"; then echo "skip $(basename "$f") (touches storage)"; continue; fi
+    load "$f"
+  done
 fi
 TESTS=("$ROOT"/test/rls-local/baseline.test.sql "$ROOT"/test/rls-local/applied/*.test.sql)
 if [ "$MODE" = proposed ]; then
