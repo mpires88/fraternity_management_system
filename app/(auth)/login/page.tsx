@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { useState } from 'react'
+import { BrandLogo } from '@/components/shared/brand-logo'
 import { PRODUCT_NAME } from '@/lib/constants/product'
 
 export default function LoginPage() {
@@ -40,8 +41,11 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-background">
       <div className="bg-card px-8 py-10 rounded-xl shadow-sm ring-1 ring-foreground/10 w-full max-w-sm">
+        <Link href="/" aria-label={`${PRODUCT_NAME} home`} className="inline-flex mb-8">
+          <BrandLogo size={28} />
+        </Link>
         <h1 className="text-xl font-semibold text-foreground mb-1">Sign in</h1>
-        <p className="text-sm text-muted-foreground mb-6">{PRODUCT_NAME}</p>
+        <p className="text-sm text-muted-foreground mb-6">Use the account from your invitation.</p>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>

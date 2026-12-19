@@ -20,8 +20,11 @@ this document wins.
   `/[parent]/home` was left as it was. Seen in a browser with sample data
   only (temporary preview pages, not committed) — this session had no
   database keys, so NOT seen signed in, and Sign out was not exercised.
-  Three temporary logo options are in a design canvas for the user to pick;
-  none is in the code yet.
+  Temporary logo chosen (user, same day): the doorway mark, option A of six
+  drawn in a design canvas. It is `components/shared/brand-logo.tsx`
+  (`BrandMark`, `BrandLogo`), shown on the landing page, the sign-in card
+  and the picker top bar; `app/favicon.ico` is rendered from the same
+  drawing. Not yet in the app sidebar or in emails.
   Launch is invitation-only (user, same day): chapters cannot add
   themselves; once a chapter is in the system its members are invited by
   email. The landing page says so and offers no sign-up.

@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { SignOutButton } from '@/components/layout/sign-out-button'
+import { BrandLogo } from '@/components/shared/brand-logo'
 import { PRODUCT_NAME } from '@/lib/constants/product'
 
 /**
@@ -26,8 +27,8 @@ export function PickerShell({
       />
       <header className="relative border-b border-border/60">
         <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-6">
-          <Link href="/home" className="text-sm font-semibold tracking-tight text-foreground">
-            {PRODUCT_NAME}
+          <Link href="/home" aria-label={`${PRODUCT_NAME} home`}>
+            <BrandLogo />
           </Link>
           <SignOutButton />
         </div>

@@ -1,6 +1,7 @@
 import { ArrowRight } from 'lucide-react'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
+import { BrandLogo } from '@/components/shared/brand-logo'
 import { PRODUCT_NAME } from '@/lib/constants/product'
 import { createClient } from '@/lib/supabase/server'
 
@@ -39,9 +40,7 @@ export default async function LandingPage() {
 
       <nav className="relative border-b border-border/60">
         <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-6">
-          <span className="text-sm font-semibold tracking-tight text-foreground">
-            {PRODUCT_NAME}
-          </span>
+          <BrandLogo />
           <Link
             href="/login"
             className="rounded-lg px-3 py-1.5 text-sm font-medium text-foreground ring-1 ring-foreground/10 transition-colors hover:bg-accent"
@@ -94,7 +93,7 @@ export default async function LandingPage() {
 
       <footer className="relative border-t border-border/60">
         <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-6">
-          <p className="text-xs text-muted-foreground">{PRODUCT_NAME}</p>
+          <BrandLogo size={18} className="text-muted-foreground" />
           <Link
             href="/login"
             className="text-xs text-muted-foreground transition-colors hover:text-foreground"
