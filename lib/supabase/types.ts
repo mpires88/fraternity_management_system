@@ -3670,6 +3670,19 @@ export type Database = {
         Returns: boolean
       }
       lottery_turn_open: { Args: { p_entrant_id: string }; Returns: boolean }
+      provision_advisory_group: {
+        Args: {
+          p_active: boolean
+          p_admin_email: string
+          p_admin_name: string
+          p_group_name: string
+          p_group_slug: string
+          p_group_type: string
+          p_organization_id: string
+          p_relationship_slug: string
+        }
+        Returns: Json
+      }
       provision_chapter: {
         Args: {
           p_admin_email: string

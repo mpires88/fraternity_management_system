@@ -6,6 +6,25 @@ this document wins.
 
 ## Progress
 
+- **18.7 advisory-group setup step BUILT — migration NOT PUSHED
+  (2026-12-18).** `/platform-admin/onboarding` gains "Add an advisory group
+  to an existing chapter", and the wizard's success panel offers the same
+  form as step 5 for the chapter just created (`AdvisoryGroupForm` →
+  `provisionAdvisoryGroup` → `provisionAdvisoryGroupDal`). One new database
+  function, `provision_advisory_group`
+  (`20261218000005_provision_advisory_group.sql`, written, awaiting the
+  user's go-ahead to push): platform admins only, one transaction — the
+  group (non-primary, same default features a chapter gets), Admin/Member
+  roles, a first term copied from the chapter's active term, the first
+  admin's membership, and the relationship with the new group as the parent
+  side (`active`, or `pending` for a dormant group). The first admin is
+  matched by email to an existing person when exactly one has it (an alumnus
+  already on a roster) instead of creating a duplicate; a claim link comes
+  back only when that person has no account. Nothing sends email.
+  `lib/supabase/types.ts` carries a HAND-ADDED entry for the function until
+  types are regenerated after the push. Until the push the form fails with
+  "function not found". Not exercised at all yet.
+
 - **18.6 overseer lock UI BUILT (2026-12-18, user: "let's do 2 and 3").** No
   schema change. `getOverseerTierDal` (dal/platform-settings) reads the
   oldest ACTIVE `oversees`/`governs` relationship with the group as child;
@@ -2868,7 +2887,8 @@ features, no schema changes, no behaviour changes unless a task says so.
 ### Phase 18 — Group oversight (APPROVED IN PRINCIPLE by the user 2026-12-10)
 
 **Status (2026-12-18).** 18.1–18.6 are built and live (18.6 without the
-structural locks — see the Progress ledger). 18.7 is the remaining task.
+structural locks — see the Progress ledger). 18.7 is built; its migration
+awaits a push.
 
 **User decisions (2026-12-10):**
 1. Approved in principle; build what does not need a database.

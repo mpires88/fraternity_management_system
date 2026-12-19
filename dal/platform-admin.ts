@@ -272,6 +272,65 @@ export async function provisionChapterDal(
   return { success: true, data: data as unknown as ProvisionResult }
 }
 
+export type ProvisionAdvisoryGroupInput = {
+  organization_id: string
+  group_name: string
+  group_slug: string
+  group_type: string
+  relationship_slug: string
+  active: boolean
+  admin_email: string
+  admin_name: string
+}
+
+export type ProvisionAdvisoryGroupResult = {
+  group_id: string
+  relationship_id: string
+  admin_was_existing: boolean
+  /** null when the admin already has an account — nothing to claim */
+  claim_token: string | null
+}
+
+/** 18.7: an advisory group beside a chapter, with its relationship — atomic. */
+export async function provisionAdvisoryGroupDal(
+  supabase: DbClient,
+  input: ProvisionAdvisoryGroupInput
+): Promise<MutationResult<ProvisionAdvisoryGroupResult>> {
+  const { data, error } = await supabase.rpc('provision_advisory_group', {
+    p_organization_id: input.organization_id,
+    p_group_name: input.group_name,
+    p_group_slug: input.group_slug,
+    p_group_type: input.group_type,
+    p_relationship_slug: input.relationship_slug,
+    p_active: input.active,
+    p_admin_email: input.admin_email,
+    p_admin_name: input.admin_name,
+  })
+  if (error) {
+    if (error.code === '23505')
+      return {
+        success: false,
+        error: 'That did not save — the slug is already used by another group of this chapter',
+      }
+    return { success: false, error: error.message }
+  }
+  return { success: true, data: data as unknown as ProvisionAdvisoryGroupResult }
+}
+
+export type RelationshipTypeRow = {
+  slug: string
+  name: string
+  description: string | null
+}
+
+export async function listRelationshipTypesDal(supabase: DbClient): Promise<RelationshipTypeRow[]> {
+  const { data } = await supabase
+    .from('org_relationship_types')
+    .select('slug, name, description')
+    .order('name')
+  return data ?? []
+}
+
 export async function listUniversitiesDal(
   supabase: DbClient
 ): Promise<{ id: string; name: string }[]> {
