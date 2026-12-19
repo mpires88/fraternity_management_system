@@ -1,4 +1,4 @@
-import { redirect } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 import { ProfilePage } from '@/components/profile/profile-page'
 import { getMyChangeRequests } from '@/dal/change-requests'
 import { getGroupContext } from '@/dal/group-context'
@@ -18,7 +18,7 @@ export default async function MyProfileRoute({
   if (!user) redirect('/login')
 
   const ctx = await getGroupContext(supabase, { parentSlug, orgSlug, groupSlug }, user.id)
-  if (!ctx) redirect('/login')
+  if (!ctx) notFound()
 
   const [profile, changeRequests, addresses] = await Promise.all([
     getPersonProfile(supabase, ctx.person.id, ctx.group.id),

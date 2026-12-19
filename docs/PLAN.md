@@ -6,6 +6,14 @@ this document wins.
 
 ## Progress
 
+- **No-access page for a group you do not belong to (2026-12-18).** The 23
+  group pages sent a signed-in person with no context to `/login`
+  (`if (!ctx) redirect('/login')`), racing the group layout's `notFound()` —
+  a signed-in outsider landed on the sign-in form, or bounced. They now call
+  `notFound()`, and a new `app/not-found.tsx` says the page does not exist or
+  the account has no access (deliberately the same message for both), with a
+  link to `/home`. `if (!user) redirect('/login')` is unchanged.
+
 - **17.9 auth-check consolidation DONE (2026-12-18, user go-ahead: "let's do
   2 and 3").** No schema change. `isPlatformAdmin` and `assertPlatformAdmin`
   are now one implementation, the database's `is_platform_admin()`

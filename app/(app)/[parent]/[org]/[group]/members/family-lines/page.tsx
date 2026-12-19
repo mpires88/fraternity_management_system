@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { redirect } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 import { FamilyLinesView, type LinePerson } from '@/components/members/family-lines'
 import { buttonVariants } from '@/components/ui/button'
 import { PageHeader } from '@/components/ui/page-header'
@@ -20,7 +20,7 @@ export default async function FamilyLinesPage({
   if (!user) redirect('/login')
 
   const ctx = await getGroupContext(supabase, { parentSlug, orgSlug, groupSlug }, user.id)
-  if (!ctx) redirect('/login')
+  if (!ctx) notFound()
   const perms = resolvePermissionsFromContext(ctx)
   const base = `/${parentSlug}/${orgSlug}/${groupSlug}`
 

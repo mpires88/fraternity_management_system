@@ -1,4 +1,4 @@
-import { redirect } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 import { PollsView } from '@/components/polls/polls-view'
 import { getGroupContext } from '@/dal/group-context'
 import { getGroupPersonNamesDal } from '@/dal/members'
@@ -17,7 +17,7 @@ export default async function PollsPage({
   if (!user) redirect('/login')
 
   const ctx = await getGroupContext(supabase, { parentSlug, orgSlug, groupSlug }, user.id)
-  if (!ctx) redirect('/login')
+  if (!ctx) notFound()
   const perms = resolvePermissionsFromContext(ctx)
   const isAdmin = perms.access_level === 'full'
 

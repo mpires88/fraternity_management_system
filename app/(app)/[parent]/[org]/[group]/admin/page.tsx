@@ -22,7 +22,7 @@ export default async function AdminPage({
   if (!user) redirect('/login')
 
   const ctx = await getGroupContext(supabase, { parentSlug, orgSlug, groupSlug }, user.id)
-  if (!ctx) redirect('/login')
+  if (!ctx) notFound()
   const perms = resolvePermissionsFromContext(ctx)
 
   if (perms.access_level !== 'full') notFound()

@@ -36,7 +36,7 @@ export default async function MemberProfilePage({
   if (!user) redirect('/login')
 
   const ctx = await getGroupContext(supabase, { parentSlug, orgSlug, groupSlug }, user.id)
-  if (!ctx) redirect('/login')
+  if (!ctx) notFound()
   const perms = resolvePermissionsFromContext(ctx)
   if (!perms.can_view_roster) notFound()
 

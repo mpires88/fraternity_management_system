@@ -1,4 +1,4 @@
-import { redirect } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 import { ManageRequirements } from '@/components/requirements/manage-requirements'
 import { MyRequirements } from '@/components/requirements/my-requirements'
 import { PageHeader } from '@/components/ui/page-header'
@@ -21,7 +21,7 @@ export default async function RequirementsPage({
   if (!user) redirect('/login')
 
   const ctx = await getGroupContext(supabase, { parentSlug, orgSlug, groupSlug }, user.id)
-  if (!ctx) redirect('/login')
+  if (!ctx) notFound()
   const perms = resolvePermissionsFromContext(ctx)
 
   const activeTerm = await getActiveTermDal(supabase, ctx.group.id)

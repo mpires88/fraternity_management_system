@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { redirect } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 import { InviteMemberButton } from '@/components/members/invite-member-dialog'
 import { MembersTable } from '@/components/members/members-table'
 import { buttonVariants } from '@/components/ui/button'
@@ -21,7 +21,7 @@ export default async function MembersPage({
   if (!user) redirect('/login')
 
   const ctx = await getGroupContext(supabase, { parentSlug, orgSlug, groupSlug }, user.id)
-  if (!ctx) redirect('/login')
+  if (!ctx) notFound()
   const perms = resolvePermissionsFromContext(ctx)
 
   if (!perms.can_view_roster) {

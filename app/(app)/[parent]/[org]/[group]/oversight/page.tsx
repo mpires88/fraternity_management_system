@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { redirect } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 import { OccupancyView } from '@/components/housing/occupancy-view'
 import { OfficerList } from '@/components/members/officer-list'
 import { AudienceControl } from '@/components/oversight/audience-control'
@@ -40,7 +40,7 @@ export default async function OversightPage({
   if (!user) redirect('/login')
 
   const ctx = await getGroupContext(supabase, { parentSlug, orgSlug, groupSlug }, user.id)
-  if (!ctx) redirect('/login')
+  if (!ctx) notFound()
   const isAdmin = resolvePermissionsFromContext(ctx).access_level === 'full'
   const base = `/${parentSlug}/${orgSlug}/${groupSlug}/oversight`
 

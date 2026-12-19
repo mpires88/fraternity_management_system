@@ -1,4 +1,4 @@
-import { redirect } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 import { EventsCalendar } from '@/components/events/events-calendar'
 import { PageHeader } from '@/components/ui/page-header'
 import { getCategoriesForGroupDal, getEventsWithCategoriesDal } from '@/dal/events'
@@ -15,7 +15,7 @@ export default async function EventsPage({
   const user = await getAuthUser()
   if (!user) redirect('/login')
   const ctx = await getGroupContext(supabase, { parentSlug, orgSlug, groupSlug }, user.id)
-  if (!ctx) redirect('/login')
+  if (!ctx) notFound()
 
   const [events, categories] = await Promise.all([
     getEventsWithCategoriesDal(supabase, ctx.group.id),

@@ -1,6 +1,6 @@
 import { ArrowLeft } from 'lucide-react'
 import Link from 'next/link'
-import { redirect } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 import { RequirementDetailView } from '@/components/requirements/requirement-detail'
 import { getGroupContext } from '@/dal/group-context'
 import {
@@ -22,7 +22,7 @@ export default async function RequirementDetailPage({
   if (!user) redirect('/login')
 
   const ctx = await getGroupContext(supabase, { parentSlug, orgSlug, groupSlug }, user.id)
-  if (!ctx) redirect('/login')
+  if (!ctx) notFound()
   const perms = resolvePermissionsFromContext(ctx)
 
   if (perms.access_level !== 'full') {

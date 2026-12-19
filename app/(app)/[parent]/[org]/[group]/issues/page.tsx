@@ -1,4 +1,4 @@
-import { redirect } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 import { IssueList } from '@/components/issues/issue-list'
 import { PageHeader } from '@/components/ui/page-header'
 import { getGroupContext } from '@/dal/group-context'
@@ -17,7 +17,7 @@ export default async function IssuesPage({
   const user = await getAuthUser()
   if (!user) redirect('/login')
   const ctx = await getGroupContext(supabase, { parentSlug, orgSlug, groupSlug }, user.id)
-  if (!ctx) redirect('/login')
+  if (!ctx) notFound()
 
   const canManage = canManageFromContext(ctx, 'houseManager')
 

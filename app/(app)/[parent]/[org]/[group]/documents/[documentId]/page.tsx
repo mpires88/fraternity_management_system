@@ -1,4 +1,4 @@
-import { redirect } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 import { DocumentDetail } from '@/components/documents/document-detail'
 import { getPackagesForDocumentDal } from '@/dal/document-signing'
 import { getCommentsForResource, getDocumentById } from '@/dal/documents'
@@ -17,7 +17,7 @@ export default async function DocumentDetailPage({
   if (!user) redirect('/login')
 
   const ctx = await getGroupContext(supabase, { parentSlug, orgSlug, groupSlug }, user.id)
-  if (!ctx) redirect('/login')
+  if (!ctx) notFound()
   const perms = resolvePermissionsFromContext(ctx)
   const isAdmin = perms.access_level === 'full'
 

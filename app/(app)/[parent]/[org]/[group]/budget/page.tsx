@@ -1,4 +1,4 @@
-import { redirect } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 import { BudgetList } from '@/components/budget/budget-list'
 import { PageHeader } from '@/components/ui/page-header'
 import { getBudgetsForGroupDal } from '@/dal/budgets'
@@ -18,7 +18,7 @@ export default async function BudgetPage({
   const user = await getAuthUser()
   if (!user) redirect('/login')
   const ctx = await getGroupContext(supabase, { parentSlug, orgSlug, groupSlug }, user.id)
-  if (!ctx) redirect('/login')
+  if (!ctx) notFound()
 
   const canManage = canManageFromContext(ctx, 'treasurer')
 

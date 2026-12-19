@@ -26,7 +26,7 @@ export default async function SubgroupDetailPage({
   if (!user) redirect('/login')
 
   const ctx = await getGroupContext(supabase, { parentSlug, orgSlug, groupSlug }, user.id)
-  if (!ctx) redirect('/login')
+  if (!ctx) notFound()
 
   const subgroup = await getSubgroupBySlug(supabase, ctx.group.id, slug)
   if (!subgroup) notFound()

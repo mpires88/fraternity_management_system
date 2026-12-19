@@ -1,6 +1,6 @@
 import { Calendar, FileText, Vote } from 'lucide-react'
 import Link from 'next/link'
-import { redirect } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 import {
   ChapterOverview,
   MyChecklist,
@@ -56,7 +56,7 @@ export default async function DashboardPage({
   if (!user) redirect('/login')
 
   const ctx = await getGroupContext(supabase, { parentSlug, orgSlug, groupSlug }, user.id)
-  if (!ctx) redirect('/login')
+  if (!ctx) notFound()
 
   const { person, group } = ctx
   const primaryRole = ctx.roles[0]
