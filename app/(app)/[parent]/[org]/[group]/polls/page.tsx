@@ -27,8 +27,8 @@ export default async function PollsPage({
   if (isAdmin) members = await getGroupPersonNamesDal(supabase, ctx.group.id)
 
   return (
-    <div className="p-8">
-      <PollsView polls={polls} isAdmin={isAdmin} members={members} />
+    <div className="p-4 md:p-8 max-w-[1240px] mx-auto">
+      <PollsView polls={polls} isAdmin={isAdmin} members={members} groupName={ctx.group.name} />
     </div>
   )
 }

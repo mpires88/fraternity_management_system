@@ -6,6 +6,17 @@ this document wins.
 
 ## Progress
 
+- **Polls page restyled (2026-12-19, user).** `/polls` now groups polls
+  into Open for voting / Drafts / Closed in the shared list style, with
+  plain-word voting methods and the closing time. The vote, results and
+  new-poll windows use the shared `Dialog` (Esc and focus handling) through
+  `components/polls/poll-dialog.tsx`; `BallotForm` and `ResultsBody` are
+  split from their loaders. A failed load, vote, create, open or close now
+  shows a message instead of closing silently. No action, DAL or RLS
+  change. Seen with sample data only; no button was pressed against the
+  database. Not addressed: poll actions rely on RLS alone (recurring
+  finding 5), and "Close voting" has no confirmation step.
+
 - **Week view density is the viewer's choice (2026-12-19, user).** A
   Roomy / Medium / Compact picker (60 / 44 / 32 px per hour) shows in the
   Events week view; the choice is kept in `localStorage`
