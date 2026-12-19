@@ -6,6 +6,21 @@ this document wins.
 
 ## Progress
 
+- **Home (group dashboard) redesigned (2026-12-19, user picked layout "B").**
+  Title bar ("Home", name · role · term) with the Mine/Chapter switch and
+  "Add receipt"; the Mine view opens with summary cards (progress ring, next
+  deadline with its one action, and for admins the review queue count), then
+  "Needs attention" (overdue + signatures), a dated "Coming up" timeline
+  that now also holds open polls (the separate "Votes open" list is gone),
+  and "Waiting for an officer". Right column: one card for the group
+  (member counts + up to 5 officers) and recent documents. Chapter view
+  keeps its content, restyled to match. New pure helpers `comingUp` /
+  `nextDeadline` in `lib/utils/home.ts` (unit-tested); components in
+  `components/home/home-sections.tsx` (`ProgressCard`, `WaitingBanner`,
+  `MyChecklist` removed). Presentation only: same DAL calls, same hrefs, no
+  action changes. Seen in a browser at 1440px with sample data only; NOT
+  seen signed in, and NOT looked at on a phone width or in dark mode.
+
 - **Renamed to "Chapter Portal"; landing page and the two pickers restyled
   (2026-12-19, user).** `PRODUCT_NAME` is now `Chapter Portal` (README,
   CLAUDE.md and the legal drafts follow). STILL TO DO BY HAND: the

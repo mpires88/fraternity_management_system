@@ -201,3 +201,49 @@ export function sumDollarsToCents(amounts: number[]): number {
 }
 
 export const formatCents = cents
+
+// ── Coming up (home timeline) ───────────────────────────────────────────────
+
+export type HomePoll = { id: string; title: string; closes_at: string | null }
+
+export type ComingUpItem<T extends HomeAssignment> =
+  | { type: 'assignment'; date: string | null; assignment: T }
+  | { type: 'poll'; date: string | null; poll: HomePoll }
+
+/**
+ * One list of everything still ahead of the member: this week's and later
+ * requirements plus open polls, soonest first, undated last. Dates are local
+ * calendar dates (YYYY-MM-DD) in the chapter's time zone.
+ */
+export function comingUp<T extends HomeAssignment>(
+  buckets: Pick<ChecklistBuckets<T>, 'thisWeek' | 'later'>,
+  polls: HomePoll[],
+  timeZone?: string
+): ComingUpItem<T>[] {
+  const items: ComingUpItem<T>[] = [
+    ...[...buckets.thisWeek, ...buckets.later].map((assignment) => ({
+      type: 'assignment' as const,
+      date: dueDate(assignment.requirement.due_at, timeZone),
+      assignment,
+    })),
+    ...polls.map((poll) => ({
+      type: 'poll' as const,
+      date: dueDate(poll.closes_at, timeZone),
+      poll,
+    })),
+  ]
+  // Array.sort is stable, so same-day items keep their bucket order.
+  return items.sort((a, b) => (a.date ?? '9999-99-99').localeCompare(b.date ?? '9999-99-99'))
+}
+
+/** The soonest dated requirement still open and not overdue, or null. */
+export function nextDeadline<T extends HomeAssignment>(
+  items: ComingUpItem<T>[]
+): { date: string; assignment: T } | null {
+  for (const item of items) {
+    if (item.type === 'assignment' && item.date !== null) {
+      return { date: item.date, assignment: item.assignment }
+    }
+  }
+  return null
+}
