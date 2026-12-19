@@ -83,6 +83,8 @@ const VIEWS: { id: ViewMode; label: string }[] = [
 
 const CARD = 'rounded-2xl border border-border bg-card'
 const HEADING = 'text-base font-semibold tracking-tight mb-2.5'
+const FIELD = 'flex flex-col gap-1'
+const FIELD_LABEL = 'px-3.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground'
 const NAV_BUTTON =
   'w-9 h-9 grid place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground transition-colors'
 
@@ -143,7 +145,7 @@ export function EventsCalendar({ events, categories }: Props) {
   return (
     <div className="space-y-5">
       {/* Toolbar */}
-      <div className="flex items-center justify-between gap-3 flex-wrap">
+      <div className="flex items-end justify-between gap-3 flex-wrap">
         <div className="inline-flex gap-1 rounded-full bg-muted p-1">
           {VIEWS.map((v) => (
             <button
@@ -161,7 +163,7 @@ export function EventsCalendar({ events, categories }: Props) {
             </button>
           ))}
         </div>
-        <div className="flex items-center gap-3 flex-wrap">
+        <div className="flex items-end gap-3 flex-wrap">
           {view !== 'list' && mounted && (
             <div className="flex items-center gap-1">
               <button
@@ -193,8 +195,8 @@ export function EventsCalendar({ events, categories }: Props) {
             </div>
           )}
           {view === 'week' && mounted && (
-            <label className="inline-flex items-center gap-2 text-sm text-muted-foreground">
-              Density
+            <label className={FIELD}>
+              <span className={FIELD_LABEL}>Density</span>
               <select
                 value={density}
                 onChange={(e) => chooseDensity(e.target.value as DensityId)}
@@ -209,19 +211,21 @@ export function EventsCalendar({ events, categories }: Props) {
             </label>
           )}
           {categories.length > 0 && (
-            <select
-              value={filterCategory ?? ''}
-              onChange={(e) => setFilterCategory(e.target.value || null)}
-              aria-label="Filter by category"
-              className="h-9 text-sm border border-border bg-card rounded-full px-3.5 text-foreground focus:outline-none focus:ring-2 focus:ring-brand"
-            >
-              <option value="">All categories</option>
-              {categories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
+            <label className={FIELD}>
+              <span className={FIELD_LABEL}>Filter</span>
+              <select
+                value={filterCategory ?? ''}
+                onChange={(e) => setFilterCategory(e.target.value || null)}
+                className="h-9 text-sm border border-border bg-card rounded-full px-3.5 text-foreground focus:outline-none focus:ring-2 focus:ring-brand"
+              >
+                <option value="">All categories</option>
+                {categories.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </label>
           )}
         </div>
       </div>

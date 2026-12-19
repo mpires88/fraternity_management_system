@@ -11,7 +11,8 @@ this document wins.
   Events week view; the choice is kept in `localStorage`
   (`events-week-density`), so it is per browser, not per account. Default
   is Medium. Seen with sample data: default, switching, and the choice
-  surviving a reload. The picker carries a visible "Density" label.
+  surviving a reload. The picker has a small "Density" label above it, and the
+  category filter a matching "Filter" label.
 
 - **Event times also show chapter time (2026-12-19, user).** In the
   Upcoming list and the event dialog, a viewer off the chapter's clock sees
