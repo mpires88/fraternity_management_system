@@ -6,6 +6,27 @@ this document wins.
 
 ## Progress
 
+- **Browser pass on the 2026-12-18 work (production build on :3101, test
+  tenant only).** Seen working: (1) 18.6 — as the test housing corp's admin,
+  Oversight → "Settings and locks": set House label "Lodge" + Lock → Saved;
+  the test chapter's Settings → Terminology row then read "Locked by Test
+  Housing Corp / Lodge" with no input; clearing the value and saving removed
+  it (relationship settings back to `{"proposed_by":"parent"}`). (2) 18.4 as
+  a NON-ADMIN OFFICER (outsider persona with a temporary member role +
+  position in the test housing corp): Oversight in the nav, roster and
+  officers visible, no audience control, no settings tab, `?view=settings`
+  falls back to the roster. (3) "Outgoing · helping until Dec 27" tag on the
+  chapter's Officers page and in the oversight officers view (temporary
+  assignment ending 12-28 in a temporary earlier term). (4) The handover
+  card ("Default (14 days)."). (5) The no-access page for a signed-in
+  person opening a group they are not in (two different pages). All
+  temporary rows deleted; the tenant re-inspected and unchanged. NOT seen:
+  the handover note inside the rollover form (needs an upcoming term plus
+  current holders), the contract table with real packets (the test tenant
+  has none), more than one overseen group, and `/platform-admin/onboarding`
+  with the 18.7 form (no test persona is a platform admin, and none should
+  be made one).
+
 - **No-access page for a group you do not belong to (2026-12-18).** The 23
   group pages sent a signed-in person with no context to `/login`
   (`if (!ctx) redirect('/login')`), racing the group layout's `notFound()` —
