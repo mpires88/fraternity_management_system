@@ -6,6 +6,20 @@ this document wins.
 
 ## Progress
 
+- **Oversight audience migration PUSHED (2026-12-18, user: "yes").**
+  `20261218000004_oversight_audience.sql` is live. Probes as
+  `outsider@test.com` with a temporary non-admin membership, position and
+  assignment in the test housing corp (all deleted; relationship settings
+  restored): plain member → sees nothing of the chapter; officer, default
+  audience → roster 3 / positions 4; officer write to the chapter's positions
+  → 0 rows; officer changing the relationship's settings → 0 rows; audience
+  `admins` → nothing; assignment ended today → nothing; outgoing with 5 days
+  left → roster and positions again. Live RLS suite 45/45. Types regenerated
+  (adds `get_my_officer_group_ids`), `schema-reference.sql` regenerated,
+  harness `REF_UPTO` bumped. Still not verified: the page in a browser AS a
+  non-admin officer, the contract table with real packets, more than one
+  overseen group.
+
 - **18.4 Oversight page BUILT (2026-12-18).** `/[group]/oversight` under the
   overseeing group: pick an overseen group, then Roster / Officers / Rooms and
   contracts — each section offered only if the relationship's permissions

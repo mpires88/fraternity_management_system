@@ -887,6 +887,21 @@ $$;
 ALTER FUNCTION "public"."get_my_module_admin_group_ids"("p_module" "text") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."get_my_officer_group_ids"() RETURNS SETOF "uuid"
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+  SELECT DISTINCT pa.group_id
+  FROM position_assignments pa
+  WHERE pa.person_id = (SELECT get_my_person_id())
+    AND (pa.term_end IS NULL OR pa.term_end > CURRENT_DATE)
+    AND pa.group_id IN (SELECT get_my_group_ids())
+$$;
+
+
+ALTER FUNCTION "public"."get_my_officer_group_ids"() OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."get_my_org_ids"() RETURNS SETOF "uuid"
     LANGUAGE "sql" STABLE SECURITY DEFINER
     SET "search_path" TO 'public'
@@ -923,7 +938,13 @@ CREATE OR REPLACE FUNCTION "public"."get_my_overseen_group_ids"("p_permission" "
   FROM group_relationships gr
   JOIN org_relationship_types rt ON rt.id = gr.relationship_type_id
   WHERE gr.status = 'active'
-    AND gr.parent_group_id IN (SELECT get_my_admin_group_ids())
+    AND (
+      gr.parent_group_id IN (SELECT get_my_admin_group_ids())
+      OR (
+        gr.settings ->> 'audience' IS DISTINCT FROM 'admins'
+        AND gr.parent_group_id IN (SELECT get_my_officer_group_ids())
+      )
+    )
     AND (
       p_permission IS NULL
       OR (
@@ -2036,7 +2057,7 @@ CREATE TABLE IF NOT EXISTS "public"."group_relationships" (
 ALTER TABLE "public"."group_relationships" OWNER TO "postgres";
 
 
-COMMENT ON COLUMN "public"."group_relationships"."settings" IS 'permissions: {can_view_*: bool} overrides of the type defaults (can only narrow, except opt-in keys the type allows); proposed_by: parent|child (trigger-owned); terminology/governance/locked: overseer settings tier, same shape as parent_organizations.settings (Phase 18.6).';
+COMMENT ON COLUMN "public"."group_relationships"."settings" IS 'permissions: {can_view_*: bool} overrides of the type defaults (can only narrow, except opt-in keys the type allows); audience: ''admins'' restricts the oversight view to the overseeing group''s admins (default: admins and current officers); proposed_by: parent|child (trigger-owned); terminology/governance/locked: overseer settings tier, same shape as parent_organizations.settings (Phase 18.6).';
 
 
 
@@ -5729,6 +5750,13 @@ GRANT ALL ON FUNCTION "public"."get_my_group_ids"() TO "service_role";
 GRANT ALL ON FUNCTION "public"."get_my_module_admin_group_ids"("p_module" "text") TO "anon";
 GRANT ALL ON FUNCTION "public"."get_my_module_admin_group_ids"("p_module" "text") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."get_my_module_admin_group_ids"("p_module" "text") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."get_my_officer_group_ids"() FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."get_my_officer_group_ids"() TO "anon";
+GRANT ALL ON FUNCTION "public"."get_my_officer_group_ids"() TO "authenticated";
+GRANT ALL ON FUNCTION "public"."get_my_officer_group_ids"() TO "service_role";
 
 
 
