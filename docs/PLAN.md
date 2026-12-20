@@ -6,6 +6,70 @@ this document wins.
 
 ## Progress
 
+- **Officer cutoff and group rules PUSHED (2026-12-19 evening, user:
+  "yes").** `20261220000001_officer_cutoff_group_time.sql` and
+  `20261220000002_groups_platform_admin_only.sql` are live (dry run listed
+  only those two; the 20261220 prefix is the UTC date). Live RLS suite 45/45.
+  Probes as the test personas, nothing changed: `group_today` for the test
+  chapter and alumni group → 2026-12-19 while the UTC date was 2026-12-20
+  (the Eastern default at work); group admin adding a group → refused by
+  RLS; deleting its own group → 0 rows; same-value edit of its own group →
+  1 row; plain member edit → 0 rows; officer still rush-admin in 2 groups
+  through the role. Types regenerated (adds `group_today`). NOT probed live:
+  a platform admin's add/edit, and the cutoff with a real open assignment
+  (none exists) — offline tests only. `schema-reference.sql` still not
+  regenerated (Docker off); the harness loads 20261219000002 onward on top
+  of the snapshot.
+  FOUND, not fixed: `group_today()` is callable by a signed-out (anon)
+  request — `REVOKE … FROM PUBLIC` does not remove Supabase's default grant
+  to `anon`. It only returns a group's local date for a known id, so the
+  exposure is negligible; a one-line `REVOKE … FROM anon` migration would
+  close it (same for `get_my_office_eligible_group_ids`, which returns
+  nothing without a session).
+
+- **Platform-admin Relationships screen BUILT (2026-12-19).**
+  `/platform-admin/relationships` (nav entry "Relationships") lists every
+  relationship on the platform — organization, "A oversees B", status
+  (Active / Dormant = `pending` / Ended = `rejected`) — with Activate or
+  Reactivate, End, and Remove. Each change is confirmed in place with a
+  sentence saying what it does (no browser dialog). `changeGroupRelationship`
+  asserts platform admin; `setRelationshipStatusDal` /
+  `deleteRelationshipDal` check a row changed; the reads and writes use the
+  admin's own client under the policies of 20261219000003. Pure logic in
+  `lib/utils/relationship-admin.ts`, 6 tests. No database change. Creating a
+  relationship stays with the advisory-group setup form. Check green, 349
+  tests. Verified: the list query against the live database (read-only,
+  service role) returns the 3 real rows with names. NOT verified: the page
+  and its three buttons — they need a platform-admin session.
+  Also: the first CI run of the two proposals passed all 23 new assertions
+  and failed one OLD one ("assignment ended today", which set
+  `term_end = CURRENT_DATE` — the UTC assumption being removed). That
+  applied test now uses yesterday, true in either mode.
+
+- **Six more decisions ANSWERED (2026-12-19, evening) and the first two
+  WRITTEN — database halves NOT applied.** PR #3 merged (`a9e217c`).
+  Answers: (1) `admin@test.com`'s password was changed by the user on
+  purpose — DEV.md updated; overseer-screen checks now need the user or a
+  new persona. (2) Renaming an organization stays platform-admin only.
+  (3) Adding/removing groups: platform admins only. (4) Build a simple
+  platform-admin screen to start, end or remove relationships. (5) Officer
+  access ends at the chapter's own midnight. (6) Order: 5, 3, then 4.
+  *Officer cutoff:* `supabase/proposed/officer_cutoff_group_time.sql` —
+  `group_today(group_id)` (the date in the group's `general.time_zone`,
+  default America/New_York) replaces `CURRENT_DATE` in
+  `get_my_module_admin_group_ids`, `get_my_position_ids`,
+  `get_my_officer_group_ids`, `get_my_overseen_person_ids`. App (no database
+  dependency): `groupTodayDal` + `groupOwnTimeZone`; every
+  `currentHolderFilter` call in `dal/positions.ts` and `dal/reimbursements.ts`
+  now passes the group's date — they used the Eastern default regardless of
+  the group's zone. Not changed: the Oversight page lists the overseen
+  group's officers using the OVERSEEING group's date.
+  *Groups:* `supabase/proposed/groups_platform_admin_only.sql` —
+  `groups_insert`/`groups_delete` = platform admins; `groups_update` = the
+  group's own admins or platform admins; none reads `organization_admins`.
+  Offline tests in `test/rls-local/proposed/` (officer_cutoff 11 checks,
+  groups 12) — first run is CI on the pull request. Check green, 343 tests.
+
 - **Alumni oversight fix PUSHED (2026-12-19, user: "apply").**
   `20261219000004_alumni_oversight_status.sql` is live (dry run listed only
   that file). Live RLS suite 45/45; regenerated types identical. NOT probed

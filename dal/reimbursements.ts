@@ -1,4 +1,4 @@
-import { currentHolderFilter } from '@/dal/positions'
+import { currentHolderFilter, groupTodayDal } from '@/dal/positions'
 import type { DbClient, MutationResult } from '@/dal/types'
 
 // ── Types ──────────────────────────────────────────────────────────────────
@@ -478,7 +478,7 @@ export async function getProposalPositionHoldersDal(
     .select('person_id')
     .eq('position_id', proposal.position_id)
     .eq('group_id', groupId)
-    .or(currentHolderFilter())
+    .or(currentHolderFilter(await groupTodayDal(supabase, groupId)))
 
   return (holders ?? []).map((h) => h.person_id)
 }

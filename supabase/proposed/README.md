@@ -28,3 +28,7 @@ live database): `prospect_photo_privacy`.
 **Adopted 2026-12-19** (now `supabase/migrations/20261219000002`–`…03`, pushed to
 the live database; their offline tests moved to `test/rls-local/applied/`):
 `office_needs_eligible_status`, `relationships_platform_admin_only`.
+
+**Adopted 2026-12-19, evening** (now `supabase/migrations/20261220000001`–`…02`, pushed
+to the live database; tests moved to `test/rls-local/applied/`):
+`officer_cutoff_group_time`, `groups_platform_admin_only`.

@@ -1,17 +1,25 @@
 import type { DbClient } from '@/dal/types'
 import { dateInTimeZone } from '@/lib/utils/dates'
 import { mayHoldOffice, type OfficeStanding } from '@/lib/utils/officers'
+import { groupOwnTimeZone } from '@/lib/utils/settings'
 
 /**
  * PostgREST `.or()` filter for "holds the position now": no end date, or an
  * end date still ahead — an outgoing officer keeps access through the handover
  * period (`general.handover_days`). `term_end` is the first day WITHOUT access.
- * Keep in step with the SQL helpers (`pa.term_end IS NULL OR pa.term_end >
- * CURRENT_DATE` — the database's date is UTC, so the two can differ by a few
- * hours on the last evening).
+ * `today` is the date in the group's own time zone (`groupTodayDal`), the same
+ * day the SQL helpers use (`pa.term_end IS NULL OR pa.term_end >
+ * group_today(pa.group_id)`), so access ends at the group's midnight on both
+ * sides.
  */
-export function currentHolderFilter(today: string = dateInTimeZone()): string {
+export function currentHolderFilter(today: string): string {
   return `term_end.is.null,term_end.gt.${today}`
+}
+
+/** Today's date (YYYY-MM-DD) where the group is — its `general.time_zone`. */
+export async function groupTodayDal(supabase: DbClient, groupId: string): Promise<string> {
+  const { data } = await supabase.from('groups').select('settings').eq('id', groupId).maybeSingle()
+  return dateInTimeZone(new Date(), groupOwnTimeZone(data?.settings))
 }
 
 /**
@@ -48,6 +56,7 @@ export async function getActiveSystemRolesForPersonDal(
   personId: string,
   groupId: string
 ): Promise<SystemRoleFlags[]> {
+  const today = await groupTodayDal(supabase, groupId)
   const [{ data }, eligible] = await Promise.all([
     supabase
       .from('position_assignments')
@@ -56,7 +65,7 @@ export async function getActiveSystemRolesForPersonDal(
       )
       .eq('person_id', personId)
       .eq('group_id', groupId)
-      .or(currentHolderFilter()),
+      .or(currentHolderFilter(today)),
     mayHoldOfficeDal(supabase, personId, groupId),
   ])
 
@@ -124,11 +133,12 @@ export async function getTreasurerPersonIdsDal(
   supabase: DbClient,
   groupId: string
 ): Promise<string[]> {
+  const today = await groupTodayDal(supabase, groupId)
   const { data } = await supabase
     .from('position_assignments')
     .select('person_id, positions!inner(system_position_roles!inner(is_treasurer))')
     .eq('group_id', groupId)
-    .or(currentHolderFilter())
+    .or(currentHolderFilter(today))
     .eq('positions.system_position_roles.is_treasurer', true)
   return [...new Set((data ?? []).map((row) => row.person_id))]
 }
@@ -138,11 +148,12 @@ export async function getHouseManagerPersonIdsDal(
   supabase: DbClient,
   groupId: string
 ): Promise<string[]> {
+  const today = await groupTodayDal(supabase, groupId)
   const { data } = await supabase
     .from('position_assignments')
     .select('person_id, positions!inner(system_position_roles!inner(is_house_manager))')
     .eq('group_id', groupId)
-    .or(currentHolderFilter())
+    .or(currentHolderFilter(today))
     .eq('positions.system_position_roles.is_house_manager', true)
   return [...new Set((data ?? []).map((row) => row.person_id))]
 }
@@ -152,13 +163,14 @@ export async function getActivePositionHoldersDal(
   supabase: DbClient,
   groupId: string
 ): Promise<PositionHolder[]> {
+  const today = await groupTodayDal(supabase, groupId)
   const { data } = await supabase
     .from('position_assignments')
     .select(
       'position_id, person_id, is_acting, persons!position_assignments_person_id_fkey(full_name)'
     )
     .eq('group_id', groupId)
-    .or(currentHolderFilter())
+    .or(currentHolderFilter(today))
 
   return (data ?? []).map((row) => ({
     position_id: row.position_id,
@@ -175,13 +187,14 @@ export async function holdsCurrentPositionDal(
   personId: string,
   groupId: string
 ): Promise<boolean> {
+  const today = await groupTodayDal(supabase, groupId)
   const [{ data }, eligible] = await Promise.all([
     supabase
       .from('position_assignments')
       .select('id')
       .eq('person_id', personId)
       .eq('group_id', groupId)
-      .or(currentHolderFilter())
+      .or(currentHolderFilter(today))
       .limit(1),
     mayHoldOfficeDal(supabase, personId, groupId),
   ])

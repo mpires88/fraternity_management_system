@@ -71,11 +71,13 @@ UPDATE group_relationships SET settings = settings || '{"audience":"admins"}' WH
 SELECT t.login('aa000000-0000-0000-0000-000000000004');
 SELECT t.ok((SELECT count(*) FROM group_memberships WHERE group_id = :chapter) = 3, 'admins-only audience still shows the roster to admins');
 ROLLBACK;
-BEGIN;  -- assignment ended today: no longer an officer
+-- The exact boundary (the group's own midnight) is in officer_cutoff.test.sql;
+-- yesterday in UTC has ended in every time zone the default could be.
+BEGIN;  -- assignment has ended: no longer an officer
 :snhc_officer_setup;
-UPDATE position_assignments SET term_end = CURRENT_DATE WHERE id = '9a000000-0000-0000-0000-000000000001';
+UPDATE position_assignments SET term_end = CURRENT_DATE - 1 WHERE id = '9a000000-0000-0000-0000-000000000001';
 SELECT t.login('aa000000-0000-0000-0000-000000000005');
-SELECT t.ok((SELECT count(*) FROM group_memberships WHERE group_id = :chapter) = 0, 'an officer whose assignment ended today sees no roster');
+SELECT t.ok((SELECT count(*) FROM group_memberships WHERE group_id = :chapter) = 0, 'an officer whose assignment has ended sees no roster');
 ROLLBACK;
 BEGIN;  -- outgoing officer inside the handover period
 :snhc_officer_setup;

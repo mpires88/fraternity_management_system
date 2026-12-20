@@ -14,6 +14,7 @@ import {
   type EffectiveSettings,
   extractLockedJson,
   flattenSettingsJson,
+  groupOwnTimeZone,
   handoverDays,
   mergeNationalSettingsSections,
   mergeOverseerSettingsSections,
@@ -581,5 +582,27 @@ describe('overseer settings write surface (18.6)', () => {
       group: { values: { 'terminology.house_label': 'Mansion' } },
     })
     expect(resolved).toEqual({ value: 'Lodge', source: 'overseer', locked: true })
+  })
+})
+
+describe('groupOwnTimeZone', () => {
+  it("reads the group's stored zone", () => {
+    expect(groupOwnTimeZone({ general: { time_zone: 'America/Chicago' } })).toBe('America/Chicago')
+  })
+
+  it('falls back to the default when unset, invalid or malformed', () => {
+    for (const raw of [null, undefined, {}, { general: null }, { general: 'x' }, []])
+      expect(groupOwnTimeZone(raw)).toBe(DEFAULT_TIME_ZONE)
+    expect(groupOwnTimeZone({ general: { time_zone: 'Mars/Base' } })).toBe(DEFAULT_TIME_ZONE)
+    expect(groupOwnTimeZone({ general: { time_zone: 42 } })).toBe(DEFAULT_TIME_ZONE)
+  })
+
+  it('agrees with chapterTimeZone for the same stored value', () => {
+    const stored = { general: { time_zone: 'America/Denver' } }
+    const effective = resolveSettings(['general.time_zone'], {
+      platform: { values: {} },
+      group: { values: flattenSettingsJson(stored) },
+    })
+    expect(groupOwnTimeZone(stored)).toBe(chapterTimeZone(effective))
   })
 })

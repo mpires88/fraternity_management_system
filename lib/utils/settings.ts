@@ -402,6 +402,18 @@ export function chapterTimeZone(effective: EffectiveSettings | null | undefined)
   return typeof value === 'string' && isValidTimeZone(value) ? value : DEFAULT_TIME_ZONE
 }
 
+/**
+ * The same zone read straight from a group's stored `settings` — for code that
+ * has the group row but not the resolved tiers. Equivalent to
+ * `chapterTimeZone` because no tier above the group sets the time zone, and to
+ * the SQL helper `group_today()`.
+ */
+export function groupOwnTimeZone(groupSettings: unknown): string {
+  const general = isRecord(groupSettings) ? groupSettings.general : null
+  const value = isRecord(general) ? general.time_zone : null
+  return typeof value === 'string' && isValidTimeZone(value) ? value : DEFAULT_TIME_ZONE
+}
+
 /** Platform default for `general.handover_days`. */
 export const DEFAULT_HANDOVER_DAYS = 14
 export const MAX_HANDOVER_DAYS = 60

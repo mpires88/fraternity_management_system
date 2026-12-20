@@ -8,6 +8,7 @@ const NAV_ITEMS = [
   { label: 'National Organizations', href: '/platform-admin/national-orgs' },
   { label: 'Onboard Chapter', href: '/platform-admin/onboarding' },
   { label: 'Chapters', href: '/platform-admin/chapters' },
+  { label: 'Relationships', href: '/platform-admin/relationships' },
   { label: 'Facilities', href: '/platform-admin/facilities' },
   { label: 'Admins', href: '/platform-admin/admins' },
   { label: 'Integrations', href: '/platform-admin/integrations' },
