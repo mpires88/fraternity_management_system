@@ -6,6 +6,18 @@ this document wins.
 
 ## Progress
 
+- **My Profile restyled (2026-12-20, user asked; UI only).** `profile-page`,
+  `address-card` (also shown on a member's profile), `change-request-dialog`
+  (now `FormDialog`), `personal-time-zone-card`, `profile-photo-upload`.
+  Sections renamed: About you / Addresses / Time zone / Records your
+  officers keep. Behaviour changes: "Change", "Add" and "Ask to change" are
+  always visible (they only appeared on hover, so never on a touch screen);
+  a failed save or photo upload now shows an error (both failed silently);
+  the duplicate read-only "About" card is gone; dates use `formatDay`;
+  the page refreshes after a change request so "Waiting for an officer"
+  shows at once. Address buttons reworded: Fix a mistake / I moved here /
+  Remove. Checked with sample data in the preview only — not signed in,
+  not at phone width, not in dark mode; photo upload not exercised.
 - **Members pages restyled (2026-12-20, user asked; UI only).** Roster,
   member profile and family lines. New `components/members/member-styles.tsx`
   (Panel, RolePill, StatusPill, NoRosterAccess) and

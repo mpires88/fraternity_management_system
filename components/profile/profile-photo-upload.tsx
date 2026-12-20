@@ -10,11 +10,13 @@ export function ProfilePhotoUpload({
   currentPhoto,
   fullName,
   onUploaded,
+  onError,
 }: {
   personId: string
   currentPhoto: string | null
   fullName: string
   onUploaded: (url: string) => void
+  onError?: (message: string) => void
 }) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [uploading, setUploading] = useState(false)
@@ -33,6 +35,7 @@ export function ProfilePhotoUpload({
 
       if (error) {
         console.error('Upload error:', error.message)
+        onError?.('Your photo could not be uploaded. Please try again.')
         return
       }
 
@@ -51,12 +54,16 @@ export function ProfilePhotoUpload({
       type="button"
       onClick={() => inputRef.current?.click()}
       disabled={uploading}
-      className="relative group shrink-0"
+      aria-label={currentPhoto ? 'Change your photo' : 'Add a photo'}
+      className="relative group shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
     >
       <MemberAvatar src={currentPhoto} fullName={fullName} size="xl" />
-      <div className="absolute inset-0 rounded-full bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-        <Camera size={20} className="text-white" />
-      </div>
+      <span
+        aria-hidden="true"
+        className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full border-2 border-card bg-brand text-brand-foreground transition-transform group-hover:scale-110"
+      >
+        <Camera size={13} />
+      </span>
       {uploading && (
         <div className="absolute inset-0 rounded-full bg-black/60 flex items-center justify-center">
           <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />

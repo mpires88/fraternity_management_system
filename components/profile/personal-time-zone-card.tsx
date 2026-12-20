@@ -4,12 +4,11 @@ import { useRouter } from 'next/navigation'
 import { useMemo, useState, useSyncExternalStore, useTransition } from 'react'
 import { updateProfile } from '@/actions/profile/update-profile.action'
 import { allTimeZones, COMMON_TIME_ZONES } from '@/components/admin/tabs/time-zone-card'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { PILL, PILL_BRAND } from '@/components/home/pill-styles'
+import { Panel } from '@/components/members/member-styles'
+import { FIELD_INPUT, FIELD_LABEL } from '@/components/ui/form-dialog'
 import { useOrg, useViewerTimeZone } from '@/lib/context/org-context'
 import { deviceTimeZone, formatInZone, zoneLongLabel } from '@/lib/utils/dates'
-
-const INPUT =
-  'px-2.5 py-1.5 border border-input rounded-lg text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-brand'
 
 const DEVICE = ''
 const subscribeNever = () => () => {}
@@ -36,7 +35,7 @@ export function PersonalTimeZoneCard() {
     startTransition(async () => {
       const result = await updateProfile({ time_zone: draft === DEVICE ? null : draft })
       if (!result.success) {
-        setMessage({ ok: false, text: result.error ?? 'Could not save' })
+        setMessage({ ok: false, text: result.error ?? 'Could not save. Please try again.' })
         return
       }
       setMessage({ ok: true, text: 'Saved' })
@@ -47,23 +46,23 @@ export function PersonalTimeZoneCard() {
   const label = (z: string) => `${zoneLongLabel(z)} — ${z.replace(/_/g, ' ')}`
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Time zone</CardTitle>
-        <CardDescription>
-          Deadlines and event times are set in chapter time ({zoneLongLabel(chapterTimeZone)}). You
-          see them in your own time zone, with chapter time alongside when the two differ.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-3">
+    <Panel title="Time zone">
+      <p className="-mt-2 mb-4 text-sm text-muted-foreground">
+        Deadlines and event times are set in chapter time ({zoneLongLabel(chapterTimeZone)}). You
+        see them in your own time zone, with chapter time alongside when the two differ.
+      </p>
+      <div className="space-y-3">
         <div className="flex flex-wrap items-end gap-3">
-          <label className="text-xs text-muted-foreground flex flex-col gap-1">
-            Show times in
+          <div className="min-w-0 flex-1 sm:max-w-md">
+            <label htmlFor="my-time-zone" className={FIELD_LABEL}>
+              Show times in
+            </label>
             <select
+              id="my-time-zone"
               value={draft}
               disabled={isPending}
               onChange={(e) => setDraft(e.target.value)}
-              className={INPUT}
+              className={FIELD_INPUT}
             >
               <option value={DEVICE}>
                 This device's time zone{device ? ` (${zoneLongLabel(device)})` : ''}
@@ -83,12 +82,12 @@ export function PersonalTimeZoneCard() {
                 ))}
               </optgroup>
             </select>
-          </label>
+          </div>
           <button
             type="button"
             disabled={isPending || draft === saved}
             onClick={save}
-            className="px-3 py-1.5 text-sm font-medium rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 transition-colors"
+            className={`${PILL} ${PILL_BRAND} mb-1 disabled:opacity-50`}
           >
             Save
           </button>
@@ -101,11 +100,14 @@ export function PersonalTimeZoneCard() {
             : 'Emails and reminders use this zone too.'}
         </p>
         {message && (
-          <p className={`text-xs ${message.ok ? 'text-green-600' : 'text-destructive'}`}>
+          <p
+            role={message.ok ? 'status' : 'alert'}
+            className={`text-xs font-medium ${message.ok ? 'text-success' : 'text-destructive'}`}
+          >
             {message.text}
           </p>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </Panel>
   )
 }
