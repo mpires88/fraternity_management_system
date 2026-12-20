@@ -115,14 +115,16 @@ export function ReimbursementCard({
               {item.resolution_note && `: ${item.resolution_note}`}
             </div>
           )}
-          {item.status === 'approved' && item.proposal_id && (isTreasurer || isAreaOfficer) && (
-            <BudgetLinePicker
-              item={item}
-              disabled={isPending || acting}
-              onSaved={onAction}
-              onError={onError}
-            />
-          )}
+          {['approved', 'reimbursed', 'credited'].includes(item.status) &&
+            item.proposal_id &&
+            (isTreasurer || isAreaOfficer) && (
+              <BudgetLinePicker
+                item={item}
+                disabled={isPending || acting}
+                onSaved={onAction}
+                onError={onError}
+              />
+            )}
           <ReceiptLinks item={item} onError={onError} />
         </div>
         <div className="flex shrink-0 flex-col items-end gap-2">

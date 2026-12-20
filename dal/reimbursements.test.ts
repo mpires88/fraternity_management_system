@@ -49,7 +49,7 @@ describe('approveReimbursementDal', () => {
 })
 
 describe('setReimbursementLineItemDal', () => {
-  it('only touches a request that is approved and not yet paid', async () => {
+  it('only touches a request that is approved or already paid', async () => {
     const db = createFakeDb()
     db.reply('reimbursements', 'update', { data: [{ id: 'r1' }], error: null })
 
@@ -58,7 +58,7 @@ describe('setReimbursementLineItemDal', () => {
     expect(result).toEqual({ success: true })
     const [call] = db.callsTo('reimbursements', 'update')
     expect(call.filters).toContainEqual(['eq', 'id', 'r1'])
-    expect(call.filters).toContainEqual(['eq', 'status', 'approved'])
+    expect(call.filters).toContainEqual(['in', 'status', ['approved', 'reimbursed', 'credited']])
     expect(call.payload).toMatchObject({ line_item_id: 'line-1' })
     expect(call.payload).not.toHaveProperty('status')
   })

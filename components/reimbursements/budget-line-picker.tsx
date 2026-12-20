@@ -7,8 +7,8 @@ import type { ReimbursementWithDetails } from '@/dal/reimbursements'
 import { money, SMALL_INPUT } from './reimbursement-status'
 
 /**
- * Lets the area officer or treasurer assign an approved, not-yet-paid request
- * to a budget line (or change / clear it), so the budget page can show what
+ * Lets the area officer or treasurer assign an approved or paid request to a
+ * budget line (or change / clear it), so the budget page can show what
  * has been spent against each line.
  */
 export function BudgetLinePicker({

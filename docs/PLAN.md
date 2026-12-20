@@ -6,6 +6,16 @@ this document wins.
 
 ## Progress
 
+- **Budget line changeable after payout (2026-12-20, user approved the schema
+  change).** New migration `20261220000001_reimbursement_line_item_after_payout.sql`
+  adds one allowed same-status edit to `enforce_reimbursement_transition`:
+  `line_item_id` on reimbursed/credited rows when no other column moves
+  (rejected rows stay frozen). App side: `setReimbursementLineItemDal` and the
+  action now accept approved/reimbursed/credited; the card shows the link on
+  paid requests too. **NOT PUSHED: `supabase db push` still has to be run** —
+  until then, changing the line on a paid request fails with the trigger's
+  "resolved and read-only" error. `schema-reference.sql` was hand-patched with
+  the same function body instead of regenerated; `types.ts` is unaffected.
 - **Spent against budget + change budget line (2026-12-20, user asked).** Budget
   detail now shows, per line, what has been spent (approved / paid out /
   credited reimbursements assigned to it) next to the budgeted amount, amber

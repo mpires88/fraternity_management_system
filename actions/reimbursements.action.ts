@@ -24,6 +24,7 @@ import {
   getReimbursementByIdDal,
   getReimbursementOwnerDal,
   getReimbursementsForGroupDal,
+  LINE_ASSIGNABLE_STATUSES,
   lineItemBelongsToProposalDal,
   linkCreditEntryDal,
   markCreditedReimbursementDal,
@@ -188,7 +189,7 @@ export const approveReimbursement = createValidatedOrgAction(
   { revalidatePaths: ['/reimbursements'] }
 )
 
-// ── Change the budget line (area officer or treasurer, before payout) ──────
+// ── Change the budget line (area officer or treasurer, once approved) ──────
 
 export const setReimbursementLineItem = createValidatedOrgAction(
   setReimbursementLineItemSchema,
@@ -196,9 +197,9 @@ export const setReimbursementLineItem = createValidatedOrgAction(
     const owner = await getReimbursementOwnerDal(supabase, input.id)
     if (!owner) throw new UserFacingError('Reimbursement not found')
     assertSameGroup(owner.group_id, groupId)
-    if (owner.status !== 'approved')
+    if (!LINE_ASSIGNABLE_STATUSES.includes(owner.status))
       throw new UserFacingError(
-        'The budget line can only be changed while the request is approved and not yet paid'
+        'The budget line can only be changed on a request that is approved or paid'
       )
     if (!owner.proposal_id)
       throw new UserFacingError('This request has no budget area to pick a line from')

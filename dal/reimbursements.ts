@@ -198,9 +198,13 @@ export async function approveReimbursementDal(
   return { success: true }
 }
 
+/** A request can be filed under a budget line once it counts as spending. */
+export const LINE_ASSIGNABLE_STATUSES = ['approved', 'reimbursed', 'credited']
+
 /**
- * Assign (or clear) the budget line of a request that is approved but not yet
- * paid. The DB trigger freezes resolved rows, so this is the only window.
+ * Assign (or clear) the budget line of a request that is approved, paid out or
+ * credited. The DB trigger allows this one edit on paid rows (migration
+ * 20261220000001); rejected and still-pending rows are not touched.
  */
 export async function setReimbursementLineItemDal(
   supabase: DbClient,
@@ -211,13 +215,13 @@ export async function setReimbursementLineItemDal(
     .from('reimbursements')
     .update({ line_item_id: lineItemId, updated_at: new Date().toISOString() })
     .eq('id', reimbursementId)
-    .eq('status', 'approved')
+    .in('status', LINE_ASSIGNABLE_STATUSES)
     .select('id')
   if (error) return { success: false, error: error.message }
   if (!data?.length)
     return {
       success: false,
-      error: 'The budget line can only be changed while the request is approved and not yet paid',
+      error: 'The budget line can only be changed on an approved or paid request you manage',
     }
   return { success: true }
 }
@@ -237,7 +241,7 @@ export async function getSpendingForProposalsDal(
     .from('reimbursements')
     .select('proposal_id, line_item_id, amount')
     .in('proposal_id', proposalIds)
-    .in('status', ['approved', 'reimbursed', 'credited'])
+    .in('status', LINE_ASSIGNABLE_STATUSES)
   return (data ?? []) as Array<{
     proposal_id: string | null
     line_item_id: string | null
