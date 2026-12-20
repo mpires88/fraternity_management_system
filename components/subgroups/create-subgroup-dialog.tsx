@@ -4,18 +4,16 @@ import { Plus } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useState, useTransition } from 'react'
 import { createSubgroup } from '@/actions/subgroups/manage-subgroup.action'
+import { PILL, PILL_BRAND, PILL_QUIET } from '@/components/home/pill-styles'
+import { FIELD_INPUT, FIELD_LABEL, FormDialog } from '@/components/ui/form-dialog'
 import { SUBGROUP_TYPE_LABELS } from '@/lib/constants/labels'
+import { ERROR_BANNER, MEMBERSHIP_HELP, MEMBERSHIP_LABELS } from './subgroup-labels'
 
 const SUBGROUP_TYPES = Object.entries(SUBGROUP_TYPE_LABELS)
   .filter(([key]) => key !== 'family_line') // can't manually create family lines
   .map(([value, label]) => ({ value, label }))
 
-const MEMBERSHIP_TYPES = [
-  { value: 'appointed', label: 'Appointed' },
-  { value: 'elected', label: 'Elected' },
-  { value: 'open', label: 'Open (self-join)' },
-  { value: 'invite_only', label: 'Invite Only' },
-]
+const MEMBERSHIP_TYPES = ['appointed', 'elected', 'open', 'invite_only']
 
 export function CreateSubgroupButton() {
   const [open, setOpen] = useState(false)
@@ -23,11 +21,12 @@ export function CreateSubgroupButton() {
   return (
     <>
       <button
+        type="button"
         onClick={() => setOpen(true)}
-        className="inline-flex items-center gap-1.5 px-3 py-2 bg-brand hover:bg-brand-hover text-brand-foreground text-sm font-medium rounded-lg transition-colors"
+        className={`${PILL} ${PILL_BRAND} gap-1.5 px-4 py-2 text-sm`}
       >
-        <Plus size={14} />
-        New Subgroup
+        <Plus size={16} />
+        New subgroup
       </button>
       {open && <CreateSubgroupDialog onClose={() => setOpen(false)} />}
     </>
@@ -54,7 +53,7 @@ function CreateSubgroupDialog({ onClose }: { onClose: () => void }) {
         is_private: isPrivate,
       })
       if (!result.success) {
-        setError(result.error ?? 'Failed to create')
+        setError(result.error ?? 'Could not create the subgroup. Please try again.')
         return
       }
       router.refresh()
@@ -63,103 +62,110 @@ function CreateSubgroupDialog({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
-      onClick={onClose}
+    <FormDialog
+      title="New subgroup"
+      description="A smaller team inside this group. You add its members after creating it."
+      onClose={onClose}
+      wide
+      footer={
+        <>
+          <button type="button" onClick={onClose} className={`${PILL} ${PILL_QUIET} px-4 py-2`}>
+            Cancel
+          </button>
+          <button
+            type="submit"
+            form="create-subgroup"
+            disabled={isPending || !name.trim()}
+            className={`${PILL} ${PILL_BRAND} px-4 py-2 disabled:opacity-50`}
+          >
+            {isPending ? 'Creating…' : 'Create subgroup'}
+          </button>
+        </>
+      }
     >
-      <div
-        className="bg-card rounded-xl shadow-xl w-full max-w-md mx-4"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <form onSubmit={handleSubmit}>
-          <div className="px-6 py-4 border-b border-border flex items-center justify-between">
-            <h2 className="text-base font-semibold text-foreground">New Subgroup</h2>
-            <button
-              type="button"
-              onClick={onClose}
-              className="text-muted-foreground hover:text-foreground text-lg"
-            >
-              &times;
-            </button>
+      <form id="create-subgroup" onSubmit={handleSubmit} className="space-y-4">
+        {error && (
+          <div role="alert" className={ERROR_BANNER}>
+            {error}
           </div>
+        )}
+        <div>
+          <label htmlFor="sg-name" className={FIELD_LABEL}>
+            Name
+          </label>
+          <input
+            id="sg-name"
+            type="text"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            required
+            placeholder="Social Committee"
+            className={FIELD_INPUT}
+          />
+        </div>
 
-          <div className="px-6 py-4 space-y-4">
-            <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">Name</label>
-              <input
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                required
-                placeholder="Social Committee"
-                className="w-full px-3 py-2 border border-input rounded-lg text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-brand"
-              />
-            </div>
+        <div>
+          <label htmlFor="sg-type" className={FIELD_LABEL}>
+            What kind is it?
+          </label>
+          <select
+            id="sg-type"
+            value={type}
+            onChange={(e) => setType(e.target.value)}
+            className={FIELD_INPUT}
+          >
+            {SUBGROUP_TYPES.map((t) => (
+              <option key={t.value} value={t.value}>
+                {t.label}
+              </option>
+            ))}
+          </select>
+        </div>
 
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1">Type</label>
-                <select
-                  value={type}
-                  onChange={(e) => setType(e.target.value)}
-                  className="w-full px-3 py-2 border border-input rounded-lg text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-brand"
-                >
-                  {SUBGROUP_TYPES.map((t) => (
-                    <option key={t.value} value={t.value}>
-                      {t.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1">
-                  Membership
-                </label>
-                <select
-                  value={membership}
-                  onChange={(e) => setMembership(e.target.value)}
-                  className="w-full px-3 py-2 border border-input rounded-lg text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-brand"
-                >
-                  {MEMBERSHIP_TYPES.map((t) => (
-                    <option key={t.value} value={t.value}>
-                      {t.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            <label className="flex items-center gap-2 text-sm text-foreground">
-              <input
-                type="checkbox"
-                checked={isPrivate}
-                onChange={(e) => setIsPrivate(e.target.checked)}
-                className="rounded border-input"
-              />
-              Private (only members can see)
-            </label>
-
-            {error && <p className="text-sm text-destructive">{error}</p>}
+        <fieldset>
+          <legend className={FIELD_LABEL}>How do people get in?</legend>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {MEMBERSHIP_TYPES.map((m) => (
+              <label
+                key={m}
+                className={`cursor-pointer rounded-xl border px-3.5 py-2.5 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand/40 ${
+                  membership === m ? 'border-brand bg-brand/5' : 'border-border hover:bg-accent'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="membership_type"
+                  value={m}
+                  checked={membership === m}
+                  onChange={() => setMembership(m)}
+                  className="sr-only"
+                />
+                <span className="block text-sm font-semibold text-foreground">
+                  {MEMBERSHIP_LABELS[m]}
+                </span>
+                <span className="mt-0.5 block text-xs text-muted-foreground">
+                  {MEMBERSHIP_HELP[m]}
+                </span>
+              </label>
+            ))}
           </div>
+        </fieldset>
 
-          <div className="px-6 py-4 border-t border-border flex justify-end gap-3">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={isPending}
-              className="px-4 py-2 bg-brand hover:bg-brand-hover disabled:opacity-50 text-brand-foreground text-sm rounded-lg font-medium transition-colors"
-            >
-              {isPending ? 'Creating\u2026' : 'Create'}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+        <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border px-3.5 py-3">
+          <input
+            type="checkbox"
+            checked={isPrivate}
+            onChange={(e) => setIsPrivate(e.target.checked)}
+            className="mt-0.5 h-4 w-4 rounded border-border accent-[var(--brand)]"
+          />
+          <span>
+            <span className="block text-sm font-semibold text-foreground">Keep it private</span>
+            <span className="block text-xs text-muted-foreground">
+              Only its own members can see that it exists.
+            </span>
+          </span>
+        </label>
+      </form>
+    </FormDialog>
   )
 }

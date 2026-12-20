@@ -6,6 +6,18 @@ this document wins.
 
 ## Progress
 
+- **Subgroups pages restyled (2026-12-20, user asked; UI only).** The list
+  and detail markup moved out of the two pages into
+  `components/subgroups/subgroup-list.tsx` and `subgroup-detail.tsx` (server
+  components; the pages only load data). List: header inside, sections by
+  type, cards with icon, member count and "Led by". Detail: back link,
+  members card, "Who leads it" and "About" cards in plain words. Create and
+  add-member windows now use `FormDialog`; membership type is four cards with
+  a one-line explanation. Removing a member now asks for confirmation and
+  shows an error if it fails (it used to fail silently). The "Locked" badge
+  is no longer shown (it only blocks deletion, which has no UI). No action,
+  DAL or schema change. Sample data only; `npm run check` passes.
+
 - **NOTE FOR THE PHONE VERSION — Issues (2026-12-20, user asked to record
   this).** There is no phone mockup of Issues yet (`docs/mockups/` has none).
   When one is designed or the page is tuned for phones, it must carry these
