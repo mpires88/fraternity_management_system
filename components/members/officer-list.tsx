@@ -1,9 +1,10 @@
+import { Mail } from 'lucide-react'
 import Link from 'next/link'
 import { MemberAvatar } from '@/components/shared/member-avatar'
-import { Card, CardContent } from '@/components/ui/card'
 import { getLabel, POSITION_TYPE_LABELS } from '@/lib/constants/labels'
 import { addDays, formatDay } from '@/lib/utils/dates'
 import type { OfficerSection } from '@/lib/utils/officers'
+import { TAG } from './member-styles'
 
 /**
  * A group's officers by position (PLAN 18.5). `memberBase` links each name to
@@ -18,84 +19,95 @@ export function OfficerList({
   memberBase?: string
 }) {
   if (sections.length === 0) {
-    return <p className="text-sm text-muted-foreground">No positions have been set up yet.</p>
+    return (
+      <div className="rounded-2xl border border-border bg-card px-6 py-12 text-center">
+        <p className="font-semibold text-foreground">No positions set up yet</p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Once an admin adds positions in Settings, the people who hold them show here.
+        </p>
+      </div>
+    )
   }
 
   // A lone "Other" heading says nothing — the group has not typed its positions
   const showHeadings = sections.length > 1 || sections[0].type !== 'other'
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       {sections.map((section) => (
         <section key={section.type}>
           {showHeadings && (
-            <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">
+            <h2 className="mb-3 text-lg font-semibold tracking-tight text-foreground">
               {getLabel(POSITION_TYPE_LABELS, section.type)}
             </h2>
           )}
-          <Card>
-            <CardContent className="py-1">
-              <ul className="divide-y divide-border">
-                {section.rows.map(({ position, holders }) => (
-                  <li
-                    key={position.id}
-                    className="flex flex-col gap-1.5 py-3 sm:flex-row sm:items-start sm:gap-6"
-                  >
-                    <p className="text-sm font-medium text-foreground sm:w-56 sm:shrink-0 sm:pt-1">
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {section.rows.map(({ position, holders }) => {
+              // An outgoing officer still helping does not fill the position
+              const open = !holders.some((h) => !h.outgoing_until)
+              return (
+                <li
+                  key={position.id}
+                  className={`rounded-2xl border p-4 ${
+                    open && holders.length === 0
+                      ? 'border-dashed border-border bg-transparent'
+                      : 'border-border bg-card'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <h3 className="text-xs font-semibold text-muted-foreground">
                       {position.title}
+                    </h3>
+                    {open && <span className={TAG}>Open</span>}
+                  </div>
+                  {holders.length === 0 ? (
+                    <p className="mt-3 text-sm text-muted-foreground">
+                      Nobody holds this position right now.
                     </p>
-                    {!holders.some((h) => !h.outgoing_until) && holders.length > 0 && (
-                      <p className="text-sm text-muted-foreground sm:pt-1">Vacant</p>
-                    )}
-                    {holders.length === 0 ? (
-                      <p className="text-sm text-muted-foreground sm:pt-1">Vacant</p>
-                    ) : (
-                      <ul className="min-w-0 flex-1 space-y-2">
-                        {holders.map((h) => (
-                          <li key={h.person_id} className="flex items-center gap-2.5 min-w-0">
-                            <MemberAvatar src={h.profile_photo} fullName={h.full_name} size="sm" />
-                            <span className="min-w-0">
-                              <span className="flex items-center gap-2 text-sm text-foreground">
-                                {memberBase ? (
-                                  <Link
-                                    href={`${memberBase}/${h.person_id}`}
-                                    className="truncate hover:underline"
-                                  >
-                                    {h.full_name}
-                                  </Link>
-                                ) : (
-                                  <span className="truncate">{h.full_name}</span>
-                                )}
-                                {h.is_acting && !h.outgoing_until && (
-                                  <span className="text-[11px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground shrink-0">
-                                    Acting
-                                  </span>
-                                )}
-                                {h.outgoing_until && (
-                                  <span className="text-[11px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground shrink-0">
-                                    Outgoing · helping until{' '}
-                                    {formatDay(addDays(h.outgoing_until, -1))}
-                                  </span>
-                                )}
+                  ) : (
+                    <ul className="mt-3 space-y-3">
+                      {holders.map((h) => (
+                        <li key={h.person_id} className="flex items-center gap-3 min-w-0">
+                          <MemberAvatar src={h.profile_photo} fullName={h.full_name} size="lg" />
+                          <div className="min-w-0 flex-1">
+                            {memberBase ? (
+                              <Link
+                                href={`${memberBase}/${h.person_id}`}
+                                className="block truncate text-[15px] font-semibold text-foreground hover:text-brand transition-colors"
+                              >
+                                {h.full_name}
+                              </Link>
+                            ) : (
+                              <p className="truncate text-[15px] font-semibold text-foreground">
+                                {h.full_name}
+                              </p>
+                            )}
+                            {h.email && (
+                              <a
+                                href={`mailto:${h.email}`}
+                                className="flex items-center gap-1.5 text-[13px] text-muted-foreground hover:text-foreground"
+                              >
+                                <Mail size={12} className="shrink-0" aria-hidden="true" />
+                                <span className="truncate">{h.email}</span>
+                              </a>
+                            )}
+                            {h.is_acting && !h.outgoing_until && (
+                              <span className={`${TAG} mt-1.5 inline-block`}>Acting</span>
+                            )}
+                            {h.outgoing_until && (
+                              <span className={`${TAG} mt-1.5 inline-block`}>
+                                Outgoing · helping until {formatDay(addDays(h.outgoing_until, -1))}
                               </span>
-                              {h.email && (
-                                <a
-                                  href={`mailto:${h.email}`}
-                                  className="block truncate text-xs text-muted-foreground hover:text-foreground"
-                                >
-                                  {h.email}
-                                </a>
-                              )}
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </CardContent>
-          </Card>
+                            )}
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
         </section>
       ))}
     </div>

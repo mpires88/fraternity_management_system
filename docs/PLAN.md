@@ -6,6 +6,14 @@ this document wins.
 
 ## Progress
 
+- **Officers page restyled (2026-12-20, user asked; UI only).**
+  `components/members/officer-list.tsx` (also used read-only on Oversight)
+  is now a grid of position cards: title, holder with photo and email,
+  "Acting" / "Outgoing · helping until" tags, and a dashed "Open" card for
+  an empty position ("Vacant" is now "Open"). Header moved into the page,
+  PageHeader removed; admins get a "Change officers in Settings" link.
+  Checked with sample data in the preview only — not signed in, not at
+  phone width, not in dark mode.
 - **e2e specs brought in line with the restyled labels (2026-12-20).**
   `signing.spec.ts` (Housing contracts panel; the house and term pickers are
   labelled "Contract house" / "Contract term") and `rollover.spec.ts`
