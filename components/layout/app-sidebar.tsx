@@ -7,8 +7,6 @@ import { useEffect, useState } from 'react'
 import { AdminSwitcher } from '@/components/layout/admin-switcher'
 import { NavIcon } from '@/components/layout/nav-icons'
 import { NotificationBell } from '@/components/layout/notification-bell'
-import { ThemeSelector } from '@/components/layout/theme-selector'
-import { ThemeToggle } from '@/components/layout/theme-toggle'
 import { useNavigation } from '@/components/layout/use-navigation'
 import { useOrg } from '@/lib/context/org-context'
 import { createClient } from '@/lib/supabase/client'
@@ -212,13 +210,6 @@ export function AppSidebar() {
               <SlidersHorizontal size={13} />
               My settings
             </Link>
-            <div className="flex items-center gap-2">
-              <ThemeToggle />
-              <ThemeSelector
-                orgPrimaryColor={parentOrg?.primary_color ?? null}
-                orgSecondaryColor={parentOrg?.secondary_color ?? null}
-              />
-            </div>
           </>
         )}
         <button

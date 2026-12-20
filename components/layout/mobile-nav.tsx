@@ -6,7 +6,6 @@ import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { NavIcon } from '@/components/layout/nav-icons'
 import { NotificationBell } from '@/components/layout/notification-bell'
-import { ThemeToggle } from '@/components/layout/theme-toggle'
 import { useNavigation } from '@/components/layout/use-navigation'
 import { useOrg } from '@/lib/context/org-context'
 import { createClient } from '@/lib/supabase/client'
@@ -132,7 +131,6 @@ export function MobileBottomBar() {
                 >
                   <SlidersHorizontal size={16} />
                 </Link>
-                <ThemeToggle />
                 <button
                   type="button"
                   onClick={handleSignOut}

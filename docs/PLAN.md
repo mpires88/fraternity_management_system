@@ -6,6 +6,13 @@ this document wins.
 
 ## Progress
 
+- **Light/dark and color theme removed from the side menu (2026-12-20,
+  user asked: "if light/dark mode is in settings it doesn't need to be in
+  the side panel").** `theme-toggle.tsx` and `theme-selector.tsx` deleted;
+  the side menu footer and the phone "More" sheet no longer show them. The
+  colour-theme picker (same palettes, same `brand-palette` local storage)
+  moved into the Appearance card on My settings as radio cards. Checked in
+  the preview only.
 - **Time zone moved to a new "My settings" page (2026-12-20, user asked:
   "time zone should be in the users settings not their profile").** New
   route `[group]/my-settings` (no data loading; the group layout already
