@@ -6,6 +6,15 @@ this document wins.
 
 ## Progress
 
+- **Alumni oversight fix PUSHED (2026-12-19, user: "apply").**
+  `20261219000004_alumni_oversight_status.sql` is live (dry run listed only
+  that file). Live RLS suite 45/45; regenerated types identical. NOT probed
+  live: no test persona is in an alumni-only overseeing group without also
+  being in the chapter, so the changed branch is proven by the offline tests
+  only (same SQL file, CI green). `schema-reference.sql` still not
+  regenerated (Docker off); `REF_UPTO` unchanged, so the harness loads
+  20261219000002–04 on top of the snapshot.
+
 - **Two found bugs FIXED (2026-12-19, user: "fix them"); the database half
   of the first is NOT PUSHED.**
   (1) *Alumni-only oversight showed nobody.*
