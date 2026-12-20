@@ -6,6 +6,27 @@ this document wins.
 
 ## Progress
 
+- **Officer cutoff and group rules PUSHED (2026-12-19 evening, user:
+  "yes").** `20261220000001_officer_cutoff_group_time.sql` and
+  `20261220000002_groups_platform_admin_only.sql` are live (dry run listed
+  only those two; the 20261220 prefix is the UTC date). Live RLS suite 45/45.
+  Probes as the test personas, nothing changed: `group_today` for the test
+  chapter and alumni group → 2026-12-19 while the UTC date was 2026-12-20
+  (the Eastern default at work); group admin adding a group → refused by
+  RLS; deleting its own group → 0 rows; same-value edit of its own group →
+  1 row; plain member edit → 0 rows; officer still rush-admin in 2 groups
+  through the role. Types regenerated (adds `group_today`). NOT probed live:
+  a platform admin's add/edit, and the cutoff with a real open assignment
+  (none exists) — offline tests only. `schema-reference.sql` still not
+  regenerated (Docker off); the harness loads 20261219000002 onward on top
+  of the snapshot.
+  FOUND, not fixed: `group_today()` is callable by a signed-out (anon)
+  request — `REVOKE … FROM PUBLIC` does not remove Supabase's default grant
+  to `anon`. It only returns a group's local date for a known id, so the
+  exposure is negligible; a one-line `REVOKE … FROM anon` migration would
+  close it (same for `get_my_office_eligible_group_ids`, which returns
+  nothing without a session).
+
 - **Platform-admin Relationships screen BUILT (2026-12-19).**
   `/platform-admin/relationships` (nav entry "Relationships") lists every
   relationship on the platform — organization, "A oversees B", status
