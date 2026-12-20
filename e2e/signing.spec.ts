@@ -177,26 +177,32 @@ test.describe('Phase 14: housing contract signing round trip', () => {
       await page.reload()
     }
 
-    await expect(page.getByText('Housing Contracts')).toBeVisible({ timeout: 15_000 })
-    await page.getByLabel('Contract facility').selectOption({ label: facilityName })
+    await expect(page.getByRole('heading', { name: 'Housing contracts' })).toBeVisible({
+      timeout: 15_000,
+    })
+    await page.getByLabel('Contract house').selectOption({ label: facilityName })
     await page.getByLabel('Contract term').selectOption({ label: termName })
 
-    await expect(page.getByText('No contract packet exists')).toBeVisible({ timeout: 10_000 })
-    await page.getByRole('button', { name: 'Create Contract Packet' }).click()
+    await expect(page.getByText('No contracts sent for this term yet')).toBeVisible({
+      timeout: 10_000,
+    })
+    await page.getByRole('button', { name: 'Set up contracts' }).click()
 
     // THE guard: exactly one resident — the persona — or we go no further
-    await expect(page.getByText('Residents & Rent Amounts (1)')).toBeVisible({ timeout: 10_000 })
+    await expect(page.getByText('3. Rent for each resident (1)')).toBeVisible({ timeout: 10_000 })
     await expect(page.getByText(memberName).first()).toBeVisible()
 
-    await page.getByLabel('Contract Template').fill(TEMPLATE)
-    await page.getByLabel('Payment Due Date').fill('2026-08-01')
-    await page.getByLabel(`Rent amount for ${memberName}`).fill('$1,000')
-    await page.getByText('Create payment requirement for room & board').click() // uncheck
+    await page.getByLabel('Contract wording').fill(TEMPLATE)
+    await page.getByLabel('Payment due date').fill('2026-08-01')
+    await page.getByLabel(`Rent for ${memberName}`).fill('$1,000')
+    await page.getByText('Also add a room and board payment to Requirements').click() // uncheck
 
     page.once('dialog', (d) => d.accept())
-    await page.getByRole('button', { name: 'Create 1 Contract' }).click()
+    await page.getByRole('button', { name: 'Send 1 contract' }).click()
 
-    await expect(page.getByText('0 of 1 fully signed').first()).toBeVisible({ timeout: 20_000 })
+    await expect(page.getByText('0 of 1 signed by everyone').first()).toBeVisible({
+      timeout: 20_000,
+    })
     await page.close()
   })
 
@@ -258,9 +264,11 @@ test.describe('Phase 14: housing contract signing round trip', () => {
     await login(page, EMAIL_OFFICER)
     await page.goto(`${BASE}/housing`)
 
-    await page.getByLabel('Contract facility').selectOption({ label: facilityName })
+    await page.getByLabel('Contract house').selectOption({ label: facilityName })
     await page.getByLabel('Contract term').selectOption({ label: termName })
-    await expect(page.getByText('1 of 1 fully signed').first()).toBeVisible({ timeout: 15_000 })
+    await expect(page.getByText('1 of 1 signed by everyone').first()).toBeVisible({
+      timeout: 15_000,
+    })
     await page.close()
   })
 })

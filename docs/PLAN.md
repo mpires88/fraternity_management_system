@@ -13,7 +13,7 @@ this document wins.
   beds). Room cards show "2 of 3" / "Full"; "End" is now "Move out", "Swap
   here" is "Swap with", "+ Assign" is "Add a resident" and opens a
   `FormDialog` (its error shows in the window). Contracts panel is no longer
-  collapsible, hides the house picker when there is one house, shows a
+  collapsible, shows a
   progress bar and plain status words (Signed / Opened, not signed / Not
   opened yet / Declined / Expired / Cancelled; Manager signed / not signed
   yet). The contract form is still inline, in four numbered parts; all

@@ -90,24 +90,22 @@ export function ContractsPanel({ facilities, terms, activeTermId }: Props) {
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          {facilities.length > 1 && (
-            <select
-              value={selectedFacility}
-              onChange={(e) => setSelectedFacility(e.target.value)}
-              aria-label="House"
-              className={SELECT}
-            >
-              {facilities.map((f) => (
-                <option key={f.id} value={f.id}>
-                  {f.name}
-                </option>
-              ))}
-            </select>
-          )}
+          <select
+            value={selectedFacility}
+            onChange={(e) => setSelectedFacility(e.target.value)}
+            aria-label="Contract house"
+            className={SELECT}
+          >
+            {facilities.map((f) => (
+              <option key={f.id} value={f.id}>
+                {f.name}
+              </option>
+            ))}
+          </select>
           <select
             value={selectedTerm}
             onChange={(e) => setSelectedTerm(e.target.value)}
-            aria-label="Term"
+            aria-label="Contract term"
             className={SELECT}
           >
             {terms.map((t) => (
