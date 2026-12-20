@@ -30,23 +30,18 @@ import { TerminologyTab } from './tabs/terminology-tab'
 import { TimeZoneCard } from './tabs/time-zone-card'
 
 const ALL_TABS = [
-  { id: 'org', label: 'Org Details', icon: <Settings size={15} />, superOnly: false },
-  { id: 'features', label: 'Features', icon: <ToggleLeft size={15} />, superOnly: true },
-  {
-    id: 'terminology',
-    label: 'Terminology',
-    icon: <SlidersHorizontal size={15} />,
-    superOnly: false,
-  },
-  { id: 'roles', label: 'Roles', icon: <Users size={15} />, superOnly: false },
-  { id: 'statuses', label: 'Statuses', icon: <Shield size={15} />, superOnly: false },
-  { id: 'positions', label: 'Positions', icon: <Briefcase size={15} />, superOnly: false },
-  { id: 'terms', label: 'Terms', icon: <Calendar size={15} />, superOnly: false },
-  { id: 'rollover', label: 'Rollover', icon: <RefreshCw size={15} />, superOnly: false },
+  { id: 'org', label: 'General', icon: <Settings size={16} />, superOnly: false },
+  { id: 'features', label: 'Features', icon: <ToggleLeft size={16} />, superOnly: true },
+  { id: 'terminology', label: 'Wording', icon: <SlidersHorizontal size={16} />, superOnly: false },
+  { id: 'roles', label: 'Roles', icon: <Users size={16} />, superOnly: false },
+  { id: 'statuses', label: 'Statuses', icon: <Shield size={16} />, superOnly: false },
+  { id: 'positions', label: 'Positions', icon: <Briefcase size={16} />, superOnly: false },
+  { id: 'terms', label: 'Terms', icon: <Calendar size={16} />, superOnly: false },
+  { id: 'rollover', label: 'New term rollover', icon: <RefreshCw size={16} />, superOnly: false },
   {
     id: 'change-requests',
-    label: 'Change Requests',
-    icon: <ClipboardList size={15} />,
+    label: 'Profile changes',
+    icon: <ClipboardList size={16} />,
     superOnly: false,
   },
 ] as const
@@ -76,22 +71,27 @@ export function AdminPanel({
   const [activeTab, setActiveTab] = useState<TabId>(tabs[0].id)
 
   return (
-    <div className="flex gap-6">
-      <nav className="w-48 shrink-0 space-y-0.5">
+    <div className="flex flex-col gap-5 md:flex-row md:gap-8">
+      <nav
+        aria-label="Settings sections"
+        className="flex shrink-0 gap-1 overflow-x-auto md:w-56 md:flex-col md:overflow-visible"
+      >
         {tabs.map((tab) => (
           <button
+            type="button"
             key={tab.id}
             onClick={() => setActiveTab(tab.id)}
-            className={`flex items-center gap-2.5 w-full px-3 py-2 rounded-lg text-sm transition-colors ${
+            aria-current={activeTab === tab.id ? 'page' : undefined}
+            className={`flex items-center gap-2.5 whitespace-nowrap rounded-xl px-3 py-2 text-left text-sm transition-colors md:w-full ${
               activeTab === tab.id
-                ? 'bg-brand/10 text-brand font-medium'
-                : 'text-muted-foreground hover:bg-accent hover:text-foreground'
+                ? 'bg-brand/10 font-semibold text-brand'
+                : 'font-medium text-muted-foreground hover:bg-accent hover:text-foreground'
             }`}
           >
             {tab.icon}
             {tab.label}
             {tab.id === 'change-requests' && changeRequests.length > 0 && (
-              <span className="ml-auto bg-destructive text-destructive-foreground text-[10px] font-bold px-1.5 py-0.5 rounded-full">
+              <span className="ml-auto rounded-full bg-destructive px-1.5 py-0.5 text-[11px] font-bold leading-none text-white">
                 {changeRequests.length}
               </span>
             )}
@@ -101,7 +101,7 @@ export function AdminPanel({
 
       <div className="flex-1 min-w-0">
         {activeTab === 'org' && (
-          <div className="space-y-6">
+          <div className="space-y-5">
             <OrgDetailsTab settings={settings} />
             <TimeZoneCard />
             <HandoverCard />
@@ -119,7 +119,7 @@ export function AdminPanel({
         {activeTab === 'statuses' && <StatusDefinitionsTab settings={settings} />}
         {activeTab === 'positions' && <PositionsTab settings={settings} />}
         {activeTab === 'terms' && (
-          <div className="space-y-6">
+          <div className="space-y-5">
             <TermDefinitionsTab settings={settings} />
             <RushPeriodCard />
           </div>

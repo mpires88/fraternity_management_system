@@ -3,13 +3,19 @@
 import { useRouter } from 'next/navigation'
 import { useState, useTransition } from 'react'
 import { updateRushPeriod } from '@/actions/admin/update-settings.action'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/admin/settings-card'
 import { useOrg } from '@/lib/context/org-context'
 import { isEnabled } from '@/lib/utils/features'
 import { parseRushPeriod } from '@/lib/utils/navigation'
 
 const INPUT =
-  'px-2.5 py-1.5 border border-input rounded-lg text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-brand'
+  'px-3 py-2 rounded-xl border border-border bg-background text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-brand/40'
 
 /** Sets the dates between which the recruitment tab joins the phone bottom bar. */
 export function RushPeriodCard() {
@@ -48,13 +54,13 @@ export function RushPeriodCard() {
       <CardHeader>
         <CardTitle>Rush period</CardTitle>
         <CardDescription>
-          Between these dates, {label} appears on the bottom bar of the phone layout for everyone in
-          this group. Outside them it stays under More.
+          Between these dates, {label} sits on the bottom bar on phones for everyone in this group.
+          Outside them it stays under More.
         </CardDescription>
       </CardHeader>
       <CardContent>
         <div className="flex flex-wrap items-end gap-3">
-          <label className="text-xs text-muted-foreground flex flex-col gap-1">
+          <label className="flex flex-col gap-1.5 text-[13px] font-semibold text-foreground">
             First day
             <input
               type="date"
@@ -63,7 +69,7 @@ export function RushPeriodCard() {
               className={INPUT}
             />
           </label>
-          <label className="text-xs text-muted-foreground flex flex-col gap-1">
+          <label className="flex flex-col gap-1.5 text-[13px] font-semibold text-foreground">
             Last day
             <input
               type="date"
@@ -77,7 +83,7 @@ export function RushPeriodCard() {
             type="button"
             onClick={() => save({ starts_on: start, ends_on: end })}
             disabled={isPending || invalid}
-            className="px-3 py-1.5 bg-brand hover:bg-brand-hover disabled:opacity-50 text-brand-foreground text-sm rounded-lg font-medium transition-colors"
+            className="inline-flex items-center gap-1.5 rounded-full bg-brand px-4 py-2 text-[13px] font-semibold whitespace-nowrap text-brand-foreground hover:bg-brand-hover disabled:opacity-50 transition-colors"
           >
             Save
           </button>
@@ -86,17 +92,21 @@ export function RushPeriodCard() {
               type="button"
               onClick={() => save(null)}
               disabled={isPending}
-              className="px-3 py-1.5 border border-border text-sm rounded-lg text-muted-foreground hover:text-foreground disabled:opacity-50 transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-4 py-2 text-[13px] font-semibold whitespace-nowrap text-foreground hover:bg-accent disabled:opacity-50 transition-colors"
             >
               Clear
             </button>
           )}
         </div>
         {start && end && end < start && (
-          <p className="text-xs text-destructive mt-2">The last day cannot be before the first.</p>
+          <p className="mt-2 text-[13px] font-semibold text-destructive">
+            The last day cannot be before the first.
+          </p>
         )}
         {message && (
-          <p className={`text-xs mt-2 ${message.ok ? 'text-success' : 'text-destructive'}`}>
+          <p
+            className={`mt-2 text-[13px] font-semibold ${message.ok ? 'text-emerald-700 dark:text-emerald-400' : 'text-destructive'}`}
+          >
             {message.text}
           </p>
         )}

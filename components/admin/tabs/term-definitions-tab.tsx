@@ -9,12 +9,24 @@ import {
   deleteTermDefinition,
   upsertTermDefinition,
 } from '@/actions/admin/update-settings.action'
-import { Badge } from '@/components/ui/badge'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/admin/settings-card'
 import type { AdminSettingsData } from '@/dal/admin'
 
 type TermDef = AdminSettingsData['termDefinitions'][0]
 type Term = AdminSettingsData['terms'][0]
+
+/** "2026-08-20" → "Aug 20, 2026", read as a local calendar day. */
+function dayText(ymd: string) {
+  const [y, m, d] = ymd.slice(0, 10).split('-').map(Number)
+  if (!y || !m || !d) return ymd
+  return `${MONTHS[m - 1]} ${d}, ${y}`
+}
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
@@ -23,68 +35,72 @@ export function TermDefinitionsTab({ settings }: { settings: AdminSettingsData }
   const [creatingTerm, setCreatingTerm] = useState<TermDef | null>(null)
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
             <div>
-              <CardTitle>Term Definitions</CardTitle>
+              <CardTitle>Your yearly calendar</CardTitle>
               <CardDescription>
-                Define your academic calendar structure (e.g. Fall, Spring).
+                The terms that repeat every year, like Fall and Spring, and when each one runs.
               </CardDescription>
             </div>
             <button
+              type="button"
               onClick={() => setEditing('new')}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-brand hover:bg-brand-hover text-brand-foreground text-sm rounded-lg font-medium transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-full bg-brand px-4 py-2 text-[13px] font-semibold whitespace-nowrap text-brand-foreground hover:bg-brand-hover disabled:opacity-50 transition-colors"
             >
-              <Plus size={14} /> Add
+              <Plus size={15} /> Add a term type
             </button>
           </div>
         </CardHeader>
         <CardContent>
           {settings.termDefinitions.length === 0 ? (
             <p className="text-sm text-muted-foreground py-4">
-              No term definitions yet. Add one to get started.
+              Nothing here yet. Add your first one, for example Fall.
             </p>
           ) : (
-            <div className="divide-y divide-border/50">
+            <div className="divide-y divide-border">
               {settings.termDefinitions.map((t) => (
                 <div key={t.id} className="flex items-center justify-between py-3">
                   <div>
-                    <p className="text-sm font-medium text-foreground">{t.name}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {MONTHS[t.start_month - 1]} {t.start_day} — {MONTHS[t.end_month - 1]}{' '}
+                    <p className="text-sm font-semibold text-foreground">{t.name}</p>
+                    <p className="text-[13px] text-muted-foreground">
+                      {MONTHS[t.start_month - 1]} {t.start_day} to {MONTHS[t.end_month - 1]}{' '}
                       {t.end_day}
                     </p>
                   </div>
                   <div className="flex items-center gap-1.5">
                     {t.has_elections && (
-                      <Badge variant="outline" className="text-[10px]">
+                      <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold text-muted-foreground">
                         Elections
-                      </Badge>
+                      </span>
                     )}
                     {t.has_budget && (
-                      <Badge variant="outline" className="text-[10px]">
+                      <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold text-muted-foreground">
                         Budget
-                      </Badge>
+                      </span>
                     )}
                     {t.has_rush && (
-                      <Badge variant="outline" className="text-[10px]">
+                      <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold text-muted-foreground">
                         Rush
-                      </Badge>
+                      </span>
                     )}
                     <button
+                      type="button"
                       onClick={() => setCreatingTerm(t)}
-                      className="p-1.5 text-muted-foreground hover:text-foreground rounded transition-colors"
-                      title="Create term from this definition"
+                      className="inline-flex items-center gap-1 rounded-full border border-border bg-background px-3 py-1.5 text-[13px] font-semibold whitespace-nowrap text-foreground hover:bg-accent transition-colors"
                     >
-                      <Plus size={13} />
+                      <Plus size={14} /> Start one
                     </button>
                     <button
+                      type="button"
                       onClick={() => setEditing(t)}
-                      className="p-1.5 text-muted-foreground hover:text-foreground rounded transition-colors"
+                      aria-label={`Edit ${t.name}`}
+                      title="Edit"
+                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"
                     >
-                      <Pencil size={13} />
+                      <Pencil size={15} />
                     </button>
                   </div>
                 </div>
@@ -108,16 +124,16 @@ export function TermDefinitionsTab({ settings }: { settings: AdminSettingsData }
         <CardHeader>
           <CardTitle>Terms</CardTitle>
           <CardDescription>
-            Created term instances. Activate a term to make it current.
+            The actual terms, year by year. Make one current when it begins.
           </CardDescription>
         </CardHeader>
         <CardContent>
           {settings.terms.length === 0 ? (
             <p className="text-sm text-muted-foreground py-4">
-              No terms created yet. Use the + button on a term definition above.
+              No terms yet. Use &ldquo;Start one&rdquo; on a term type above.
             </p>
           ) : (
-            <div className="divide-y divide-border/50">
+            <div className="divide-y divide-border">
               {settings.terms.map((t) => (
                 <TermRow key={t.id} term={t} />
               ))}
@@ -172,7 +188,7 @@ function TermDefForm({
         has_rush: hasRush,
       })
       if (!result.success) {
-        setError(result.error ?? 'Failed')
+        setError(result.error ?? 'Could not save. Please try again.')
         return
       }
       router.refresh()
@@ -182,10 +198,11 @@ function TermDefForm({
 
   function handleDelete() {
     if (!existing) return
+    if (!confirm(`Delete the term type "${existing.name}"? This can't be undone.`)) return
     startTransition(async () => {
       const result = await deleteTermDefinition({ id: existing.id })
       if (!result.success) {
-        setError(result.error ?? 'Failed')
+        setError(result.error ?? 'Could not save. Please try again.')
         return
       }
       router.refresh()
@@ -194,31 +211,29 @@ function TermDefForm({
   }
 
   return (
-    <div className="mt-4 pt-4 border-t border-border space-y-4">
+    <div className="mt-4 rounded-2xl border border-border bg-muted/30 p-4 md:p-5 space-y-4">
       <h4 className="text-sm font-semibold text-foreground">
-        {existing ? 'Edit' : 'New'} Term Definition
+        {existing ? `Edit ${existing.name}` : 'New term type'}
       </h4>
       <div>
-        <label className="block text-xs font-medium text-muted-foreground mb-1">Name</label>
+        <label className="block text-[13px] font-semibold text-foreground mb-1.5">Name</label>
         <input
           type="text"
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder="e.g. Fall, Spring"
+          placeholder="Fall"
           required
-          className="w-full max-w-xs px-3 py-2 border border-input rounded-lg text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-brand"
+          className="w-full max-w-xs px-3 py-2 rounded-xl border border-border bg-background text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-brand/40"
         />
       </div>
       <div className="grid grid-cols-2 gap-4 max-w-sm">
         <div>
-          <label className="block text-xs font-medium text-muted-foreground mb-1">
-            Start (month/day)
-          </label>
+          <label className="block text-[13px] font-semibold text-foreground mb-1.5">Starts</label>
           <div className="flex gap-2">
             <select
               value={startMonth}
               onChange={(e) => setStartMonth(Number(e.target.value))}
-              className="flex-1 px-2 py-2 border border-input rounded-lg text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-brand"
+              className="flex-1 px-2 py-2 rounded-xl border border-border bg-background text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-brand/40"
             >
               {MONTHS.map((m, i) => (
                 <option key={m} value={i + 1}>
@@ -232,19 +247,17 @@ function TermDefForm({
               max={31}
               value={startDay}
               onChange={(e) => setStartDay(Number(e.target.value))}
-              className="w-16 px-2 py-2 border border-input rounded-lg text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-brand"
+              className="w-16 px-2 py-2 rounded-xl border border-border bg-background text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-brand/40"
             />
           </div>
         </div>
         <div>
-          <label className="block text-xs font-medium text-muted-foreground mb-1">
-            End (month/day)
-          </label>
+          <label className="block text-[13px] font-semibold text-foreground mb-1.5">Ends</label>
           <div className="flex gap-2">
             <select
               value={endMonth}
               onChange={(e) => setEndMonth(Number(e.target.value))}
-              className="flex-1 px-2 py-2 border border-input rounded-lg text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-brand"
+              className="flex-1 px-2 py-2 rounded-xl border border-border bg-background text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-brand/40"
             >
               {MONTHS.map((m, i) => (
                 <option key={m} value={i + 1}>
@@ -258,39 +271,42 @@ function TermDefForm({
               max={31}
               value={endDay}
               onChange={(e) => setEndDay(Number(e.target.value))}
-              className="w-16 px-2 py-2 border border-input rounded-lg text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-brand"
+              className="w-16 px-2 py-2 rounded-xl border border-border bg-background text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-brand/40"
             />
           </div>
         </div>
       </div>
-      <div className="flex flex-wrap gap-4">
-        <label className="flex items-center gap-2 text-sm text-foreground">
-          <input
-            type="checkbox"
-            checked={hasElections}
-            onChange={(e) => setHasElections(e.target.checked)}
-            className="rounded border-input"
-          />
-          Elections
-        </label>
-        <label className="flex items-center gap-2 text-sm text-foreground">
-          <input
-            type="checkbox"
-            checked={hasBudget}
-            onChange={(e) => setHasBudget(e.target.checked)}
-            className="rounded border-input"
-          />
-          Budget
-        </label>
-        <label className="flex items-center gap-2 text-sm text-foreground">
-          <input
-            type="checkbox"
-            checked={hasRush}
-            onChange={(e) => setHasRush(e.target.checked)}
-            className="rounded border-input"
-          />
-          Rush
-        </label>
+      <div>
+        <p className="text-[13px] font-semibold text-foreground mb-2">What happens in this term</p>
+        <div className="flex flex-wrap gap-4">
+          <label className="flex items-center gap-2 text-sm text-foreground">
+            <input
+              type="checkbox"
+              checked={hasElections}
+              onChange={(e) => setHasElections(e.target.checked)}
+              className="h-4 w-4 rounded border-border accent-[var(--brand)]"
+            />
+            Elections
+          </label>
+          <label className="flex items-center gap-2 text-sm text-foreground">
+            <input
+              type="checkbox"
+              checked={hasBudget}
+              onChange={(e) => setHasBudget(e.target.checked)}
+              className="h-4 w-4 rounded border-border accent-[var(--brand)]"
+            />
+            Budget
+          </label>
+          <label className="flex items-center gap-2 text-sm text-foreground">
+            <input
+              type="checkbox"
+              checked={hasRush}
+              onChange={(e) => setHasRush(e.target.checked)}
+              className="h-4 w-4 rounded border-border accent-[var(--brand)]"
+            />
+            Rush
+          </label>
+        </div>
       </div>
 
       {error && <p className="text-sm text-destructive">{error}</p>}
@@ -298,24 +314,27 @@ function TermDefForm({
         <div>
           {existing && (
             <button
+              type="button"
               onClick={handleDelete}
-              className="text-xs text-destructive hover:text-destructive/80 flex items-center gap-1 transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-semibold text-destructive hover:bg-destructive/10 transition-colors"
             >
-              <Trash2 size={12} /> Delete
+              <Trash2 size={14} /> Delete
             </button>
           )}
         </div>
         <div className="flex gap-3">
           <button
+            type="button"
             onClick={onClose}
-            className="px-4 py-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
+            className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-4 py-2 text-[13px] font-semibold whitespace-nowrap text-foreground hover:bg-accent disabled:opacity-50 transition-colors"
           >
             Cancel
           </button>
           <button
+            type="button"
             onClick={handleSave}
             disabled={isPending || !name}
-            className="px-4 py-2 bg-brand hover:bg-brand-hover disabled:opacity-50 text-brand-foreground text-sm rounded-lg font-medium transition-colors"
+            className="inline-flex items-center gap-1.5 rounded-full bg-brand px-4 py-2 text-[13px] font-semibold whitespace-nowrap text-brand-foreground hover:bg-brand-hover disabled:opacity-50 transition-colors"
           >
             {isPending ? 'Saving…' : 'Save'}
           </button>
@@ -349,7 +368,7 @@ function CreateTermForm({ definition, onClose }: { definition: TermDef; onClose:
         ends_on: endsOn,
       })
       if (!result.success) {
-        setError(result.error ?? 'Failed')
+        setError(result.error ?? 'Could not save. Please try again.')
         return
       }
       router.refresh()
@@ -358,22 +377,20 @@ function CreateTermForm({ definition, onClose }: { definition: TermDef; onClose:
   }
 
   return (
-    <div className="mt-4 pt-4 border-t border-border space-y-4">
-      <h4 className="text-sm font-semibold text-foreground">
-        Create Term from &ldquo;{definition.name}&rdquo;
-      </h4>
+    <div className="mt-4 rounded-2xl border border-border bg-muted/30 p-4 md:p-5 space-y-4">
+      <h4 className="text-sm font-semibold text-foreground">Start a {definition.name} term</h4>
       <div className="grid grid-cols-2 gap-4 max-w-sm">
         <div>
-          <label className="block text-xs font-medium text-muted-foreground mb-1">Name</label>
+          <label className="block text-[13px] font-semibold text-foreground mb-1.5">Name</label>
           <input
             type="text"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            className="w-full px-3 py-2 border border-input rounded-lg text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-brand"
+            className="w-full px-3 py-2 rounded-xl border border-border bg-background text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-brand/40"
           />
         </div>
         <div>
-          <label className="block text-xs font-medium text-muted-foreground mb-1">Year</label>
+          <label className="block text-[13px] font-semibold text-foreground mb-1.5">Year</label>
           <input
             type="number"
             value={year}
@@ -382,28 +399,30 @@ function CreateTermForm({ definition, onClose }: { definition: TermDef; onClose:
               setYear(y)
               setName(`${definition.name} ${y}`)
             }}
-            className="w-full px-3 py-2 border border-input rounded-lg text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-brand"
+            className="w-full px-3 py-2 rounded-xl border border-border bg-background text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-brand/40"
           />
         </div>
       </div>
-      <p className="text-xs text-muted-foreground">
-        Dates: {startsOn} to {endsOn} &middot; Status: upcoming
+      <p className="text-[13px] text-muted-foreground">
+        Runs {dayText(startsOn)} to {dayText(endsOn)}. It starts out as upcoming.
       </p>
 
       {error && <p className="text-sm text-destructive">{error}</p>}
       <div className="flex justify-end gap-3">
         <button
+          type="button"
           onClick={onClose}
-          className="px-4 py-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
+          className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-4 py-2 text-[13px] font-semibold whitespace-nowrap text-foreground hover:bg-accent disabled:opacity-50 transition-colors"
         >
           Cancel
         </button>
         <button
+          type="button"
           onClick={handleCreate}
           disabled={isPending || !name}
-          className="px-4 py-2 bg-brand hover:bg-brand-hover disabled:opacity-50 text-brand-foreground text-sm rounded-lg font-medium transition-colors"
+          className="inline-flex items-center gap-1.5 rounded-full bg-brand px-4 py-2 text-[13px] font-semibold whitespace-nowrap text-brand-foreground hover:bg-brand-hover disabled:opacity-50 transition-colors"
         >
-          {isPending ? 'Creating…' : 'Create Term'}
+          {isPending ? 'Creating…' : 'Create term'}
         </button>
       </div>
     </div>
@@ -419,7 +438,7 @@ function TermRow({ term }: { term: Term }) {
     startTransition(async () => {
       const result = await activateTerm({ termId: term.id })
       if (!result.success) {
-        setError(result.error ?? 'Failed')
+        setError(result.error ?? 'Could not save. Please try again.')
         return
       }
       router.refresh()
@@ -429,32 +448,32 @@ function TermRow({ term }: { term: Term }) {
   return (
     <div className="flex items-center justify-between py-3">
       <div>
-        <p className="text-sm font-medium text-foreground">{term.name}</p>
-        <p className="text-xs text-muted-foreground">
-          {term.starts_on} to {term.ends_on}
+        <p className="text-sm font-semibold text-foreground">{term.name}</p>
+        <p className="text-[13px] text-muted-foreground">
+          {dayText(term.starts_on)} to {dayText(term.ends_on)}
         </p>
       </div>
       <div className="flex items-center gap-2">
         {term.status === 'active' ? (
-          <Badge className="bg-green-500/10 text-green-600 border-green-500/20 text-[10px]">
-            <CheckCircle size={10} className="mr-1" /> Active
-          </Badge>
+          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-900 dark:bg-emerald-900/30 dark:text-emerald-300">
+            <CheckCircle size={12} /> Current
+          </span>
         ) : term.status === 'completed' ? (
-          <Badge variant="secondary" className="text-[10px]">
-            Completed
-          </Badge>
+          <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold text-muted-foreground">
+            Finished
+          </span>
         ) : (
           <>
-            <Badge variant="outline" className="text-[10px]">
+            <span className="rounded-full bg-sky-100 px-2.5 py-0.5 text-xs font-semibold text-sky-900 dark:bg-sky-900/30 dark:text-sky-300">
               Upcoming
-            </Badge>
+            </span>
             <button
+              type="button"
               onClick={handleActivate}
               disabled={isPending}
-              className="inline-flex items-center gap-1 px-2 py-1 text-xs text-brand hover:text-brand-hover transition-colors"
-              title="Set as active term"
+              className="inline-flex items-center gap-1 rounded-full border border-border bg-background px-3 py-1.5 text-[13px] font-semibold whitespace-nowrap text-foreground hover:bg-accent disabled:opacity-50 transition-colors"
             >
-              <Play size={11} /> {isPending ? 'Activating…' : 'Activate'}
+              <Play size={13} /> {isPending ? 'Switching…' : 'Make current'}
             </button>
           </>
         )}

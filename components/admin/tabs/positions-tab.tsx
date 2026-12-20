@@ -5,11 +5,27 @@ import { useRouter } from 'next/navigation'
 import { useState, useTransition } from 'react'
 
 import { deletePosition, upsertPosition } from '@/actions/admin/update-settings.action'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/admin/settings-card'
 import type { AdminSettingsData } from '@/dal/admin'
 import { getLabel, POSITION_TYPE_LABELS } from '@/lib/constants/labels'
 
 type Pos = AdminSettingsData['positions'][0]
+
+const SELECTION_LABELS: Record<string, string> = {
+  elected: 'Elected',
+  appointed: 'Appointed',
+  carried_over: 'Carried over',
+}
+const LEVEL_LABELS: Record<string, string> = {
+  exec: 'Executive',
+  officer: 'Officer',
+}
 
 export function PositionsTab({ settings }: { settings: AdminSettingsData }) {
   const [editing, setEditing] = useState<Pos | 'new' | null>(null)
@@ -28,41 +44,53 @@ export function PositionsTab({ settings }: { settings: AdminSettingsData }) {
         <div className="flex items-center justify-between">
           <div>
             <CardTitle>Positions</CardTitle>
-            <CardDescription>{settings.positions.length} positions defined.</CardDescription>
+            <CardDescription>
+              The officer jobs in this group, {settings.positions.length} in all. Who holds each one
+              is set at the new term rollover.
+            </CardDescription>
           </div>
           <button
+            type="button"
             onClick={() => setEditing('new')}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-brand hover:bg-brand-hover text-brand-foreground text-sm rounded-lg font-medium transition-colors"
+            className="inline-flex items-center gap-1.5 rounded-full bg-brand px-4 py-2 text-[13px] font-semibold whitespace-nowrap text-brand-foreground hover:bg-brand-hover disabled:opacity-50 transition-colors"
           >
-            <Plus size={14} /> Add
+            <Plus size={15} /> Add a position
           </button>
         </div>
       </CardHeader>
       <CardContent>
         {[...byType.entries()].map(([type, positions]) => (
           <div key={type} className="mb-6 last:mb-0">
-            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">
+            <p className="text-[13px] font-semibold text-foreground mb-2">
               {getLabel(POSITION_TYPE_LABELS, type)}
             </p>
-            <div className="divide-y divide-border/50">
+            <div className="divide-y divide-border">
               {positions.map((p) => (
                 <div key={p.id} className="flex items-center justify-between py-2.5">
                   <div>
-                    <p className="text-sm font-medium text-foreground">{p.title}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {p.officer_selection} · {p.permission_level ?? 'officer'}
-                      {p.has_budget && ' · has budget'}
+                    <p className="text-sm font-semibold text-foreground">{p.title}</p>
+                    <p className="text-[13px] text-muted-foreground">
+                      {SELECTION_LABELS[p.officer_selection ?? ''] ?? p.officer_selection} ·{' '}
+                      {LEVEL_LABELS[p.permission_level ?? 'officer'] ?? p.permission_level}
+                      {p.has_budget && ' · Has its own budget'}
                     </p>
                   </div>
                   <div className="flex items-center gap-1">
                     {p.is_locked ? (
-                      <Lock size={13} className="text-muted-foreground" />
+                      <Lock
+                        size={14}
+                        className="mr-2 text-muted-foreground"
+                        aria-label="Built in, cannot be changed"
+                      />
                     ) : (
                       <button
+                        type="button"
                         onClick={() => setEditing(p)}
-                        className="p-1.5 text-muted-foreground hover:text-foreground rounded transition-colors"
+                        aria-label={`Edit ${p.title}`}
+                        title="Edit"
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"
                       >
-                        <Pencil size={13} />
+                        <Pencil size={15} />
                       </button>
                     )}
                   </div>
@@ -120,7 +148,7 @@ function PositionForm({
         display_order: existing?.display_order ?? nextOrder,
       })
       if (!result.success) {
-        setError(result.error ?? 'Failed')
+        setError(result.error ?? 'Could not save. Please try again.')
         return
       }
       router.refresh()
@@ -130,10 +158,11 @@ function PositionForm({
 
   function handleDelete() {
     if (!existing) return
+    if (!confirm(`Delete the position "${existing.title}"? This can't be undone.`)) return
     startTransition(async () => {
       const result = await deletePosition({ id: existing.id })
       if (!result.success) {
-        setError(result.error ?? 'Failed')
+        setError(result.error ?? 'Could not save. Please try again.')
         return
       }
       router.refresh()
@@ -142,27 +171,27 @@ function PositionForm({
   }
 
   return (
-    <div className="mt-4 pt-4 border-t border-border space-y-4">
+    <div className="mt-4 rounded-2xl border border-border bg-muted/30 p-4 md:p-5 space-y-4">
       <h4 className="text-sm font-semibold text-foreground">
-        {existing ? 'Edit' : 'New'} Position
+        {existing ? `Edit ${existing.title}` : 'New position'}
       </h4>
       <div className="grid grid-cols-2 gap-4">
         <div>
-          <label className="block text-xs font-medium text-muted-foreground mb-1">Title</label>
+          <label className="block text-[13px] font-semibold text-foreground mb-1.5">Title</label>
           <input
             type="text"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             required
-            className="w-full px-3 py-2 border border-input rounded-lg text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-brand"
+            className="w-full px-3 py-2 rounded-xl border border-border bg-background text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-brand/40"
           />
         </div>
         <div>
-          <label className="block text-xs font-medium text-muted-foreground mb-1">Type</label>
+          <label className="block text-[13px] font-semibold text-foreground mb-1.5">Kind</label>
           <select
             value={type}
             onChange={(e) => setType(e.target.value)}
-            className="w-full px-3 py-2 border border-input rounded-lg text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-brand"
+            className="w-full px-3 py-2 rounded-xl border border-border bg-background text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-brand/40"
           >
             <option value="exec">Executive</option>
             <option value="committee">Committee</option>
@@ -174,24 +203,24 @@ function PositionForm({
       </div>
       <div className="grid grid-cols-2 gap-4">
         <div>
-          <label className="block text-xs font-medium text-muted-foreground mb-1">
-            Permission level
-          </label>
+          <label className="block text-[13px] font-semibold text-foreground mb-1.5">Level</label>
           <select
             value={permLevel}
             onChange={(e) => setPermLevel(e.target.value)}
-            className="w-full px-3 py-2 border border-input rounded-lg text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-brand"
+            className="w-full px-3 py-2 rounded-xl border border-border bg-background text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-brand/40"
           >
             <option value="exec">Executive</option>
             <option value="officer">Officer</option>
           </select>
         </div>
         <div>
-          <label className="block text-xs font-medium text-muted-foreground mb-1">Selection</label>
+          <label className="block text-[13px] font-semibold text-foreground mb-1.5">
+            How it is filled
+          </label>
           <select
             value={selection}
             onChange={(e) => setSelection(e.target.value)}
-            className="w-full px-3 py-2 border border-input rounded-lg text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-brand"
+            className="w-full px-3 py-2 rounded-xl border border-border bg-background text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-brand/40"
           >
             <option value="elected">Elected</option>
             <option value="appointed">Appointed</option>
@@ -204,9 +233,9 @@ function PositionForm({
           type="checkbox"
           checked={hasBudget}
           onChange={(e) => setHasBudget(e.target.checked)}
-          className="rounded border-input"
+          className="h-4 w-4 rounded border-border accent-[var(--brand)]"
         />
-        Has budget allocation
+        Has its own budget
       </label>
 
       {error && <p className="text-sm text-destructive">{error}</p>}
@@ -214,24 +243,27 @@ function PositionForm({
         <div>
           {existing && !existing.is_locked && (
             <button
+              type="button"
               onClick={handleDelete}
-              className="text-xs text-destructive hover:text-destructive/80 flex items-center gap-1"
+              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-semibold text-destructive hover:bg-destructive/10 transition-colors"
             >
-              <Trash2 size={12} /> Delete
+              <Trash2 size={14} /> Delete
             </button>
           )}
         </div>
         <div className="flex gap-3">
           <button
+            type="button"
             onClick={onClose}
-            className="px-4 py-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
+            className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-4 py-2 text-[13px] font-semibold whitespace-nowrap text-foreground hover:bg-accent disabled:opacity-50 transition-colors"
           >
             Cancel
           </button>
           <button
+            type="button"
             onClick={handleSave}
             disabled={isPending}
-            className="px-4 py-2 bg-brand hover:bg-brand-hover disabled:opacity-50 text-brand-foreground text-sm rounded-lg font-medium transition-colors"
+            className="inline-flex items-center gap-1.5 rounded-full bg-brand px-4 py-2 text-[13px] font-semibold whitespace-nowrap text-brand-foreground hover:bg-brand-hover disabled:opacity-50 transition-colors"
           >
             {isPending ? 'Saving…' : 'Save'}
           </button>

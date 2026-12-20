@@ -4,15 +4,26 @@ import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useState, useTransition } from 'react'
 import { deleteRoleType, upsertRoleType } from '@/actions/admin/update-settings.action'
-import { Badge } from '@/components/ui/badge'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/admin/settings-card'
 import type { AdminSettingsData } from '@/dal/admin'
 
 type AffType = AdminSettingsData['roleTypes'][0]
 
 const ACCESS_LEVELS = ['full', 'limited', 'read_only', 'none']
+const ACCESS_LABELS: Record<string, string> = {
+  full: 'Can manage everything',
+  limited: 'Regular member access',
+  read_only: 'Can look, not change',
+  none: 'No access',
+}
 const PERMISSION_FIELDS = [
-  { key: 'can_vote', label: 'Vote', description: 'Participate in elections and chapter votes' },
+  { key: 'can_vote', label: 'Vote', description: 'Take part in elections and votes' },
   {
     key: 'can_hold_office',
     label: 'Hold office',
@@ -21,7 +32,7 @@ const PERMISSION_FIELDS = [
   {
     key: 'can_attend_events',
     label: 'Attend events',
-    description: 'RSVP and attend chapter events',
+    description: 'RSVP to and attend events',
   },
   {
     key: 'can_view_roster',
@@ -46,7 +57,7 @@ const PERMISSION_FIELDS = [
   {
     key: 'can_speak_at_meetings',
     label: 'Speak at meetings',
-    description: 'Speak during chapter meetings and discussions',
+    description: 'Speak during meetings and discussions',
   },
   {
     key: 'can_view_documents',
@@ -63,19 +74,22 @@ export function RoleTypesTab({ settings }: { settings: AdminSettingsData }) {
       <CardHeader>
         <div className="flex items-center justify-between">
           <div>
-            <CardTitle>Role Types</CardTitle>
-            <CardDescription>Define how people relate to this organization.</CardDescription>
+            <CardTitle>Roles</CardTitle>
+            <CardDescription>
+              What kind of member someone is, and what that lets them do.
+            </CardDescription>
           </div>
           <button
+            type="button"
             onClick={() => setEditing('new')}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-brand hover:bg-brand-hover text-brand-foreground text-sm rounded-lg font-medium transition-colors"
+            className="inline-flex items-center gap-1.5 rounded-full bg-brand px-4 py-2 text-[13px] font-semibold whitespace-nowrap text-brand-foreground hover:bg-brand-hover disabled:opacity-50 transition-colors"
           >
-            <Plus size={14} /> Add
+            <Plus size={15} /> Add a role
           </button>
         </div>
       </CardHeader>
       <CardContent>
-        <div className="divide-y divide-border/50">
+        <div className="divide-y divide-border">
           {settings.roleTypes.map((at) => (
             <div key={at.id} className="flex items-center justify-between py-3">
               <div className="flex items-center gap-3">
@@ -84,30 +98,33 @@ export function RoleTypesTab({ settings }: { settings: AdminSettingsData }) {
                   style={{ backgroundColor: at.color ?? 'var(--brand)' }}
                 />
                 <div>
-                  <p className="text-sm font-medium text-foreground">{at.name}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {at.access_level} ·{' '}
+                  <p className="text-sm font-semibold text-foreground">{at.name}</p>
+                  <p className="text-[13px] text-muted-foreground">
+                    {ACCESS_LABELS[at.access_level] ?? at.access_level} ·{' '}
                     {[
-                      at.can_vote && 'vote',
-                      at.can_hold_office && 'office',
-                      at.can_view_financials && 'financials',
+                      at.can_vote && 'can vote',
+                      at.can_hold_office && 'can hold office',
+                      at.can_view_financials && 'sees the finances',
                     ]
                       .filter(Boolean)
-                      .join(', ') || 'no special perms'}
+                      .join(', ') || 'nothing extra'}
                   </p>
                 </div>
               </div>
               <div className="flex items-center gap-1">
                 {at.is_default && (
-                  <Badge variant="outline" className="text-xs mr-2">
-                    Default
-                  </Badge>
+                  <span className="mr-1 rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold text-muted-foreground">
+                    New members start here
+                  </span>
                 )}
                 <button
+                  type="button"
                   onClick={() => setEditing(at)}
-                  className="p-1.5 text-muted-foreground hover:text-foreground rounded transition-colors"
+                  aria-label={`Edit ${at.name}`}
+                  title="Edit"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"
                 >
-                  <Pencil size={13} />
+                  <Pencil size={15} />
                 </button>
               </div>
             </div>
@@ -167,7 +184,7 @@ function RoleForm({
         is_default: isDefault,
       } as Parameters<typeof upsertRoleType>[0])
       if (!result.success) {
-        setError(result.error ?? 'Failed')
+        setError(result.error ?? 'Could not save. Please try again.')
         return
       }
       router.refresh()
@@ -177,10 +194,11 @@ function RoleForm({
 
   function handleDelete() {
     if (!existing) return
+    if (!confirm(`Delete the role "${existing.name}"? This can't be undone.`)) return
     startTransition(async () => {
       const result = await deleteRoleType({ id: existing.id })
       if (!result.success) {
-        setError(result.error ?? 'Failed')
+        setError(result.error ?? 'Could not save. Please try again.')
         return
       }
       router.refresh()
@@ -189,33 +207,33 @@ function RoleForm({
   }
 
   return (
-    <div className="mt-4 pt-4 border-t border-border space-y-4">
+    <div className="mt-4 rounded-2xl border border-border bg-muted/30 p-4 md:p-5 space-y-4">
       <h4 className="text-sm font-semibold text-foreground">
-        {existing ? 'Edit' : 'New'} Role Type
+        {existing ? `Edit ${existing.name}` : 'New role'}
       </h4>
       <div className="grid grid-cols-2 gap-4">
         <div>
-          <label className="block text-xs font-medium text-muted-foreground mb-1">Name</label>
+          <label className="block text-[13px] font-semibold text-foreground mb-1.5">Name</label>
           <input
             type="text"
             value={name}
             onChange={(e) => setName(e.target.value)}
             required
-            className="w-full px-3 py-2 border border-input rounded-lg text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-brand"
+            className="w-full px-3 py-2 rounded-xl border border-border bg-background text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-brand/40"
           />
         </div>
         <div>
-          <label className="block text-xs font-medium text-muted-foreground mb-1">
-            Access level
+          <label className="block text-[13px] font-semibold text-foreground mb-1.5">
+            What they can do in the app
           </label>
           <select
             value={accessLevel}
             onChange={(e) => setAccessLevel(e.target.value)}
-            className="w-full px-3 py-2 border border-input rounded-lg text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-brand"
+            className="w-full px-3 py-2 rounded-xl border border-border bg-background text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-brand/40"
           >
             {ACCESS_LEVELS.map((l) => (
               <option key={l} value={l}>
-                {l.replace('_', ' ')}
+                {ACCESS_LABELS[l] ?? l}
               </option>
             ))}
           </select>
@@ -223,12 +241,12 @@ function RoleForm({
       </div>
       <div className="grid grid-cols-2 gap-4">
         <div>
-          <label className="block text-xs font-medium text-muted-foreground mb-1">Color</label>
+          <label className="block text-[13px] font-semibold text-foreground mb-1.5">Color</label>
           <input
             type="color"
             value={color}
             onChange={(e) => setColor(e.target.value)}
-            className="h-9 w-20 rounded border border-input cursor-pointer"
+            className="h-10 w-20 cursor-pointer rounded-xl border border-border bg-background p-1"
           />
         </div>
         <label className="flex items-center gap-2 text-sm text-foreground self-end pb-1">
@@ -236,14 +254,14 @@ function RoleForm({
             type="checkbox"
             checked={isDefault}
             onChange={(e) => setIsDefault(e.target.checked)}
-            className="rounded border-input"
+            className="h-4 w-4 rounded border-border accent-[var(--brand)]"
           />
-          Default for new members
+          New members start with this role
         </label>
       </div>
 
       <div>
-        <p className="text-xs font-medium text-muted-foreground mb-3">Permissions</p>
+        <p className="text-[13px] font-semibold text-foreground mb-2">This role can</p>
         <div className="space-y-2">
           {PERMISSION_FIELDS.map((f) => (
             <label key={f.key} className="flex items-start gap-2.5 py-1 cursor-pointer">
@@ -251,11 +269,11 @@ function RoleForm({
                 type="checkbox"
                 checked={perms[f.key]}
                 onChange={(e) => setPerms((p) => ({ ...p, [f.key]: e.target.checked }))}
-                className="rounded border-input mt-0.5"
+                className="mt-0.5 h-4 w-4 rounded border-border accent-[var(--brand)]"
               />
               <div>
                 <p className="text-sm text-foreground leading-tight">{f.label}</p>
-                <p className="text-xs text-muted-foreground">{f.description}</p>
+                <p className="text-[13px] text-muted-foreground">{f.description}</p>
               </div>
             </label>
           ))}
@@ -267,24 +285,27 @@ function RoleForm({
         <div>
           {existing && (
             <button
+              type="button"
               onClick={handleDelete}
-              className="text-xs text-destructive hover:text-destructive/80 flex items-center gap-1 transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-semibold text-destructive hover:bg-destructive/10 transition-colors"
             >
-              <Trash2 size={12} /> Delete
+              <Trash2 size={14} /> Delete
             </button>
           )}
         </div>
         <div className="flex gap-3">
           <button
+            type="button"
             onClick={onClose}
-            className="px-4 py-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
+            className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-4 py-2 text-[13px] font-semibold whitespace-nowrap text-foreground hover:bg-accent disabled:opacity-50 transition-colors"
           >
             Cancel
           </button>
           <button
+            type="button"
             onClick={handleSave}
             disabled={isPending}
-            className="px-4 py-2 bg-brand hover:bg-brand-hover disabled:opacity-50 text-brand-foreground text-sm rounded-lg font-medium transition-colors"
+            className="inline-flex items-center gap-1.5 rounded-full bg-brand px-4 py-2 text-[13px] font-semibold whitespace-nowrap text-brand-foreground hover:bg-brand-hover disabled:opacity-50 transition-colors"
           >
             {isPending ? 'Saving…' : 'Save'}
           </button>

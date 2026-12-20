@@ -3,7 +3,17 @@
 import { useRouter } from 'next/navigation'
 import { useState, useTransition } from 'react'
 import { updateOrgDetails } from '@/actions/admin/update-settings.action'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  S_ERROR,
+  S_INPUT,
+  S_LABEL,
+  S_PRIMARY,
+} from '@/components/admin/settings-card'
 import type { AdminSettingsData } from '@/dal/admin'
 import { getLabel, ORG_TYPE_LABELS } from '@/lib/constants/labels'
 
@@ -23,7 +33,7 @@ export function OrgDetailsTab({ settings }: { settings: AdminSettingsData }) {
         features: settings.org.features,
       })
       if (!result.success) {
-        setError(result.error ?? 'Failed')
+        setError(result.error ?? 'Could not save. Please try again.')
         return
       }
       setSaved(true)
@@ -34,37 +44,57 @@ export function OrgDetailsTab({ settings }: { settings: AdminSettingsData }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Organization Details</CardTitle>
+        <CardTitle>Name</CardTitle>
+        <CardDescription>What members see at the top of the app.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        <div>
-          <label className="block text-xs font-medium text-muted-foreground mb-1">Name</label>
+        {error && (
+          <div role="alert" className={S_ERROR}>
+            {error}
+          </div>
+        )}
+        <div className="max-w-md">
+          <label htmlFor="org-name" className={S_LABEL}>
+            Organization name
+          </label>
           <input
+            id="org-name"
             type="text"
             value={name}
-            onChange={(e) => setName(e.target.value)}
-            className="w-full max-w-md px-3 py-2 border border-input rounded-lg text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-brand"
+            onChange={(e) => {
+              setName(e.target.value)
+              setSaved(false)
+            }}
+            className={`${S_INPUT} w-full px-3.5 py-2.5`}
           />
         </div>
-        <div>
-          <label className="block text-xs font-medium text-muted-foreground mb-1">Type</label>
-          <p className="text-sm text-foreground">
-            {getLabel(ORG_TYPE_LABELS, settings.org.org_type)}
-          </p>
+        <dl className="grid max-w-md grid-cols-2 gap-4 text-sm">
+          <div>
+            <dt className="text-[13px] text-muted-foreground">Kind</dt>
+            <dd className="font-medium text-foreground">
+              {getLabel(ORG_TYPE_LABELS, settings.org.org_type)}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-[13px] text-muted-foreground">Web address name</dt>
+            <dd className="font-mono text-[13px] text-foreground">{settings.org.slug}</dd>
+          </div>
+        </dl>
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={handleSave}
+            disabled={isPending || !name.trim() || name === settings.org.name}
+            className={S_PRIMARY}
+          >
+            {isPending ? 'Saving…' : 'Save'}
+          </button>
+          {saved && (
+            <span className="text-sm font-semibold text-emerald-700 dark:text-emerald-400">
+              Saved
+            </span>
+          )}
         </div>
-        <div>
-          <label className="block text-xs font-medium text-muted-foreground mb-1">Slug</label>
-          <p className="text-sm text-muted-foreground font-mono">{settings.org.slug}</p>
-        </div>
-        {error && <p className="text-sm text-destructive">{error}</p>}
-        {saved && <p className="text-sm text-success">Saved</p>}
-        <button
-          onClick={handleSave}
-          disabled={isPending}
-          className="px-4 py-2 bg-brand hover:bg-brand-hover disabled:opacity-50 text-brand-foreground text-sm rounded-lg font-medium transition-colors"
-        >
-          {isPending ? 'Saving…' : 'Save'}
-        </button>
       </CardContent>
     </Card>
   )

@@ -1,6 +1,5 @@
 import { notFound, redirect } from 'next/navigation'
 import { AdminPanel } from '@/components/admin/admin-panel'
-import { PageHeader } from '@/components/ui/page-header'
 import { getAdminSettings } from '@/dal/admin'
 import { getPendingChangeRequests } from '@/dal/change-requests'
 import { getGroupContext } from '@/dal/group-context'
@@ -38,12 +37,15 @@ export default async function AdminPage({
   if (!settings) notFound()
 
   return (
-    <div className="p-8">
-      <PageHeader
-        title="Settings"
-        description={`Manage ${ctx.org.name}`}
-        info="Configure terms, roles, positions, and feature flags. Changes here affect all members of this group."
-      />
+    <div className="p-4 md:p-8 max-w-[1240px] mx-auto">
+      <div className="mb-6">
+        <h1 className="text-[28px] leading-tight font-semibold tracking-tight text-foreground">
+          Settings
+        </h1>
+        <p className="text-sm text-muted-foreground mt-1">
+          How {ctx.group.name} is set up. Changes here affect every member of this group.
+        </p>
+      </div>
 
       <AdminPanel
         settings={settings}

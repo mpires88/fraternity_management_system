@@ -6,6 +6,22 @@ this document wins.
 
 ## Progress
 
+- **Settings page restyled (2026-12-20, user asked; UI only).** New
+  `components/admin/settings-card.tsx` (Card parts with the same names as
+  `ui/card`, plus shared input/button styles); every tab imports from it.
+  Header moved into the page, PageHeader removed. Side menu renamed in plain
+  words: General, Features, Wording, Roles, Statuses, Positions, Terms, New
+  term rollover, Profile changes. Wording changes throughout (access levels,
+  status overrides "Same as their role / Never allowed / Always allowed",
+  terms "Make current", rollover "Finish the handover"). Rollover is now a
+  card with a progress bar. Behaviour changes, all small: deleting a role,
+  status, position or term type now asks for confirmation; Features and
+  Profile changes now show an error when a save fails (they failed
+  silently); the General Save button is disabled until the name changes;
+  term dates read "Aug 20, 2026". No action, DAL or schema change. Edit
+  forms still open inline under each list (not converted to dialogs).
+  Sample data only; `npm run check` passes. Not looked at on a phone width.
+
 - **Subgroups pages restyled (2026-12-20, user asked; UI only).** The list
   and detail markup moved out of the two pages into
   `components/subgroups/subgroup-list.tsx` and `subgroup-detail.tsx` (server
