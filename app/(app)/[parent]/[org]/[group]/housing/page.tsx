@@ -1,7 +1,6 @@
 import { notFound, redirect } from 'next/navigation'
 import { ContractsPanel } from '@/components/housing/contracts-panel'
 import { OccupancyView } from '@/components/housing/occupancy-view'
-import { PageHeader } from '@/components/ui/page-header'
 import { getGroupContext } from '@/dal/group-context'
 import { getAssignableMembersDal, getHousingTermsDal, getOccupancyDal } from '@/dal/housing'
 import { createClient, getAuthUser } from '@/lib/supabase/server'
@@ -46,12 +45,17 @@ export default async function HousingPage({
   }
 
   return (
-    <div className="p-8 space-y-8">
-      <PageHeader
-        title="Housing"
-        description={selectedTerm ? `${selectedTerm.name} occupancy` : 'No terms yet'}
-        info="View room occupancy by facility and term. House managers can assign residents to rooms, end assignments, and swap two residents between rooms."
-      />
+    <div className="p-4 md:p-8 max-w-[1240px] mx-auto space-y-8">
+      <div>
+        <h1 className="text-[28px] leading-tight font-semibold tracking-tight text-foreground">
+          Housing
+        </h1>
+        <p className="text-sm text-muted-foreground mt-1">
+          {selectedTerm
+            ? `Who lives in which room for ${selectedTerm.name}.`
+            : 'No terms have been set up yet.'}
+        </p>
+      </div>
       <OccupancyView
         facilities={facilities}
         canManage={canManage}

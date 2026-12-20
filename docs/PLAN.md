@@ -6,6 +6,20 @@ this document wins.
 
 ## Progress
 
+- **Housing page restyled (2026-12-20, user asked; UI only).**
+  `occupancy-view` (also used read-only on Oversight) and `contracts-panel`;
+  header moved into the page, PageHeader removed. New: three figures at the
+  top (residents, rooms, open beds — rooms with no capacity add no open
+  beds). Room cards show "2 of 3" / "Full"; "End" is now "Move out", "Swap
+  here" is "Swap with", "+ Assign" is "Add a resident" and opens a
+  `FormDialog` (its error shows in the window). Contracts panel is no longer
+  collapsible, hides the house picker when there is one house, shows a
+  progress bar and plain status words (Signed / Opened, not signed / Not
+  opened yet / Declined / Expired / Cancelled; Manager signed / not signed
+  yet). The contract form is still inline, in four numbered parts; all
+  action calls and confirmations are unchanged apart from wording. Checked
+  with sample data in the preview only — not signed in, not at phone width,
+  not in dark mode.
 - **Light/dark and color theme removed from the side menu (2026-12-20,
   user asked: "if light/dark mode is in settings it doesn't need to be in
   the side panel").** `theme-toggle.tsx` and `theme-selector.tsx` deleted;
