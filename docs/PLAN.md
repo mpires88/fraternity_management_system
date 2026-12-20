@@ -6,6 +6,15 @@ this document wins.
 
 ## Progress
 
+- **Invitation page restyled (2026-12-20, user asked; UI only).**
+  `/claim/[token]` now uses `AuthShell` and the shared `AUTH_*` styles:
+  "You're invited" with a card naming the person and group, then "Create my
+  account" / "I already have an account" (one shared form, show/hide
+  password). Expired / already used / invalid links get their own screen
+  with a "Go to sign in" button. Same actions and Supabase calls; sign-up
+  still requires 6 characters (password reset requires 8 — not aligned).
+  Checked in the preview with a faked invitation only — no account made.
+
 - **Password pages restyled (2026-12-20, user asked; UI only).**
   `/reset-password` and `/update-password` now use `AuthShell` like sign-in
   (shared `AUTH_*` styles exported from `components/shared/auth-shell.tsx`;
