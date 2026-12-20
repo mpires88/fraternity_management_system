@@ -249,14 +249,9 @@ export function ReportForm({
             })}
           </div>
           {form.priority === 'emergency' && (
-            <div className="mt-2 rounded-xl border border-destructive/30 bg-destructive/5 px-3.5 py-3">
-              <p className="text-[13px] font-semibold text-destructive">
-                Call as well. Do not wait for a reply here.
-              </p>
-              <div className="mt-2">
-                <ContactList contacts={emergencyContacts} />
-              </div>
-            </div>
+            <p className="mt-1.5 text-xs font-semibold text-destructive">
+              Send this report first. You will then see who to call.
+            </p>
           )}
         </fieldset>
         <div>

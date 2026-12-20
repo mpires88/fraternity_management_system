@@ -14,6 +14,9 @@ this document wins.
   fellow group members, no RLS change. The report form shows them when
   Emergency is picked, and after an emergency report is sent the dialog
   stays open on a "Report sent. Now call." screen with tap-to-call numbers.
+  Follow-up (user asked): the numbers are NOT shown in the form before
+  sending, only a line saying they appear after, so the report still gets
+  filed and tracked.
   Sample data only; the contact query has not been run against the database.
 
 - **Issues: fix-by timeframes and a room picker (2026-12-20, user asked).**
