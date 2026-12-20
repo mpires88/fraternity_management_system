@@ -70,7 +70,7 @@ export async function getParentGroupsDal(
   const { data } = await supabase
     .from('group_relationships')
     .select(
-      'parent_group_id, parent_group:groups!group_relationships_parent_group_id_fkey(id, name, is_primary, organizations(name))'
+      'parent_group_id, parent_group:groups!group_relationships_parent_group_id_fkey(id, name, is_primary, organizations(name, legal_name))'
     )
     .eq('child_group_id', groupId)
     .eq('status', 'active')

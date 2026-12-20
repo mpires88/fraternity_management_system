@@ -8,7 +8,7 @@ import {
   markClaimTokenClaimedDal,
 } from '@/dal/claims'
 import { createServiceRoleClient as makeAdminClient } from '@/lib/supabase/service-role'
-import { groupNames } from '@/lib/utils/group-names'
+import { publicGroupName } from '@/lib/utils/group-names'
 
 export type ClaimTokenInfo = {
   personName: string
@@ -32,27 +32,24 @@ export const getClaimTokenInfo = createOptionalAuthAction(
     const row = await getClaimTokenDal(admin, input.token)
     if (!row) return null
 
-    // Invitation wording: "Epsilon Theta Chapter of Sigma Nu" for the chapter
-    // itself; any other group keeps its name with the chapter underneath.
-    const names =
+    // An invitation is read by someone outside the group, so the chapter goes
+    // by its public (legal) name: "MIT Chapter of Sigma Nu". Any other group
+    // keeps its own name with the chapter underneath.
+    const chapter =
       row.groupName && row.orgName
-        ? groupNames({
-            groupName: row.groupName,
-            isPrimary: row.groupIsPrimary,
+        ? publicGroupName({
+            groupName: row.groupIsPrimary ? row.groupName : (row.primaryGroupName ?? ''),
+            isPrimary: true,
             orgName: row.orgName,
+            legalName: row.orgLegalName,
             parentName: row.parentName,
-            primaryGroupName: row.primaryGroupName,
           })
         : null
 
     return {
       personName: row.personName ?? 'Unknown',
-      groupName: names
-        ? row.groupIsPrimary
-          ? names.full
-          : names.short
-        : (row.groupName ?? 'Unknown'),
-      groupContext: names && !row.groupIsPrimary ? names.context : null,
+      groupName: (row.groupIsPrimary ? chapter : row.groupName) ?? 'Unknown',
+      groupContext: row.groupIsPrimary ? null : chapter,
       expired: new Date(row.expires_at) < new Date(),
       claimed: row.claimed_at != null,
     } satisfies ClaimTokenInfo

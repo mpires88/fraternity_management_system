@@ -50,7 +50,7 @@ export async function getOverseenGroupsDal(
       .in('id', [...new Set(rels.map((r) => r.relationship_type_id))]),
     supabase
       .from('groups')
-      .select('id, name, organization_id, is_primary, organizations(name)')
+      .select('id, name, organization_id, is_primary, organizations(name, legal_name)')
       .in(
         'id',
         rels.map((r) => r.child_group_id)

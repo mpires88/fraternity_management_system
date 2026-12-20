@@ -53,7 +53,7 @@ export async function getIssuesForGroupDal(
        assignee:persons!issues_assigned_to_fkey(full_name),
        facility:facilities(name),
        room:rooms(name),
-       escalated_group:groups!issues_escalated_to_group_id_fkey(name, is_primary, organizations(name))`
+       escalated_group:groups!issues_escalated_to_group_id_fkey(name, is_primary, organizations(name, legal_name))`
     )
     .or(`group_id.eq.${groupId},escalated_to_group_id.eq.${groupId}`)
     .order('created_at', { ascending: false })
@@ -80,7 +80,7 @@ export async function getIssueByIdDal(
        assignee:persons!issues_assigned_to_fkey(full_name),
        facility:facilities(name),
        room:rooms(name),
-       escalated_group:groups!issues_escalated_to_group_id_fkey(name, is_primary, organizations(name))`
+       escalated_group:groups!issues_escalated_to_group_id_fkey(name, is_primary, organizations(name, legal_name))`
     )
     .eq('id', issueId)
     .maybeSingle()
@@ -333,7 +333,7 @@ export async function findMemberGroupAmongDal(
 export async function getGroupNameDal(supabase: DbClient, groupId: string): Promise<string | null> {
   const { data } = await supabase
     .from('groups')
-    .select('name, is_primary, organizations(name)')
+    .select('name, is_primary, organizations(name, legal_name)')
     .eq('id', groupId)
     .maybeSingle()
   return data ? groupRowName(data) : null

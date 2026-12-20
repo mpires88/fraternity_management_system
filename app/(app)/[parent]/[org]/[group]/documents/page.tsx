@@ -4,7 +4,7 @@ import { getDocumentsForGroup } from '@/dal/documents'
 import { getGroupContext } from '@/dal/group-context'
 import { getMyPendingSignaturesDal } from '@/dal/home-screen'
 import { createClient, getAuthUser } from '@/lib/supabase/server'
-import { groupNamesFromContext } from '@/lib/utils/group-names'
+import { publicGroupNameFromContext } from '@/lib/utils/group-names'
 import { resolvePermissionsFromContext } from '@/lib/utils/resolve-permissions'
 
 export default async function DocumentsPage({
@@ -33,7 +33,7 @@ export default async function DocumentsPage({
         documents={documents}
         toSign={toSign}
         isAdmin={isAdmin}
-        groupName={groupNamesFromContext(ctx).short}
+        groupName={publicGroupNameFromContext(ctx)}
       />
     </div>
   )

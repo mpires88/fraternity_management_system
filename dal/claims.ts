@@ -16,6 +16,7 @@ export type ClaimTokenRow = {
   groupName: string | null
   groupIsPrimary: boolean
   orgName: string | null
+  orgLegalName: string | null
   parentName: string | null
   /** The organization's primary group, when this invite is for another group. */
   primaryGroupName: string | null
@@ -28,7 +29,7 @@ export async function getClaimTokenDal(
   const { data, error } = await admin
     .from('claim_tokens')
     .select(
-      'id, person_id, email, expires_at, claimed_at, persons(full_name), groups(name, is_primary, organization_id, organizations(name, parent_organizations(name)))'
+      'id, person_id, email, expires_at, claimed_at, persons(full_name), groups(name, is_primary, organization_id, organizations(name, legal_name, parent_organizations(name)))'
     )
     .eq('token', token)
     .single()
@@ -39,7 +40,11 @@ export async function getClaimTokenDal(
     name: string
     is_primary: boolean | null
     organization_id: string
-    organizations: { name: string; parent_organizations: { name: string } | null } | null
+    organizations: {
+      name: string
+      legal_name: string | null
+      parent_organizations: { name: string } | null
+    } | null
   } | null
   let primaryGroupName: string | null = null
   if (groups && !groups.is_primary) {
@@ -61,6 +66,7 @@ export async function getClaimTokenDal(
     groupName: groups?.name ?? null,
     groupIsPrimary: groups?.is_primary === true,
     orgName: groups?.organizations?.name ?? null,
+    orgLegalName: groups?.organizations?.legal_name ?? null,
     parentName: groups?.organizations?.parent_organizations?.name ?? null,
     primaryGroupName,
   }

@@ -6,6 +6,7 @@ import {
   groupNamesFromContext,
   groupRowName,
   nationalShortName,
+  publicGroupName,
 } from './group-names'
 
 describe('nationalShortName', () => {
@@ -103,5 +104,43 @@ describe('groupRowName', () => {
     ).toBe('SNHC')
     expect(groupRowName({ name: 'Chapter', is_primary: true, organizations: null })).toBe('Chapter')
     expect(groupRowName({ name: 'Chapter' })).toBe('Chapter')
+  })
+})
+
+describe('public names', () => {
+  const base = { orgName: 'Epsilon Theta', parentName: 'Sigma Nu Fraternity, Inc.' }
+  it('uses the legal name for the primary group', () => {
+    expect(
+      publicGroupName({
+        ...base,
+        groupName: 'Chapter',
+        isPrimary: true,
+        legalName: 'MIT Chapter of Sigma Nu',
+      })
+    ).toBe('MIT Chapter of Sigma Nu')
+  })
+  it('falls back to the full designation without a legal name', () => {
+    expect(
+      publicGroupName({ ...base, groupName: 'Chapter', isPrimary: true, legalName: ' ' })
+    ).toBe('Epsilon Theta Chapter of Sigma Nu')
+  })
+  it('leaves other groups alone', () => {
+    expect(
+      publicGroupName({
+        ...base,
+        groupName: 'SNHC',
+        isPrimary: false,
+        legalName: 'MIT Chapter of Sigma Nu',
+      })
+    ).toBe('SNHC')
+  })
+  it('groupRowName prefers the legal name', () => {
+    expect(
+      groupRowName({
+        name: 'Chapter',
+        is_primary: true,
+        organizations: { name: 'Epsilon Theta', legal_name: 'MIT Chapter of Sigma Nu' },
+      })
+    ).toBe('MIT Chapter of Sigma Nu')
   })
 })

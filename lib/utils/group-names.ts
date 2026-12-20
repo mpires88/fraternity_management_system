@@ -3,6 +3,11 @@
  * Sigma Nu", not the three stored names ("Sigma Nu Fraternity, Inc." /
  * "Epsilon Theta" / "Chapter"), so every screen builds its wording here.
  *
+ * Two audiences: inside the app and to national the chapter goes by its
+ * designation ("Epsilon Theta Chapter"); to everyone else — invitations,
+ * overseeing groups, documents and polls — it goes by the organization's
+ * legal name ("MIT Chapter of Sigma Nu"), see `publicGroupName`.
+ *
  * The organization's primary group carries the chapter name; any other group
  * under it (housing corporation, advisory board, ...) keeps its own name and
  * shows the chapter underneath.
@@ -108,15 +113,53 @@ export function groupNamesFromContext(ctx: {
 }
 
 /**
- * Name for a group row read as `name, is_primary, organizations(name)`: the
- * primary group reads "Epsilon Theta Chapter", any other keeps its own name.
- * The organization comes back only when the database lets the reader see it.
+ * The name shown to people outside the chapter: the organization's legal
+ * name for its primary group ("MIT Chapter of Sigma Nu"), falling back to
+ * the full designation when no legal name is saved. Other groups keep
+ * their own name.
+ */
+export function publicGroupName(input: {
+  groupName: string
+  isPrimary: boolean
+  orgName: string
+  legalName?: string | null
+  parentName?: string | null
+}): string {
+  if (!input.isPrimary) return input.groupName.trim()
+  return (
+    input.legalName?.trim() || chapterFullName(input.orgName, input.parentName, input.groupName)
+  )
+}
+
+/** `publicGroupName` for the current group, from the group context. */
+export function publicGroupNameFromContext(ctx: {
+  group: NamedGroup
+  org: { name: string; legal_name?: string | null }
+  parentOrg: { name: string } | null
+}): string {
+  return publicGroupName({
+    groupName: ctx.group.name,
+    isPrimary: ctx.group.is_primary,
+    orgName: ctx.org.name,
+    legalName: ctx.org.legal_name,
+    parentName: ctx.parentOrg?.name,
+  })
+}
+
+/**
+ * Public name for a group row read as
+ * `name, is_primary, organizations(name, legal_name)` — how one group is named
+ * to another (oversight, passed-up issues, budget approvals). The primary
+ * group reads as the legal name, else "Epsilon Theta Chapter"; any other
+ * keeps its own name. The organization comes back only when the database
+ * lets the reader see it.
  */
 export function groupRowName(row: {
   name: string
   is_primary?: boolean | null
   organizations?: unknown
 }): string {
-  const orgName = (row.organizations as { name?: string } | null | undefined)?.name
-  return row.is_primary && orgName ? chapterName(orgName, row.name) : row.name
+  const org = row.organizations as { name?: string; legal_name?: string | null } | null | undefined
+  if (!row.is_primary || !org?.name) return row.name
+  return org.legal_name?.trim() || chapterName(org.name, row.name)
 }

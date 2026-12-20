@@ -6,6 +6,20 @@ this document wins.
 
 ## Progress
 
+- **Two names per chapter: designation inside, legal name outside
+  (2026-12-20, user correction).** To national and inside the app the
+  chapter is "Epsilon Theta Chapter of Sigma Nu"; to the world it is "MIT
+  Chapter of Sigma Nu", which the user confirmed is
+  `organizations.legal_name`. `publicGroupName` / `publicGroupNameFromContext`
+  in `lib/utils/group-names.ts` (tested) return the legal name for the
+  primary group (fallback: the full designation); `groupRowName` now prefers
+  it too. Public name used on: the invitation page, the Documents and Polls
+  header sentences, and wherever one group is named to another (Oversight,
+  passed-up issue notification and card, Budget approver). Sidebar, pickers,
+  Home, Settings and Events keep the designation (user's choice).
+  Recruitment has no prospect-facing text that names the chapter. There is
+  no screen to edit `legal_name` yet. Selects not run against the DB.
+
 - **Group naming carried into notifications and cross-group labels
   (2026-12-20, user asked).** New `groupRowName` in
   `lib/utils/group-names.ts` (tested) names a group row read as
