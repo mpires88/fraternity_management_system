@@ -126,8 +126,8 @@ SELECT t.ok(t.rows($$UPDATE group_relationships SET settings = settings || '{"pe
 SELECT t.ok(t.rows($$UPDATE group_relationships SET parent_group_id = '6a000000-0000-0000-0000-000000000001' WHERE id = '4a000000-0000-0000-0000-000000000003'$$) <= 0, 'a relationship cannot be re-pointed');
 ROLLBACK;
 
--- Proposing, accepting and removing relationships: see
--- test/rls-local/proposed/relationships.test.sql (platform admins only, pending adoption).
+-- Creating, starting, ending and removing relationships: see
+-- relationships.test.sql (platform admins only, 20261219000003).
 
 -- ── Outsider and member baselines unchanged ─────────────────────────────────
 BEGIN;

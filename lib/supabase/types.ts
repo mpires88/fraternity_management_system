@@ -3634,6 +3634,10 @@ export type Database = {
         Args: { p_module: string }
         Returns: string[]
       }
+      get_my_office_eligible_group_ids: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
       get_my_officer_group_ids: {
         Args: Record<PropertyKey, never>
         Returns: string[]

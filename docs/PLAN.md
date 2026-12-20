@@ -6,6 +6,34 @@ this document wins.
 
 ## Progress
 
+- **Decisions 2 and 1 PUSHED (2026-12-19, user: "1. every status 2. push,
+  pr 3. yes").** `20261219000002_office_needs_eligible_status.sql` and
+  `20261219000003_relationships_platform_admin_only.sql` are live; PR #3 is
+  open. The user confirmed the officer rule covers EVERY status that cannot
+  hold office, not alumni alone. The offline tests first ran in CI on the
+  pull request (as proposals) and caught a real gap: a platform admin who is
+  in neither group could create a relationship but not end or remove one,
+  because UPDATE/DELETE only reach rows a SELECT policy shows — added
+  `group_relationships_platform_admin_select`. Then 127/127 in proposed mode.
+  Live probes as `officer@test.com` (admin of the chapter and of the alumni
+  group; nothing changed): same-value settings write on the relationship it
+  parents → 1 row; ending it → "Only platform admins can start or end a
+  relationship between groups"; deleting it → 0 rows; creating one → "Only
+  platform admins can relate one group to another"; ending/deleting the
+  housing corp's oversight from the chapter side → 0 rows; status unchanged
+  afterwards. Helper calls: member 1 eligible group / 0 officer groups;
+  outsider 0 / 0; officer 2 eligible, treasurer-admin in 2 through the role;
+  anonymous → empty. Live RLS suite 45/45. Types regenerated (adds
+  `get_my_office_eligible_group_ids` only). NOT done: `schema-reference.sql`
+  not regenerated (Docker Desktop off) — `REF_UPTO` stays at 20261219000001,
+  so the offline harness loads the two new migrations on top of the snapshot.
+  NOT verified: a platform admin's writes against the live database (no such
+  persona); the position branch of the helpers with a real open assignment
+  (none exists live — covered offline only).
+  ENVIRONMENT: `admin@test.com` can no longer sign in with the DEV.md
+  password — its auth record was updated 2026-12-19 19:16 UTC, not by this
+  session. Left alone; DEV.md still lists the old password.
+
 - **Decision 7 BUILT (2026-12-19): the advisory-group form shows who an
   email matches before creating anything.** The form is now two steps:
   "Check and continue" looks the first admin's email up
