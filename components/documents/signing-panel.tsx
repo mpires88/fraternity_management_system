@@ -1,17 +1,6 @@
 'use client'
 
-import {
-  Check,
-  ChevronDown,
-  ChevronUp,
-  Clock,
-  Eye,
-  FileSignature,
-  Globe,
-  Shield,
-  X,
-  XCircle,
-} from 'lucide-react'
+import { Check, ChevronDown, ChevronUp, Clock, Eye, Globe, Shield, X, XCircle } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState, useTransition } from 'react'
 import {
@@ -21,8 +10,7 @@ import {
   sealForSigning,
   signDocument,
 } from '@/actions/document-signing.action'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { PILL, PILL_BRAND, PILL_DESTRUCTIVE, PILL_QUIET } from '@/components/home/pill-styles'
 import {
   Dialog,
   DialogContent,
@@ -31,6 +19,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { DeadlineText } from '@/components/ui/zoned-time'
 import type { PackageWithSignatures, SignatureRow } from '@/dal/document-signing'
 
 type Props = {
@@ -39,24 +28,34 @@ type Props = {
   isAdmin: boolean
 }
 
-const STATUS_VARIANT: Record<string, 'default' | 'secondary' | 'destructive' | 'outline'> = {
-  draft: 'outline',
-  sealed: 'secondary',
-  pending_signatures: 'default',
-  fully_signed: 'default',
-  declined: 'destructive',
-  canceled: 'outline',
-  expired: 'destructive',
+const STATUS_PILL: Record<string, string> = {
+  draft: 'bg-muted text-muted-foreground',
+  sealed: 'bg-muted text-muted-foreground',
+  pending_signatures: 'bg-amber-100 text-amber-900 dark:bg-amber-900/30 dark:text-amber-300',
+  fully_signed: 'bg-emerald-100 text-emerald-900 dark:bg-emerald-900/30 dark:text-emerald-300',
+  declined: 'bg-destructive/10 text-destructive',
+  canceled: 'bg-muted text-muted-foreground',
+  expired: 'bg-destructive/10 text-destructive',
 }
 
 const STATUS_LABEL: Record<string, string> = {
-  draft: 'Draft',
+  draft: 'Not sent yet',
   sealed: 'Sealed',
-  pending_signatures: 'Awaiting Signatures',
-  fully_signed: 'Fully Signed',
+  pending_signatures: 'Waiting for signatures',
+  fully_signed: 'Fully signed',
   declined: 'Declined',
   canceled: 'Canceled',
   expired: 'Expired',
+}
+
+const QUIET = `${PILL} ${PILL_QUIET} disabled:opacity-50`
+const BRAND = `${PILL} ${PILL_BRAND} disabled:opacity-50`
+const DESTRUCTIVE = `${PILL} ${PILL_DESTRUCTIVE} disabled:opacity-50`
+const DIALOG = 'rounded-2xl p-6 sm:max-w-md'
+const DIALOG_FOOTER = '-mx-6 -mb-6 rounded-b-2xl px-6 py-4'
+
+function shortDate(iso: string) {
+  return new Date(iso).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })
 }
 
 const SIG_STATUS_ICON: Record<string, typeof Check> = {
@@ -77,11 +76,8 @@ export function SigningPanel({ packages, personId, isAdmin }: Props) {
     ) ?? packages[0]
 
   return (
-    <div className="space-y-4">
-      <h2 className="text-lg font-semibold text-foreground flex items-center gap-2">
-        <FileSignature size={18} />
-        Signing
-      </h2>
+    <div>
+      <h2 className="text-base font-semibold tracking-tight text-foreground mb-2.5">Signatures</h2>
       <PackageView pkg={activePackage} personId={personId} isAdmin={isAdmin} />
     </div>
   )
@@ -176,46 +172,54 @@ function PackageView({
   const totalCount = pkg.signatures.length
 
   return (
-    <div className="border border-border rounded-lg bg-card overflow-hidden">
-      {/* Header */}
-      <div className="flex items-center justify-between gap-3 p-4 border-b border-border">
-        <div className="flex items-center gap-2">
-          <Badge variant={STATUS_VARIANT[pkg.signing_status] ?? 'outline'}>
+    <div className="rounded-2xl border border-border bg-card overflow-hidden">
+      <div className="flex items-center justify-between gap-3 flex-wrap px-4 py-3.5 md:px-5 border-b border-border">
+        <div className="flex items-center gap-2.5">
+          <span
+            className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATUS_PILL[pkg.signing_status] ?? STATUS_PILL.draft}`}
+          >
             {STATUS_LABEL[pkg.signing_status] ?? pkg.signing_status}
-          </Badge>
+          </span>
           <span className="text-sm text-muted-foreground">
-            {signedCount}/{totalCount} signed
+            {signedCount} of {totalCount} signed
           </span>
         </div>
-        {pkg.sealed_at && (
-          <span className="text-xs text-muted-foreground">
-            Sealed {new Date(pkg.sealed_at).toLocaleDateString()}
-          </span>
-        )}
+        <span className="text-[13px] text-muted-foreground">
+          {isPendingSignatures && pkg.signing_deadline ? (
+            <>
+              Sign by <DeadlineText iso={pkg.signing_deadline} />
+            </>
+          ) : (
+            pkg.sealed_at && `Sealed ${shortDate(pkg.sealed_at)}`
+          )}
+        </span>
       </div>
 
       {actionError && (
-        <div className="mx-4 mt-3 text-sm text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20 rounded px-3 py-2">
+        <p
+          role="alert"
+          className="mx-4 md:mx-5 mt-3.5 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive"
+        >
           {actionError}
-        </div>
+        </p>
       )}
 
       {/* Manager: a draft package must be sealed before anyone can sign */}
       {(isAdmin || isCreator) && pkg.signing_status === 'draft' && (
-        <div className="p-4 border-b border-border space-y-2">
-          <p className="text-xs text-muted-foreground">
-            This package is a draft. Sealing locks the document content, records its fingerprint,
-            and sends signature requests — the content cannot change afterwards.
+        <div className="px-4 py-4 md:px-5 border-b border-border space-y-3">
+          <p className="text-sm text-muted-foreground">
+            Nobody has been asked to sign yet. Sealing locks the document text, records its
+            fingerprint and sends the signature requests. The text cannot change afterwards.
           </p>
-          <Button size="xs" disabled={isPending} onClick={handleSeal}>
-            Seal &amp; Request Signatures
-          </Button>
+          <button type="button" className={BRAND} disabled={isPending} onClick={handleSeal}>
+            Seal and request signatures
+          </button>
         </div>
       )}
 
       {/* Signer view — shown when the current user has a signature row */}
       {mySig && isPendingSignatures && (
-        <div className="p-4 border-b border-border bg-muted/30">
+        <div className="px-4 py-4 md:px-5 border-b border-border bg-brand/5">
           <SignerView
             sig={mySig}
             canSign={!!canSign}
@@ -226,27 +230,23 @@ function PackageView({
         </div>
       )}
 
-      {/* Signing progress */}
-      <div className="p-4 space-y-2">
-        <h3 className="text-sm font-medium text-foreground">Signatures</h3>
-        <div className="space-y-1.5">
-          {pkg.signatures.map((sig) => (
-            <SignatureProgressRow key={sig.id} sig={sig} />
-          ))}
-        </div>
-      </div>
+      <ul className="divide-y divide-border">
+        {pkg.signatures.map((sig) => (
+          <SignatureProgressRow key={sig.id} sig={sig} />
+        ))}
+      </ul>
 
       {/* Manager actions */}
       {(isAdmin || isCreator) && isPendingSignatures && (
-        <div className="flex items-center gap-2 px-4 pb-4">
-          <Button
-            size="xs"
-            variant="destructive"
+        <div className="px-4 py-3.5 md:px-5 border-t border-border">
+          <button
+            type="button"
+            className={QUIET}
             disabled={isPending}
             onClick={() => setCancelDialogOpen(true)}
           >
-            Cancel Signing
-          </Button>
+            Cancel signing
+          </button>
         </div>
       )}
 
@@ -254,14 +254,16 @@ function PackageView({
       {isAdmin && (
         <div className="border-t border-border">
           <button
+            type="button"
+            aria-expanded={auditOpen}
             onClick={() => setAuditOpen(!auditOpen)}
-            className="flex items-center justify-between w-full px-4 py-2 text-sm text-muted-foreground hover:text-foreground"
+            className="flex items-center justify-between w-full px-4 py-3 md:px-5 text-sm font-medium text-muted-foreground hover:text-foreground"
           >
-            <span className="flex items-center gap-1.5">
-              <Shield size={14} />
-              Signature Audit Trail
+            <span className="flex items-center gap-2">
+              <Shield size={15} />
+              Signature audit trail
             </span>
-            {auditOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+            {auditOpen ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
           </button>
           {auditOpen && <AuditTrail signatures={pkg.signatures} />}
         </div>
@@ -269,78 +271,99 @@ function PackageView({
 
       {/* Sign confirmation dialog */}
       <Dialog open={signDialogOpen} onOpenChange={setSignDialogOpen}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className={DIALOG}>
           <DialogHeader>
-            <DialogTitle>Sign Document</DialogTitle>
+            <DialogTitle className="text-xl font-semibold tracking-tight">
+              Sign this document
+            </DialogTitle>
             <DialogDescription>
               By signing, you agree to the terms of this document. Your signature, IP address, and
               timestamp will be recorded.
             </DialogDescription>
           </DialogHeader>
           {mySig?.consent_text && (
-            <div className="rounded-md border border-border bg-muted/50 p-3 text-sm text-foreground">
+            <div className="rounded-xl border border-border bg-muted/50 p-3.5 text-sm text-foreground">
               {mySig.consent_text}
             </div>
           )}
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setSignDialogOpen(false)} disabled={isPending}>
+          <DialogFooter className={DIALOG_FOOTER}>
+            <button
+              type="button"
+              className={QUIET}
+              onClick={() => setSignDialogOpen(false)}
+              disabled={isPending}
+            >
               Cancel
-            </Button>
-            <Button onClick={handleSign} disabled={isPending}>
-              <Check size={14} className="mr-1" />I Agree — Sign
-            </Button>
+            </button>
+            <button type="button" className={BRAND} onClick={handleSign} disabled={isPending}>
+              {isPending ? 'Signing…' : 'I agree, sign'}
+            </button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
       {/* Decline confirmation dialog */}
       <Dialog open={declineDialogOpen} onOpenChange={setDeclineDialogOpen}>
-        <DialogContent>
+        <DialogContent className={DIALOG}>
           <DialogHeader>
-            <DialogTitle>Decline to Sign</DialogTitle>
+            <DialogTitle className="text-xl font-semibold tracking-tight">
+              Decline to sign
+            </DialogTitle>
             <DialogDescription>
               Declining will mark the entire signing package as declined. This action cannot be
               undone.
             </DialogDescription>
           </DialogHeader>
-          <DialogFooter>
-            <Button
-              variant="outline"
+          <DialogFooter className={DIALOG_FOOTER}>
+            <button
+              type="button"
+              className={QUIET}
               onClick={() => setDeclineDialogOpen(false)}
               disabled={isPending}
             >
-              Go Back
-            </Button>
-            <Button variant="destructive" onClick={handleDecline} disabled={isPending}>
-              <X size={14} className="mr-1" />
+              Go back
+            </button>
+            <button
+              type="button"
+              className={DESTRUCTIVE}
+              onClick={handleDecline}
+              disabled={isPending}
+            >
               Decline
-            </Button>
+            </button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
       {/* Cancel signing dialog */}
       <Dialog open={cancelDialogOpen} onOpenChange={setCancelDialogOpen}>
-        <DialogContent>
+        <DialogContent className={DIALOG}>
           <DialogHeader>
-            <DialogTitle>Cancel Signing</DialogTitle>
+            <DialogTitle className="text-xl font-semibold tracking-tight">
+              Cancel signing
+            </DialogTitle>
             <DialogDescription>
               This will cancel the signing package and revoke all pending signatures. Signatures
               already recorded will be preserved. This cannot be undone.
             </DialogDescription>
           </DialogHeader>
-          <DialogFooter>
-            <Button
-              variant="outline"
+          <DialogFooter className={DIALOG_FOOTER}>
+            <button
+              type="button"
+              className={QUIET}
               onClick={() => setCancelDialogOpen(false)}
               disabled={isPending}
             >
-              Go Back
-            </Button>
-            <Button variant="destructive" onClick={handleCancel} disabled={isPending}>
-              <XCircle size={14} className="mr-1" />
-              Cancel Signing
-            </Button>
+              Go back
+            </button>
+            <button
+              type="button"
+              className={DESTRUCTIVE}
+              onClick={handleCancel}
+              disabled={isPending}
+            >
+              Cancel signing
+            </button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -363,37 +386,36 @@ function SignerView({
 }) {
   if (sig.status === 'signed') {
     return (
-      <div className="flex items-center gap-2 text-sm text-green-700 dark:text-green-400">
-        <Check size={16} />
+      <p className="flex items-center gap-2 text-sm text-foreground">
+        <Check size={16} className="text-emerald-600 dark:text-emerald-400" />
         You signed this document on {sig.signed_at && new Date(sig.signed_at).toLocaleString()}.
-      </div>
+      </p>
     )
   }
 
   if (sig.status === 'declined') {
     return (
-      <div className="flex items-center gap-2 text-sm text-red-600 dark:text-red-400">
+      <p className="flex items-center gap-2 text-sm text-destructive">
         <X size={16} />
         You declined this document.
-      </div>
+      </p>
     )
   }
 
   return (
-    <div className="space-y-3">
-      <p className="text-sm text-foreground">
-        Your signature has been requested on this document. Please review the content carefully
-        before signing.
-      </p>
+    <div className="flex items-center justify-between gap-4 flex-wrap">
+      <div className="min-w-0">
+        <p className="text-[15px] font-semibold text-foreground">Your signature is needed</p>
+        <p className="text-sm text-muted-foreground">Read the document above before you sign.</p>
+      </div>
       {canSign && (
         <div className="flex items-center gap-2">
-          <Button size="sm" disabled={isPending} onClick={onSign}>
-            <FileSignature size={14} className="mr-1" />
-            Sign Document
-          </Button>
-          <Button size="sm" variant="outline" disabled={isPending} onClick={onDecline}>
+          <button type="button" className={QUIET} disabled={isPending} onClick={onDecline}>
             Decline
-          </Button>
+          </button>
+          <button type="button" className={BRAND} disabled={isPending} onClick={onSign}>
+            Sign document
+          </button>
         </div>
       )}
     </div>
@@ -402,51 +424,47 @@ function SignerView({
 
 function SignatureProgressRow({ sig }: { sig: SignatureRow }) {
   const Icon = SIG_STATUS_ICON[sig.status] ?? Clock
-  const statusColors: Record<string, string> = {
-    signed: 'text-green-600 dark:text-green-400',
-    viewed: 'text-blue-600 dark:text-blue-400',
-    requested: 'text-muted-foreground',
-    declined: 'text-red-600 dark:text-red-400',
-    expired: 'text-amber-600 dark:text-amber-400',
-    revoked: 'text-muted-foreground',
+  const tile: Record<string, string> = {
+    signed: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300',
+    viewed: 'bg-brand/10 text-brand',
+    declined: 'bg-destructive/10 text-destructive',
+    expired: 'bg-destructive/10 text-destructive',
   }
   const statusLabel: Record<string, string> = {
     signed: 'Signed',
-    viewed: 'Viewed',
-    requested: 'Pending',
+    viewed: 'Opened, not signed',
+    requested: 'Not opened yet',
     declined: 'Declined',
     expired: 'Expired',
     revoked: 'Revoked',
   }
 
   return (
-    <div className="flex items-center justify-between gap-2 text-sm">
-      <div className="flex items-center gap-2 min-w-0">
-        <Icon size={14} className={statusColors[sig.status] ?? 'text-muted-foreground'} />
-        <span className="text-foreground truncate">
+    <li className="flex items-center gap-3.5 px-4 py-3 md:px-5">
+      <span
+        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${tile[sig.status] ?? 'bg-muted text-muted-foreground'}`}
+      >
+        <Icon size={16} />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-semibold text-foreground truncate">
           {sig.signer_name ?? sig.signer_email ?? 'Unknown'}
         </span>
         {sig.signer_role && (
-          <span className="text-xs text-muted-foreground">({sig.signer_role})</span>
+          <span className="block text-[13px] text-muted-foreground">{sig.signer_role}</span>
         )}
-      </div>
-      <div className="flex items-center gap-2 shrink-0">
-        <span className={`text-xs ${statusColors[sig.status] ?? 'text-muted-foreground'}`}>
-          {statusLabel[sig.status] ?? sig.status}
-        </span>
-        {sig.signed_at && (
-          <span className="text-xs text-muted-foreground">
-            {new Date(sig.signed_at).toLocaleDateString()}
-          </span>
-        )}
-      </div>
-    </div>
+      </span>
+      <span className="shrink-0 text-[13px] text-muted-foreground">
+        {statusLabel[sig.status] ?? sig.status}
+        {sig.signed_at && ` · ${shortDate(sig.signed_at)}`}
+      </span>
+    </li>
   )
 }
 
 function AuditTrail({ signatures }: { signatures: SignatureRow[] }) {
   return (
-    <div className="px-4 pb-4">
+    <div className="px-4 md:px-5 pb-4">
       <div className="overflow-x-auto">
         <table className="w-full text-xs">
           <thead>

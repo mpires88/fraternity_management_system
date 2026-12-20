@@ -6,6 +6,14 @@ this document wins.
 
 ## Progress
 
+- **Signing panel and comments restyled (2026-12-20, user).**
+  `SigningPanel` (status pill, deadline in chapter time, signer rows,
+  pill-button dialogs) and the shared `CommentsSection` (also used on the
+  budget page) now match the new look. Handlers and the consent wording
+  are unchanged; comment actions now show a message when they fail.
+  Seen with sample data only — nothing was signed, declined or posted
+  against the database.
+
 - **Documents pages restyled (2026-12-20, user).** `/documents` groups
   documents into In review / Drafts / Approved with archived ones folded
   away, and adds a "Waiting for your signature" section from the existing
