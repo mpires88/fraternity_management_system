@@ -6,6 +6,31 @@ this document wins.
 
 ## Progress
 
+- **NOTE FOR THE PHONE VERSION — Issues (2026-12-20, user asked to record
+  this).** There is no phone mockup of Issues yet (`docs/mockups/` has none).
+  When one is designed or the page is tuned for phones, it must carry these
+  decisions, all made by the user on the desktop page today:
+  1. **Urgency has a fix-by timeframe**: Emergency = right away (same day),
+     High = within 3 days, Medium = within 2 weeks, Low = within 2 months
+     (`lib/utils/issue-urgency.ts` is the single source). The report form
+     shows the timeframe next to each choice; open issues show "Fix by
+     <date>" or "N days overdue".
+  2. **No building choice.** Members report problems in their own house. One
+     "Which room?" list of the house's rooms ending in "Other / not listed";
+     Other reveals a free-text "Where is it?".
+  3. **Emergency: who to call appears only AFTER the report is sent.** The
+     house manager(s)' names and tap-to-call numbers are shown on the "Report
+     sent. Now call." screen. Never show the numbers in the form before
+     sending — the user's reason: if the number is visible first, people call
+     and the issue never gets filed and tracked. Before sending, the form says
+     only "Send this report first. You will then see who to call."
+  4. Wording: statuses are New / Seen / Being worked on / Fixed / Won't be
+     fixed; "escalate" reads "Pass it up".
+  The components are shared with the phone width already (same
+  `components/issues/*`), so the behaviour is in place; what is NOT done is
+  looking at these screens at phone width (urgency cards stack to one column,
+  dialog height, tap targets).
+
 - **Issues: who to call in an emergency (2026-12-20, user asked).** The
   issues page loads the house manager(s)' name and phone
   (`getHouseManagerPersonIdsDal` → new `getPersonContactsDal` in
