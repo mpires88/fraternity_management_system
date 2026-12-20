@@ -6,6 +6,45 @@ this document wins.
 
 ## Progress
 
+- **Decision 6 BUILT (2026-12-19): the time zone is the chapter's own
+  setting.** `general.time_zone` is now `lockable: false` like the handover
+  period, so it drops out of `OVERSEER_SETTINGS`; `overseerTierFromJson`
+  discards any value or lock stored for a non-lockable key (so it is neither
+  forced nor inherited as a default); the overseer schema, form and section
+  type lose `general`, and a save clears a stored `general` section. Live
+  check (read-only): none of the 3 relationships stores one, so nothing
+  changes for anyone today. No database change. Check green, 328 tests. Not
+  seen in a browser (extension not connected): the overseer settings form
+  without its time-zone row.
+
+- **Seven open decisions ANSWERED by the user (2026-12-19). PR #1 merged
+  into `main` the same day (`356ddf4`). Nothing below is built yet.**
+  1. *Structural locks* — REPLACES the lockable-by-overseer part of Phase 18
+     decision 2 for these three: a group's national, its school, and its
+     advisory relationships (`group_relationships`) may be changed by
+     **platform admins only** — not by the chapter's admins and not by the
+     overseeing group. No lock toggle. TO BUILD: database guard + remove or
+     disable any chapter/overseer UI that writes them. (Terminology and
+     voting thresholds stay overseer-lockable.)
+  2. *Alumni status and officer access* — a member whose status in the group
+     is alumni gets **no officer access** from a position there, even if the
+     assignment is still open. TO BUILD: status check in the officer helpers.
+     CHECK FIRST: what status the members of the housing corp / alumni /
+     advisory groups actually carry — if they are alumni-status in those
+     groups this rule would lock their officers out, and the rule must be
+     expressed through the status's own flags, never the group type.
+  3. *Admins editing members' personal details* — **keep as is** (allowed).
+  4. *Default oversight audience* — **"Admins and officers"** stays.
+  5. *Handover days* — apply to **every group**, default 14; stays.
+  6. *Time zone* — **the chapter's own setting only**: the overseeing group
+     may no longer set or lock it (same as the national). TO BUILD: registry
+     flag for the overseer tier (like `national: false`), drop it from the
+     overseer settings form and schema; check for stored overseer values.
+  7. *`provision_advisory_group` email match* — keep reusing an existing
+     person on an exact single match, but **show the matches (name + email)
+     and ask for confirmation before creating anything**. TO BUILD: lookup
+     function (platform-admin only) + preview step in the advisory-group form.
+
 - **Prospect photo privacy PUSHED (2026-12-19, user: "yes").** The 10-Dec
   proposal is now `20261219000001_prospect_photo_privacy.sql` and live (one
   edit on adoption: the object name is qualified as `objects.name` so a

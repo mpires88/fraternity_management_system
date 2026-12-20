@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { groupSettingsSchema, nationalSettingsSchema } from '@/lib/validations/settings'
+import {
+  groupSettingsSchema,
+  nationalSettingsSchema,
+  overseerSettingsSchema,
+} from '@/lib/validations/settings'
 import { DEFAULT_TIME_ZONE } from './dates'
 import {
   applyGroupSettingsWrite,
@@ -385,15 +389,8 @@ describe('applyGroupSettingsWrite', () => {
 })
 
 describe('chapter time zone (Phase 19)', () => {
-  const tiers = (
-    group?: Record<string, unknown>,
-    overseer?: Record<string, unknown>,
-    locked = false
-  ): SettingsTiers => ({
+  const tiers = (group?: Record<string, unknown>): SettingsTiers => ({
     platform: { values: {} },
-    overseer: overseer
-      ? { values: overseer, locked: locked ? { 'general.time_zone': true } : {} }
-      : null,
     group: group ? { values: group } : null,
   })
   const tz = (t: SettingsTiers) => chapterTimeZone(resolveSettings(['general.time_zone'], t))
@@ -403,17 +400,34 @@ describe('chapter time zone (Phase 19)', () => {
     expect(tz(tiers({ 'general.time_zone': 'Mars/Base' }))).toBe(DEFAULT_TIME_ZONE)
   })
 
-  it('takes the group override, unless the overseeing group locked it', () => {
+  it('takes the group override', () => {
     expect(tz(tiers({ 'general.time_zone': 'America/Chicago' }))).toBe('America/Chicago')
+  })
+
+  it('the overseeing group has no say: a stored value or lock is ignored', () => {
+    const overseer = overseerTierFromJson({
+      general: { time_zone: 'America/Denver', handover_days: 3 },
+      terminology: { house_label: 'Lodge' },
+      locked: { 'general.time_zone': true, 'terminology.house_label': true },
+    })
+    expect(overseer).toEqual({
+      values: { 'terminology.house_label': 'Lodge' },
+      locked: { 'terminology.house_label': true },
+    })
+    const withGroup = { platform: { values: {} }, overseer }
     expect(
-      tz(
-        tiers(
-          { 'general.time_zone': 'America/Chicago' },
-          { 'general.time_zone': 'America/Denver' },
-          true
-        )
-      )
-    ).toBe('America/Denver')
+      tz({ ...withGroup, group: { values: { 'general.time_zone': 'America/Chicago' } } })
+    ).toBe('America/Chicago')
+    // …and it is not inherited as a default either
+    expect(tz(withGroup)).toBe(DEFAULT_TIME_ZONE)
+    expect(
+      overseerSettingsSchema.safeParse({
+        terminology: {},
+        governance: {},
+        general: { time_zone: 'America/Denver' },
+        locked: {},
+      }).success
+    ).toBe(false)
   })
 
   it('reads the stored general section', () => {
@@ -494,12 +508,12 @@ describe('handoverDays', () => {
 })
 
 describe('overseer settings write surface (18.6)', () => {
-  const empty = { terminology: {}, governance: {}, general: {}, locked: {} }
+  const empty = { terminology: {}, governance: {}, locked: {} }
 
-  it('offers only lockable settings — never the group-only handover period', () => {
+  it('offers only lockable settings — never the group-only time zone or handover period', () => {
     const keys = OVERSEER_SETTINGS.map((d) => d.key)
     expect(keys).toContain('terminology.house_label')
-    expect(keys).toContain('general.time_zone')
+    expect(keys).not.toContain('general.time_zone')
     expect(keys).not.toContain('general.handover_days')
   })
 
@@ -522,8 +536,13 @@ describe('overseer settings write surface (18.6)', () => {
 
   it('refuses a setting an overseer may not set', () => {
     expect(
-      checkOverseerSettings({ ...empty, general: { handover_days: '3' } as Record<string, string> })
+      checkOverseerSettings({ ...empty, general: { handover_days: '3' } } as Parameters<
+        typeof checkOverseerSettings
+      >[0])
     ).toMatch(/not a setting/)
+    expect(checkOverseerSettings({ ...empty, locked: { 'general.time_zone': true } })).toMatch(
+      /cannot be locked/
+    )
     expect(checkOverseerSettings({ ...empty, locked: { 'general.handover_days': true } })).toMatch(
       /cannot be locked/
     )
@@ -536,6 +555,7 @@ describe('overseer settings write surface (18.6)', () => {
         audience: 'admins',
         permissions: { can_view_requirements: true },
         terminology: { house_label: 'Old' },
+        general: { time_zone: 'America/Denver' },
         locked: { 'terminology.house_label': true },
       },
       { ...empty, governance: { quorum: 0.5 }, locked: { 'governance.quorum': true, x: false } }
