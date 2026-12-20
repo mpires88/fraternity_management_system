@@ -84,3 +84,11 @@ BEGIN
 
   RETURN NEW;
 END $$;
+
+-- A platform admin is usually in neither group, and UPDATE / DELETE act only
+-- on rows the SELECT policies show: without this they could create a
+-- relationship but never end or remove one (found by the offline tests).
+-- Same shape as organizations_platform_admin_select.
+DROP POLICY IF EXISTS group_relationships_platform_admin_select ON group_relationships;
+CREATE POLICY group_relationships_platform_admin_select ON group_relationships FOR SELECT
+USING (is_platform_admin());
