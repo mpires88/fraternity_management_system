@@ -6,6 +6,20 @@ this document wins.
 
 ## Progress
 
+- **Members pages restyled (2026-12-20, user asked; UI only).** Roster,
+  member profile and family lines. New `components/members/member-styles.tsx`
+  (Panel, RolePill, StatusPill, NoRosterAccess) and
+  `member-profile-view.tsx` (the profile page is now data loading only).
+  Roster gained role filter pills beside the search. Invite and edit windows
+  are on `FormDialog`; the invite window says no email is sent and shows the
+  link to copy. Behaviour changes: the profile Edit button is now admins-only
+  (the action already refused everyone else) and a member looking at
+  themselves gets a link to My Profile; timeline dates use `formatDay`
+  (bare dates were parsed with `new Date` and could show a day early);
+  email and phone are mailto/tel links. Not done: `AddressCard` still has
+  the old card style (belongs to the My Profile restyle); `OfficerList`
+  untouched. Checked with sample data in the preview only — not signed in,
+  not at phone width, not in dark mode.
 - **Settings page restyled (2026-12-20, user asked; UI only).** New
   `components/admin/settings-card.tsx` (Card parts with the same names as
   `ui/card`, plus shared input/button styles); every tab imports from it.
