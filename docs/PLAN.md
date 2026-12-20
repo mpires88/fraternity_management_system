@@ -6,6 +6,19 @@ this document wins.
 
 ## Progress
 
+- **Group naming carried into notifications and cross-group labels
+  (2026-12-20, user asked).** New `groupRowName` in
+  `lib/utils/group-names.ts` (tested) names a group row read as
+  `name, is_primary, organizations(name)`. Used for: the "issue passed up
+  from ..." notification (`getGroupNameDal`), "Passed up to ..." on issue
+  cards, the approver group names on Budget (`getParentGroupsDal`), and
+  Oversight (replaces its local copy). Findings, nothing changed: the app
+  sends no emails of its own (password-reset emails are Supabase templates,
+  edited in the Supabase dashboard); housing contracts fill
+  `{{chapter_legal_name}}` from `organizations.legal_name` (falls back to
+  the org name) and that stays the legal name. The changed selects were not
+  run against the DB.
+
 - **Group naming: "Epsilon Theta Chapter of Sigma Nu" (2026-12-20, user
   asked).** New pure helper `lib/utils/group-names.ts` (unit-tested) builds
   the on-screen name from the three stored names: the organization's

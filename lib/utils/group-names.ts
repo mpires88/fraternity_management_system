@@ -106,3 +106,17 @@ export function groupNamesFromContext(ctx: {
     )?.group.name,
   })
 }
+
+/**
+ * Name for a group row read as `name, is_primary, organizations(name)`: the
+ * primary group reads "Epsilon Theta Chapter", any other keeps its own name.
+ * The organization comes back only when the database lets the reader see it.
+ */
+export function groupRowName(row: {
+  name: string
+  is_primary?: boolean | null
+  organizations?: unknown
+}): string {
+  const orgName = (row.organizations as { name?: string } | null | undefined)?.name
+  return row.is_primary && orgName ? chapterName(orgName, row.name) : row.name
+}

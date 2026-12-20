@@ -467,7 +467,7 @@ export async function notifyIssueEscalated(
     group_id: escalatedToGroupId,
     type: NOTIFICATION_TYPES.ISSUE_ESCALATED,
     group_key: `${NOTIFICATION_TYPES.ISSUE_ESCALATED}:${escalatedToGroupId}`,
-    title: `Issue escalated from ${fromGroupName}: ${issueTitle}`,
+    title: `Issue passed up from ${fromGroupName}: ${issueTitle}`,
     href,
   }))
 

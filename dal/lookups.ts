@@ -1,4 +1,5 @@
 import type { DbClient } from '@/dal/types'
+import { groupRowName } from '@/lib/utils/group-names'
 
 /**
  * Small per-group reference lists that pages need for pickers and labels.
@@ -69,15 +70,17 @@ export async function getParentGroupsDal(
   const { data } = await supabase
     .from('group_relationships')
     .select(
-      'parent_group_id, parent_group:groups!group_relationships_parent_group_id_fkey(id, name)'
+      'parent_group_id, parent_group:groups!group_relationships_parent_group_id_fkey(id, name, is_primary, organizations(name))'
     )
     .eq('child_group_id', groupId)
     .eq('status', 'active')
 
   return (data ?? [])
     .map((r) => {
-      const g = r.parent_group as unknown as NamedOption | null
-      return g ? { id: g.id, name: g.name } : null
+      const g = r.parent_group as unknown as
+        | (NamedOption & { is_primary: boolean | null; organizations: unknown })
+        | null
+      return g ? { id: g.id, name: groupRowName(g) } : null
     })
     .filter((g): g is NamedOption => g !== null)
 }

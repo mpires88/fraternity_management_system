@@ -4,6 +4,7 @@ import {
   chapterName,
   groupNames,
   groupNamesFromContext,
+  groupRowName,
   nationalShortName,
 } from './group-names'
 
@@ -87,5 +88,20 @@ describe('groupNamesFromContext', () => {
       ],
     })
     expect(names.context).toBe('Beta Nu Colony of Sigma Nu')
+  })
+})
+
+describe('groupRowName', () => {
+  it('names the primary group after its organization', () => {
+    expect(
+      groupRowName({ name: 'Chapter', is_primary: true, organizations: { name: 'Epsilon Theta' } })
+    ).toBe('Epsilon Theta Chapter')
+  })
+  it('leaves other groups, and rows without a readable organization, alone', () => {
+    expect(
+      groupRowName({ name: 'SNHC', is_primary: false, organizations: { name: 'Epsilon Theta' } })
+    ).toBe('SNHC')
+    expect(groupRowName({ name: 'Chapter', is_primary: true, organizations: null })).toBe('Chapter')
+    expect(groupRowName({ name: 'Chapter' })).toBe('Chapter')
   })
 })
