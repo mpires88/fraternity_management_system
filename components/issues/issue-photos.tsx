@@ -1,5 +1,6 @@
 'use client'
 
+import { Image as ImageIcon } from 'lucide-react'
 import { useState } from 'react'
 import { getIssuePhotoUrls } from '@/actions/issues.action'
 import type { IssueWithDetails } from '@/dal/issues'
@@ -34,9 +35,9 @@ export function IssuePhotos({
   const photoPaths = issue.photo_paths
 
   return (
-    <div className="text-xs mt-1">
+    <div className="mt-2.5">
       {photoUrls ? (
-        <div className="flex gap-2 flex-wrap mt-1">
+        <div className="flex gap-2 flex-wrap">
           {photoPaths.map((path, i) =>
             photoUrls[path] ? (
               <a
@@ -50,12 +51,12 @@ export function IssuePhotos({
                 <img
                   src={photoUrls[path]}
                   alt={`Attachment ${i + 1} for ${issue.title}`}
-                  className="h-16 w-16 object-cover rounded border border-border"
+                  className="h-20 w-20 object-cover rounded-xl border border-border hover:opacity-90 transition-opacity"
                 />
               </a>
             ) : (
-              <span key={path} className="text-muted-foreground self-center">
-                Photo {i + 1} (unavailable)
+              <span key={path} className="text-[13px] text-muted-foreground self-center">
+                Photo {i + 1} could not be loaded
               </span>
             )
           )}
@@ -65,11 +66,12 @@ export function IssuePhotos({
           type="button"
           onClick={handleShowPhotos}
           disabled={loadingPhotos}
-          className="text-blue-600 dark:text-blue-400 hover:underline disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1 text-[13px] font-semibold text-foreground hover:bg-accent disabled:opacity-50 transition-colors"
         >
+          <ImageIcon size={14} />
           {loadingPhotos
             ? 'Loading photos…'
-            : `View ${photoPaths.length} photo${photoPaths.length !== 1 ? 's' : ''}`}
+            : `Show ${photoPaths.length} photo${photoPaths.length !== 1 ? 's' : ''}`}
         </button>
       )}
     </div>

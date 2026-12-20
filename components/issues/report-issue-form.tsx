@@ -1,18 +1,21 @@
 'use client'
 
+import { ImagePlus, X } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { getFacilityRooms, reportIssue } from '@/actions/issues.action'
+import { PILL, PILL_BRAND, PILL_QUIET } from '@/components/home/pill-styles'
+import { FIELD_INPUT, FIELD_LABEL, FormDialog } from '@/components/ui/form-dialog'
 import { createClient } from '@/lib/supabase/client'
-import type { Facility, Room } from './issue-labels'
+import { ERROR_BANNER, type Facility, type Room } from './issue-labels'
 
 const MAX_PHOTO_BYTES = 10 * 1024 * 1024 // matches the bucket's file_size_limit
 
 const KIND_HELP: Record<string, string> = {
-  maintenance: 'Something in the house is broken or needs repair.',
-  safety: 'A hazard or safety concern — these get priority attention.',
-  equipment: 'Equipment or tech problems (printer, wifi, kitchen appliances…).',
-  operations: 'Day-to-day operational problems not tied to the building.',
-  other: "Anything that doesn't fit the other types.",
+  maintenance: 'Something is broken or needs repair.',
+  safety: 'A hazard or safety worry. These get looked at first.',
+  equipment: 'Equipment or tech trouble: printer, wifi, kitchen appliances.',
+  operations: 'A day-to-day problem that is not about the building.',
+  other: "Anything that doesn't fit the others.",
 }
 
 /** Report form: type, priority, where it is, and optional photos. */
@@ -21,13 +24,11 @@ export function ReportForm({
   personId,
   onSubmitted,
   onCancel,
-  onError,
 }: {
   facilities: Facility[]
   personId: string
   onSubmitted: () => void
   onCancel: () => void
-  onError: (msg: string) => void
 }) {
   const [form, setForm] = useState({
     kind: 'maintenance',
@@ -42,6 +43,8 @@ export function ReportForm({
   const [photoPaths, setPhotoPaths] = useState<string[]>([])
   const [uploading, setUploading] = useState(false)
   const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const onError = setError
   const fileRef = useRef<HTMLInputElement>(null)
 
   const isFacilityKind = ['maintenance', 'safety', 'equipment'].includes(form.kind)
@@ -58,9 +61,10 @@ export function ReportForm({
 
   async function handleUpload(file: File) {
     if (file.size > MAX_PHOTO_BYTES) {
-      onError('Photo is too large — the limit is 10 MB')
+      onError('That photo is too large. The limit is 10 MB.')
       return
     }
+    setError(null)
     setUploading(true)
     try {
       const ext = file.name.split('.').pop() ?? 'jpg'
@@ -82,6 +86,7 @@ export function ReportForm({
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     if (!form.title) return
+    setError(null)
     setSubmitting(true)
     try {
       const result = await reportIssue({
@@ -97,99 +102,129 @@ export function ReportForm({
       if (result.success) {
         onSubmitted()
       } else {
-        onError(result.error ?? 'Submit failed')
+        onError(result.error ?? 'Could not send the report. Please try again.')
       }
     } finally {
       setSubmitting(false)
     }
   }
 
+  const showFacility = isFacilityKind && facilities.length > 0
+
   return (
-    <form onSubmit={handleSubmit} className="rounded-lg border border-border p-4 space-y-4">
-      <div className="text-sm font-medium">Report an Issue</div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <div>
-          <label htmlFor="i-kind" className="text-sm text-muted-foreground">
-            Type *
-          </label>
-          <select
-            id="i-kind"
-            value={form.kind}
-            onChange={(e) => setForm({ ...form, kind: e.target.value })}
-            className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+    <FormDialog
+      title="Report an issue"
+      description="Tell us what is wrong and where. The people who look after it are notified."
+      onClose={onCancel}
+      wide
+      footer={
+        <>
+          <button type="button" onClick={onCancel} className={`${PILL} ${PILL_QUIET} px-4 py-2`}>
+            Cancel
+          </button>
+          <button
+            type="submit"
+            form="report-issue"
+            disabled={submitting || uploading || !form.title}
+            className={`${PILL} ${PILL_BRAND} px-4 py-2 disabled:opacity-50`}
           >
-            <option value="maintenance">Maintenance</option>
-            <option value="safety">Safety</option>
-            <option value="equipment">Equipment / Tech</option>
-            <option value="operations">Operations</option>
-            <option value="other">Other</option>
-          </select>
-          <p className="mt-1 text-xs text-muted-foreground">{KIND_HELP[form.kind]}</p>
-        </div>
+            {submitting ? 'Sending…' : 'Send report'}
+          </button>
+        </>
+      }
+    >
+      <form id="report-issue" onSubmit={handleSubmit} className="space-y-4">
+        {error && (
+          <div role="alert" className={ERROR_BANNER}>
+            {error}
+          </div>
+        )}
         <div>
-          <label htmlFor="i-priority" className="text-sm text-muted-foreground">
-            Priority *
-          </label>
-          <select
-            id="i-priority"
-            value={form.priority}
-            onChange={(e) => setForm({ ...form, priority: e.target.value })}
-            className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-          >
-            <option value="low">Low</option>
-            <option value="medium">Medium</option>
-            <option value="high">High</option>
-            <option value="emergency">Emergency</option>
-          </select>
-          <p className="mt-1 text-xs text-muted-foreground">
-            {form.priority === 'emergency'
-              ? 'Emergency = danger or active damage (flooding, gas, fire hazard). Also call the house manager directly.'
-              : 'How urgently does this need attention?'}
-          </p>
-        </div>
-        <div className="sm:col-span-2">
-          <label htmlFor="i-title" className="text-sm text-muted-foreground">
-            Title *
+          <label htmlFor="i-title" className={FIELD_LABEL}>
+            What is wrong?
           </label>
           <input
             id="i-title"
             type="text"
             value={form.title}
             onChange={(e) => setForm({ ...form, title: e.target.value })}
-            placeholder="Brief description of the problem"
+            placeholder="Leaking sink in the second floor bathroom"
             required
             maxLength={500}
-            className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+            className={FIELD_INPUT}
           />
         </div>
-        <div className="sm:col-span-2">
-          <label htmlFor="i-desc" className="text-sm text-muted-foreground">
-            Details
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label htmlFor="i-kind" className={FIELD_LABEL}>
+              Type
+            </label>
+            <select
+              id="i-kind"
+              value={form.kind}
+              onChange={(e) => setForm({ ...form, kind: e.target.value })}
+              className={FIELD_INPUT}
+            >
+              <option value="maintenance">Maintenance</option>
+              <option value="safety">Safety</option>
+              <option value="equipment">Equipment / tech</option>
+              <option value="operations">Operations</option>
+              <option value="other">Other</option>
+            </select>
+            <p className="mt-1.5 text-xs text-muted-foreground">{KIND_HELP[form.kind]}</p>
+          </div>
+          <div>
+            <label htmlFor="i-priority" className={FIELD_LABEL}>
+              How urgent is it?
+            </label>
+            <select
+              id="i-priority"
+              value={form.priority}
+              onChange={(e) => setForm({ ...form, priority: e.target.value })}
+              className={FIELD_INPUT}
+            >
+              <option value="low">Low</option>
+              <option value="medium">Medium</option>
+              <option value="high">High</option>
+              <option value="emergency">Emergency</option>
+            </select>
+            <p
+              className={`mt-1.5 text-xs ${form.priority === 'emergency' ? 'font-semibold text-destructive' : 'text-muted-foreground'}`}
+            >
+              {form.priority === 'emergency'
+                ? 'Danger or active damage, like flooding, gas or a fire hazard. Call the house manager directly as well.'
+                : 'Pick Emergency only for danger or active damage.'}
+            </p>
+          </div>
+        </div>
+        <div>
+          <label htmlFor="i-desc" className={FIELD_LABEL}>
+            Details <span className="font-normal text-muted-foreground">(optional)</span>
           </label>
           <textarea
             id="i-desc"
             value={form.description}
             onChange={(e) => setForm({ ...form, description: e.target.value })}
-            placeholder="What's happening, when did it start, anything else helpful..."
+            placeholder="What is happening, when it started, anything else that helps"
             maxLength={5000}
             rows={3}
-            className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring resize-y"
+            className={`${FIELD_INPUT} resize-y`}
           />
         </div>
 
-        {isFacilityKind && facilities.length > 0 && (
-          <>
-            <div>
-              <label htmlFor="i-facility" className="text-sm text-muted-foreground">
-                Facility
+        {showFacility && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className={rooms.length > 0 ? '' : 'sm:col-span-2'}>
+              <label htmlFor="i-facility" className={FIELD_LABEL}>
+                Building
               </label>
               <select
                 id="i-facility"
                 value={form.facility_id}
                 onChange={(e) => handleFacilityChange(e.target.value)}
-                className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                className={FIELD_INPUT}
               >
-                <option value="">Select facility...</option>
+                <option value="">Not sure / not listed</option>
                 {facilities.map((f) => (
                   <option key={f.id} value={f.id}>
                     {f.name}
@@ -199,16 +234,16 @@ export function ReportForm({
             </div>
             {rooms.length > 0 && (
               <div>
-                <label htmlFor="i-room" className="text-sm text-muted-foreground">
+                <label htmlFor="i-room" className={FIELD_LABEL}>
                   Room
                 </label>
                 <select
                   id="i-room"
                   value={form.room_id}
                   onChange={(e) => setForm({ ...form, room_id: e.target.value })}
-                  className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                  className={FIELD_INPUT}
                 >
-                  <option value="">Select room...</option>
+                  <option value="">Not sure / not listed</option>
                   {rooms.map((r) => (
                     <option key={r.id} value={r.id}>
                       {r.name}
@@ -217,40 +252,40 @@ export function ReportForm({
                 </select>
               </div>
             )}
-          </>
+          </div>
         )}
 
-        <div className={isFacilityKind && facilities.length > 0 ? '' : 'sm:col-span-2'}>
-          <label htmlFor="i-location" className="text-sm text-muted-foreground">
-            Location note
+        <div>
+          <label htmlFor="i-location" className={FIELD_LABEL}>
+            Where exactly? <span className="font-normal text-muted-foreground">(optional)</span>
           </label>
           <input
             id="i-location"
             type="text"
             value={form.location_note}
             onChange={(e) => setForm({ ...form, location_note: e.target.value })}
-            placeholder="e.g. second floor hallway, near the kitchen"
+            placeholder="Second floor hallway, near the kitchen"
             maxLength={500}
-            className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+            className={FIELD_INPUT}
           />
         </div>
 
-        <div className="sm:col-span-2">
-          <span className="text-sm text-muted-foreground">Photos</span>
-          <div className="mt-1 flex items-center gap-2 flex-wrap">
-            {photoPaths.map((path) => (
+        <div>
+          <span className={FIELD_LABEL}>Photos</span>
+          <div className="flex items-center gap-2 flex-wrap">
+            {photoPaths.map((path, i) => (
               <span
                 key={path}
-                className="text-xs bg-muted px-2 py-1 rounded flex items-center gap-1"
+                className="inline-flex items-center gap-1.5 rounded-full bg-muted pl-3 pr-1.5 py-1 text-[13px] text-foreground"
               >
-                {path.split('/').pop()}
+                Photo {i + 1}
                 <button
                   type="button"
-                  aria-label={`Remove photo ${path.split('/').pop()}`}
+                  aria-label={`Remove photo ${i + 1}`}
                   onClick={() => setPhotoPaths((prev) => prev.filter((p) => p !== path))}
-                  className="text-muted-foreground hover:text-foreground"
+                  className="flex h-5 w-5 items-center justify-center rounded-full text-muted-foreground hover:bg-background hover:text-foreground"
                 >
-                  &times;
+                  <X size={13} />
                 </button>
               </span>
             ))}
@@ -258,14 +293,16 @@ export function ReportForm({
               type="button"
               onClick={() => fileRef.current?.click()}
               disabled={uploading}
-              className="text-xs px-2 py-1 rounded border border-dashed border-border text-muted-foreground hover:bg-muted transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-border px-3 py-1 text-[13px] font-semibold text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-50 transition-colors"
             >
-              {uploading ? 'Uploading...' : '+ Add photo'}
+              <ImagePlus size={13} />
+              {uploading ? 'Uploading…' : 'Add a photo'}
             </button>
             <input
               ref={fileRef}
               type="file"
               accept="image/*"
+              aria-label="Upload a photo of the issue"
               className="hidden"
               onChange={(e) => {
                 const file = e.target.files?.[0]
@@ -275,23 +312,7 @@ export function ReportForm({
             />
           </div>
         </div>
-      </div>
-      <div className="flex justify-end gap-2">
-        <button
-          type="button"
-          onClick={onCancel}
-          className="px-3 py-1.5 text-sm rounded-md text-muted-foreground hover:bg-muted transition-colors"
-        >
-          Cancel
-        </button>
-        <button
-          type="submit"
-          disabled={submitting || !form.title}
-          className="px-3 py-1.5 text-sm font-medium rounded-md bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 transition-colors"
-        >
-          {submitting ? 'Submitting...' : 'Report'}
-        </button>
-      </div>
-    </form>
+      </form>
+    </FormDialog>
   )
 }

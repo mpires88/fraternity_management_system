@@ -6,6 +6,16 @@ this document wins.
 
 ## Progress
 
+- **Issues page restyled (2026-12-20, user asked; UI only).** Header moved
+  into `IssueList` (PageHeader removed), Open/Closed pill switch, issue cards
+  with a kind icon, plain-language status pills (New / Seen / Being worked on /
+  Fixed / Won't be fixed), priority pill (medium is not shown), red outline
+  for open emergencies, resolution note box. Manage panel is now sections
+  (Where it stands / Who is handling it / Pass it up / Close it). Report form
+  is a `FormDialog` with its own error banner (`onError` prop removed).
+  No action, DAL or schema change. Checked with sample data only (not signed
+  in); `npm run check` passes.
+
 - **Reimbursements split across budget lines, with treasurer send-back
   (2026-12-20, user asked; schema change approved).** Supersedes the two
   entries below about `line_item_id` (and deletes the never-pushed migration

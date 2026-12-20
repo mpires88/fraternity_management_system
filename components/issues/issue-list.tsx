@@ -1,11 +1,12 @@
 'use client'
 
+import { Plus } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useState, useTransition } from 'react'
-import { FilterButton } from '@/components/shared/filter-button'
+import { PILL, PILL_BRAND } from '@/components/home/pill-styles'
 import type { IssueWithDetails } from '@/dal/issues'
 import { IssueCard } from './issue-card'
-import type { Facility, Member } from './issue-labels'
+import { ACTIVE_STATUSES, ERROR_BANNER, type Facility, type Member } from './issue-labels'
 import { ReportForm } from './report-issue-form'
 
 type Props = {
@@ -31,54 +32,68 @@ export function IssueList({
   const [actionError, setActionError] = useState<string | null>(null)
   const [filter, setFilter] = useState<'active' | 'closed'>('active')
 
-  const active = issues.filter((i) => ['open', 'acknowledged', 'in_progress'].includes(i.status))
+  const active = issues.filter((i) => ACTIVE_STATUSES.includes(i.status))
   const closed = issues.filter((i) => ['resolved', 'wont_fix'].includes(i.status))
   const shown = filter === 'active' ? active : closed
 
+  const tab = (value: 'active' | 'closed', label: string, count: number) => (
+    <button
+      type="button"
+      onClick={() => setFilter(value)}
+      aria-pressed={filter === value}
+      className={`rounded-full px-4 py-1.5 text-sm font-semibold transition-colors ${
+        filter === value
+          ? 'bg-card text-foreground shadow-sm'
+          : 'text-muted-foreground hover:text-foreground'
+      }`}
+    >
+      {label} <span className="font-normal text-muted-foreground">{count}</span>
+    </button>
+  )
+
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between gap-4">
-        <div className="flex gap-1 rounded-md border border-border p-0.5">
-          <FilterButton active={filter === 'active'} onClick={() => setFilter('active')}>
-            Active ({active.length})
-          </FilterButton>
-          <FilterButton active={filter === 'closed'} onClick={() => setFilter('closed')}>
-            Closed ({closed.length})
-          </FilterButton>
+    <div>
+      <div className="flex items-start justify-between gap-4 flex-wrap mb-6">
+        <div>
+          <h1 className="text-[28px] leading-tight font-semibold tracking-tight text-foreground">
+            Issues
+          </h1>
+          <p className="text-sm text-muted-foreground mt-1 max-w-xl">
+            {active.length} open issue{active.length !== 1 ? 's' : ''} · Report anything broken,
+            unsafe or not working so the right person can deal with it.
+          </p>
         </div>
         <button
           type="button"
-          onClick={() => setShowReport(!showReport)}
-          className="px-3 py-1.5 text-sm font-medium rounded-md bg-primary text-primary-foreground hover:bg-primary/90 transition-colors"
+          onClick={() => setShowReport(true)}
+          className={`${PILL} ${PILL_BRAND} gap-1.5 px-4 py-2 text-sm`}
         >
-          + Report Issue
+          <Plus size={16} />
+          Report an issue
         </button>
       </div>
 
+      <div className="inline-flex rounded-full bg-muted p-1 mb-4">
+        {tab('active', 'Open', active.length)}
+        {tab('closed', 'Closed', closed.length)}
+      </div>
+
       {actionError && (
-        <div className="text-sm text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20 rounded px-3 py-2">
+        <div role="alert" className={`${ERROR_BANNER} mb-4`}>
           {actionError}
         </div>
       )}
 
-      {showReport && (
-        <ReportForm
-          facilities={facilities}
-          personId={personId}
-          onSubmitted={() => {
-            setShowReport(false)
-            startTransition(() => router.refresh())
-          }}
-          onCancel={() => setShowReport(false)}
-          onError={setActionError}
-        />
-      )}
-
       {shown.length === 0 ? (
-        <div className="text-center py-12 text-muted-foreground text-sm">
-          {filter === 'active'
-            ? 'No open issues. Spotted something broken or concerning? Use "+ Report Issue" above — photos help.'
-            : 'No closed issues yet.'}
+        <div className="rounded-2xl border border-border bg-card px-6 py-12 text-center">
+          <p className="text-[15px] font-semibold text-foreground">
+            {filter === 'active' ? 'No open issues' : 'No closed issues yet'}
+          </p>
+          <p className="text-sm text-muted-foreground mt-0.5 max-w-md mx-auto">
+            {filter === 'active'
+              ? 'Spotted something broken or worrying? Report it here. A photo helps.'
+              : 'Issues show up here once they are fixed or closed.'}
+          </p>
         </div>
       ) : (
         <div className="space-y-3">
@@ -98,6 +113,19 @@ export function IssueList({
             />
           ))}
         </div>
+      )}
+
+      {showReport && (
+        <ReportForm
+          facilities={facilities}
+          personId={personId}
+          onSubmitted={() => {
+            setShowReport(false)
+            setActionError(null)
+            startTransition(() => router.refresh())
+          }}
+          onCancel={() => setShowReport(false)}
+        />
       )}
     </div>
   )
