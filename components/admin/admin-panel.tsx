@@ -102,7 +102,7 @@ export function AdminPanel({
       <div className="flex-1 min-w-0">
         {activeTab === 'org' && (
           <div className="space-y-5">
-            <OrgDetailsTab settings={settings} />
+            <OrgDetailsTab settings={settings} canEditNames={isSuperUser} />
             <TimeZoneCard />
             <HandoverCard />
           </div>

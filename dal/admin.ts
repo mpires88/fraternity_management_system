@@ -6,6 +6,8 @@ export type AdminSettingsData = {
   org: {
     id: string
     name: string
+    /** The name outsiders see ("MIT Chapter of Sigma Nu"); null = not set */
+    legal_name: string | null
     slug: string
     org_type: string
     features: Record<string, boolean>
@@ -96,7 +98,7 @@ export async function getAdminSettings(
   const [orgRes, affRes, statusRes, posRes, termDefRes, termsRes] = await Promise.all([
     supabase
       .from('organizations')
-      .select('id, name, slug, org_type, features')
+      .select('id, name, legal_name, slug, org_type, features')
       .eq('id', group.organization_id)
       .single(),
     supabase.from('role_types').select('*').eq('group_id', groupId).order('display_order'),
@@ -152,7 +154,7 @@ export async function updateGroupSettingsDal(
 export async function updateOrgDetailsDal(
   supabase: DbClient,
   groupId: string,
-  input: { name: string; features: Record<string, boolean> }
+  input: { name: string; legalName?: string | null; features: Record<string, boolean> }
 ): Promise<void> {
   const { data: group } = await supabase
     .from('groups')
@@ -170,11 +172,29 @@ export async function updateOrgDetailsDal(
     .eq('id', groupId)
   if (featError) throw new UserFacingError(featError.message)
 
-  const { error: nameError } = await supabase
+  // Only touch the organization when a name actually changed: the Features
+  // tab calls this with the name untouched, and people who may edit a group
+  // may not be allowed to edit its organization.
+  const { data: org } = await supabase
     .from('organizations')
-    .update({ name: input.name })
+    .select('name, legal_name')
     .eq('id', group.organization_id)
+    .maybeSingle()
+  const name = input.name.trim()
+  const legalName =
+    input.legalName === undefined ? (org?.legal_name ?? null) : input.legalName?.trim() || null
+  if (org && org.name === name && (org.legal_name ?? null) === legalName) return
+
+  const { data: changed, error: nameError } = await supabase
+    .from('organizations')
+    .update({ name, legal_name: legalName })
+    .eq('id', group.organization_id)
+    .select('id')
   if (nameError) throw new UserFacingError(nameError.message)
+  // RLS matching 0 rows is silent (recurring finding #1)
+  if (!changed?.length) {
+    throw new UserFacingError('Only a platform administrator can change these names.')
+  }
 }
 
 export async function upsertRoleTypeDal(

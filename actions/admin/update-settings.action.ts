@@ -33,11 +33,22 @@ import {
 
 type OrgDetailsInput = {
   name: string
+  /** Omit to leave as is; empty clears it */
+  legalName?: string | null
   features: Record<string, boolean>
 }
 
 export const updateOrgDetails = createOrgAuthenticatedAction<OrgDetailsInput, void>(
-  async (supabase, _actor, groupId, input) => updateOrgDetailsDal(supabase, groupId, input)
+  async (supabase, _actor, groupId, input) => {
+    const name = input.name?.trim() ?? ''
+    if (name.length < 2 || name.length > 120) {
+      throw new UserFacingError('The name needs 2 to 120 characters.')
+    }
+    if ((input.legalName?.trim().length ?? 0) > 200) {
+      throw new UserFacingError('The legal name can be at most 200 characters.')
+    }
+    return updateOrgDetailsDal(supabase, groupId, { ...input, name })
+  }
 )
 
 // ── Group settings overrides (16.5) ─────────────────────────────────────────

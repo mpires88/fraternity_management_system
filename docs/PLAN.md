@@ -6,6 +6,18 @@ this document wins.
 
 ## Progress
 
+- **Legal name field in Settings > General (2026-12-20, user asked).**
+  The "Names" card now has "Chapter designation" (`organizations.name`) and
+  "Legal name" (`organizations.legal_name`, empty = not set). No schema
+  change. FOUND: `organizations` has no UPDATE policy for group admins —
+  only platform admins can write it — so the old name field silently did
+  nothing for a chapter admin (recurring finding #1). Now: the fields are
+  editable only when `isSuperUser`, read-only with a note otherwise;
+  `updateOrgDetailsDal` writes the organization only when a name changed
+  and verifies a row changed; the action validates lengths. Letting chapter
+  admins edit these needs an RLS change — NOT done, needs the user's
+  approval. Checked in the preview only; the save was not run.
+
 - **Two names per chapter: designation inside, legal name outside
   (2026-12-20, user correction).** To national and inside the app the
   chapter is "Epsilon Theta Chapter of Sigma Nu"; to the world it is "MIT
