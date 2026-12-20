@@ -21,6 +21,7 @@ import {
 } from '@/dal/admin'
 import { resolveGroupSettingsDal } from '@/dal/platform-settings'
 import { UserFacingError } from '@/lib/errors'
+import { orgCodeProblem } from '@/lib/utils/hrefs'
 import { withRushPeriod } from '@/lib/utils/navigation'
 import { applyGroupSettingsWrite } from '@/lib/utils/settings'
 import {
@@ -35,6 +36,8 @@ type OrgDetailsInput = {
   name: string
   /** Omit to leave as is; empty clears it */
   legalName?: string | null
+  /** Omit to leave the address code as is */
+  code?: string
   features: Record<string, boolean>
 }
 
@@ -47,7 +50,12 @@ export const updateOrgDetails = createOrgAuthenticatedAction<OrgDetailsInput, vo
     if ((input.legalName?.trim().length ?? 0) > 200) {
       throw new UserFacingError('The legal name can be at most 200 characters.')
     }
-    return updateOrgDetailsDal(supabase, groupId, { ...input, name })
+    const code = input.code?.trim().toLowerCase()
+    if (code !== undefined) {
+      const problem = orgCodeProblem(code)
+      if (problem) throw new UserFacingError(problem)
+    }
+    return updateOrgDetailsDal(supabase, groupId, { ...input, name, code })
   }
 )
 

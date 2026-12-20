@@ -123,7 +123,7 @@ export function AppSidebar() {
                   key={m.group.id}
                   onClick={() => {
                     setSwitcherOpen(false)
-                    switchGroup(m.group.slug, m.orgSlug, m.parentSlug ?? undefined)
+                    switchGroup(m.group.slug, m.orgCode)
                   }}
                   className="flex items-center gap-2 w-full px-3 py-2 text-left hover:bg-accent transition-colors"
                 >

@@ -179,8 +179,7 @@ function StepRow({
   onManualToggle?: () => void
   children?: React.ReactNode
 }) {
-  const parentSlug = org.parentOrg?.slug ?? org.org.slug
-  const groupPath = `/${parentSlug}/${org.org.slug}/${org.group.slug}`
+  const groupPath = `/${org.org.code}/${org.group.slug}`
 
   return (
     <div className="flex items-start gap-3.5 py-3.5">

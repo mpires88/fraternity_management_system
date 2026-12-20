@@ -28,7 +28,7 @@ export default async function HomePage() {
 
   if (orgs.length === 1) {
     const org = orgs[0]
-    const basePath = `/${org.parentSlug ?? org.slug}/${org.slug}`
+    const basePath = `/${org.code}`
     redirect(org.groups.length === 1 ? `${basePath}/${org.groups[0].slug}/dashboard` : basePath)
   }
 

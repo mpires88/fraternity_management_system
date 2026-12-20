@@ -168,7 +168,7 @@ describe('revalidation', () => {
   it('revalidates the group layout after a successful group mutation', async () => {
     signedIn()
     await executeNoInputAction({ revalidatePaths: ['/budget'] }, async () => 'ok')()
-    expect(revalidatePath).toHaveBeenCalledWith('/(app)/[parent]/[org]/[group]', 'layout')
+    expect(revalidatePath).toHaveBeenCalledWith('/(app)/[code]/[group]', 'layout')
   })
 
   it('does not revalidate when the handler fails', async () => {

@@ -19,7 +19,10 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 const EMAIL_OFFICER = process.env.E2E_EMAIL ?? 'officer@test.com'
 const EMAIL_MEMBER = 'member@test.com'
 const PASSWORD = process.env.E2E_PASSWORD ?? 'password123'
-const BASE = '/test-national/test-chapter/chapter'
+// The test tenant's address code (organizations.code). 'tn-tc' is what the
+// migration generates for "Test National" / "Test Chapter"; set E2E_ORG_CODE
+// if the test tenant's code differs.
+const BASE = `/${process.env.E2E_ORG_CODE ?? 'tn-tc'}/chapter`
 
 function loadEnv(): { url: string; anonKey: string; serviceKey: string } {
   const content = readFileSync(path.resolve(process.cwd(), '.env.local'), 'utf-8')

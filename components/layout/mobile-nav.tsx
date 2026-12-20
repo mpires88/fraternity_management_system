@@ -105,7 +105,7 @@ export function MobileBottomBar() {
                   <button
                     type="button"
                     key={m.group.id}
-                    onClick={() => switchGroup(m.group.slug, m.orgSlug, m.parentSlug ?? undefined)}
+                    onClick={() => switchGroup(m.group.slug, m.orgCode)}
                     className="flex items-center gap-2.5 w-full py-2 text-left text-sm text-foreground"
                   >
                     <span className="w-7 h-7 rounded bg-muted grid place-items-center text-xs font-bold text-muted-foreground">

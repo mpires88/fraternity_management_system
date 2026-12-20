@@ -1,9 +1,11 @@
-import type { DbClient } from '@/dal/types'
+import { type DbClient, untypedClient } from '@/dal/types'
 
 export type HomeOrg = {
   group_id: string
   org_name: string
   org_slug: string
+  /** Address code: `/${org_code}` opens the organization */
+  org_code: string
   org_type: string
   parent_slug: string | null
   role_name: string
@@ -31,9 +33,9 @@ export async function getHomeData(supabase: DbClient, userId: string): Promise<H
   // Deduplicate by group_id (person can have multiple roles in same org)
   const groupIds = [...new Set(active.map((m) => m.group_id))]
 
-  const { data: orgs } = await supabase
+  const { data: orgs } = await untypedClient(supabase)
     .from('organizations')
-    .select('id, name, slug, org_type, parent_organizations(slug)')
+    .select('id, name, slug, code, org_type, parent_organizations(slug)')
     .in('id', groupIds)
 
   if (!orgs) return []
@@ -57,11 +59,12 @@ export async function getHomeData(supabase: DbClient, userId: string): Promise<H
     const membership = active.find((m) => m.group_id === o.id)
     const at = membership?.role_types as { name: string } | null
     const sd = membership?.status_definitions as { name: string } | null
-    const parentSlug = (o.parent_organizations as { slug: string } | null)?.slug ?? null
+    const parentSlug = (o.parent_organizations as unknown as { slug: string } | null)?.slug ?? null
     return {
       group_id: o.id,
       org_name: o.name,
       org_slug: o.slug,
+      org_code: o.code,
       org_type: o.org_type,
       parent_slug: parentSlug,
       role_name: at?.name ?? 'Member',

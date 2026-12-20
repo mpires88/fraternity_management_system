@@ -6,6 +6,28 @@ this document wins.
 
 ## Progress
 
+- **Short address codes: `/sn-mit/chapter/…` (2026-12-20, USER DECISION —
+  overrides the frozen `/[parent]/[org]/[group]` URL shape).** Migration
+  `20261220000002_organization_code.sql` adds `organizations.code` (unique,
+  format-checked), generated once from the national's initials + the school's
+  abbreviation (fallback: the organization's initials), with a BEFORE INSERT
+  trigger so provisioning needs no change. Tested on a scratch Postgres 16
+  (backfill, clashes, trigger, constraints) — NOT pushed to the hosted DB.
+  Routes moved: `app/(app)/[code]/[group]/…`, picker at `/[code]`, the old
+  national page to `/national/[parent]`; `[parent]/layout.tsx` removed.
+  `getGroupContext` takes `{ orgCode, groupSlug }`; `allGroups` carry
+  `orgCode`; `lib/utils/hrefs.ts` builds every group link (`groupBasePath`,
+  `buildGroupHref`, `orgCodeProblem`). Old addresses: middleware passes
+  `x-pathname`, the group layout redirects `/parent/org/group/…` to the
+  code via `getOrgCodeByLegacySlugsDal`, with a `[...legacy]` catch-all to
+  give them a route. Settings > General shows the code; platform admins can
+  change it (validated, unique). `untypedClient` (dal/types.ts) is used for
+  the new column until types are regenerated. e2e `BASE` now
+  `/${E2E_ORG_CODE ?? 'tn-tc'}/chapter`.
+  **The app does not load until the migration is pushed.** User steps:
+  `supabase db push`, `npm run types:db`, regenerate schema-reference.sql,
+  then drop the `untypedClient` uses. Nothing here was run signed in.
+
 - **Legal name field in Settings > General (2026-12-20, user asked).**
   The "Names" card now has "Chapter designation" (`organizations.name`) and
   "Legal name" (`organizations.legal_name`, empty = not set). No schema

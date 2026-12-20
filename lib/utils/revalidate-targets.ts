@@ -1,6 +1,6 @@
 /**
  * Actions declare revalidation as feature paths ('/budget', '/members'), but
- * no such routes exist — group pages live at /[parent]/[org]/[group]/<feature>.
+ * no such routes exist — group pages live at /[code]/[group]/<feature>.
  * This maps each declared path to something Next.js can actually match.
  *
  * Group features revalidate the whole group layout: one pattern covers the
@@ -12,7 +12,7 @@
 export type RevalidateTarget = { path: string; type?: 'layout' | 'page' }
 
 /** File-system route of the group layout (route group included, as Next.js requires). */
-export const GROUP_LAYOUT_ROUTE = '/(app)/[parent]/[org]/[group]'
+export const GROUP_LAYOUT_ROUTE = '/(app)/[code]/[group]'
 
 const LITERAL_PREFIXES = ['/platform-admin', '/home', '/login']
 

@@ -27,7 +27,7 @@ async function insertNotifications(
 }
 
 /**
- * All notification hrefs must be group-prefixed (/[parent]/[org]/[group]/…) —
+ * All notification hrefs must be group-prefixed (/[code]/[group]/…) —
  * the trigger resolves the group's slug path itself so call sites only pass a
  * feature path like '/requirements'.
  */

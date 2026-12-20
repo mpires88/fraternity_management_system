@@ -20,6 +20,8 @@ export type Org = {
   parent_organization_id: string | null
   name: string
   slug: string
+  /** Short address code: the first URL segment, e.g. "sn-mit" */
+  code: string
   org_type: string
   features: Partial<OrgFeatures>
   settings: Record<string, unknown>

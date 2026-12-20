@@ -3,7 +3,7 @@ import { cache } from 'react'
 import { canSeeOversightDal } from '@/dal/oversight'
 import { buildEffectiveSettingsDal, getOverseerTierDal } from '@/dal/platform-settings'
 import { getActiveSystemRolesForPersonDal } from '@/dal/positions'
-import type { DbClient } from '@/dal/types'
+import { type Database, type DbClient, untypedClient } from '@/dal/types'
 import type { ActiveRole, ParentOrgInfo } from '@/lib/context/org-context'
 import type {
   ModuleRoles,
@@ -36,7 +36,7 @@ export type GroupContextData = {
   group: Group
   person: Person
   roles: ActiveRole[]
-  allGroups: Array<{ group: Group; parentSlug: string | null; orgSlug: string }>
+  allGroups: Array<{ group: Group; orgCode: string }>
   moduleRoles: ModuleRoles
   /** Offer the Oversight page: this group oversees another and the person is
    * one of its admins or (where allowed) current officers (18.4). */
@@ -53,7 +53,7 @@ const requestMemo = cache(() => new Map<string, Promise<GroupContextData | null>
 
 /**
  * Loads context for a group within an org under a parent.
- * URL: /[parentSlug]/[orgSlug]/[groupSlug]/...
+ * URL: /[orgCode]/[groupSlug]/... (orgCode = organizations.code)
  *
  * Platform admins get a synthesized "Platform Admin" role for groups they
  * don't belong to, and may preview the UI as an officer or plain member via
@@ -62,14 +62,14 @@ const requestMemo = cache(() => new Map<string, Promise<GroupContextData | null>
  */
 export async function getGroupContext(
   supabase: DbClient,
-  slugs: { parentSlug: string; orgSlug: string; groupSlug: string },
+  slugs: { orgCode: string; groupSlug: string },
   userId: string
 ): Promise<GroupContextData | null> {
   const cookieStore = await cookies()
   const viewAsCookie = cookieStore.get('viewAs')?.value ?? ''
   const viewAs = viewAsCookie === 'officer' || viewAsCookie === 'member' ? viewAsCookie : null
 
-  const key = `${slugs.parentSlug}|${slugs.orgSlug}|${slugs.groupSlug}|${userId}|${viewAs ?? ''}`
+  const key = `${slugs.orgCode}|${slugs.groupSlug}|${userId}|${viewAs ?? ''}`
   const memo = requestMemo()
   const hit = memo.get(key)
   if (hit) return hit
@@ -129,47 +129,46 @@ function virtualRole(groupId: string, accessLevel: 'full' | 'limited', name: str
 
 async function loadGroupContext(
   supabase: DbClient,
-  slugs: { parentSlug: string; orgSlug: string; groupSlug: string },
+  slugs: { orgCode: string; groupSlug: string },
   userId: string,
   viewAs: 'officer' | 'member' | null = null
 ): Promise<GroupContextData | null> {
-  // Independent lookups first: parent org, person, platform-admin flag
-  const [parentOrgRes, personRes, adminRes] = await Promise.all([
-    supabase
-      .from('parent_organizations')
-      .select('id, name, slug, logo_url, primary_color, secondary_color, settings')
-      .eq('slug', slugs.parentSlug)
+  // Independent lookups first: organization (by its address code), person,
+  // platform-admin flag
+  const [orgRes, personRes, adminRes] = await Promise.all([
+    untypedClient(supabase)
+      .from('organizations')
+      .select('*')
+      .eq('code', slugs.orgCode)
       .maybeSingle(),
     // Person (platform-level) — resolve via auth_user_id, not id
     supabase.from('persons').select('*').eq('auth_user_id', userId).maybeSingle(),
     supabase.rpc('is_platform_admin'),
   ])
 
-  const parentOrg = parentOrgRes.data
+  const org = orgRes.data as
+    | (Database['public']['Tables']['organizations']['Row'] & { code: string })
+    | null
   const person = personRes.data
-  if (!person) return null
+  if (!org || !person) return null
 
-  // For independent orgs, parentSlug = orgSlug (no parent org exists)
-  const parentOrgInfo: ParentOrgInfo | null = parentOrg
-
-  // Organization (needs parentOrg) + the person's other groups (needs person)
-  let orgQuery = supabase.from('organizations').select('*').eq('slug', slugs.orgSlug)
-  if (parentOrg) {
-    orgQuery = orgQuery.eq('parent_organization_id', parentOrg.id)
-  } else {
-    // Independent org: parentSlug IS the org slug
-    orgQuery = supabase.from('organizations').select('*').eq('slug', slugs.parentSlug)
-  }
-  const [orgRes, allMembershipsRes] = await Promise.all([
-    orgQuery.maybeSingle(),
-    supabase
+  // National organization (none for an independent org) + the person's other groups
+  const [parentOrgRes, allMembershipsRes] = await Promise.all([
+    org.parent_organization_id
+      ? supabase
+          .from('parent_organizations')
+          .select('id, name, slug, logo_url, primary_color, secondary_color, settings')
+          .eq('id', org.parent_organization_id)
+          .maybeSingle()
+      : Promise.resolve({ data: null }),
+    untypedClient(supabase)
       .from('group_memberships')
-      .select('group_id, groups(*, organizations(slug, parent_organizations(slug)))')
+      .select('group_id, groups(*, organizations(code))')
       .eq('person_id', person.id)
       .is('ended_at', null),
   ])
-  const org = orgRes.data
-  if (!org) return null
+  const parentOrg = parentOrgRes.data
+  const parentOrgInfo: ParentOrgInfo | null = parentOrg
   const allMembershipRows = allMembershipsRes.data
 
   // Look up group
@@ -256,14 +255,8 @@ async function loadGroupContext(
       return true
     })
     .map((row) => {
-      const g = row.groups as unknown as Group & {
-        organizations: { slug: string; parent_organizations: { slug: string } | null }
-      }
-      return {
-        group: g as unknown as Group,
-        parentSlug: g.organizations?.parent_organizations?.slug ?? null,
-        orgSlug: g.organizations?.slug ?? '',
-      }
+      const g = row.groups as unknown as Group & { organizations: { code: string } | null }
+      return { group: g as unknown as Group, orgCode: g.organizations?.code ?? '' }
     })
 
   const hasFullAccess = roles.some((r) => r.roleType.access_level === 'full')

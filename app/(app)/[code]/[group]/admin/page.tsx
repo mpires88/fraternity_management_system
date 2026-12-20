@@ -1,0 +1,64 @@
+import { notFound, redirect } from 'next/navigation'
+import { AdminPanel } from '@/components/admin/admin-panel'
+import { getAdminSettings } from '@/dal/admin'
+import { getPendingChangeRequests } from '@/dal/change-requests'
+import { getGroupContext } from '@/dal/group-context'
+import { getAssignableMembersDal } from '@/dal/housing'
+import { getOverseerTierDal } from '@/dal/platform-settings'
+import { getPositionsForGroupDal } from '@/dal/positions'
+import { isPlatformAdmin } from '@/lib/auth/org-context'
+import { createClient, getAuthUser } from '@/lib/supabase/server'
+import { groupNamesFromContext } from '@/lib/utils/group-names'
+import { resolvePermissionsFromContext } from '@/lib/utils/resolve-permissions'
+
+export default async function AdminPage({
+  params,
+}: {
+  params: Promise<{ code: string; group: string }>
+}) {
+  const { code: orgCode, group: groupSlug } = await params
+  const supabase = await createClient()
+  const user = await getAuthUser()
+  if (!user) redirect('/login')
+
+  const ctx = await getGroupContext(supabase, { orgCode, groupSlug }, user.id)
+  if (!ctx) notFound()
+  const perms = resolvePermissionsFromContext(ctx)
+
+  if (perms.access_level !== 'full') notFound()
+
+  const [settings, changeRequests, isSuperUser, positions, members, overseer] = await Promise.all([
+    getAdminSettings(supabase, ctx.group.id),
+    getPendingChangeRequests(supabase, ctx.group.id),
+    isPlatformAdmin(supabase),
+    getPositionsForGroupDal(supabase, ctx.group.id),
+    getAssignableMembersDal(supabase, ctx.group.id),
+    getOverseerTierDal(supabase, ctx.group.id),
+  ])
+  if (!settings) notFound()
+
+  return (
+    <div className="p-4 md:p-8 max-w-[1240px] mx-auto">
+      <div className="mb-6">
+        <h1 className="text-[28px] leading-tight font-semibold tracking-tight text-foreground">
+          Settings
+        </h1>
+        <p className="text-sm text-muted-foreground mt-1">
+          How {groupNamesFromContext(ctx).short} is set up. Changes here affect every member of this
+          group.
+        </p>
+      </div>
+
+      <AdminPanel
+        settings={settings}
+        isSuperUser={isSuperUser}
+        changeRequests={changeRequests}
+        positions={positions}
+        members={members}
+        effectiveSettings={ctx.effectiveSettings}
+        nationalName={ctx.parentOrg?.name ?? null}
+        overseerName={overseer?.overseerName ?? null}
+      />
+    </div>
+  )
+}

@@ -13,6 +13,7 @@ import type {
   StatusDefinition,
 } from '@/lib/types/db'
 import { deviceTimeZone, isValidTimeZone } from '@/lib/utils/dates'
+import { buildGroupHref } from '@/lib/utils/hrefs'
 import { canManageModule, getEffectivePermissions, mergePermissions } from '@/lib/utils/permissions'
 import { chapterTimeZone, type EffectiveSettings } from '@/lib/utils/settings'
 
@@ -43,12 +44,12 @@ export type OrgContextValue = {
   /** @deprecated Use roleType */
   membershipType: RoleType
   permissions: EffectivePermissions
-  allGroups: Array<{ group: Group; parentSlug: string | null; orgSlug: string }>
+  allGroups: Array<{ group: Group; orgCode: string }>
   moduleRoles: ModuleRoles
   /** Offer the Oversight page (18.4) */
   canSeeOversight: boolean
   canManage: (module: keyof ModuleRoles) => boolean
-  switchGroup: (groupSlug: string, orgSlug?: string, parentSlug?: string) => void
+  switchGroup: (groupSlug: string, orgCode?: string) => void
   isPlatformAdmin: boolean
   /** Three-tier resolved settings (16.2): group ?? national ?? platform,
    * with higher-tier locks winning. */
@@ -90,15 +91,10 @@ export function OrgProvider({
   )
 
   const switchGroup = useCallback(
-    (groupSlug: string, orgSlug?: string, parentSlug?: string) => {
-      const oSlug = orgSlug ?? value.org.slug
-      const pSlug = parentSlug ?? value.parentOrg?.slug
-      const path = pSlug
-        ? `/${pSlug}/${oSlug}/${groupSlug}/dashboard`
-        : `/${oSlug}/${oSlug}/${groupSlug}/dashboard`
-      router.push(path)
+    (groupSlug: string, orgCode?: string) => {
+      router.push(buildGroupHref({ orgCode: orgCode || value.org.code, groupSlug }, '/dashboard'))
     },
-    [router, value.org.slug, value.parentOrg?.slug]
+    [router, value.org.code]
   )
 
   return (

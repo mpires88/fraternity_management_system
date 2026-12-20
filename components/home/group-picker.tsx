@@ -23,7 +23,7 @@ export function GroupPicker({
 }: {
   parentOrgName: string | null
   orgName: string
-  /** `/[parent]/[org]` */
+  /** `/[code]` */
   basePath: string
   groups: GroupPickerGroup[]
 }) {
@@ -84,7 +84,7 @@ export function OrganizationPicker({ orgs }: { orgs: MyOrganization[] }) {
     >
       <ul className={gridClass(orgs.length)}>
         {orgs.map((org) => {
-          const basePath = `/${org.parentSlug ?? org.slug}/${org.slug}`
+          const basePath = `/${org.code}`
           const href =
             org.groups.length === 1 ? `${basePath}/${org.groups[0].slug}/dashboard` : basePath
           return (

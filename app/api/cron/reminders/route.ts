@@ -61,22 +61,17 @@ export async function GET(request: Request) {
     ]
     const { data: groupRows } = await supabase
       .from('groups')
-      .select('id, slug, organizations(slug, parent_organizations(slug))')
+      .select('id, slug, organizations(code)')
       .in('id', groupIds)
 
     const hrefByGroup = new Map<string, string>()
-    for (const g of groupRows ?? []) {
-      const org = g.organizations as unknown as {
-        slug: string
-        parent_organizations: { slug: string } | null
-      } | null
-      if (org?.parent_organizations) {
+    // `organizations.code` is not in the generated types until types:db is re-run
+    type GroupPathRow = { id: string; slug: string; organizations: { code: string } | null }
+    for (const g of (groupRows ?? []) as unknown as GroupPathRow[]) {
+      if (g.organizations?.code) {
         hrefByGroup.set(
           g.id,
-          buildGroupHref(
-            { parentSlug: org.parent_organizations.slug, orgSlug: org.slug, groupSlug: g.slug },
-            '/requirements'
-          )
+          buildGroupHref({ orgCode: g.organizations.code, groupSlug: g.slug }, '/requirements')
         )
       }
     }

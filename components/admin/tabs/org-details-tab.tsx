@@ -16,6 +16,8 @@ import {
 } from '@/components/admin/settings-card'
 import type { AdminSettingsData } from '@/dal/admin'
 import { getLabel, ORG_TYPE_LABELS } from '@/lib/constants/labels'
+import { useOrg } from '@/lib/context/org-context'
+import { orgCodeProblem } from '@/lib/utils/hrefs'
 
 export function OrgDetailsTab({
   settings,
@@ -26,11 +28,17 @@ export function OrgDetailsTab({
   canEditNames: boolean
 }) {
   const router = useRouter()
+  const groupSlug = useOrg().group.slug
   const [isPending, startTransition] = useTransition()
   const [name, setName] = useState(settings.org.name)
   const [legalName, setLegalName] = useState(settings.org.legal_name ?? '')
+  const [code, setCode] = useState(settings.org.code)
+  const codeChanged = code.trim().toLowerCase() !== settings.org.code
+  const codeProblem = codeChanged ? orgCodeProblem(code.trim().toLowerCase()) : null
   const unchanged =
-    name.trim() === settings.org.name && legalName.trim() === (settings.org.legal_name ?? '')
+    name.trim() === settings.org.name &&
+    legalName.trim() === (settings.org.legal_name ?? '') &&
+    !codeChanged
   const [error, setError] = useState('')
   const [saved, setSaved] = useState(false)
 
@@ -41,10 +49,16 @@ export function OrgDetailsTab({
       const result = await updateOrgDetails({
         name,
         legalName,
+        ...(codeChanged ? { code: code.trim().toLowerCase() } : {}),
         features: settings.org.features,
       })
       if (!result.success) {
         setError(result.error ?? 'Could not save. Please try again.')
+        return
+      }
+      if (codeChanged) {
+        // Every address under the old code is gone: go to the same page under the new one
+        router.replace(`/${code.trim().toLowerCase()}/${groupSlug}/admin`)
         return
       }
       setSaved(true)
@@ -117,16 +131,50 @@ export function OrgDetailsTab({
             use the designation instead.
           </p>
         </div>
-        <dl className="grid max-w-md grid-cols-2 gap-4 text-sm">
+        <div className="max-w-md">
+          <label htmlFor="org-code" className={S_LABEL}>
+            Web address code
+          </label>
+          <div className="flex items-center gap-2">
+            <span aria-hidden="true" className="text-sm text-muted-foreground">
+              /
+            </span>
+            <input
+              id="org-code"
+              type="text"
+              value={code}
+              disabled={!canEditNames}
+              maxLength={32}
+              spellCheck={false}
+              autoCapitalize="none"
+              aria-describedby="org-code-hint"
+              aria-invalid={!!codeProblem}
+              onChange={(e) => {
+                setCode(e.target.value)
+                setSaved(false)
+              }}
+              className={`${S_INPUT} w-full px-3.5 py-2.5 font-mono text-[13px] disabled:opacity-60`}
+            />
+            <span aria-hidden="true" className="whitespace-nowrap text-sm text-muted-foreground">
+              /{groupSlug}/…
+            </span>
+          </div>
+          <p
+            id="org-code-hint"
+            className={`mt-1.5 text-[13px] ${codeProblem ? 'text-destructive' : 'text-muted-foreground'}`}
+          >
+            {codeProblem ??
+              (codeChanged
+                ? 'Changing this breaks every existing link and bookmark to this organization, including links in old notifications.'
+                : 'The short name at the start of every page address. Made automatically when the organization was set up.')}
+          </p>
+        </div>
+        <dl className="max-w-md text-sm">
           <div>
             <dt className="text-[13px] text-muted-foreground">Kind</dt>
             <dd className="font-medium text-foreground">
               {getLabel(ORG_TYPE_LABELS, settings.org.org_type)}
             </dd>
-          </div>
-          <div>
-            <dt className="text-[13px] text-muted-foreground">Web address name</dt>
-            <dd className="font-mono text-[13px] text-foreground">{settings.org.slug}</dd>
           </div>
         </dl>
         {canEditNames && (
@@ -134,7 +182,7 @@ export function OrgDetailsTab({
             <button
               type="button"
               onClick={handleSave}
-              disabled={isPending || name.trim().length < 2 || unchanged}
+              disabled={isPending || name.trim().length < 2 || unchanged || !!codeProblem}
               className={S_PRIMARY}
             >
               {isPending ? 'Saving…' : 'Save'}
