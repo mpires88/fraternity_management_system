@@ -14,7 +14,7 @@ ON CONFLICT (slug) DO NOTHING;
 
 INSERT INTO status_definitions (id, name, slug, is_base, group_id) VALUES
   ('5a000000-0000-0000-0000-000000000001','Active','active',true,NULL),
-  ('5a000000-0000-0000-0000-000000000002','Alumni','alumni',true,NULL),
+  ('5a000000-0000-0000-0000-000000000002','Alumni Brother','alumni_brother',true,NULL),
   ('5a000000-0000-0000-0000-000000000003','Expelled','expelled',true,NULL);
 
 INSERT INTO parent_organizations (id, name, org_type, slug) VALUES

@@ -6,9 +6,13 @@ import { updateOrgDetails } from '@/actions/admin/update-settings.action'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import type { AdminSettingsData } from '@/dal/admin'
 import { getLabel, ORG_TYPE_LABELS } from '@/lib/constants/labels'
+import { useOrg } from '@/lib/context/org-context'
 
 export function OrgDetailsTab({ settings }: { settings: AdminSettingsData }) {
   const router = useRouter()
+  // The organization is shared by all its groups: only a platform admin may
+  // rename it (the database enforces this; the field is read-only otherwise)
+  const { isPlatformAdmin } = useOrg()
   const [isPending, startTransition] = useTransition()
   const [name, setName] = useState(settings.org.name)
   const [error, setError] = useState('')
@@ -38,13 +42,30 @@ export function OrgDetailsTab({ settings }: { settings: AdminSettingsData }) {
       </CardHeader>
       <CardContent className="space-y-4">
         <div>
-          <label className="block text-xs font-medium text-muted-foreground mb-1">Name</label>
-          <input
-            type="text"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            className="w-full max-w-md px-3 py-2 border border-input rounded-lg text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-brand"
-          />
+          <label
+            htmlFor="org-details-name"
+            className="block text-xs font-medium text-muted-foreground mb-1"
+          >
+            Name
+          </label>
+          {isPlatformAdmin ? (
+            <input
+              id="org-details-name"
+              type="text"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              className="w-full max-w-md px-3 py-2 border border-input rounded-lg text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-brand"
+            />
+          ) : (
+            <>
+              <p id="org-details-name" className="text-sm text-foreground">
+                {settings.org.name}
+              </p>
+              <p className="text-xs text-muted-foreground mt-1">
+                Shared by every group of this organization. Ask a platform admin to change it.
+              </p>
+            </>
+          )}
         </div>
         <div>
           <label className="block text-xs font-medium text-muted-foreground mb-1">Type</label>
@@ -58,13 +79,16 @@ export function OrgDetailsTab({ settings }: { settings: AdminSettingsData }) {
         </div>
         {error && <p className="text-sm text-destructive">{error}</p>}
         {saved && <p className="text-sm text-success">Saved</p>}
-        <button
-          onClick={handleSave}
-          disabled={isPending}
-          className="px-4 py-2 bg-brand hover:bg-brand-hover disabled:opacity-50 text-brand-foreground text-sm rounded-lg font-medium transition-colors"
-        >
-          {isPending ? 'Saving…' : 'Save'}
-        </button>
+        {isPlatformAdmin && (
+          <button
+            type="button"
+            onClick={handleSave}
+            disabled={isPending || name.trim() === ''}
+            className="px-4 py-2 bg-brand hover:bg-brand-hover disabled:opacity-50 text-brand-foreground text-sm rounded-lg font-medium transition-colors"
+          >
+            {isPending ? 'Saving…' : 'Save'}
+          </button>
+        )}
       </CardContent>
     </Card>
   )

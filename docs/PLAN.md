@@ -6,6 +6,173 @@ this document wins.
 
 ## Progress
 
+- **Alumni oversight fix PUSHED (2026-12-19, user: "apply").**
+  `20261219000004_alumni_oversight_status.sql` is live (dry run listed only
+  that file). Live RLS suite 45/45; regenerated types identical. NOT probed
+  live: no test persona is in an alumni-only overseeing group without also
+  being in the chapter, so the changed branch is proven by the offline tests
+  only (same SQL file, CI green). `schema-reference.sql` still not
+  regenerated (Docker off); `REF_UPTO` unchanged, so the harness loads
+  20261219000002–04 on top of the snapshot.
+
+- **Two found bugs FIXED (2026-12-19, user: "fix them"); the database half
+  of the first is NOT PUSHED.**
+  (1) *Alumni-only oversight showed nobody.*
+  `20261219000004_alumni_oversight_status.sql` (written, in `migrations/`,
+  NOT pushed — awaiting the user's go-ahead) makes
+  `get_my_overseen_person_ids` and `group_memberships_oversight_select` match
+  `alumni_brother`, the real status slug (no status is called `alumni`).
+  `alumni_suspended` deliberately stays out. It sits in `migrations/` rather
+  than `proposed/` because the offline fixture now uses `alumni_brother` too,
+  and the baseline run must load the fix with it. EFFECT WHEN PUSHED: the
+  admins (and, by default, officers) of a group whose relationship grants
+  `can_view_alumni` start seeing the alumni-status members of the group
+  below — for the real chapter that is about 303 people's names and contact
+  rows becoming visible to the alumni group, as Phase 18 intended.
+  (2) *Renaming an organization silently did nothing.* `updateOrgDetailsDal`
+  now writes the modules and the name only when they changed and checks each
+  write changed a row: "Modules not saved — admin access required" / "Only a
+  platform admin can rename the organization". DECISION MADE HERE, easy to
+  reverse: the name stays platform-admin only (the existing database rule;
+  the organization is shared by all its groups) — Org Details shows it
+  read-only, with no Save button, to everyone else. `dal/admin.test.ts`, 6
+  tests. Check green, 340 tests. Not seen in a browser.
+
+- **Decisions 2 and 1 PUSHED (2026-12-19, user: "1. every status 2. push,
+  pr 3. yes").** `20261219000002_office_needs_eligible_status.sql` and
+  `20261219000003_relationships_platform_admin_only.sql` are live; PR #3 is
+  open. The user confirmed the officer rule covers EVERY status that cannot
+  hold office, not alumni alone. The offline tests first ran in CI on the
+  pull request (as proposals) and caught a real gap: a platform admin who is
+  in neither group could create a relationship but not end or remove one,
+  because UPDATE/DELETE only reach rows a SELECT policy shows — added
+  `group_relationships_platform_admin_select`. Then 127/127 in proposed mode.
+  Live probes as `officer@test.com` (admin of the chapter and of the alumni
+  group; nothing changed): same-value settings write on the relationship it
+  parents → 1 row; ending it → "Only platform admins can start or end a
+  relationship between groups"; deleting it → 0 rows; creating one → "Only
+  platform admins can relate one group to another"; ending/deleting the
+  housing corp's oversight from the chapter side → 0 rows; status unchanged
+  afterwards. Helper calls: member 1 eligible group / 0 officer groups;
+  outsider 0 / 0; officer 2 eligible, treasurer-admin in 2 through the role;
+  anonymous → empty. Live RLS suite 45/45. Types regenerated (adds
+  `get_my_office_eligible_group_ids` only). NOT done: `schema-reference.sql`
+  not regenerated (Docker Desktop off) — `REF_UPTO` stays at 20261219000001,
+  so the offline harness loads the two new migrations on top of the snapshot.
+  NOT verified: a platform admin's writes against the live database (no such
+  persona); the position branch of the helpers with a real open assignment
+  (none exists live — covered offline only).
+  ENVIRONMENT: `admin@test.com` can no longer sign in with the DEV.md
+  password — its auth record was updated 2026-12-19 19:16 UTC, not by this
+  session. Left alone; DEV.md still lists the old password.
+
+- **Decision 7 BUILT (2026-12-19): the advisory-group form shows who an
+  email matches before creating anything.** The form is now two steps:
+  "Check and continue" looks the first admin's email up
+  (`previewAdvisoryGroupAdmin` → `findPersonsByEmailDal`, service role after
+  `assertPlatformAdmin`, exact match with LIKE wildcards escaped) and shows
+  one of: a new person will be created; the email belongs to NAME (their
+  current groups, account or not) and the group will be added to them; or
+  several people share it and the setup would refuse. "Confirm and create"
+  then calls the unchanged `provision_advisory_group`. Pure logic in
+  `lib/utils/advisory-admin.ts`, 6 tests. No database change. Check green,
+  334 tests. NOT verified: the form itself and the lookup against the live
+  database — both need a platform-admin session (none of the test personas
+  is one). The confirmation is not binding in the database: the function
+  matches again at create time, so a person added or changed between the two
+  clicks could differ from the one shown.
+
+- **Decision 1 WRITTEN, NOT applied (2026-12-19): who is related to whom is
+  decided by platform admins only.**
+  National and school needed nothing: they are `organizations` columns
+  (`parent_organization_id`, `university_id`) and that table's only write
+  policy already admits platform admins alone; no chapter or overseer screen
+  writes them. Relationships:
+  `supabase/proposed/relationships_platform_admin_only.sql` — creating,
+  deleting and any `status` change of a `group_relationships` row need a
+  platform admin (or the service role); the overseeing group's admins keep
+  editing `settings` (permissions, audience, settings tier); the
+  organization-admin branch of `is_relationship_superuser` is dropped. This
+  ENDS the propose / accept flow of 20261212000004 — no app screen used it;
+  `provision_advisory_group` runs as a platform admin and is unaffected.
+  Tests: `test/rls-local/proposed/relationships.test.sql` (16 checks) — NOT
+  RUN (Docker off). The six assertions of the old flow were removed from
+  `applied/oversight.test.sql`, because the proposed run loads both.
+  Consequence to know: a dormant (pending) relationship can now be switched
+  on only by a platform admin, and there is no screen for that yet.
+  FOUND, not fixed: `updateAdminSettingsDal` (`dal/admin.ts`) updates
+  `organizations.name` with the group admin's client; the same policy makes
+  that a silent no-op for anyone but a platform admin, and the DAL does not
+  check that a row changed (recurring finding #1).
+
+- **Decision 2 WRITTEN, database half NOT applied (2026-12-19): a position
+  counts only while the holder's status allows office.** Rule, in both
+  halves: the holder needs a current membership in the group whose status
+  does not set `override_can_hold_office = false` (flag, not a status name or
+  group type; one eligible membership among several is enough).
+  WIDER THAN THE QUESTION ASKED — the flag is false today for alumni brother,
+  candidate, away, probated, suspended, alumni suspended and expelled, so all
+  of those lose position access, not alumni alone. Awaiting the user's OK.
+  Live check (read-only): every member of both housing corps and the alumni
+  group has status `active`, so nobody there is locked out; no position
+  assignment is open anywhere today, so nobody loses access on push.
+  App (live once merged): `mayHoldOffice` in `lib/utils/officers.ts`, applied
+  in `getActiveSystemRolesForPersonDal` and `holdsCurrentPositionDal`.
+  Database: `supabase/proposed/office_needs_eligible_status.sql` (new helper
+  `get_my_office_eligible_group_ids()`, used by `get_my_module_admin_group_ids`,
+  `get_my_position_ids`, `get_my_officer_group_ids`) with
+  `test/rls-local/proposed/office_status.test.sql` — NOT RUN: Docker Desktop
+  was off; CI's `rls-local` job will run it on the pull request. Until the SQL
+  is pushed the app hides the screens but the database would still accept
+  such a holder's writes. Not changed: notification audiences
+  (`getTreasurerPersonIdsDal`, `getHouseManagerPersonIdsDal`) and the
+  officers list still include every recorded holder.
+  FOUND, not fixed: the "alumni only" oversight rules
+  (`get_my_overseen_person_ids`, `group_memberships_oversight_select`) match
+  `slug = 'alumni'`, but the live status is `alumni_brother` — so a
+  `can_view_alumni`-only relationship (the alumni group `supports` the
+  chapter) sees no members at all. The offline fixture uses `alumni`, which
+  is why the tests pass.
+
+- **Decision 6 BUILT (2026-12-19): the time zone is the chapter's own
+  setting.** `general.time_zone` is now `lockable: false` like the handover
+  period, so it drops out of `OVERSEER_SETTINGS`; `overseerTierFromJson`
+  discards any value or lock stored for a non-lockable key (so it is neither
+  forced nor inherited as a default); the overseer schema, form and section
+  type lose `general`, and a save clears a stored `general` section. Live
+  check (read-only): none of the 3 relationships stores one, so nothing
+  changes for anyone today. No database change. Check green, 328 tests. Not
+  seen in a browser (extension not connected): the overseer settings form
+  without its time-zone row.
+
+- **Seven open decisions ANSWERED by the user (2026-12-19). PR #1 merged
+  into `main` the same day (`356ddf4`). Nothing below is built yet.**
+  1. *Structural locks* — REPLACES the lockable-by-overseer part of Phase 18
+     decision 2 for these three: a group's national, its school, and its
+     advisory relationships (`group_relationships`) may be changed by
+     **platform admins only** — not by the chapter's admins and not by the
+     overseeing group. No lock toggle. TO BUILD: database guard + remove or
+     disable any chapter/overseer UI that writes them. (Terminology and
+     voting thresholds stay overseer-lockable.)
+  2. *Alumni status and officer access* — a member whose status in the group
+     is alumni gets **no officer access** from a position there, even if the
+     assignment is still open. TO BUILD: status check in the officer helpers.
+     CHECK FIRST: what status the members of the housing corp / alumni /
+     advisory groups actually carry — if they are alumni-status in those
+     groups this rule would lock their officers out, and the rule must be
+     expressed through the status's own flags, never the group type.
+  3. *Admins editing members' personal details* — **keep as is** (allowed).
+  4. *Default oversight audience* — **"Admins and officers"** stays.
+  5. *Handover days* — apply to **every group**, default 14; stays.
+  6. *Time zone* — **the chapter's own setting only**: the overseeing group
+     may no longer set or lock it (same as the national). TO BUILD: registry
+     flag for the overseer tier (like `national: false`), drop it from the
+     overseer settings form and schema; check for stored overseer values.
+  7. *`provision_advisory_group` email match* — keep reusing an existing
+     person on an exact single match, but **show the matches (name + email)
+     and ask for confirmation before creating anything**. TO BUILD: lookup
+     function (platform-admin only) + preview step in the advisory-group form.
+
 - **Prospect photo privacy PUSHED (2026-12-19, user: "yes").** The 10-Dec
   proposal is now `20261219000001_prospect_photo_privacy.sql` and live (one
   edit on adoption: the object name is qualified as `objects.name` so a
@@ -1053,6 +1220,16 @@ this document wins.
   title changes: Good Standing, House in Order. Rollcall was dropped — at
   least five attendance apps use it. Domain and trademark NOT checked.
   Sending domain still undecided.
+- **Name and domain decided (2026-12-19, user): "Chapter Portal",
+  chapterportal.app.** Supersedes the "Rho Call" working title above.
+  `PRODUCT_NAME`, README, CLAUDE.md and the legal drafts now say Chapter
+  Portal; the mockups and the roadmap page keep the old title (historical).
+  A DNS lookup showed the domain unregistered on the day — registration is
+  the user's to do and was NOT confirmed; trademark NOT checked. Still to
+  do once it is registered: Supabase auth redirect URLs, the email sending
+  domain (`EMAIL_FROM` in `lib/constants/notifications.ts` still uses a
+  placeholder address), and the `platform_settings` row, which the user
+  edits at /platform-admin/settings.
 - **Roadmap decisions recorded (2026-12-10, user).** Target: MVP for ONE
   chapter, designed to extend to other MIT chapters and beyond. Launch:
   officers AND the housing corporation go live mid-January 2027; members are

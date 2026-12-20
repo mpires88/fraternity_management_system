@@ -1,5 +1,6 @@
 import type { DbClient } from '@/dal/types'
 import { dateInTimeZone } from '@/lib/utils/dates'
+import { mayHoldOffice, type OfficeStanding } from '@/lib/utils/officers'
 
 /**
  * PostgREST `.or()` filter for "holds the position now": no end date, or an
@@ -11,6 +12,25 @@ import { dateInTimeZone } from '@/lib/utils/dates'
  */
 export function currentHolderFilter(today: string = dateInTimeZone()): string {
   return `term_end.is.null,term_end.gt.${today}`
+}
+
+/**
+ * Whether the person's standing in the group lets a position count: a status
+ * that forbids holding office (alumni, suspended, …) makes an open assignment
+ * give nothing. See `mayHoldOffice`.
+ */
+async function mayHoldOfficeDal(
+  supabase: DbClient,
+  personId: string,
+  groupId: string
+): Promise<boolean> {
+  const { data } = await supabase
+    .from('group_memberships')
+    .select('status_definitions(slug, override_can_hold_office)')
+    .eq('person_id', personId)
+    .eq('group_id', groupId)
+    .is('ended_at', null)
+  return mayHoldOffice((data ?? []).map((row) => row.status_definitions as OfficeStanding))
 }
 
 export type SystemRoleFlags = {
@@ -28,14 +48,19 @@ export async function getActiveSystemRolesForPersonDal(
   personId: string,
   groupId: string
 ): Promise<SystemRoleFlags[]> {
-  const { data } = await supabase
-    .from('position_assignments')
-    .select('positions!inner(system_position_roles(is_rush_chair, is_treasurer, is_house_manager))')
-    .eq('person_id', personId)
-    .eq('group_id', groupId)
-    .or(currentHolderFilter())
+  const [{ data }, eligible] = await Promise.all([
+    supabase
+      .from('position_assignments')
+      .select(
+        'positions!inner(system_position_roles(is_rush_chair, is_treasurer, is_house_manager))'
+      )
+      .eq('person_id', personId)
+      .eq('group_id', groupId)
+      .or(currentHolderFilter()),
+    mayHoldOfficeDal(supabase, personId, groupId),
+  ])
 
-  if (!data) return []
+  if (!data || !eligible) return []
 
   return data
     .map((row) => {
@@ -143,18 +168,22 @@ export async function getActivePositionHoldersDal(
   }))
 }
 
-/** Whether the person holds any position in the group right now. */
+/** Whether the person holds any position in the group right now, in a
+ * standing that lets it count. */
 export async function holdsCurrentPositionDal(
   supabase: DbClient,
   personId: string,
   groupId: string
 ): Promise<boolean> {
-  const { data } = await supabase
-    .from('position_assignments')
-    .select('id')
-    .eq('person_id', personId)
-    .eq('group_id', groupId)
-    .or(currentHolderFilter())
-    .limit(1)
-  return (data?.length ?? 0) > 0
+  const [{ data }, eligible] = await Promise.all([
+    supabase
+      .from('position_assignments')
+      .select('id')
+      .eq('person_id', personId)
+      .eq('group_id', groupId)
+      .or(currentHolderFilter())
+      .limit(1),
+    mayHoldOfficeDal(supabase, personId, groupId),
+  ])
+  return eligible && (data?.length ?? 0) > 0
 }
