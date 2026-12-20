@@ -6,6 +6,25 @@ this document wins.
 
 ## Progress
 
+- **Platform-admin Relationships screen BUILT (2026-12-19).**
+  `/platform-admin/relationships` (nav entry "Relationships") lists every
+  relationship on the platform — organization, "A oversees B", status
+  (Active / Dormant = `pending` / Ended = `rejected`) — with Activate or
+  Reactivate, End, and Remove. Each change is confirmed in place with a
+  sentence saying what it does (no browser dialog). `changeGroupRelationship`
+  asserts platform admin; `setRelationshipStatusDal` /
+  `deleteRelationshipDal` check a row changed; the reads and writes use the
+  admin's own client under the policies of 20261219000003. Pure logic in
+  `lib/utils/relationship-admin.ts`, 6 tests. No database change. Creating a
+  relationship stays with the advisory-group setup form. Check green, 349
+  tests. Verified: the list query against the live database (read-only,
+  service role) returns the 3 real rows with names. NOT verified: the page
+  and its three buttons — they need a platform-admin session.
+  Also: the first CI run of the two proposals passed all 23 new assertions
+  and failed one OLD one ("assignment ended today", which set
+  `term_end = CURRENT_DATE` — the UTC assumption being removed). That
+  applied test now uses yesterday, true in either mode.
+
 - **Six more decisions ANSWERED (2026-12-19, evening) and the first two
   WRITTEN — database halves NOT applied.** PR #3 merged (`a9e217c`).
   Answers: (1) `admin@test.com`'s password was changed by the user on
