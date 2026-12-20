@@ -7,6 +7,7 @@ import {
 } from '@/actions/utils/action-helpers'
 import {
   notifyReimbursementResolved,
+  notifyReimbursementSentBack,
   notifyReimbursementSubmitted,
   notifyReimbursementToTreasurer,
 } from '@/dal/notification-triggers'
@@ -24,27 +25,28 @@ import {
   getReimbursementByIdDal,
   getReimbursementOwnerDal,
   getReimbursementsForGroupDal,
-  LINE_ASSIGNABLE_STATUSES,
-  lineItemBelongsToProposalDal,
   linkCreditEntryDal,
   markCreditedReimbursementDal,
   reimburseReimbursementDal,
   rejectReimbursementDal,
   resolveReceiptUrlsDal,
   revertCreditReimbursementDal,
-  setReimbursementLineItemDal,
+  sendBackReimbursementDal,
+  setReimbursementAllocationsDal,
   withdrawReimbursementDal,
 } from '@/dal/reimbursements'
 import { createProgressEntryDal } from '@/dal/requirements'
 import type { DbClient } from '@/dal/types'
 import { UserFacingError } from '@/lib/errors'
 import { bestEffort } from '@/lib/utils/best-effort'
+import { type LineAllocation, validateSplit } from '@/lib/utils/budgets'
 import {
   applyCreditSchema,
   approveReimbursementSchema,
   reimburseSchema,
   rejectReimbursementSchema,
-  setReimbursementLineItemSchema,
+  sendBackReimbursementSchema,
+  setReimbursementAllocationsSchema,
   submitReimbursementSchema,
   withdrawReimbursementSchema,
 } from '@/lib/validations/reimbursement'
@@ -142,6 +144,17 @@ export const submitReimbursement = createValidatedOrgAction(
 
 // ── Approve (area officer or treasurer) ────────────────────────────────────
 
+/** Friendly pre-check of a split; the database function re-checks all of it. */
+function assertValidSplit(
+  owner: { proposal_id: string | null; amount: number },
+  allocations: LineAllocation[]
+): void {
+  if (allocations.length > 0 && !owner.proposal_id)
+    throw new UserFacingError('This request has no budget area to pick lines from')
+  const problem = validateSplit(Number(owner.amount), allocations)
+  if (problem) throw new UserFacingError(problem)
+}
+
 export const approveReimbursement = createValidatedOrgAction(
   approveReimbursementSchema,
   async (supabase, actor, groupId, input) => {
@@ -151,25 +164,15 @@ export const approveReimbursement = createValidatedOrgAction(
     if (owner.status !== 'submitted')
       throw new UserFacingError('Only submitted reimbursements can be approved')
 
-    // A pinned line item must belong to the request's own budget area
-    if (input.line_item_id) {
-      if (!owner.proposal_id)
-        throw new UserFacingError('This request has no budget area to pin a line item from')
-      const belongs = await lineItemBelongsToProposalDal(
-        supabase,
-        input.line_item_id,
-        owner.proposal_id
-      )
-      if (!belongs)
-        throw new UserFacingError("The chosen line item is not part of this request's budget area")
+    // File it under its budget lines first: if that is refused, nothing has
+    // been approved yet
+    if (input.allocations) {
+      assertValidSplit(owner, input.allocations)
+      const split = await setReimbursementAllocationsDal(supabase, input.id, input.allocations)
+      if (!split.success) throw new UserFacingError(split.error ?? 'Could not save the split')
     }
 
-    const result = await approveReimbursementDal(
-      supabase,
-      input.id,
-      actor.personId,
-      input.line_item_id
-    )
+    const result = await approveReimbursementDal(supabase, input.id, actor.personId)
     if (!result.success) throw new UserFacingError(result.error ?? 'Approve failed')
 
     await bestEffort('notify:approveReimbursement', async () => {
@@ -186,49 +189,55 @@ export const approveReimbursement = createValidatedOrgAction(
       }
     })
   },
-  { revalidatePaths: ['/reimbursements'] }
+  { revalidatePaths: ['/reimbursements', '/budget'] }
 )
 
-// ── Change the budget line (area officer or treasurer, once approved) ──────
+// ── Change the split (officer or treasurer; treasurer only once paid) ──────
 
-export const setReimbursementLineItem = createValidatedOrgAction(
-  setReimbursementLineItemSchema,
-  async (supabase, actor, groupId, input) => {
+export const setReimbursementAllocations = createValidatedOrgAction(
+  setReimbursementAllocationsSchema,
+  async (supabase, _actor, groupId, input) => {
     const owner = await getReimbursementOwnerDal(supabase, input.id)
     if (!owner) throw new UserFacingError('Reimbursement not found')
     assertSameGroup(owner.group_id, groupId)
-    if (!LINE_ASSIGNABLE_STATUSES.includes(owner.status))
-      throw new UserFacingError(
-        'The budget line can only be changed on a request that is approved or paid'
-      )
+    if (owner.status === 'rejected')
+      throw new UserFacingError('A rejected request cannot be assigned to budget lines')
     if (!owner.proposal_id)
-      throw new UserFacingError('This request has no budget area to pick a line from')
+      throw new UserFacingError('This request has no budget area to pick lines from')
+    // Once paid, the treasurer has accepted the split — only they may change it
+    if (['reimbursed', 'credited'].includes(owner.status)) await assertTreasurer(supabase, groupId)
+    assertValidSplit(owner, input.allocations)
 
-    // Same people who may approve: the treasurer or the area's own officer
-    const { data: adminGroups } = await supabase.rpc('get_my_module_admin_group_ids', {
-      p_module: 'treasurer',
+    // Who may write (treasurer or the area's own officer) is enforced inside
+    // the database function, which raises a readable error otherwise
+    const result = await setReimbursementAllocationsDal(supabase, input.id, input.allocations)
+    if (!result.success) throw new UserFacingError(result.error ?? 'Could not save the split')
+  },
+  { revalidatePaths: ['/reimbursements', '/budget'] }
+)
+
+// ── Send back to the officer (treasurer disagrees with the split) ──────────
+
+export const sendBackReimbursement = createValidatedOrgAction(
+  sendBackReimbursementSchema,
+  async (supabase, _actor, groupId, input) => {
+    await assertTreasurer(supabase, groupId)
+    const owner = await getReimbursementOwnerDal(supabase, input.id)
+    if (!owner) throw new UserFacingError('Reimbursement not found')
+    assertSameGroup(owner.group_id, groupId)
+    if (owner.status !== 'approved')
+      throw new UserFacingError('Only an approved, unpaid request can be sent back')
+    if (!owner.proposal_id)
+      throw new UserFacingError('This request has no budget area officer to send it back to')
+
+    const result = await sendBackReimbursementDal(supabase, input.id, input.note)
+    if (!result.success) throw new UserFacingError(result.error ?? 'Could not send it back')
+
+    const proposalId = owner.proposal_id
+    await bestEffort('notify:sendBackReimbursement', async () => {
+      const holders = await getProposalPositionHoldersDal(supabase, proposalId, groupId)
+      await notifyReimbursementSentBack(supabase, groupId, '/reimbursements', holders)
     })
-    const isTreasurer = ((adminGroups as string[] | null) ?? []).includes(groupId)
-    if (!isTreasurer) {
-      const holders = await getProposalPositionHoldersDal(supabase, owner.proposal_id, groupId)
-      if (!holders.includes(actor.personId))
-        throw new UserFacingError(
-          "Only the treasurer or this budget area's officer can change the budget line"
-        )
-    }
-
-    if (input.line_item_id) {
-      const belongs = await lineItemBelongsToProposalDal(
-        supabase,
-        input.line_item_id,
-        owner.proposal_id
-      )
-      if (!belongs)
-        throw new UserFacingError("The chosen line item is not part of this request's budget area")
-    }
-
-    const result = await setReimbursementLineItemDal(supabase, input.id, input.line_item_id)
-    if (!result.success) throw new UserFacingError(result.error ?? 'Could not change the line')
   },
   { revalidatePaths: ['/reimbursements', '/budget'] }
 )

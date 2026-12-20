@@ -233,6 +233,27 @@ export async function notifyReimbursementSubmitted(
   await insertNotifications(supabase, rows)
 }
 
+/** The treasurer returned an approved request for the officer to re-file. */
+export async function notifyReimbursementSentBack(
+  supabase: DbClient,
+  groupId: string,
+  featurePath: string,
+  officerPersonIds: string[]
+) {
+  if (officerPersonIds.length === 0) return
+
+  const href = await resolveHref(supabase, groupId, featurePath)
+  const rows = officerPersonIds.map((pid) => ({
+    person_id: pid,
+    group_id: groupId,
+    type: NOTIFICATION_TYPES.REIMBURSEMENT_SUBMITTED,
+    title: 'The treasurer sent a reimbursement back for you to re-check its budget lines',
+    href,
+  }))
+
+  await insertNotifications(supabase, rows)
+}
+
 export async function notifyReimbursementToTreasurer(
   supabase: DbClient,
   groupId: string,

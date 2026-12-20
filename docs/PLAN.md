@@ -6,6 +6,27 @@ this document wins.
 
 ## Progress
 
+- **Reimbursements split across budget lines, with treasurer send-back
+  (2026-12-20, user asked; schema change approved).** Supersedes the two
+  entries below about `line_item_id` (and deletes the never-pushed migration
+  `…_reimbursement_line_item_after_payout.sql`). New migration
+  `20261220000001_reimbursement_line_split.sql`: table
+  `reimbursement_line_allocations` (SELECT policy mirrors the request's RLS; no
+  write policies), SECURITY DEFINER `set_reimbursement_allocations()` (atomic
+  replace; checks treasurer / area officer, lines belong to the area, amounts
+  add up exactly, treasurer-only once paid), `reimbursements.return_note`, and
+  an approved → submitted step (treasurer only) in
+  `enforce_reimbursement_transition`. `reimbursements.line_item_id` is now dead
+  (values copied into the new table). App: `validateSplit` + reworked
+  `rollupSpending` (lib, tested), allocations in the list/detail queries,
+  `setReimbursementAllocations` + `sendBackReimbursement` actions, split editor
+  in Approve and on the card, "Send back to the officer" in the treasurer panel.
+  Paying out = the treasurer accepting the split.
+  **NOT PUSHED / NOT RUN.** Until `supabase db push` runs, the Reimbursements
+  page and the budget spending figures load EMPTY (their queries embed the new
+  table). After the push run `npm run types:db`, regenerate
+  `schema-reference.sql`, then remove the `untyped()` cast in
+  `dal/reimbursements.ts`. Seen with sample data only.
 - **Budget line changeable after payout (2026-12-20, user approved the schema
   change).** New migration `20261220000001_reimbursement_line_item_after_payout.sql`
   adds one allowed same-status edit to `enforce_reimbursement_transition`:

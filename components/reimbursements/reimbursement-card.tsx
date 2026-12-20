@@ -86,6 +86,12 @@ export function ReimbursementCard({
     (item.status === 'approved' && isTreasurer)
   const canResolve = item.status === 'approved' && isTreasurer
   const canWithdraw = item.status === 'submitted' && isOwner
+  // The officer files it while it is approved and unpaid; once the treasurer
+  // has paid (and so accepted the split) only the treasurer may change it
+  const canEditSplit =
+    !!item.proposal_id &&
+    ((item.status === 'approved' && (isTreasurer || isAreaOfficer)) ||
+      (['reimbursed', 'credited'].includes(item.status) && isTreasurer))
 
   const canReview = canApprove || canReject || canResolve
   const small = `${PILL} px-3 py-1 text-xs disabled:opacity-50`
@@ -105,8 +111,23 @@ export function ReimbursementCard({
           {item.approved_by && (
             <div className="text-[13px] text-muted-foreground mt-0.5">
               Approved by {item.approver_name}
-              {item.line_item_description &&
-                `, from the "${item.line_item_description}" budget line`}
+            </div>
+          )}
+          {item.allocations.length > 0 && (
+            <div className="text-[13px] text-muted-foreground mt-0.5">
+              {item.allocations.length === 1 ? 'Budget line: ' : 'Split across budget lines: '}
+              {item.allocations.map((a, i) => (
+                <span key={a.line_item_id}>
+                  {i > 0 && ' · '}
+                  <span className="text-foreground">{a.description}</span>
+                  {item.allocations.length > 1 && ` $${money(a.amount)}`}
+                </span>
+              ))}
+            </div>
+          )}
+          {item.status === 'submitted' && item.return_note && (
+            <div className="mt-2 rounded-xl bg-amber-50 px-3.5 py-2.5 text-[13px] text-amber-900 dark:bg-amber-900/20 dark:text-amber-300">
+              <span className="font-semibold">Sent back by the treasurer:</span> {item.return_note}
             </div>
           )}
           {item.resolved_by && (
@@ -115,16 +136,14 @@ export function ReimbursementCard({
               {item.resolution_note && `: ${item.resolution_note}`}
             </div>
           )}
-          {['approved', 'reimbursed', 'credited'].includes(item.status) &&
-            item.proposal_id &&
-            (isTreasurer || isAreaOfficer) && (
-              <BudgetLinePicker
-                item={item}
-                disabled={isPending || acting}
-                onSaved={onAction}
-                onError={onError}
-              />
-            )}
+          {canEditSplit && (
+            <BudgetLinePicker
+              item={item}
+              disabled={isPending || acting}
+              onSaved={onAction}
+              onError={onError}
+            />
+          )}
           <ReceiptLinks item={item} onError={onError} />
         </div>
         <div className="flex shrink-0 flex-col items-end gap-2">

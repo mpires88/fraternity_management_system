@@ -650,21 +650,6 @@ BEGIN
        AND NEW.applied_progress_entry_id IS NOT NULL THEN
       RETURN NEW;
     END IF;
-    -- Re-filing a paid request under a different budget line is bookkeeping,
-    -- not a change to the request: allowed for whoever the update policy
-    -- admits (treasurer or the area's officer), as long as nothing else moves
-    IF OLD.status IN ('reimbursed', 'credited')
-       AND NEW.line_item_id IS DISTINCT FROM OLD.line_item_id
-       AND NEW.term_id IS NOT DISTINCT FROM OLD.term_id
-       AND NEW.approved_by IS NOT DISTINCT FROM OLD.approved_by
-       AND NEW.approved_at IS NOT DISTINCT FROM OLD.approved_at
-       AND NEW.resolved_by IS NOT DISTINCT FROM OLD.resolved_by
-       AND NEW.resolved_at IS NOT DISTINCT FROM OLD.resolved_at
-       AND NEW.resolution_note IS NOT DISTINCT FROM OLD.resolution_note
-       AND NEW.applied_progress_entry_id IS NOT DISTINCT FROM OLD.applied_progress_entry_id
-       AND NEW.external_ref IS NOT DISTINCT FROM OLD.external_ref THEN
-      RETURN NEW;
-    END IF;
     IF OLD.status IN ('rejected', 'reimbursed', 'credited') THEN
       RAISE EXCEPTION 'This reimbursement is resolved and read-only';
     END IF;

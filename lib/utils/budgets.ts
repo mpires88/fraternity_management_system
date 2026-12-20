@@ -151,10 +151,13 @@ export function canCompile(proposals: ProposalInput[]): boolean {
 
 // ── Spending against the budget ────────────────────────────────────────────
 
+export type LineAllocation = { line_item_id: string; amount: number }
+
+/** One approved / paid reimbursement and how it is split across budget lines. */
 export type SpendingRow = {
   proposal_id: string | null
-  line_item_id: string | null
   amount: number
+  allocations: LineAllocation[]
 }
 
 export type ProposalSpending = {
@@ -170,8 +173,27 @@ export type SpendingRollup = {
 }
 
 /**
+ * A split is either empty (the request is not assigned to any line) or names
+ * each line once, with positive amounts that add up to the request exactly.
+ * Returns a message for the user, or null when the split is fine.
+ */
+export function validateSplit(amount: number, allocations: LineAllocation[]): string | null {
+  if (allocations.length === 0) return null
+  if (allocations.some((a) => !a.line_item_id)) return 'Pick a budget line for every row'
+  if (new Set(allocations.map((a) => a.line_item_id)).size !== allocations.length)
+    return 'Each budget line can only appear once'
+  if (allocations.some((a) => !Number.isFinite(a.amount) || toCents(a.amount) <= 0))
+    return 'Every row needs an amount above zero'
+  const diff = toCents(amount) - allocations.reduce((sum, a) => sum + toCents(a.amount), 0)
+  if (diff > 0) return `The split is $${(diff / 100).toFixed(2)} short of the full amount`
+  if (diff < 0) return `The split is $${(-diff / 100).toFixed(2)} over the full amount`
+  return null
+}
+
+/**
  * Add up approved / paid reimbursements per budget line and per proposal.
- * Sums in integer cents so float error never shows in a total.
+ * Sums in integer cents so float error never shows in a total. Whatever part
+ * of a request is not covered by its split counts as unassigned.
  */
 export function rollupSpending(rows: SpendingRow[]): SpendingRollup {
   const lineCents: Record<string, number> = {}
@@ -179,14 +201,16 @@ export function rollupSpending(rows: SpendingRow[]): SpendingRollup {
 
   for (const row of rows) {
     if (!row.proposal_id) continue
-    const cents = Math.round(row.amount * 100)
+    const cents = toCents(row.amount)
+    let assigned = 0
+    for (const allocation of row.allocations) {
+      const part = toCents(allocation.amount)
+      assigned += part
+      lineCents[allocation.line_item_id] = (lineCents[allocation.line_item_id] ?? 0) + part
+    }
     const proposal = proposalCents[row.proposal_id] ?? { spent: 0, unassigned: 0 }
     proposal.spent += cents
-    if (row.line_item_id) {
-      lineCents[row.line_item_id] = (lineCents[row.line_item_id] ?? 0) + cents
-    } else {
-      proposal.unassigned += cents
-    }
+    proposal.unassigned += Math.max(0, cents - assigned)
     proposalCents[row.proposal_id] = proposal
   }
 

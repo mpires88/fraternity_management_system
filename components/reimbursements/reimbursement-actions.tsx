@@ -6,11 +6,19 @@ import {
   approveReimbursement,
   reimburse,
   rejectReimbursement,
+  sendBackReimbursement,
   withdrawReimbursement,
 } from '@/actions/reimbursements.action'
 import { PILL, PILL_BRAND, PILL_DESTRUCTIVE, PILL_QUIET } from '@/components/home/pill-styles'
 import type { ReimbursementWithDetails } from '@/dal/reimbursements'
+import { validateSplit } from '@/lib/utils/budgets'
 import { money, SMALL_INPUT } from './reimbursement-status'
+import {
+  allocationsFromRows,
+  rowsFromAllocations,
+  SplitEditor,
+  type SplitRow,
+} from './split-editor'
 
 export type ReimbursementPermissions = {
   canApprove: boolean
@@ -39,7 +47,12 @@ export function ReimbursementActions({
   const [resolveNote, setResolveNote] = useState('')
   const [rejectReason, setRejectReason] = useState('')
   const [externalRef, setExternalRef] = useState('')
-  const [pinLineItemId, setPinLineItemId] = useState('')
+  const [sendBackNote, setSendBackNote] = useState('')
+  const [splitRows, setSplitRows] = useState<SplitRow[]>(() =>
+    rowsFromAllocations(item.allocations)
+  )
+  const split = allocationsFromRows(splitRows, item.amount)
+  const splitProblem = lineItems?.length ? validateSplit(item.amount, split) : null
   const [creditAssignmentId, setCreditAssignmentId] = useState('')
 
   const small = `${PILL} disabled:opacity-50`
@@ -57,43 +70,36 @@ export function ReimbursementActions({
               it out or applies it as a credit.
             </p>
           </div>
-          <div className="flex items-center gap-2 flex-wrap">
-            {lineItems && lineItems.length > 0 && (
-              <>
-                <label htmlFor={`pin-${item.id}`} className="text-[13px] text-muted-foreground">
-                  Budget line
-                </label>
-                <select
-                  id={`pin-${item.id}`}
-                  value={pinLineItemId}
-                  onChange={(e) => setPinLineItemId(e.target.value)}
-                  className={SMALL_INPUT}
-                >
-                  <option value="">No specific line</option>
-                  {lineItems.map((li) => (
-                    <option key={li.id} value={li.id}>
-                      {li.description} (${money(li.amount)})
-                    </option>
-                  ))}
-                </select>
-              </>
-            )}
-            <button
-              type="button"
-              disabled={acting}
-              onClick={() =>
-                act(() =>
-                  approveReimbursement({
-                    id: item.id,
-                    line_item_id: pinLineItemId || null,
-                  })
-                )
-              }
-              className={`${small} ${PILL_BRAND}`}
-            >
-              Approve
-            </button>
-          </div>
+          {lineItems && lineItems.length > 0 && (
+            <div className="space-y-1.5">
+              <label htmlFor={`approve-${item.id}-line`} className="text-[13px] font-semibold">
+                Which budget line does it come from?
+              </label>
+              <SplitEditor
+                idPrefix={`approve-${item.id}`}
+                amount={item.amount}
+                lines={lineItems}
+                rows={splitRows}
+                onChange={setSplitRows}
+              />
+            </div>
+          )}
+          <button
+            type="button"
+            disabled={acting || splitProblem !== null}
+            onClick={() =>
+              act(() =>
+                approveReimbursement({
+                  id: item.id,
+                  // Only send a split when the lines were loaded to choose from
+                  allocations: lineItems?.length ? split : undefined,
+                })
+              )
+            }
+            className={`${small} ${PILL_BRAND}`}
+          >
+            Approve
+          </button>
         </div>
       )}
 
@@ -184,6 +190,38 @@ export function ReimbursementActions({
               {item.submitter_name} does not owe anything right now, so there is nothing to credit.
             </p>
           )}
+        </div>
+      )}
+
+      {canResolve && item.proposal_id && (
+        <div className="px-4 py-4 md:px-5 space-y-2.5">
+          <div>
+            <div className={heading}>Send back to the officer</div>
+            <p className={help}>
+              Use this if you disagree with the budget lines it was filed under. It goes back to the{' '}
+              {item.proposal_label ?? 'area officer'} to change and approve again.
+            </p>
+          </div>
+          <div className="flex items-center gap-2 flex-wrap">
+            <input
+              type="text"
+              value={sendBackNote}
+              onChange={(e) => setSendBackNote(e.target.value)}
+              placeholder="What should change? (the officer sees this)"
+              aria-label="Why it is being sent back"
+              className={`${SMALL_INPUT} flex-1 min-w-48`}
+            />
+            <button
+              type="button"
+              disabled={acting || !sendBackNote.trim()}
+              onClick={() =>
+                act(() => sendBackReimbursement({ id: item.id, note: sendBackNote.trim() }))
+              }
+              className={`${small} ${PILL_QUIET}`}
+            >
+              Send back
+            </button>
+          </div>
         </div>
       )}
 
