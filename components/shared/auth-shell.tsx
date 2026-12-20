@@ -2,6 +2,16 @@ import Link from 'next/link'
 import { BrandLogo } from '@/components/shared/brand-logo'
 import { PRODUCT_NAME } from '@/lib/constants/product'
 
+/** Field, button and message styles shared by the signed-out screens. */
+export const AUTH_LABEL = 'block text-sm font-medium text-foreground'
+export const AUTH_INPUT =
+  'h-11 w-full rounded-xl border border-input bg-card px-3.5 text-sm text-foreground shadow-(--surface-shadow) outline-none transition focus-visible:border-brand focus-visible:ring-3 focus-visible:ring-brand/20'
+export const AUTH_BUTTON =
+  'flex h-11 w-full items-center justify-center rounded-xl bg-brand text-sm font-medium text-brand-foreground shadow-(--surface-shadow) transition-colors hover:bg-brand-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-50'
+export const AUTH_ERROR = 'rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive'
+export const AUTH_BACK =
+  'inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-brand'
+
 /**
  * Frame for the signed-out screens: the form on the left, and on wide
  * screens a brand panel on the right (the doorway from the logo, drawn large).

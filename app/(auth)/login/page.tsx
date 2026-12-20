@@ -2,10 +2,7 @@
 
 import Link from 'next/link'
 import { useState } from 'react'
-import { AuthShell } from '@/components/shared/auth-shell'
-
-const INPUT_CLASS =
-  'h-11 w-full rounded-xl border border-input bg-card px-3.5 text-sm text-foreground shadow-(--surface-shadow) outline-none transition focus-visible:border-brand focus-visible:ring-3 focus-visible:ring-brand/20'
+import { AuthShell, AUTH_INPUT as INPUT_CLASS } from '@/components/shared/auth-shell'
 
 export default function LoginPage() {
   const [email, setEmail] = useState('')

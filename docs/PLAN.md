@@ -6,6 +6,15 @@ this document wins.
 
 ## Progress
 
+- **Password pages restyled (2026-12-20, user asked; UI only).**
+  `/reset-password` and `/update-password` now use `AuthShell` like sign-in
+  (shared `AUTH_*` styles exported from `components/shared/auth-shell.tsx`;
+  login imports the input style from there). Reset: "Forgot your password?"
+  then a "Check your email" screen. Update: show/hide toggle, live
+  "At least 8 characters" hint, friendly expired-link message with a link
+  back to reset. Same Supabase calls as before. Checked in the preview
+  with faked replies only — no real email sent, no real password changed.
+
 - **Oversight page restyled (2026-12-20, user asked; UI only).**
   `oversight/page.tsx` keeps its data loading and permission checks; the
   read-only pieces moved to `components/oversight/oversight-views.tsx`
