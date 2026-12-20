@@ -2,7 +2,12 @@ import { notFound, redirect } from 'next/navigation'
 import { IssueList } from '@/components/issues/issue-list'
 import { getGroupContext } from '@/dal/group-context'
 import { getAssignableMembersDal } from '@/dal/housing'
-import { getFacilitiesForOrgDal, getIssuesForGroupDal, getOverseeingGroupDal } from '@/dal/issues'
+import {
+  getFacilitiesForOrgDal,
+  getIssuesForGroupDal,
+  getOverseeingGroupDal,
+  getRoomsForFacilityDal,
+} from '@/dal/issues'
 import { createClient, getAuthUser } from '@/lib/supabase/server'
 import { canManageFromContext } from '@/lib/utils/resolve-permissions'
 
@@ -26,6 +31,14 @@ export default async function IssuesPage({
     getOverseeingGroupDal(supabase, ctx.group.id),
   ])
 
+  const rooms = (
+    await Promise.all(
+      facilities.map(async (f) =>
+        (await getRoomsForFacilityDal(supabase, f.id)).map((r) => ({ ...r, facility_id: f.id }))
+      )
+    )
+  ).flat()
+
   const members = canManage ? await getAssignableMembersDal(supabase, ctx.group.id) : []
 
   return (
@@ -35,6 +48,7 @@ export default async function IssuesPage({
         canManage={canManage}
         personId={ctx.person.id}
         facilities={facilities}
+        rooms={rooms}
         members={members}
         hasOversight={!!oversight}
       />

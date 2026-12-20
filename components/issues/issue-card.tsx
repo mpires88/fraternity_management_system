@@ -4,6 +4,7 @@ import {
   ArrowUpRight,
   CircleHelp,
   ClipboardList,
+  Clock,
   type LucideIcon,
   MapPin,
   Monitor,
@@ -14,6 +15,7 @@ import {
 import { useState } from 'react'
 import { PILL, PILL_QUIET } from '@/components/home/pill-styles'
 import type { IssueWithDetails } from '@/dal/issues'
+import { FIX_WITHIN_DAYS, fixTarget } from '@/lib/utils/issue-urgency'
 import {
   ACTIVE_STATUSES,
   KIND_LABELS,
@@ -78,6 +80,8 @@ export function IssueCard({
     .filter(Boolean)
     .join(' · ')
   const showPriority = isActive && issue.priority !== 'medium'
+  const target = isActive ? fixTarget(issue.priority, issue.created_at) : null
+  const sameDay = FIX_WITHIN_DAYS[issue.priority as keyof typeof FIX_WITHIN_DAYS] === 0
 
   return (
     <div
@@ -118,8 +122,22 @@ export function IssueCard({
             </p>
           )}
 
-          {(location || issue.assignee_name || issue.escalated_group_name) && (
+          {(target || location || issue.assignee_name || issue.escalated_group_name) && (
             <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-muted-foreground">
+              {target && (
+                <span
+                  className={`inline-flex items-center gap-1.5 ${
+                    target.daysLate > 0 ? 'font-semibold text-destructive' : ''
+                  }`}
+                >
+                  <Clock size={14} className="shrink-0" />
+                  {target.daysLate > 0
+                    ? `${target.daysLate} day${target.daysLate !== 1 ? 's' : ''} overdue`
+                    : sameDay
+                      ? 'Fix right away'
+                      : `Fix by ${target.fixBy.toLocaleDateString([], { month: 'short', day: 'numeric' })}`}
+                </span>
+              )}
               {location && (
                 <span className="inline-flex items-center gap-1.5">
                   <MapPin size={14} className="shrink-0" />

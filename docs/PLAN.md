@@ -6,6 +6,19 @@ this document wins.
 
 ## Progress
 
+- **Issues: fix-by timeframes and a room picker (2026-12-20, user asked).**
+  New pure helper `lib/utils/issue-urgency.ts` (+ tests): emergency = same
+  day, high = 3 days, medium = 14, low = 60, counted in local calendar days
+  from `created_at`. The report form shows urgency as four cards with the
+  timeframe; open issue cards show "Fix by <date>" or "N days overdue".
+  The Building dropdown is gone: the page loads every room of the org's
+  facilities (`getRoomsForFacilityDal` per facility) and the form has one
+  "Which room?" list (grouped by building only when there is more than one)
+  ending in "Other / not listed", which reveals a free-text "Where is it?".
+  `facility_id` is taken from the chosen room, or the only facility. The room
+  list now shows for every issue type. No schema or action change; the
+  `getFacilityRooms` action is no longer used by the form. Sample data only.
+
 - **Issues page restyled (2026-12-20, user asked; UI only).** Header moved
   into `IssueList` (PageHeader removed), Open/Closed pill switch, issue cards
   with a kind icon, plain-language status pills (New / Seen / Being worked on /

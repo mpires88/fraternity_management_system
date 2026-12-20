@@ -6,7 +6,13 @@ import { useState, useTransition } from 'react'
 import { PILL, PILL_BRAND } from '@/components/home/pill-styles'
 import type { IssueWithDetails } from '@/dal/issues'
 import { IssueCard } from './issue-card'
-import { ACTIVE_STATUSES, ERROR_BANNER, type Facility, type Member } from './issue-labels'
+import {
+  ACTIVE_STATUSES,
+  ERROR_BANNER,
+  type Facility,
+  type Member,
+  type Room,
+} from './issue-labels'
 import { ReportForm } from './report-issue-form'
 
 type Props = {
@@ -14,6 +20,7 @@ type Props = {
   canManage: boolean
   personId: string
   facilities: Facility[]
+  rooms: Room[]
   members: Member[]
   hasOversight: boolean
 }
@@ -23,6 +30,7 @@ export function IssueList({
   canManage,
   personId,
   facilities,
+  rooms,
   members,
   hasOversight,
 }: Props) {
@@ -118,6 +126,7 @@ export function IssueList({
       {showReport && (
         <ReportForm
           facilities={facilities}
+          rooms={rooms}
           personId={personId}
           onSubmitted={() => {
             setShowReport(false)
