@@ -1,10 +1,13 @@
 'use client'
 
+import { Paperclip, X } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { submitReimbursement } from '@/actions/reimbursements.action'
+import { PILL, PILL_BRAND, PILL_QUIET } from '@/components/home/pill-styles'
+import { FIELD_INPUT, FIELD_LABEL, FormDialog } from '@/components/ui/form-dialog'
 import { createClient } from '@/lib/supabase/client'
 import { todayLocal } from '@/lib/utils/dates'
-import type { Proposal } from './reimbursement-status'
+import { ERROR_BANNER, type Proposal } from './reimbursement-status'
 
 const MAX_RECEIPT_BYTES = 10 * 1024 * 1024 // matches the bucket's file_size_limit
 
@@ -15,14 +18,12 @@ export function SubmitForm({
   termId,
   onSubmitted,
   onCancel,
-  onError,
 }: {
   proposals: Proposal[]
   personId: string
   termId: string | null
   onSubmitted: () => void
   onCancel: () => void
-  onError: (msg: string) => void
 }) {
   const [form, setForm] = useState({
     amount: '',
@@ -33,13 +34,16 @@ export function SubmitForm({
   const [uploading, setUploading] = useState(false)
   const [receiptPaths, setReceiptPaths] = useState<string[]>([])
   const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const onError = setError
   const fileRef = useRef<HTMLInputElement>(null)
 
   async function handleUpload(file: File) {
     if (file.size > MAX_RECEIPT_BYTES) {
-      onError('Receipt file is too large — the limit is 10 MB')
+      onError('That file is too large. The limit is 10 MB.')
       return
     }
+    setError(null)
     setUploading(true)
     try {
       const ext = file.name.split('.').pop() ?? 'jpg'
@@ -61,6 +65,7 @@ export function SubmitForm({
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     if (!form.amount || !form.description) return
+    setError(null)
     setSubmitting(true)
     try {
       const result = await submitReimbursement({
@@ -74,7 +79,7 @@ export function SubmitForm({
       if (result.success) {
         onSubmitted()
       } else {
-        onError(result.error ?? 'Submit failed')
+        onError(result.error ?? 'Could not send the request. Please try again.')
       }
     } finally {
       setSubmitting(false)
@@ -82,63 +87,89 @@ export function SubmitForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="rounded-lg border border-border p-4 space-y-4">
-      <div className="text-sm font-medium">New Reimbursement Request</div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <div>
-          <label htmlFor="r-amount" className="text-sm text-muted-foreground">
-            Amount ($) *
-          </label>
-          <input
-            id="r-amount"
-            type="number"
-            step="0.01"
-            min="0.01"
-            value={form.amount}
-            onChange={(e) => setForm({ ...form, amount: e.target.value })}
-            placeholder="0.00"
-            required
-            className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
-          />
+    <FormDialog
+      title="Request reimbursement"
+      description="For money you spent yourself on something for the group."
+      onClose={onCancel}
+      wide
+      footer={
+        <>
+          <button type="button" onClick={onCancel} className={`${PILL} ${PILL_QUIET} px-4 py-2`}>
+            Cancel
+          </button>
+          <button
+            type="submit"
+            form="submit-reimbursement"
+            disabled={submitting || uploading || !form.amount || !form.description}
+            className={`${PILL} ${PILL_BRAND} px-4 py-2 disabled:opacity-50`}
+          >
+            {submitting ? 'Sending…' : 'Send request'}
+          </button>
+        </>
+      }
+    >
+      <form id="submit-reimbursement" onSubmit={handleSubmit} className="space-y-4">
+        {error && (
+          <div role="alert" className={ERROR_BANNER}>
+            {error}
+          </div>
+        )}
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label htmlFor="r-amount" className={FIELD_LABEL}>
+              Amount ($)
+            </label>
+            <input
+              id="r-amount"
+              type="number"
+              step="0.01"
+              min="0.01"
+              value={form.amount}
+              onChange={(e) => setForm({ ...form, amount: e.target.value })}
+              placeholder="0.00"
+              required
+              className={FIELD_INPUT}
+            />
+          </div>
+          <div>
+            <label htmlFor="r-date" className={FIELD_LABEL}>
+              Date you paid
+            </label>
+            <input
+              id="r-date"
+              type="date"
+              value={form.occurred_on}
+              onChange={(e) => setForm({ ...form, occurred_on: e.target.value })}
+              required
+              className={FIELD_INPUT}
+            />
+          </div>
         </div>
         <div>
-          <label htmlFor="r-date" className="text-sm text-muted-foreground">
-            Date of expense *
-          </label>
-          <input
-            id="r-date"
-            type="date"
-            value={form.occurred_on}
-            onChange={(e) => setForm({ ...form, occurred_on: e.target.value })}
-            required
-            className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
-          />
-        </div>
-        <div className="sm:col-span-2">
-          <label htmlFor="r-desc" className="text-sm text-muted-foreground">
-            What did you buy? *
+          <label htmlFor="r-desc" className={FIELD_LABEL}>
+            What did you buy?
           </label>
           <input
             id="r-desc"
             type="text"
             value={form.description}
             onChange={(e) => setForm({ ...form, description: e.target.value })}
-            placeholder="Food for chapter event, printer ink, etc."
+            placeholder="Food for the chapter event, printer ink…"
             required
             maxLength={1000}
-            className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+            className={FIELD_INPUT}
           />
         </div>
         {proposals.length > 0 && (
-          <div className="sm:col-span-2">
-            <label htmlFor="r-area" className="text-sm text-muted-foreground">
-              Budget area (whose budget does this fall under?)
+          <div>
+            <label htmlFor="r-area" className={FIELD_LABEL}>
+              Whose budget does it come from?
             </label>
             <select
               id="r-area"
               value={form.proposal_id}
               onChange={(e) => setForm({ ...form, proposal_id: e.target.value })}
-              className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+              className={FIELD_INPUT}
             >
               <option value="">General / not sure</option>
               {proposals.map((p) => (
@@ -147,28 +178,28 @@ export function SubmitForm({
                 </option>
               ))}
             </select>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Your request goes to that area&apos;s officer for approval. If you pick General / not
-              sure, it goes straight to the treasurer.
+            <p className="mt-1.5 text-xs text-muted-foreground">
+              That officer approves it first. If you pick General / not sure, it goes straight to
+              the treasurer.
             </p>
           </div>
         )}
-        <div className="sm:col-span-2">
-          <span className="text-sm text-muted-foreground">Receipt photos</span>
-          <div className="mt-1 flex items-center gap-2 flex-wrap">
-            {receiptPaths.map((path) => (
+        <div>
+          <span className={FIELD_LABEL}>Receipts</span>
+          <div className="flex items-center gap-2 flex-wrap">
+            {receiptPaths.map((path, i) => (
               <span
                 key={path}
-                className="text-xs bg-muted px-2 py-1 rounded flex items-center gap-1"
+                className="inline-flex items-center gap-1.5 rounded-full bg-muted pl-3 pr-1.5 py-1 text-[13px] text-foreground"
               >
-                {path.split('/').pop()}
+                Receipt {i + 1}
                 <button
                   type="button"
-                  aria-label={`Remove receipt ${path.split('/').pop()}`}
+                  aria-label={`Remove receipt ${i + 1}`}
                   onClick={() => setReceiptPaths((prev) => prev.filter((p) => p !== path))}
-                  className="text-muted-foreground hover:text-foreground"
+                  className="flex h-5 w-5 items-center justify-center rounded-full text-muted-foreground hover:bg-background hover:text-foreground"
                 >
-                  &times;
+                  <X size={13} />
                 </button>
               </span>
             ))}
@@ -176,9 +207,10 @@ export function SubmitForm({
               type="button"
               onClick={() => fileRef.current?.click()}
               disabled={uploading}
-              className="text-xs px-2 py-1 rounded border border-dashed border-border text-muted-foreground hover:bg-muted transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-border px-3 py-1 text-[13px] font-semibold text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-50 transition-colors"
             >
-              {uploading ? 'Uploading...' : '+ Add receipt'}
+              <Paperclip size={13} />
+              {uploading ? 'Uploading…' : 'Add a receipt'}
             </button>
             <input
               ref={fileRef}
@@ -193,28 +225,12 @@ export function SubmitForm({
               }}
             />
           </div>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Attach a photo or PDF of each receipt — the officer and treasurer review these before
-            paying out.
+          <p className="mt-1.5 text-xs text-muted-foreground">
+            A photo or PDF of each receipt, up to 10 MB. The officer and treasurer look at these
+            before paying.
           </p>
         </div>
-      </div>
-      <div className="flex justify-end gap-2">
-        <button
-          type="button"
-          onClick={onCancel}
-          className="px-3 py-1.5 text-sm rounded-md text-muted-foreground hover:bg-muted transition-colors"
-        >
-          Cancel
-        </button>
-        <button
-          type="submit"
-          disabled={submitting || !form.amount || !form.description}
-          className="px-3 py-1.5 text-sm font-medium rounded-md bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 transition-colors"
-        >
-          {submitting ? 'Submitting...' : 'Submit Request'}
-        </button>
-      </div>
-    </form>
+      </form>
+    </FormDialog>
   )
 }

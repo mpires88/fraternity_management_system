@@ -1,6 +1,5 @@
 import { notFound, redirect } from 'next/navigation'
 import { ReimbursementList } from '@/components/reimbursements/reimbursement-list'
-import { PageHeader } from '@/components/ui/page-header'
 import { getGroupContext } from '@/dal/group-context'
 import { getActivePositionHoldersDal } from '@/dal/positions'
 import { getActiveTermDal } from '@/dal/recruitment'
@@ -35,16 +34,7 @@ export default async function ReimbursementsPage({
     .map((h) => h.position_id)
 
   return (
-    <div className="p-8 space-y-8">
-      <PageHeader
-        title="Reimbursements"
-        description={
-          activeTerm
-            ? `${activeTerm.name} — ${reimbursements.length} request${reimbursements.length !== 1 ? 's' : ''}`
-            : 'No active term'
-        }
-        info="Any member can request reimbursement for expenses. The area officer approves, then the treasurer pays out or applies it as a credit against dues or other obligations."
-      />
+    <div className="p-4 md:p-8 max-w-[1240px] mx-auto">
       <ReimbursementList
         reimbursements={reimbursements}
         isTreasurer={isTreasurer}
@@ -52,6 +42,7 @@ export default async function ReimbursementsPage({
         myPositionIds={myPositionIds}
         proposals={proposals}
         termId={activeTerm?.id ?? null}
+        termName={activeTerm?.name ?? null}
       />
     </div>
   )

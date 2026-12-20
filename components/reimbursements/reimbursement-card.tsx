@@ -1,11 +1,17 @@
 'use client'
 
+import { Receipt } from 'lucide-react'
 import { useState } from 'react'
-import { getCreditTargetsForPerson, getProposalLineItems } from '@/actions/reimbursements.action'
+import {
+  getCreditTargetsForPerson,
+  getProposalLineItems,
+  withdrawReimbursement,
+} from '@/actions/reimbursements.action'
+import { PILL, PILL_BRAND, PILL_QUIET } from '@/components/home/pill-styles'
 import type { ReimbursementWithDetails } from '@/dal/reimbursements'
 import { ReceiptLinks } from './receipt-links'
 import { ReimbursementActions } from './reimbursement-actions'
-import { STATUS_COLORS, STATUS_LABELS } from './reimbursement-status'
+import { dayText, money, STATUS_COLORS, STATUS_LABELS } from './reimbursement-status'
 
 /** One request: amount, status, who approved/resolved it, receipts, and actions. */
 export function ReimbursementCard({
@@ -49,7 +55,7 @@ export function ReimbursementCard({
         setShowActions(false)
         onAction()
       } else {
-        onError(result.error ?? 'Operation failed')
+        onError(result.error ?? 'That did not go through. Please try again.')
       }
     } finally {
       setActing(false)
@@ -80,55 +86,71 @@ export function ReimbursementCard({
   const canResolve = item.status === 'approved' && isTreasurer
   const canWithdraw = item.status === 'submitted' && isOwner
 
+  const canReview = canApprove || canReject || canResolve
+  const small = `${PILL} px-3 py-1 text-xs disabled:opacity-50`
+
   return (
-    <div className="rounded-lg border border-border p-4 space-y-3">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="font-medium">${item.amount.toFixed(2)}</span>
-            <span
-              className={`text-xs font-medium px-2 py-0.5 rounded-full ${STATUS_COLORS[item.status] ?? ''}`}
-            >
-              {STATUS_LABELS[item.status] ?? item.status}
-            </span>
-          </div>
-          <div className="text-sm mt-1">{item.description}</div>
-          <div className="text-xs text-muted-foreground mt-1 space-x-2">
-            <span>by {item.submitter_name}</span>
-            <span>&middot;</span>
-            <span>{item.occurred_on}</span>
-            {item.proposal_label && (
-              <>
-                <span>&middot;</span>
-                <span>{item.proposal_label}</span>
-              </>
-            )}
+    <div className="rounded-2xl border border-border bg-card overflow-hidden">
+      <div className="flex items-start gap-3.5 px-4 py-4 md:px-5">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand/10 text-brand">
+          <Receipt size={18} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="text-[15px] font-semibold text-foreground">{item.description}</div>
+          <div className="text-[13px] text-muted-foreground mt-0.5">
+            {item.submitter_name} · {dayText(item.occurred_on)}
+            {item.proposal_label && ` · ${item.proposal_label}`}
           </div>
           {item.approved_by && (
-            <div className="text-xs text-muted-foreground mt-0.5">
+            <div className="text-[13px] text-muted-foreground mt-0.5">
               Approved by {item.approver_name}
-              {item.line_item_description && ` · pinned to "${item.line_item_description}"`}
+              {item.line_item_description &&
+                `, from the "${item.line_item_description}" budget line`}
             </div>
           )}
           {item.resolved_by && (
-            <div className="text-xs text-muted-foreground mt-0.5">
-              Resolved by {item.resolver_name}
-              {item.resolution_note && ` — ${item.resolution_note}`}
+            <div className="text-[13px] text-muted-foreground mt-0.5">
+              {item.status === 'rejected' ? 'Rejected' : 'Closed'} by {item.resolver_name}
+              {item.resolution_note && `: ${item.resolution_note}`}
             </div>
           )}
           <ReceiptLinks item={item} onError={onError} />
         </div>
-
-        {(canApprove || canReject || canResolve || canWithdraw) && (
-          <button
-            type="button"
-            onClick={handleOpenActions}
-            disabled={isPending || acting}
-            className="text-xs px-2 py-1 rounded border border-border text-muted-foreground hover:bg-muted transition-colors shrink-0"
+        <div className="flex shrink-0 flex-col items-end gap-2">
+          <span className="text-lg font-semibold tabular-nums text-foreground">
+            ${money(item.amount)}
+          </span>
+          <span
+            className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATUS_COLORS[item.status] ?? ''}`}
           >
-            Actions
-          </button>
-        )}
+            {STATUS_LABELS[item.status] ?? item.status}
+          </span>
+          {canReview && (
+            <button
+              type="button"
+              onClick={handleOpenActions}
+              disabled={isPending || acting}
+              aria-expanded={showActions}
+              className={`${small} ${showActions ? PILL_QUIET : PILL_BRAND}`}
+            >
+              {showActions ? 'Hide' : canResolve ? 'Pay or credit' : 'Review'}
+            </button>
+          )}
+          {!canReview && canWithdraw && (
+            <button
+              type="button"
+              disabled={isPending || acting}
+              onClick={() => {
+                if (!confirm('Withdraw this request? It is deleted and cannot be recovered.'))
+                  return
+                act(() => withdrawReimbursement({ id: item.id }))
+              }}
+              className={`${small} ${PILL_QUIET}`}
+            >
+              Withdraw
+            </button>
+          )}
+        </div>
       </div>
 
       {showActions && (

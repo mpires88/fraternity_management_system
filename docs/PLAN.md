@@ -6,6 +6,15 @@ this document wins.
 
 ## Progress
 
+- **Reimbursements restyled (2026-12-20, user).** Header + "Request reimbursement"
+  in a `FormDialog` (errors shown inside it), three totals tiles (needs approval /
+  approved, not paid yet / paid out or credited — summed in integer cents),
+  Open/Closed pill switch, request cards with amount + status, and the action
+  panel split into Approve / Pay out or credit / Reject sections. An owner with
+  no other rights gets a direct Withdraw button. Labels only, no logic change:
+  Pending → "Needs approval", Approved → "Approved, not paid yet",
+  Active/Resolved → Open/Closed, Pay Out → "Mark as paid out".
+  Seen with sample data only — no signed-in run, no action or upload executed.
 - **Budget list and budget detail restyled (2026-12-20, user).** List: rows with
   status pills, "New budget" in a `FormDialog` with the three approval modes
   explained. Detail: back link + title + workflow buttons, a steps strip with one
