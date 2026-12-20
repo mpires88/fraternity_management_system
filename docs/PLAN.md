@@ -6,6 +6,12 @@ this document wins.
 
 ## Progress
 
+- **e2e specs brought in line with the restyled labels (2026-12-20).**
+  `signing.spec.ts` (Housing contracts panel; the house and term pickers are
+  labelled "Contract house" / "Contract term") and `rollover.spec.ts`
+  (missed in the Settings restyle: the counter now reads "N of 7 done", the
+  button is "Choose the new officers"). Neither spec was run here — they
+  need the dev database.
 - **Housing page restyled (2026-12-20, user asked; UI only).**
   `occupancy-view` (also used read-only on Oversight) and `contracts-panel`;
   header moved into the page, PageHeader removed. New: three figures at the
