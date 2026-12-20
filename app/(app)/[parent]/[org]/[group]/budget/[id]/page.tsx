@@ -1,7 +1,5 @@
-import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { BudgetDetail, type PollSummary } from '@/components/budget/budget-detail'
-import { PageHeader } from '@/components/ui/page-header'
 import { getBudgetDetailDal } from '@/dal/budgets'
 import { getCommentsForResource } from '@/dal/documents'
 import { getGroupContext } from '@/dal/group-context'
@@ -83,21 +81,7 @@ export default async function BudgetDetailPage({
   const basePath = `/${parentSlug}/${orgSlug}/${groupSlug}`
 
   return (
-    <div className="p-8 space-y-6">
-      <div className="flex items-center gap-2 text-sm text-muted-foreground">
-        <Link href={`${basePath}/budget`} className="hover:underline">
-          Budget
-        </Link>
-        <span>/</span>
-        <span className="text-foreground">{budget.title}</span>
-      </div>
-
-      <PageHeader
-        title={budget.title}
-        description={`${budget.proposals.length} proposal${budget.proposals.length !== 1 ? 's' : ''}`}
-        info="Each budgeted position holder fills in and submits their own proposal. The treasurer compiles them for review; the budget is then approved by the approving group, put to a ratification vote, or both, depending on its approval mode."
-      />
-
+    <div className="p-4 md:p-8 max-w-[1240px] mx-auto">
       <BudgetDetail
         budget={budget}
         canManage={canManage}

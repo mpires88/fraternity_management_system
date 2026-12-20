@@ -1,6 +1,5 @@
 import { notFound, redirect } from 'next/navigation'
 import { BudgetList } from '@/components/budget/budget-list'
-import { PageHeader } from '@/components/ui/page-header'
 import { getBudgetsForGroupDal } from '@/dal/budgets'
 import { getGroupContext } from '@/dal/group-context'
 import { getParentGroupsDal } from '@/dal/lookups'
@@ -26,12 +25,16 @@ export default async function BudgetPage({
 
   if (!activeTerm) {
     return (
-      <div className="p-8">
-        <PageHeader
-          title="Budget"
-          description="No active term. An officer needs to create and activate a term first."
-          info="Budgets are organized by term. Each term can have multiple budgets (operating, officer expenses, house bill, etc.) with their own approval workflow."
-        />
+      <div className="p-4 md:p-8 max-w-[1240px] mx-auto">
+        <h1 className="text-[28px] leading-tight font-semibold tracking-tight text-foreground mb-6">
+          Budget
+        </h1>
+        <div className="rounded-2xl border border-border bg-card px-6 py-12 text-center">
+          <p className="text-[15px] font-semibold text-foreground">No active term</p>
+          <p className="text-sm text-muted-foreground mt-0.5">
+            Budgets are kept per term. An officer needs to create and activate a term first.
+          </p>
+        </div>
       </div>
     )
   }
@@ -43,17 +46,13 @@ export default async function BudgetPage({
   const basePath = `/${parentSlug}/${orgSlug}/${groupSlug}`
 
   return (
-    <div className="p-8 space-y-8">
-      <PageHeader
-        title="Budget"
-        description={`${activeTerm.name} — ${budgets.length} budget${budgets.length !== 1 ? 's' : ''}`}
-        info="Each budgeted position holder submits line-item proposals. The treasurer compiles, approves, and optionally puts the budget to a formal vote."
-      />
+    <div className="p-4 md:p-8 max-w-[1240px] mx-auto">
       <BudgetList
         budgets={budgets}
         canManage={canManage}
         basePath={basePath}
         termId={activeTerm.id}
+        termName={activeTerm.name}
         relatedGroups={relatedGroups}
       />
     </div>

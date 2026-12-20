@@ -20,7 +20,7 @@ async function login(page: Page) {
 }
 
 async function ensureProposalExpanded(page: Page) {
-  const addLineItem = page.locator('text=+ Add line item')
+  const addLineItem = page.locator('button:has-text("Add line item")')
   const visible = await addLineItem.isVisible().catch(() => false)
   if (!visible) {
     await page.click('button:has-text("General")')
@@ -56,9 +56,9 @@ test.describe('Budget flow', () => {
     await page.goto(`${BASE}/budget`)
     await page.waitForTimeout(2_000)
 
-    await page.click('button:has-text("Create Budget")')
+    await page.click('button:has-text("New budget")')
     await page.fill('#b-title', BUDGET_TITLE)
-    await page.selectOption('#b-mode', 'approver')
+    await page.check('input[name="approval_mode"][value="approver"]')
     await page.click('button[type="submit"]:has-text("Create")')
 
     const budgetLink = page.locator('a', { hasText: BUDGET_TITLE }).last()
@@ -70,14 +70,14 @@ test.describe('Budget flow', () => {
     expect(budgetId).toBeTruthy()
 
     await page.goto(`${BASE}/budget/${budgetId}`)
-    await expect(page.locator('text=Drafting')).toBeVisible({ timeout: 10_000 })
+    await expect(page.locator('text=Drafting').first()).toBeVisible({ timeout: 10_000 })
   })
 
   test('add a proposal', async () => {
     await page.goto(`${BASE}/budget/${budgetId}`)
-    await expect(page.locator('text=Drafting')).toBeVisible({ timeout: 10_000 })
+    await expect(page.locator('text=Drafting').first()).toBeVisible({ timeout: 10_000 })
 
-    await page.click('text=+ Add proposal')
+    await page.click('button:has-text("Add proposal")')
     await page.click('button[type="submit"]:has-text("Add Proposal")')
 
     await expect(page.locator('button:has-text("General")')).toBeVisible({ timeout: 10_000 })
@@ -90,20 +90,22 @@ test.describe('Budget flow', () => {
     await ensureProposalExpanded(page)
 
     // Add first line item
-    await page.click('text=+ Add line item')
-    const lineForm = page.locator('form', { has: page.locator('input[placeholder="Description"]') })
-    await lineForm.locator('input[placeholder="Description"]').fill('Office Supplies')
+    await page.click('button:has-text("Add line item")')
+    const lineForm = page.locator('form', {
+      has: page.locator('input[aria-label="Line item description"]'),
+    })
+    await lineForm.locator('input[aria-label="Line item description"]').fill('Office Supplies')
     await lineForm.locator('input[placeholder="Category"]').fill('Operations')
     await lineForm.locator('input[placeholder="0.00"]').fill('150.00')
     await lineForm.locator('button:has-text("Add")').click()
     await expect(page.locator('td:has-text("Office Supplies")')).toBeVisible({ timeout: 10_000 })
 
     // Add second line item
-    await page.click('text=+ Add line item')
+    await page.click('button:has-text("Add line item")')
     const lineForm2 = page.locator('form', {
-      has: page.locator('input[placeholder="Description"]'),
+      has: page.locator('input[aria-label="Line item description"]'),
     })
-    await lineForm2.locator('input[placeholder="Description"]').fill('Software License')
+    await lineForm2.locator('input[aria-label="Line item description"]').fill('Software License')
     await lineForm2.locator('input[placeholder="Category"]').fill('Technology')
     await lineForm2.locator('input[placeholder="0.00"]').fill('250.00')
     await lineForm2.locator('button:has-text("Add")').click()
@@ -180,7 +182,7 @@ test.describe('Budget flow', () => {
 
     // Verify via page reload
     await page.goto(`${BASE}/budget/${budgetId}`)
-    await expect(page.locator('span').filter({ hasText: /^submitted$/ })).toBeVisible({
+    await expect(page.locator('span').filter({ hasText: /^Submitted$/ })).toBeVisible({
       timeout: 10_000,
     })
   })
@@ -191,7 +193,7 @@ test.describe('Budget flow', () => {
 
     const proposalBtn = page.locator('button:has-text("General")')
     await expect(proposalBtn).toBeVisible({ timeout: 10_000 })
-    const returnBtn = page.locator('button', { hasText: /^Return$/ })
+    const returnBtn = page.locator('button', { hasText: /^Send back$/ })
     if (!(await returnBtn.isVisible().catch(() => false))) {
       await proposalBtn.click()
       await page.waitForTimeout(1_000)
@@ -201,9 +203,9 @@ test.describe('Budget flow', () => {
     await expect(returnBtn).toBeVisible({ timeout: 10_000 })
     await returnBtn.click()
     await page.fill('textarea[id^="return-note-"]', 'E2E: trim this by $50')
-    await page.click('button:has-text("Return to Holder")')
+    await page.click('button:has-text("Send back")')
 
-    await expect(page.locator('span').filter({ hasText: /^returned$/ })).toBeVisible({
+    await expect(page.locator('span').filter({ hasText: /^Sent back$/ })).toBeVisible({
       timeout: 10_000,
     })
 
@@ -223,7 +225,7 @@ test.describe('Budget flow', () => {
     await expect(resubmitBtn).not.toBeVisible({ timeout: 30_000 })
 
     await page.goto(`${BASE}/budget/${budgetId}`)
-    await expect(page.locator('span').filter({ hasText: /^submitted$/ })).toBeVisible({
+    await expect(page.locator('span').filter({ hasText: /^Submitted$/ })).toBeVisible({
       timeout: 10_000,
     })
   })
@@ -232,23 +234,23 @@ test.describe('Budget flow', () => {
     await page.goto(`${BASE}/budget/${budgetId}`)
     await page.waitForTimeout(2_000)
 
-    const compileBtn = page.locator('button:has-text("Compile for Review")')
+    const compileBtn = page.locator('button:has-text("Send for review")')
     await expect(compileBtn).toBeVisible({ timeout: 10_000 })
     await compileBtn.click()
 
-    await expect(page.locator('text=In Review')).toBeVisible({ timeout: 10_000 })
+    await expect(page.locator('text=In review').first()).toBeVisible({ timeout: 10_000 })
   })
 
   test('approve budget (approver mode)', async () => {
     await page.goto(`${BASE}/budget/${budgetId}`)
     await page.waitForTimeout(2_000)
-    await expect(page.locator('text=In Review')).toBeVisible({ timeout: 5_000 })
+    await expect(page.locator('text=In review').first()).toBeVisible({ timeout: 5_000 })
 
-    await page.click('button:has-text("Approve")')
+    await page.click('button:has-text("Sign off")')
 
-    await expect(page.locator('text=Approved')).toBeVisible({ timeout: 10_000 })
+    await expect(page.locator('text=Approved').first()).toBeVisible({ timeout: 10_000 })
     // Approver mode: a manual Ratify control appears after approval
-    await expect(page.locator('button:has-text("Ratify Budget")')).toBeVisible()
+    await expect(page.locator('button:has-text("Make final")')).toBeVisible()
   })
 
   test('proposals are read-only after approval', async () => {
@@ -266,36 +268,36 @@ test.describe('Budget flow', () => {
     }
 
     // After approval, editing controls should be gone
-    await expect(page.locator('text=+ Add line item')).not.toBeVisible()
+    await expect(page.locator('button:has-text("Add line item")')).not.toBeVisible()
     await expect(page.locator('button', { hasText: /^Submit$/ })).not.toBeVisible()
     // Verify "Approved" status is shown
-    await expect(page.locator('text=Approved')).toBeVisible()
+    await expect(page.locator('text=Approved').first()).toBeVisible()
   })
 
   test('ratify budget (approver mode) and verify read-only', async () => {
     await page.goto(`${BASE}/budget/${budgetId}`)
     await page.waitForTimeout(2_000)
 
-    await page.click('button:has-text("Ratify Budget")')
-    await expect(page.locator('text=Ratified')).toBeVisible({ timeout: 10_000 })
+    await page.click('button:has-text("Make final")')
+    await expect(page.locator('text=Final').first()).toBeVisible({ timeout: 10_000 })
 
     // Ratified budgets are frozen: no manage controls, no line-item editing
-    await expect(page.locator('button:has-text("Ratify Budget")')).not.toBeVisible()
+    await expect(page.locator('button:has-text("Make final")')).not.toBeVisible()
     const proposalBtn = page.locator('button:has-text("General")')
     if (await proposalBtn.isVisible().catch(() => false)) {
       await proposalBtn.click()
       await page.waitForTimeout(1_000)
     }
-    await expect(page.locator('text=+ Add line item')).not.toBeVisible()
+    await expect(page.locator('button:has-text("Add line item")')).not.toBeVisible()
   })
 
   test('archive budget from list page', async () => {
     await page.goto(`${BASE}/budget`)
     await page.waitForTimeout(2_000)
 
-    const card = page.locator('a', { hasText: BUDGET_TITLE })
+    const card = page.locator('li', { hasText: BUDGET_TITLE })
     await expect(card).toBeVisible({ timeout: 10_000 })
-    await card.locator('button:has-text("Archive")').click()
+    await card.locator('button[title="Archive"]').click()
 
     await page.waitForTimeout(3_000)
     await page.goto(`${BASE}/budget`)

@@ -6,6 +6,15 @@ this document wins.
 
 ## Progress
 
+- **Budget list and budget detail restyled (2026-12-20, user).** List: rows with
+  status pills, "New budget" in a `FormDialog` with the three approval modes
+  explained. Detail: back link + title + workflow buttons, a steps strip with one
+  sentence on what happens next (replaces the info tooltip), total + by-category
+  bars, proposal cards, add-proposal dialog. Wording only, no logic change:
+  Ratified → "Final", Compile → "Send for review", Approve → "Sign off",
+  Ratify → "Make final", Return → "Send back", ratification vote → "member vote".
+  `e2e/budget.spec.ts` selectors updated to the new labels but NOT run (needs the DB).
+  Seen with sample data only — no signed-in run, no action executed.
 - **Recruitment Events tab and prospect profile restyled (2026-12-20, user).**
   Events tab: date-block list with check-in, pill Day/Week/Month calendar, add-event
   form moved into `FormDialog` (rejects end before start), check-in errors shown.
