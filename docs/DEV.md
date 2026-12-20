@@ -74,7 +74,7 @@ a Test House with Rooms 101/102. All passwords `password123`:
 |---|---|
 | `officer@test.com` | full access in the chapter and the alumni group; Room 101 |
 | `member@test.com` | plain (limited) chapter member — sees own data only; Room 102 |
-| `admin@test.com` | full access in the chapter and the housing corp (overseer) |
+| `admin@test.com` | full access in the chapter and the housing corp (overseer) — **password changed by the owner on 2026-12-19; no longer `password123`** |
 | `outsider@test.com` | valid login, no membership anywhere — must see nothing |
 
 None of them is a platform admin. `scripts/seed-features.ts` adds sample feature

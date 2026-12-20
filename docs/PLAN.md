@@ -6,6 +6,30 @@ this document wins.
 
 ## Progress
 
+- **Six more decisions ANSWERED (2026-12-19, evening) and the first two
+  WRITTEN — database halves NOT applied.** PR #3 merged (`a9e217c`).
+  Answers: (1) `admin@test.com`'s password was changed by the user on
+  purpose — DEV.md updated; overseer-screen checks now need the user or a
+  new persona. (2) Renaming an organization stays platform-admin only.
+  (3) Adding/removing groups: platform admins only. (4) Build a simple
+  platform-admin screen to start, end or remove relationships. (5) Officer
+  access ends at the chapter's own midnight. (6) Order: 5, 3, then 4.
+  *Officer cutoff:* `supabase/proposed/officer_cutoff_group_time.sql` —
+  `group_today(group_id)` (the date in the group's `general.time_zone`,
+  default America/New_York) replaces `CURRENT_DATE` in
+  `get_my_module_admin_group_ids`, `get_my_position_ids`,
+  `get_my_officer_group_ids`, `get_my_overseen_person_ids`. App (no database
+  dependency): `groupTodayDal` + `groupOwnTimeZone`; every
+  `currentHolderFilter` call in `dal/positions.ts` and `dal/reimbursements.ts`
+  now passes the group's date — they used the Eastern default regardless of
+  the group's zone. Not changed: the Oversight page lists the overseen
+  group's officers using the OVERSEEING group's date.
+  *Groups:* `supabase/proposed/groups_platform_admin_only.sql` —
+  `groups_insert`/`groups_delete` = platform admins; `groups_update` = the
+  group's own admins or platform admins; none reads `organization_admins`.
+  Offline tests in `test/rls-local/proposed/` (officer_cutoff 11 checks,
+  groups 12) — first run is CI on the pull request. Check green, 343 tests.
+
 - **Alumni oversight fix PUSHED (2026-12-19, user: "apply").**
   `20261219000004_alumni_oversight_status.sql` is live (dry run listed only
   that file). Live RLS suite 45/45; regenerated types identical. NOT probed

@@ -12,6 +12,8 @@ it becomes a migration.
 
 | File | Status |
 |---|---|
+| `officer_cutoff_group_time.sql` | Officer access ends at the group's own midnight: `group_today()` replaces `CURRENT_DATE` in the four officer helpers (user decision 2026-12-19). Test: `test/rls-local/proposed/officer_cutoff.test.sql`. |
+| `groups_platform_admin_only.sql` | Only platform admins add or remove groups; the group's own admins (and platform admins) edit it; `organization_admins` no longer read (user decision 2026-12-19). Test: `test/rls-local/proposed/groups.test.sql`. |
 | `founder_flag.sql` | `group_memberships.is_founder`, so family lines can tell a founder from a missing big brother. Requested 2026-12-11. Not harness-tested. (`membership_write_hardening` is now applied, so this can go next.) |
 
 **Adopted 2026-12-13** (now `supabase/migrations/20261212000001`–`…04`, pushed to
