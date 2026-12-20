@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildOfficerSections, countOfficers, type OfficerHolder } from './officers'
+import { buildOfficerSections, countOfficers, mayHoldOffice, type OfficerHolder } from './officers'
 
 const pos = (id: string, title: string, type: string | null, display_order: number | null) => ({
   id,
@@ -74,5 +74,32 @@ describe('outgoing officers (handover period)', () => {
       [outgoing('t', 'Aaron Old'), outgoing('h', 'Ben Old'), holder('h', 'Cal New')]
     )
     expect(countOfficers(s)).toEqual({ filled: 1, vacant: 1 })
+  })
+})
+
+describe('mayHoldOffice', () => {
+  const st = (slug: string, override_can_hold_office: boolean | null) => ({
+    slug,
+    override_can_hold_office,
+  })
+
+  it('a status that does not restrict office lets the position count', () => {
+    expect(mayHoldOffice([st('active', null)])).toBe(true)
+    expect(mayHoldOffice([st('custom', true)])).toBe(true)
+  })
+
+  it('a status that forbids office — alumni, suspended — does not', () => {
+    expect(mayHoldOffice([st('alumni_brother', false)])).toBe(false)
+    expect(mayHoldOffice([st('suspended', false)])).toBe(false)
+  })
+
+  it('no membership, a missing status, or expelled: no', () => {
+    expect(mayHoldOffice([])).toBe(false)
+    expect(mayHoldOffice([null])).toBe(false)
+    expect(mayHoldOffice([st('expelled', null)])).toBe(false)
+  })
+
+  it('one eligible membership among several is enough', () => {
+    expect(mayHoldOffice([st('alumni_brother', false), st('active', null)])).toBe(true)
   })
 })

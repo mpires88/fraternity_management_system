@@ -6,6 +6,35 @@ this document wins.
 
 ## Progress
 
+- **Decision 2 WRITTEN, database half NOT applied (2026-12-19): a position
+  counts only while the holder's status allows office.** Rule, in both
+  halves: the holder needs a current membership in the group whose status
+  does not set `override_can_hold_office = false` (flag, not a status name or
+  group type; one eligible membership among several is enough).
+  WIDER THAN THE QUESTION ASKED — the flag is false today for alumni brother,
+  candidate, away, probated, suspended, alumni suspended and expelled, so all
+  of those lose position access, not alumni alone. Awaiting the user's OK.
+  Live check (read-only): every member of both housing corps and the alumni
+  group has status `active`, so nobody there is locked out; no position
+  assignment is open anywhere today, so nobody loses access on push.
+  App (live once merged): `mayHoldOffice` in `lib/utils/officers.ts`, applied
+  in `getActiveSystemRolesForPersonDal` and `holdsCurrentPositionDal`.
+  Database: `supabase/proposed/office_needs_eligible_status.sql` (new helper
+  `get_my_office_eligible_group_ids()`, used by `get_my_module_admin_group_ids`,
+  `get_my_position_ids`, `get_my_officer_group_ids`) with
+  `test/rls-local/proposed/office_status.test.sql` — NOT RUN: Docker Desktop
+  was off; CI's `rls-local` job will run it on the pull request. Until the SQL
+  is pushed the app hides the screens but the database would still accept
+  such a holder's writes. Not changed: notification audiences
+  (`getTreasurerPersonIdsDal`, `getHouseManagerPersonIdsDal`) and the
+  officers list still include every recorded holder.
+  FOUND, not fixed: the "alumni only" oversight rules
+  (`get_my_overseen_person_ids`, `group_memberships_oversight_select`) match
+  `slug = 'alumni'`, but the live status is `alumni_brother` — so a
+  `can_view_alumni`-only relationship (the alumni group `supports` the
+  chapter) sees no members at all. The offline fixture uses `alumni`, which
+  is why the tests pass.
+
 - **Decision 6 BUILT (2026-12-19): the time zone is the chapter's own
   setting.** `general.time_zone` is now `lockable: false` like the handover
   period, so it drops out of `OVERSEER_SETTINGS`; `overseerTierFromJson`
