@@ -1,10 +1,15 @@
-import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { OccupancyView } from '@/components/housing/occupancy-view'
 import { OfficerList } from '@/components/members/officer-list'
 import { AudienceControl } from '@/components/oversight/audience-control'
 import { OverseerSettingsForm } from '@/components/oversight/overseer-settings-form'
-import { PageHeader } from '@/components/ui/page-header'
+import {
+  OversightContracts,
+  OversightEmpty,
+  OversightHeader,
+  OversightRoster,
+  OversightTabs,
+} from '@/components/oversight/oversight-views'
 import { getGroupContext } from '@/dal/group-context'
 import { getHousingTermsDal, getOccupancyDal } from '@/dal/housing'
 import { type ContractPacketRollup, getContractPacketsDal } from '@/dal/housing-contracts'
@@ -52,13 +57,13 @@ export default async function OversightPage({
 
   if (visible.length === 0) {
     return (
-      <div className="p-8">
-        <PageHeader title="Oversight" description="Nothing to show" />
-        <p className="text-sm text-muted-foreground">
+      <div className="p-4 md:p-8 max-w-[1240px] mx-auto space-y-6">
+        <OversightHeader viewerGroupName={ctx.group.name} />
+        <OversightEmpty title="Nothing to show">
           {overseen.length === 0
             ? `${ctx.group.name} does not oversee another group, or you are not one of the people who can see it.`
             : `Only ${ctx.group.name}'s admins can see the groups it oversees.`}
-        </p>
+        </OversightEmpty>
       </div>
     )
   }
@@ -78,27 +83,26 @@ export default async function OversightPage({
         (canSetSettings ? 'settings' : null))
   const tier = overseerTierFromJson(selected.settings as Record<string, unknown> | null)
   const href = (groupId: string, v?: string) => `${base}?group=${groupId}${v ? `&view=${v}` : ''}`
-  const tab = (active: boolean) =>
-    `px-3 py-1.5 text-sm rounded-lg transition-colors ${
-      active ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted'
-    }`
 
   return (
-    <div className="p-8 space-y-6">
-      <PageHeader
-        title="Oversight"
-        description={`${selected.name} · ${selected.relationshipName.toLowerCase()} relationship`}
-        info={`What ${ctx.group.name} can see of the groups it oversees. Their records are view only.`}
+    <div className="p-4 md:p-8 max-w-[1240px] mx-auto space-y-6">
+      <OversightHeader
+        viewerGroupName={ctx.group.name}
+        selectedName={selected.name}
+        relationshipName={selected.relationshipName}
+        viewOnly={view !== 'settings'}
       />
 
       {visible.length > 1 && (
-        <nav className="flex flex-wrap gap-2" aria-label="Overseen groups">
-          {visible.map((o) => (
-            <Link key={o.groupId} href={href(o.groupId)} className={tab(o === selected)}>
-              {o.name}
-            </Link>
-          ))}
-        </nav>
+        <OversightTabs
+          label="Overseen groups"
+          items={visible.map((o) => ({
+            key: o.groupId,
+            label: o.name,
+            href: href(o.groupId),
+            active: o === selected,
+          }))}
+        />
       )}
 
       {isAdmin && (
@@ -110,19 +114,22 @@ export default async function OversightPage({
       )}
 
       {views.length > 1 && (
-        <nav className="flex flex-wrap gap-2 border-b border-border pb-3" aria-label="Sections">
-          {views.map((v) => (
-            <Link key={v.key} href={href(selected.groupId, v.key)} className={tab(v.key === view)}>
-              {v.label}
-            </Link>
-          ))}
-        </nav>
+        <OversightTabs
+          segmented
+          label="Sections"
+          items={views.map((v) => ({
+            key: v.key,
+            label: v.label,
+            href: href(selected.groupId, v.key),
+            active: v.key === view,
+          }))}
+        />
       )}
 
       {view === null && (
-        <p className="text-sm text-muted-foreground">
+        <OversightEmpty title="Nothing is shared">
           This relationship does not share a roster, officers or housing.
-        </p>
+        </OversightEmpty>
       )}
       {view === 'settings' && (
         <OverseerSettingsForm
@@ -152,46 +159,7 @@ export default async function OversightPage({
 }
 
 async function RosterSection({ groupId }: { groupId: string }) {
-  const members = await getOversightRosterDal(await createClient(), groupId)
-  if (members.length === 0)
-    return <p className="text-sm text-muted-foreground">No members to show.</p>
-  return (
-    <section className="space-y-3">
-      <p className="text-sm text-muted-foreground">
-        {members.length} member{members.length !== 1 ? 's' : ''}
-      </p>
-      <div className="overflow-x-auto rounded-lg border border-border">
-        <table className="w-full text-sm">
-          <thead className="bg-muted/40 text-left text-xs text-muted-foreground">
-            <tr>
-              <th className="px-3 py-2 font-medium">Name</th>
-              <th className="px-3 py-2 font-medium">Role</th>
-              <th className="px-3 py-2 font-medium">Status</th>
-              <th className="px-3 py-2 font-medium">Email</th>
-            </tr>
-          </thead>
-          <tbody>
-            {members.map((m) => (
-              <tr key={m.membershipId} className="border-t border-border">
-                <td className="px-3 py-2">{m.name}</td>
-                <td className="px-3 py-2 text-muted-foreground">{m.role}</td>
-                <td className="px-3 py-2 text-muted-foreground">{m.status}</td>
-                <td className="px-3 py-2">
-                  {m.email ? (
-                    <a href={`mailto:${m.email}`} className="hover:underline">
-                      {m.email}
-                    </a>
-                  ) : (
-                    <span className="text-muted-foreground">—</span>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </section>
-  )
+  return <OversightRoster members={await getOversightRosterDal(await createClient(), groupId)} />
 }
 
 async function OfficersSection({ groupId, today }: { groupId: string; today: string }) {
@@ -201,11 +169,11 @@ async function OfficersSection({ groupId, today }: { groupId: string; today: str
     <section className="space-y-4">
       <p className="text-sm text-muted-foreground">
         {roster.term
-          ? `${roster.term.name} · ${filled} filled${vacant > 0 ? `, ${vacant} vacant` : ''}`
+          ? `${roster.term.name} · ${filled} filled${vacant > 0 ? `, ${vacant} open` : ''}`
           : 'No officers have been entered yet.'}
         {roster.term &&
           !roster.term.isActive &&
-          ` — the most recent term with officers entered${
+          ` · This is the most recent term with officers entered${
             roster.activeTermName ? `; none yet for ${roster.activeTermName}` : ''
           }.`}
       </p>
@@ -231,7 +199,9 @@ async function HousingSection({
     (requestedTermId && terms.some((t) => t.id === requestedTermId) ? requestedTermId : null) ??
     activeTerm?.id ??
     terms[0]?.id
-  if (!termId) return <p className="text-sm text-muted-foreground">No terms yet.</p>
+  if (!termId) {
+    return <OversightEmpty title="No terms yet">This group has not set up a term.</OversightEmpty>
+  }
 
   const facilities = await getOccupancyDal(supabase, organizationId, termId)
   const packets = (
@@ -248,52 +218,7 @@ async function HousingSection({
         selectedTermId={termId}
         activeTermId={activeTerm?.id ?? null}
       />
-      <div className="space-y-4">
-        <h2 className="text-base font-semibold">Housing contracts</h2>
-        {packets.length === 0 && (
-          <p className="text-sm text-muted-foreground">
-            No contracts have been sent for this term.
-          </p>
-        )}
-        {packets.map((p) => (
-          <div key={`${p.facility_name}-${p.created_at}`} className="space-y-2">
-            <p className="text-sm">
-              {p.facility_name} · {p.term_name} —{' '}
-              <span className="text-muted-foreground">
-                {p.fully_signed_count} of {p.total} fully signed
-              </span>
-            </p>
-            <div className="overflow-x-auto rounded-lg border border-border">
-              <table className="w-full text-sm">
-                <thead className="bg-muted/40 text-left text-xs text-muted-foreground">
-                  <tr>
-                    <th className="px-3 py-2 font-medium">Resident</th>
-                    <th className="px-3 py-2 font-medium">Room</th>
-                    <th className="px-3 py-2 font-medium">Resident</th>
-                    <th className="px-3 py-2 font-medium">House manager</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {p.residents.map((r) => (
-                    <tr key={r.package_id} className="border-t border-border">
-                      <td className="px-3 py-2">{r.person_name}</td>
-                      <td className="px-3 py-2 text-muted-foreground">{r.room_name}</td>
-                      <td className="px-3 py-2">
-                        {r.resident_signed
-                          ? 'Signed'
-                          : r.resident_status === 'declined'
-                            ? 'Declined'
-                            : 'Not signed'}
-                      </td>
-                      <td className="px-3 py-2">{r.manager_signed ? 'Signed' : 'Not signed'}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        ))}
-      </div>
+      <OversightContracts packets={packets} />
     </section>
   )
 }

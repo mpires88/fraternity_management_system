@@ -6,6 +6,15 @@ this document wins.
 
 ## Progress
 
+- **Oversight page restyled (2026-12-20, user asked; UI only).**
+  `oversight/page.tsx` keeps its data loading and permission checks; the
+  read-only pieces moved to `components/oversight/oversight-views.tsx`
+  (header, pill tabs, roster table, contract list with "N of M signed by
+  everyone", empty states). `audience-control.tsx` and
+  `overseer-settings-form.tsx` restyled (brand colors, "Lock"/"Locked"
+  toggle). "vacant" is now "open". Checked with sample data in the preview
+  only — not signed in, no action run.
+
 - **Officers page restyled (2026-12-20, user asked; UI only).**
   `components/members/officer-list.tsx` (also used read-only on Oversight)
   is now a grid of position cards: title, holder with photo and email,

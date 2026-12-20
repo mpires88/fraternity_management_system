@@ -5,11 +5,12 @@ import { useRouter } from 'next/navigation'
 import { useMemo, useState, useTransition } from 'react'
 import { updateOverseerSettingsAction } from '@/actions/oversight.action'
 import { allTimeZones, COMMON_TIME_ZONES } from '@/components/admin/tabs/time-zone-card'
+import { PILL, PILL_BRAND } from '@/components/home/pill-styles'
 import { zoneLongLabel } from '@/lib/utils/dates'
 import { OVERSEER_SETTINGS } from '@/lib/utils/settings'
 
 const INPUT =
-  'w-44 px-2.5 py-1.5 border border-input rounded-lg text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-brand'
+  'w-52 rounded-xl border border-border bg-background px-3.5 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-brand/40'
 
 type Props = {
   relationshipId: string
@@ -76,26 +77,33 @@ export function OverseerSettingsForm({ relationshipId, groupName, values, locked
       setMessage(
         result.success
           ? { ok: true, text: 'Saved' }
-          : { ok: false, text: result.error ?? 'Could not save' }
+          : { ok: false, text: result.error ?? 'Could not save. Please try again.' }
       )
       if (result.success) router.refresh()
     })
   }
 
   return (
-    <section className="space-y-4 max-w-2xl">
-      <p className="text-sm text-muted-foreground">
-        Give {groupName} a value to start from, or lock it so {groupName} cannot change it. Leave a
-        setting blank to stay out of it. A setting locked by the national organization still wins.
-      </p>
-      <div className="rounded-lg border border-border divide-y divide-border">
+    <section className="max-w-3xl rounded-2xl border border-border bg-card">
+      <div className="p-5">
+        <h2 className="text-lg font-semibold tracking-tight text-foreground">Settings and locks</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Give {groupName} a value to start from, or lock it so {groupName} cannot change it. Leave
+          a setting empty to stay out of it. A setting locked by the national organization still
+          wins.
+        </p>
+      </div>
+      <div className="divide-y divide-border border-t border-border">
         {OVERSEER_SETTINGS.map((def) => {
           const value = draft[def.key] ?? ''
           const isBlank = value.trim() === ''
           const id = `overseer-${def.key}`
           return (
-            <div key={def.key} className="flex flex-wrap items-center justify-between gap-3 p-3">
-              <label htmlFor={id} className="text-sm font-medium">
+            <div
+              key={def.key}
+              className="flex flex-wrap items-center justify-between gap-3 px-5 py-3"
+            >
+              <label htmlFor={id} className="text-sm font-medium text-foreground">
                 {def.label}
               </label>
               <div className="flex items-center gap-3">
@@ -136,37 +144,46 @@ export function OverseerSettingsForm({ relationshipId, groupName, values, locked
                   />
                 )}
                 <label
-                  className={`flex items-center gap-1.5 text-xs ${
-                    isBlank ? 'text-muted-foreground/50' : 'text-muted-foreground'
+                  className={`flex w-[88px] items-center justify-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand/40 ${
+                    isBlank
+                      ? 'border-border text-muted-foreground/50'
+                      : locks[def.key]
+                        ? 'cursor-pointer border-brand bg-brand/10 text-brand'
+                        : 'cursor-pointer border-border text-muted-foreground hover:bg-accent'
                   }`}
                 >
                   <input
                     type="checkbox"
                     checked={!isBlank && locks[def.key] === true}
                     disabled={isBlank || isPending}
+                    className="sr-only"
                     onChange={(e) => {
                       setMessage(null)
                       setLocks((l) => ({ ...l, [def.key]: e.target.checked }))
                     }}
                   />
-                  <Lock size={11} /> Lock
+                  <Lock size={11} aria-hidden="true" />
+                  {!isBlank && locks[def.key] ? 'Locked' : 'Lock'}
                 </label>
               </div>
             </div>
           )
         })}
       </div>
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-3 border-t border-border bg-muted/40 px-5 py-4">
         <button
           type="button"
           onClick={save}
           disabled={isPending}
-          className="px-3 py-1.5 text-sm font-medium rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 transition-colors"
+          className={`${PILL} ${PILL_BRAND} disabled:opacity-50`}
         >
           {isPending ? 'Saving…' : 'Save'}
         </button>
         {message && (
-          <span className={`text-xs ${message.ok ? 'text-green-600' : 'text-destructive'}`}>
+          <span
+            role={message.ok ? 'status' : 'alert'}
+            className={`text-sm font-medium ${message.ok ? 'text-success' : 'text-destructive'}`}
+          >
             {message.text}
           </span>
         )}
