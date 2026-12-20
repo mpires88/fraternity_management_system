@@ -24,11 +24,8 @@ const timeZoneField = z
   .refine(isValidTimeZone, { message: 'Pick a time zone from the list' })
   .optional()
 
-/** Phase 19: basics an overseeing group may set or lock for the group below
- * it. Not offered to the national tier — its chapters span every time zone. */
-export const generalSettingsSchema = z.object({ time_zone: timeZoneField }).strict()
-
-/** The group's own basics — adds the settings only a group decides. */
+/** The group's own basics — settings only the group decides; no tier above
+ * it (national or overseeing group) accepts a `general` section. */
 export const groupGeneralSettingsSchema = z
   .object({
     time_zone: timeZoneField,
@@ -61,7 +58,6 @@ export const overseerSettingsSchema = z
   .object({
     terminology: terminologySchema,
     governance: governanceSchema,
-    general: generalSettingsSchema,
     locked: lockedSchema,
   })
   .strict()

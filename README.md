@@ -1,6 +1,6 @@
 # Chapter Portal
 
-*Working title.* A multi-tenant web app for running a fraternity chapter and its related bodies
+A multi-tenant web app for running a fraternity chapter and its related bodies
 (housing corporation, advisory board): member roster, requirements and dues
 tracking, notifications, polls, documents and signing, recruitment, budgets,
 reimbursements, housing and issues.

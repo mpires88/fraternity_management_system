@@ -1,5 +1,6 @@
 import { type DbClient, type MutationResult, untypedClient } from '@/dal/types'
 import type { Json } from '@/lib/supabase/types'
+import { type EmailMatch, exactEmailMatches } from '@/lib/utils/advisory-admin'
 import { escapeLikePattern } from '@/lib/utils/like-pattern'
 import { mergeNationalSettingsSections, type NationalSettingsSections } from '@/lib/utils/settings'
 
@@ -315,6 +316,147 @@ export async function provisionAdvisoryGroupDal(
     return { success: false, error: error.message }
   }
   return { success: true, data: data as unknown as ProvisionAdvisoryGroupResult }
+}
+
+/**
+ * The people `provision_advisory_group` would match for this email (exact,
+ * case-insensitive, personal or school address), with the groups they are in
+ * so the platform admin can tell who it is. Reads across every tenant: pass
+ * the service-role client, and only after asserting platform admin.
+ */
+export async function findPersonsByEmailDal(
+  service: DbClient,
+  email: string
+): Promise<EmailMatch[]> {
+  // Same guard as findAccountsByEmailDal: .or() parses commas and parens
+  const wanted = email.trim()
+  if (/[,()\s]/.test(wanted)) return []
+  const pattern = escapeLikePattern(wanted)
+  const { data: rows, error } = await service
+    .from('persons')
+    .select('id, full_name, personal_email, school_email, auth_user_id')
+    .or(`personal_email.ilike.${pattern},school_email.ilike.${pattern}`)
+    .limit(20)
+  if (error) throw new Error(`person lookup failed: ${error.message}`)
+  const persons = exactEmailMatches(rows ?? [], email)
+  if (persons.length === 0) return []
+
+  const { data: memberships } = await service
+    .from('group_memberships')
+    .select('person_id, groups(name)')
+    .in(
+      'person_id',
+      persons.map((p) => p.id)
+    )
+    .is('ended_at', null)
+  const groupsByPerson = new Map<string, Set<string>>()
+  for (const m of memberships ?? []) {
+    const name = (m.groups as { name: string } | null)?.name
+    if (!name) continue
+    const set = groupsByPerson.get(m.person_id) ?? new Set<string>()
+    set.add(name)
+    groupsByPerson.set(m.person_id, set)
+  }
+
+  return persons.map((p) => ({
+    person_id: p.id,
+    full_name: p.full_name,
+    has_account: p.auth_user_id != null,
+    groups: [...(groupsByPerson.get(p.id) ?? [])].sort(),
+  }))
+}
+
+// ── Group relationships (platform admin) ──────────────────────────────────
+
+export type GroupRelationshipRow = {
+  id: string
+  status: string | null
+  created_at: string | null
+  typeName: string
+  typeSlug: string
+  parentName: string
+  childName: string
+  /** The organization the overseen (child) group belongs to */
+  organizationName: string
+}
+
+type RelatedGroup = { name: string; organizations: { name: string } | null } | null
+
+/**
+ * Every relationship on the platform, for the platform-admin screen. Reads
+ * with the caller's own client: `group_relationships_platform_admin_select`
+ * and `groups_platform_admin_select` show a platform admin all of them.
+ */
+export async function listGroupRelationshipsDal(
+  supabase: DbClient
+): Promise<GroupRelationshipRow[]> {
+  const { data, error } = await supabase
+    .from('group_relationships')
+    .select(
+      'id, status, created_at, org_relationship_types(name, slug), parent:groups!group_relationships_parent_group_id_fkey(name, organizations(name)), child:groups!group_relationships_child_group_id_fkey(name, organizations(name))'
+    )
+  if (error) throw new Error(`relationships read failed: ${error.message}`)
+  return (data ?? [])
+    .map((row) => {
+      const type = row.org_relationship_types as { name: string; slug: string } | null
+      const parent = row.parent as unknown as RelatedGroup
+      const child = row.child as unknown as RelatedGroup
+      return {
+        id: row.id,
+        status: row.status,
+        created_at: row.created_at,
+        typeName: type?.name ?? 'Related to',
+        typeSlug: type?.slug ?? '',
+        parentName: parent?.name ?? 'Unknown group',
+        childName: child?.name ?? 'Unknown group',
+        organizationName: child?.organizations?.name ?? parent?.organizations?.name ?? '—',
+      }
+    })
+    .sort(
+      (a, b) =>
+        a.organizationName.localeCompare(b.organizationName) ||
+        a.parentName.localeCompare(b.parentName)
+    )
+}
+
+/**
+ * Moves a relationship to a status it is not already in, and verifies a row
+ * changed: RLS or a stale screen matching no row is reported, not passed off
+ * as success.
+ */
+export async function setRelationshipStatusDal(
+  supabase: DbClient,
+  relationshipId: string,
+  to: 'active' | 'rejected'
+): Promise<MutationResult<{ id: string }>> {
+  const { data, error } = await supabase
+    .from('group_relationships')
+    .update({ status: to })
+    .eq('id', relationshipId)
+    .neq('status', to)
+    .select('id')
+  if (error) return { success: false, error: error.message }
+  if (!data?.length)
+    return {
+      success: false,
+      error: 'Nothing changed — the relationship is already in that state, or no longer exists',
+    }
+  return { success: true, data: { id: data[0].id } }
+}
+
+export async function deleteRelationshipDal(
+  supabase: DbClient,
+  relationshipId: string
+): Promise<MutationResult<{ id: string }>> {
+  const { data, error } = await supabase
+    .from('group_relationships')
+    .delete()
+    .eq('id', relationshipId)
+    .select('id')
+  if (error) return { success: false, error: error.message }
+  if (!data?.length)
+    return { success: false, error: 'Nothing was removed — the relationship no longer exists' }
+  return { success: true, data: { id: data[0].id } }
 }
 
 export type RelationshipTypeRow = {

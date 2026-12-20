@@ -3,13 +3,17 @@
 import { createValidatedAction } from '@/actions/utils/action-helpers'
 import {
   createParentOrgDal,
+  findPersonsByEmailDal,
   provisionAdvisoryGroupDal,
   provisionChapterDal,
 } from '@/dal/platform-admin'
 import { assertPlatformAdmin } from '@/lib/auth/org-context'
 import { UserFacingError } from '@/lib/errors'
+import { createServiceRoleClient } from '@/lib/supabase/service-role'
+import { previewAdvisoryAdmin } from '@/lib/utils/advisory-admin'
 import {
   createNationalOrgSchema,
+  previewAdvisoryAdminSchema,
   provisionAdvisoryGroupSchema,
   provisionChapterSchema,
 } from '@/lib/validations/tenant-onboarding'
@@ -90,4 +94,20 @@ export const provisionAdvisoryGroup = createValidatedAction(
     }
   },
   { revalidatePaths: ['/platform-admin', '/platform-admin/chapters'] }
+)
+
+/**
+ * What the advisory-group setup will do with the first admin's email: reuse
+ * the one person who has it, create a new person, or refuse (several people
+ * share it). Shown for confirmation before anything is created (user decision
+ * 2026-12-19). People are platform-wide, so the lookup needs the service
+ * role — gated on platform admin first.
+ */
+export const previewAdvisoryGroupAdmin = createValidatedAction(
+  previewAdvisoryAdminSchema,
+  async (supabase, _actor, input) => {
+    await assertPlatformAdmin(supabase)
+    const matches = await findPersonsByEmailDal(createServiceRoleClient(), input.admin_email)
+    return previewAdvisoryAdmin(matches)
+  }
 )

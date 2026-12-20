@@ -15,7 +15,7 @@ export type DbClient = SupabaseClient<Database>
 
 /**
  * For columns added by a migration that is not in the generated types yet
- * (`organizations.code`, migration 20261220000002). Same client, no column
+ * (`organizations.code`, migration 20261220000004). Same client, no column
  * checking. TODO: drop the callers' use of this once `npm run types:db` has
  * been re-run after the push.
  */

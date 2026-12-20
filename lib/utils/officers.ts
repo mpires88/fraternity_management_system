@@ -86,3 +86,23 @@ export function countOfficers(sections: OfficerSection[]): { filled: number; vac
   }
   return { filled, vacant }
 }
+
+/** The part of a membership's status that bears on holding office. */
+export type OfficeStanding = {
+  slug: string | null
+  override_can_hold_office: boolean | null
+} | null
+
+/**
+ * Whether a position counts for this person (user decision 2026-12-19: an
+ * alumni-status member gets no officer access from a position, even one never
+ * ended). Driven by the status's own `override_can_hold_office` flag — never a
+ * status name — and, with several active memberships in the group, one whose
+ * status allows office is enough. Keep in step with the SQL helper
+ * `get_my_office_eligible_group_ids()`.
+ */
+export function mayHoldOffice(standings: OfficeStanding[]): boolean {
+  return standings.some(
+    (s) => s != null && s.slug !== 'expelled' && s.override_can_hold_office !== false
+  )
+}

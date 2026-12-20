@@ -71,11 +71,13 @@ UPDATE group_relationships SET settings = settings || '{"audience":"admins"}' WH
 SELECT t.login('aa000000-0000-0000-0000-000000000004');
 SELECT t.ok((SELECT count(*) FROM group_memberships WHERE group_id = :chapter) = 3, 'admins-only audience still shows the roster to admins');
 ROLLBACK;
-BEGIN;  -- assignment ended today: no longer an officer
+-- The exact boundary (the group's own midnight) is in officer_cutoff.test.sql;
+-- yesterday in UTC has ended in every time zone the default could be.
+BEGIN;  -- assignment has ended: no longer an officer
 :snhc_officer_setup;
-UPDATE position_assignments SET term_end = CURRENT_DATE WHERE id = '9a000000-0000-0000-0000-000000000001';
+UPDATE position_assignments SET term_end = CURRENT_DATE - 1 WHERE id = '9a000000-0000-0000-0000-000000000001';
 SELECT t.login('aa000000-0000-0000-0000-000000000005');
-SELECT t.ok((SELECT count(*) FROM group_memberships WHERE group_id = :chapter) = 0, 'an officer whose assignment ended today sees no roster');
+SELECT t.ok((SELECT count(*) FROM group_memberships WHERE group_id = :chapter) = 0, 'an officer whose assignment has ended sees no roster');
 ROLLBACK;
 BEGIN;  -- outgoing officer inside the handover period
 :snhc_officer_setup;
@@ -124,27 +126,10 @@ SELECT t.ok(t.rows($$DELETE FROM group_relationships WHERE id = '4a000000-0000-0
 SELECT t.ok(t.rows($$UPDATE group_relationships SET status = 'rejected' WHERE id = '4a000000-0000-0000-0000-000000000002'$$) <= 0, 'chapter admin cannot end oversight');
 SELECT t.ok(t.rows($$UPDATE group_relationships SET settings = settings || '{"permissions":{"can_view_members":false}}' WHERE id = '4a000000-0000-0000-0000-000000000002'$$) <= 0, 'chapter admin cannot switch off the overseer''s view');
 SELECT t.ok(t.rows($$UPDATE group_relationships SET parent_group_id = '6a000000-0000-0000-0000-000000000001' WHERE id = '4a000000-0000-0000-0000-000000000003'$$) <= 0, 'a relationship cannot be re-pointed');
--- the chapter accepts the dormant advisory group's pending link…
-UPDATE group_relationships SET status = 'active' WHERE id = '4a000000-0000-0000-0000-000000000004';
-SELECT t.ok((SELECT status FROM group_relationships WHERE id = '4a000000-0000-0000-0000-000000000004') = 'active', 'the other side can accept a pending relationship');
--- …and may later drop a non-oversight link
-SELECT t.ok(t.rows($$DELETE FROM group_relationships WHERE id = '4a000000-0000-0000-0000-000000000004'$$) = 1, 'chapter admin can remove an advisory (non-oversight) link');
--- the chapter proposing to oversee someone else starts pending
-INSERT INTO group_relationships (id, parent_group_id, child_group_id, relationship_type_id, status)
-SELECT '4a000000-0000-0000-0000-0000000000aa', '6a000000-0000-0000-0000-000000000001', '6a000000-0000-0000-0000-000000000002', id, 'active'
-  FROM org_relationship_types WHERE slug = 'oversees';
-RESET ROLE;
-SELECT t.ok((SELECT status FROM group_relationships WHERE id = '4a000000-0000-0000-0000-0000000000aa') = 'pending', 'a one-sided relationship is forced to pending even if "active" was sent');
 ROLLBACK;
 
-BEGIN;  -- officer of an unrelated organization tries to grant itself oversight
-SELECT t.login('aa000000-0000-0000-0000-000000000008');
-INSERT INTO group_relationships (id, parent_group_id, child_group_id, relationship_type_id, status)
-SELECT '4a000000-0000-0000-0000-0000000000bb', '6a000000-0000-0000-0000-000000000009', '6a000000-0000-0000-0000-000000000001', id, 'active'
-  FROM org_relationship_types WHERE slug = 'oversees';
-SELECT t.ok(t.rows($$UPDATE group_relationships SET status = 'active' WHERE id = '4a000000-0000-0000-0000-0000000000bb'$$) <= 0, 'a stranger cannot activate its own oversight claim');
-SELECT t.ok((SELECT count(*) FROM group_memberships WHERE group_id = :chapter) = 0, 'a stranger''s pending claim shows no roster');
-ROLLBACK;
+-- Creating, starting, ending and removing relationships: see
+-- relationships.test.sql (platform admins only, 20261219000003).
 
 -- ── Outsider and member baselines unchanged ─────────────────────────────────
 BEGIN;

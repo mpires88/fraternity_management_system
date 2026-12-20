@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { currentHolderFilter } from '@/dal/positions'
+import { currentHolderFilter, groupTodayDal } from '@/dal/positions'
 import type { DbClient, MutationResult } from '@/dal/types'
 import type { LineAllocation, SpendingRow } from '@/lib/utils/budgets'
 
@@ -46,7 +46,7 @@ export type ReimbursementWithDetails = ReimbursementRow & {
 
 /**
  * `reimbursement_line_allocations`, `reimbursements.return_note` and
- * `set_reimbursement_allocations()` come from migration 20261220000001 and are
+ * `set_reimbursement_allocations()` come from migration 20261220000003 and are
  * not in the generated types until `npm run types:db` is re-run after the push.
  * Queries that touch them go through this untyped view of the same client.
  * TODO: drop this (use `supabase` directly) once types.ts is regenerated.
@@ -527,7 +527,7 @@ export async function getProposalPositionHoldersDal(
     .select('person_id')
     .eq('position_id', proposal.position_id)
     .eq('group_id', groupId)
-    .or(currentHolderFilter())
+    .or(currentHolderFilter(await groupTodayDal(supabase, groupId)))
 
   return (holders ?? []).map((h) => h.person_id)
 }

@@ -45,10 +45,10 @@ export const SETTINGS_REGISTRY: SettingDefinition[] = [
   { key: 'governance.bid_vote_threshold', label: 'Bid vote threshold', lockable: true },
   { key: 'governance.quorum', label: 'Voting quorum', lockable: true },
   // Phase 19: deadlines and event times are entered in chapter time (IANA
-  // name). Local to the chapter: a national's chapters span every time zone,
-  // so the national tier has no say (user decision 2026-12-19) — the
-  // overseeing group, which is local too, may still set or lock it.
-  { key: 'general.time_zone', label: 'Time zone', lockable: true, national: false },
+  // name). The chapter's own setting: neither the national (its chapters span
+  // every time zone) nor the overseeing group sets or locks it (user
+  // decisions 2026-12-19).
+  { key: 'general.time_zone', label: 'Time zone', lockable: false, national: false },
   // Days an outgoing officer keeps access after term rollover. The group's
   // own call (user decision 2026-12-18): never inherited or locked from above
   {
@@ -197,7 +197,16 @@ export function overseerTierFromJson(
   raw: Record<string, unknown> | null | undefined
 ): TierValues | null {
   if (!isRecord(raw)) return null
-  return { values: flattenSettingsJson(raw), locked: extractLockedJson(raw) }
+  const values = flattenSettingsJson(raw)
+  const locked = extractLockedJson(raw)
+  // Settings only the group itself decides: drop whatever is stored for them
+  for (const def of SETTINGS_REGISTRY) {
+    if (!def.lockable) {
+      delete values[def.key]
+      delete locked[def.key]
+    }
+  }
+  return { values, locked }
 }
 
 /** Who a locked or inherited value comes from, for messages and badges. */
@@ -267,7 +276,6 @@ export const OVERSEER_SETTINGS: SettingDefinition[] = SETTINGS_REGISTRY.filter((
 export type OverseerSettingsSections = {
   terminology: Record<string, string>
   governance: Record<string, number | undefined>
-  general: Record<string, string | undefined>
   locked: Record<string, boolean>
 }
 
@@ -295,7 +303,8 @@ export function checkOverseerSettings(sections: OverseerSettingsSections): strin
 /**
  * Replaces the overseer tier inside `group_relationships.settings` from a
  * full-form save, keeping the relationship's other keys (`permissions`,
- * `audience`, `proposed_by`).
+ * `audience`, `proposed_by`). The tier has no `general` section: those
+ * settings are the group's own.
  */
 export function mergeOverseerSettingsSections(
   current: Record<string, unknown> | null | undefined,
@@ -304,7 +313,9 @@ export function mergeOverseerSettingsSections(
   return replaceSections(current, {
     terminology: sections.terminology,
     governance: sections.governance,
-    general: sections.general,
+    // No overseer-settable key lives here any more; clear what an earlier
+    // version may have stored (the time zone)
+    general: {},
     locked: onlyTrue(sections.locked),
   })
 }
@@ -388,6 +399,18 @@ export function applyGroupSettingsWrite(
  */
 export function chapterTimeZone(effective: EffectiveSettings | null | undefined): string {
   const value = effective?.['general.time_zone']?.value
+  return typeof value === 'string' && isValidTimeZone(value) ? value : DEFAULT_TIME_ZONE
+}
+
+/**
+ * The same zone read straight from a group's stored `settings` — for code that
+ * has the group row but not the resolved tiers. Equivalent to
+ * `chapterTimeZone` because no tier above the group sets the time zone, and to
+ * the SQL helper `group_today()`.
+ */
+export function groupOwnTimeZone(groupSettings: unknown): string {
+  const general = isRecord(groupSettings) ? groupSettings.general : null
+  const value = isRecord(general) ? general.time_zone : null
   return typeof value === 'string' && isValidTimeZone(value) ? value : DEFAULT_TIME_ZONE
 }
 

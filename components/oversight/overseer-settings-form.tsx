@@ -2,11 +2,9 @@
 
 import { Lock } from 'lucide-react'
 import { useRouter } from 'next/navigation'
-import { useMemo, useState, useTransition } from 'react'
+import { useState, useTransition } from 'react'
 import { updateOverseerSettingsAction } from '@/actions/oversight.action'
-import { allTimeZones, COMMON_TIME_ZONES } from '@/components/admin/tabs/time-zone-card'
 import { PILL, PILL_BRAND } from '@/components/home/pill-styles'
-import { zoneLongLabel } from '@/lib/utils/dates'
 import { OVERSEER_SETTINGS } from '@/lib/utils/settings'
 
 const INPUT =
@@ -36,7 +34,6 @@ export function OverseerSettingsForm({ relationshipId, groupName, values, locked
   )
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
   const [isPending, startTransition] = useTransition()
-  const otherZones = useMemo(() => allTimeZones().filter((z) => !COMMON_TIME_ZONES.includes(z)), [])
 
   function setValue(key: string, value: string) {
     setMessage(null)
@@ -49,7 +46,6 @@ export function OverseerSettingsForm({ relationshipId, groupName, values, locked
     setMessage(null)
     const terminology: Record<string, string> = {}
     const governance: Record<string, number> = {}
-    const general: Record<string, string> = {}
     const lockedOut: Record<string, boolean> = {}
     for (const def of OVERSEER_SETTINGS) {
       const raw = (draft[def.key] ?? '').trim()
@@ -65,14 +61,13 @@ export function OverseerSettingsForm({ relationshipId, groupName, values, locked
           return
         }
         governance[sub] = n
-      } else if (section === 'terminology') terminology[sub] = raw
-      else general[sub] = raw
+      } else terminology[sub] = raw
       if (locks[def.key]) lockedOut[def.key] = true
     }
     startTransition(async () => {
       const result = await updateOverseerSettingsAction({
         relationship_id: relationshipId,
-        settings: { terminology, governance, general, locked: lockedOut },
+        settings: { terminology, governance, locked: lockedOut },
       })
       setMessage(
         result.success
@@ -107,42 +102,16 @@ export function OverseerSettingsForm({ relationshipId, groupName, values, locked
                 {def.label}
               </label>
               <div className="flex items-center gap-3">
-                {def.key === 'general.time_zone' ? (
-                  <select
-                    id={id}
-                    value={value}
-                    disabled={isPending}
-                    onChange={(e) => setValue(def.key, e.target.value)}
-                    className={INPUT}
-                  >
-                    <option value="">Not set</option>
-                    <optgroup label="United States">
-                      {COMMON_TIME_ZONES.map((z) => (
-                        <option key={z} value={z}>
-                          {zoneLongLabel(z)}
-                        </option>
-                      ))}
-                    </optgroup>
-                    <optgroup label="Everywhere else">
-                      {otherZones.map((z) => (
-                        <option key={z} value={z}>
-                          {z.replace(/_/g, ' ')}
-                        </option>
-                      ))}
-                    </optgroup>
-                  </select>
-                ) : (
-                  <input
-                    id={id}
-                    type={def.key.startsWith('governance.') ? 'number' : 'text'}
-                    {...(def.key.startsWith('governance.') ? { step: 0.01, min: 0, max: 1 } : {})}
-                    value={value}
-                    disabled={isPending}
-                    placeholder="Not set"
-                    onChange={(e) => setValue(def.key, e.target.value)}
-                    className={INPUT}
-                  />
-                )}
+                <input
+                  id={id}
+                  type={def.key.startsWith('governance.') ? 'number' : 'text'}
+                  {...(def.key.startsWith('governance.') ? { step: 0.01, min: 0, max: 1 } : {})}
+                  value={value}
+                  disabled={isPending}
+                  placeholder="Not set"
+                  onChange={(e) => setValue(def.key, e.target.value)}
+                  className={INPUT}
+                />
                 <label
                   className={`flex w-[88px] items-center justify-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand/40 ${
                     isBlank

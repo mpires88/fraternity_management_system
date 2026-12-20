@@ -3634,6 +3634,10 @@ export type Database = {
         Args: { p_module: string }
         Returns: string[]
       }
+      get_my_office_eligible_group_ids: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
       get_my_officer_group_ids: {
         Args: Record<PropertyKey, never>
         Returns: string[]
@@ -3656,6 +3660,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: string[]
       }
+      group_today: { Args: { p_group_id: string }; Returns: string }
       is_document_signing_party: {
         Args: { p_document_id: string }
         Returns: boolean

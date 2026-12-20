@@ -1,6 +1,6 @@
 # Project context
 
-This is Chapter Portal, the chapter management platform.
+This is Chapter Portal (domain: chapterportal.app), the chapter management platform.
 
 - **`docs/PLAN.md` is the active implementation plan — read it before making changes.**
   Its §0 session protocol (git rules, escalation rules, progress ledger) is binding.

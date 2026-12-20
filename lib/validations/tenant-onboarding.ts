@@ -51,3 +51,8 @@ export const provisionAdvisoryGroupSchema = z.object({
   admin_name: z.string().min(2).max(120),
   admin_email: z.string().email().max(255),
 })
+
+/** Looks up who an advisory group's first-admin email already belongs to. */
+export const previewAdvisoryAdminSchema = z.object({
+  admin_email: z.string().email().max(255),
+})
