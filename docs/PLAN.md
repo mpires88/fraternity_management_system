@@ -6,6 +6,14 @@ this document wins.
 
 ## Progress
 
+- **Time zone moved to a new "My settings" page (2026-12-20, user asked:
+  "time zone should be in the users settings not their profile").** New
+  route `[group]/my-settings` (no data loading; the group layout already
+  checks sign-in) with the time zone card (moved to
+  `components/my-settings/`, unchanged behaviour) and a new Appearance card
+  (light/dark, the same next-themes switch as the side menu). Linked from
+  the side menu footer under My Profile and from the phone "More" sheet.
+  The card is gone from My Profile. Checked in the preview only.
 - **My Profile restyled (2026-12-20, user asked; UI only).** `profile-page`,
   `address-card` (also shown on a member's profile), `change-request-dialog`
   (now `FormDialog`), `personal-time-zone-card`, `profile-photo-upload`.

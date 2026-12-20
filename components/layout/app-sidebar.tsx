@@ -1,6 +1,6 @@
 'use client'
 
-import { ChevronDown, CircleUser, LogOut, Menu } from 'lucide-react'
+import { ChevronDown, CircleUser, LogOut, Menu, SlidersHorizontal } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
@@ -204,6 +204,13 @@ export function AppSidebar() {
             >
               <CircleUser size={13} />
               My Profile
+            </Link>
+            <Link
+              href={`${base}/my-settings`}
+              className="flex items-center gap-2 w-full px-2 py-1.5 text-xs text-muted-foreground hover:text-foreground hover:bg-accent rounded-md transition-colors mb-1"
+            >
+              <SlidersHorizontal size={13} />
+              My settings
             </Link>
             <div className="flex items-center gap-2">
               <ThemeToggle />

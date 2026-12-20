@@ -8,7 +8,6 @@ import { PILL, PILL_BRAND, PILL_QUIET } from '@/components/home/pill-styles'
 import { ERROR_BANNER, Panel, RolePill, StatusPill, TAG } from '@/components/members/member-styles'
 import { AddressCard } from '@/components/profile/address-card'
 import { ChangeRequestDialog } from '@/components/profile/change-request-dialog'
-import { PersonalTimeZoneCard } from '@/components/profile/personal-time-zone-card'
 import { ProfilePhotoUpload } from '@/components/profile/profile-photo-upload'
 import { MemberAvatar } from '@/components/shared/member-avatar'
 import { FIELD_INPUT } from '@/components/ui/form-dialog'
@@ -161,8 +160,6 @@ export function ProfilePage({
           </Panel>
 
           <AddressCard personId={profile.id} addresses={addresses} editable />
-
-          <PersonalTimeZoneCard />
 
           <Panel title="Records your officers keep">
             <p className="-mt-2 mb-4 text-sm text-muted-foreground">

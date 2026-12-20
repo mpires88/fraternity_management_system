@@ -1,6 +1,6 @@
 'use client'
 
-import { CircleUser, LogOut, MoreHorizontal, X } from 'lucide-react'
+import { CircleUser, LogOut, MoreHorizontal, SlidersHorizontal, X } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
@@ -125,6 +125,13 @@ export function MobileBottomBar() {
                 <span className="truncate">{person.full_name}</span>
               </Link>
               <div className="flex items-center gap-2 shrink-0">
+                <Link
+                  href={`${base}/my-settings`}
+                  aria-label="My settings"
+                  className="p-1.5 text-muted-foreground"
+                >
+                  <SlidersHorizontal size={16} />
+                </Link>
                 <ThemeToggle />
                 <button
                   type="button"

@@ -129,7 +129,7 @@ export function useOrg(): OrgContextValue {
 const subscribeNever = () => () => {}
 
 /**
- * The zone the viewer reads times in (Phase 19): their My Profile setting
+ * The zone the viewer reads times in (Phase 19): their My settings choice
  * (`persons.time_zone`), else the device's zone. With no setting, the server
  * render and hydration use the chapter zone, then the client switches — so
  * there is no hydration mismatch.
