@@ -124,27 +124,10 @@ SELECT t.ok(t.rows($$DELETE FROM group_relationships WHERE id = '4a000000-0000-0
 SELECT t.ok(t.rows($$UPDATE group_relationships SET status = 'rejected' WHERE id = '4a000000-0000-0000-0000-000000000002'$$) <= 0, 'chapter admin cannot end oversight');
 SELECT t.ok(t.rows($$UPDATE group_relationships SET settings = settings || '{"permissions":{"can_view_members":false}}' WHERE id = '4a000000-0000-0000-0000-000000000002'$$) <= 0, 'chapter admin cannot switch off the overseer''s view');
 SELECT t.ok(t.rows($$UPDATE group_relationships SET parent_group_id = '6a000000-0000-0000-0000-000000000001' WHERE id = '4a000000-0000-0000-0000-000000000003'$$) <= 0, 'a relationship cannot be re-pointed');
--- the chapter accepts the dormant advisory group's pending link…
-UPDATE group_relationships SET status = 'active' WHERE id = '4a000000-0000-0000-0000-000000000004';
-SELECT t.ok((SELECT status FROM group_relationships WHERE id = '4a000000-0000-0000-0000-000000000004') = 'active', 'the other side can accept a pending relationship');
--- …and may later drop a non-oversight link
-SELECT t.ok(t.rows($$DELETE FROM group_relationships WHERE id = '4a000000-0000-0000-0000-000000000004'$$) = 1, 'chapter admin can remove an advisory (non-oversight) link');
--- the chapter proposing to oversee someone else starts pending
-INSERT INTO group_relationships (id, parent_group_id, child_group_id, relationship_type_id, status)
-SELECT '4a000000-0000-0000-0000-0000000000aa', '6a000000-0000-0000-0000-000000000001', '6a000000-0000-0000-0000-000000000002', id, 'active'
-  FROM org_relationship_types WHERE slug = 'oversees';
-RESET ROLE;
-SELECT t.ok((SELECT status FROM group_relationships WHERE id = '4a000000-0000-0000-0000-0000000000aa') = 'pending', 'a one-sided relationship is forced to pending even if "active" was sent');
 ROLLBACK;
 
-BEGIN;  -- officer of an unrelated organization tries to grant itself oversight
-SELECT t.login('aa000000-0000-0000-0000-000000000008');
-INSERT INTO group_relationships (id, parent_group_id, child_group_id, relationship_type_id, status)
-SELECT '4a000000-0000-0000-0000-0000000000bb', '6a000000-0000-0000-0000-000000000009', '6a000000-0000-0000-0000-000000000001', id, 'active'
-  FROM org_relationship_types WHERE slug = 'oversees';
-SELECT t.ok(t.rows($$UPDATE group_relationships SET status = 'active' WHERE id = '4a000000-0000-0000-0000-0000000000bb'$$) <= 0, 'a stranger cannot activate its own oversight claim');
-SELECT t.ok((SELECT count(*) FROM group_memberships WHERE group_id = :chapter) = 0, 'a stranger''s pending claim shows no roster');
-ROLLBACK;
+-- Proposing, accepting and removing relationships: see
+-- test/rls-local/proposed/relationships.test.sql (platform admins only, pending adoption).
 
 -- ── Outsider and member baselines unchanged ─────────────────────────────────
 BEGIN;

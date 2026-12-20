@@ -6,6 +6,29 @@ this document wins.
 
 ## Progress
 
+- **Decision 1 WRITTEN, NOT applied (2026-12-19): who is related to whom is
+  decided by platform admins only.**
+  National and school needed nothing: they are `organizations` columns
+  (`parent_organization_id`, `university_id`) and that table's only write
+  policy already admits platform admins alone; no chapter or overseer screen
+  writes them. Relationships:
+  `supabase/proposed/relationships_platform_admin_only.sql` — creating,
+  deleting and any `status` change of a `group_relationships` row need a
+  platform admin (or the service role); the overseeing group's admins keep
+  editing `settings` (permissions, audience, settings tier); the
+  organization-admin branch of `is_relationship_superuser` is dropped. This
+  ENDS the propose / accept flow of 20261212000004 — no app screen used it;
+  `provision_advisory_group` runs as a platform admin and is unaffected.
+  Tests: `test/rls-local/proposed/relationships.test.sql` (17 checks) — NOT
+  RUN (Docker off). The six assertions of the old flow were removed from
+  `applied/oversight.test.sql`, because the proposed run loads both.
+  Consequence to know: a dormant (pending) relationship can now be switched
+  on only by a platform admin, and there is no screen for that yet.
+  FOUND, not fixed: `updateAdminSettingsDal` (`dal/admin.ts`) updates
+  `organizations.name` with the group admin's client; the same policy makes
+  that a silent no-op for anyone but a platform admin, and the DAL does not
+  check that a row changed (recurring finding #1).
+
 - **Decision 2 WRITTEN, database half NOT applied (2026-12-19): a position
   counts only while the holder's status allows office.** Rule, in both
   halves: the holder needs a current membership in the group whose status

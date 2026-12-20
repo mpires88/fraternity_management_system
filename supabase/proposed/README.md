@@ -13,6 +13,7 @@ it becomes a migration.
 | File | Status |
 |---|---|
 | `office_needs_eligible_status.sql` | A position gives officer access only while the holder's status allows holding office (user decision 2026-12-19). Test: `test/rls-local/proposed/office_status.test.sql`, not yet run. |
+| `relationships_platform_admin_only.sql` | Creating, deleting, starting or ending a group relationship needs a platform admin; the overseeing group's admins keep its settings (user decision 2026-12-19). Test: `test/rls-local/proposed/relationships.test.sql`, not yet run. On adoption move both proposed tests to `applied/`. |
 | `founder_flag.sql` | `group_memberships.is_founder`, so family lines can tell a founder from a missing big brother. Requested 2026-12-11. Not harness-tested. (`membership_write_hardening` is now applied, so this can go next.) |
 
 **Adopted 2026-12-13** (now `supabase/migrations/20261212000001`–`…04`, pushed to
