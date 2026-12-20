@@ -4,9 +4,7 @@ import { Save } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useState, useTransition } from 'react'
 import { updateParentOrg } from '@/actions/platform-admin.action'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { Button, Input, Label } from '@/components/platform-admin/pa-ui'
 import type { ParentOrgRow } from '@/dal/platform-admin'
 
 type Props = {
@@ -23,10 +21,12 @@ export function OrgBrandingForm({ org }: Props) {
   const [logoUrl, setLogoUrl] = useState(org.logo_url ?? '')
   const [website, setWebsite] = useState(org.website ?? '')
   const [saved, setSaved] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   function handleSave() {
+    setError(null)
     startTransition(async () => {
-      await updateParentOrg({
+      const result = await updateParentOrg({
         id: org.id,
         name: name.trim(),
         abbreviation: abbreviation.trim() || null,
@@ -35,6 +35,10 @@ export function OrgBrandingForm({ org }: Props) {
         logo_url: logoUrl.trim() || null,
         website: website.trim() || null,
       })
+      if (!result.success) {
+        setError(result.error ?? 'That did not save. Try again.')
+        return
+      }
       setSaved(true)
       setTimeout(() => setSaved(false), 2000)
       router.refresh()
@@ -62,14 +66,14 @@ export function OrgBrandingForm({ org }: Props) {
 
         <div className="grid grid-cols-2 gap-4">
           <div className="space-y-2">
-            <Label htmlFor="primary-color">Primary Color</Label>
+            <Label htmlFor="primary-color">Main color</Label>
             <div className="flex items-center gap-3">
               <input
                 type="color"
                 id="primary-color"
                 value={primaryColor}
                 onChange={(e) => setPrimaryColor(e.target.value)}
-                className="w-10 h-10 rounded border border-border cursor-pointer"
+                className="h-10 w-10 shrink-0 cursor-pointer rounded-xl border border-border bg-background p-1"
               />
               <Input
                 value={primaryColor}
@@ -80,14 +84,14 @@ export function OrgBrandingForm({ org }: Props) {
             </div>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="secondary-color">Secondary Color</Label>
+            <Label htmlFor="secondary-color">Second color</Label>
             <div className="flex items-center gap-3">
               <input
                 type="color"
                 id="secondary-color"
                 value={secondaryColor}
                 onChange={(e) => setSecondaryColor(e.target.value)}
-                className="w-10 h-10 rounded border border-border cursor-pointer"
+                className="h-10 w-10 shrink-0 cursor-pointer rounded-xl border border-border bg-background p-1"
               />
               <Input
                 value={secondaryColor}
@@ -99,7 +103,7 @@ export function OrgBrandingForm({ org }: Props) {
           </div>
         </div>
 
-        <div className="p-4 rounded-lg border border-border bg-muted/30">
+        <div className="p-4 rounded-xl border border-border bg-muted/40">
           <p className="text-xs font-medium text-muted-foreground mb-3">Preview</p>
           <div className="flex items-center gap-4">
             <div className="flex gap-2">
@@ -122,7 +126,7 @@ export function OrgBrandingForm({ org }: Props) {
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="logo-url">Logo URL</Label>
+          <Label htmlFor="logo-url">Logo web address</Label>
           <Input
             id="logo-url"
             value={logoUrl}
@@ -130,7 +134,7 @@ export function OrgBrandingForm({ org }: Props) {
             placeholder="https://example.com/logo.png"
           />
           {logoUrl && (
-            <div className="mt-2 p-3 border border-border rounded-lg bg-muted/30 inline-block">
+            <div className="mt-2 p-3 rounded-xl border border-border bg-muted/40 inline-block">
               {/* biome-ignore lint/performance/noImgElement: external URL, domain unknown at build time */}
               <img src={logoUrl} alt="Logo preview" className="max-h-16 max-w-32 object-contain" />
             </div>
@@ -147,12 +151,25 @@ export function OrgBrandingForm({ org }: Props) {
           />
         </div>
 
+        {error && (
+          <p
+            role="alert"
+            className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive"
+          >
+            {error}
+          </p>
+        )}
+
         <div className="flex items-center gap-3">
           <Button onClick={handleSave} disabled={isPending || !name.trim()}>
-            <Save size={14} className="mr-1.5" />
-            {isPending ? 'Saving...' : 'Save Changes'}
+            <Save size={14} aria-hidden="true" />
+            {isPending ? 'Saving…' : 'Save changes'}
           </Button>
-          {saved && <span className="text-sm text-green-600">Saved!</span>}
+          {saved && (
+            <span role="status" className="text-sm font-semibold text-success">
+              Saved
+            </span>
+          )}
         </div>
       </div>
     </div>

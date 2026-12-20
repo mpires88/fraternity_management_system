@@ -1,5 +1,12 @@
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/admin/settings-card'
+import { PageHeader } from '@/components/platform-admin/pa-ui'
 import { PlatformSettingsForm } from '@/components/platform-admin/platform-settings-form'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { getPlatformSettingsForEditDal } from '@/dal/platform-settings'
 import { createClient } from '@/lib/supabase/server'
 
@@ -10,17 +17,12 @@ export default async function PlatformSettingsPage() {
 
   return (
     <div className="max-w-3xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-foreground">Platform Settings</h1>
-        <p className="text-sm text-muted-foreground mt-1">
-          Product identity and the platform-tier defaults every tenant inherits. Last updated{' '}
-          {new Date(settings.updated_at).toLocaleString('en-US', {
-            dateStyle: 'medium',
-            timeStyle: 'short',
-          })}
-          .
-        </p>
-      </div>
+      <PageHeader
+        title="Settings"
+        description={`The product name and the defaults every chapter starts with. Last changed ${new Date(
+          settings.updated_at
+        ).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}.`}
+      />
 
       <PlatformSettingsForm settings={settings} />
 
@@ -28,14 +30,13 @@ export default async function PlatformSettingsPage() {
         <CardHeader>
           <CardTitle>Billing</CardTitle>
           <CardDescription>
-            Groundwork only — a read-only view of <code>plan_defaults</code>. No billing tables, no
-            payment processing, and nothing on the platform writes this yet (§12 liability
-            guardrail).
+            View only for now. The platform does not take payments, and nothing uses these values
+            yet.
           </CardDescription>
         </CardHeader>
         <CardContent>
           {!planDefaults || Object.keys(planDefaults).length === 0 ? (
-            <p className="text-sm text-muted-foreground">No plan defaults configured.</p>
+            <p className="text-sm text-muted-foreground">No plan defaults have been set.</p>
           ) : (
             <dl className="space-y-1.5">
               {Object.entries(planDefaults).map(([key, value]) => (

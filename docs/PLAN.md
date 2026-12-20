@@ -6,6 +6,17 @@ this document wins.
 
 ## Progress
 
+- **Platform admin restyle (2026-12-20, UI only).** The platform admin area
+  now matches the app: side panel with icons, sections and a current-page
+  highlight (`components/platform-admin/platform-nav.tsx`, link row on narrow
+  screens), shared page parts in `components/platform-admin/pa-ui.tsx`, cards
+  from `components/admin/settings-card`. Plain labels (Nationals, Houses,
+  Administrators, "Set up a chapter", Connected / Not connected). The set-up
+  form has visible labels on every field. Fix: the national branding form now
+  shows an error when a save fails (it used to say "Saved" regardless). No
+  schema, action or DAL changes. Checked with sample data only — nothing
+  signed in, no real save.
+
 - **Short address codes: `/sn-mit/chapter/…` (2026-12-20, USER DECISION —
   overrides the frozen `/[parent]/[org]/[group]` URL shape).** Migration
   `20261220000002_organization_code.sql` adds `organizations.code` (unique,

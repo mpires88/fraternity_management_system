@@ -2,11 +2,14 @@ import { ArrowLeft } from 'lucide-react'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { NationalOrgTabs } from '@/components/platform-admin/national-org-tabs'
-import { Button } from '@/components/ui/button'
+import { PageHeader } from '@/components/platform-admin/pa-ui'
 import { getParentOrg, listNationalOrgTemplatesDal } from '@/dal/platform-admin'
 import { getPlatformSettingsDal } from '@/dal/platform-settings'
+import { getLabel, ORG_TYPE_LABELS } from '@/lib/constants/labels'
 import { createClient } from '@/lib/supabase/server'
 import { flattenSettingsJson } from '@/lib/utils/settings'
+
+const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
 export default async function EditNationalOrgPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -26,20 +29,19 @@ export default async function EditNationalOrgPage({ params }: { params: Promise<
   })
 
   return (
-    <div className="max-w-2xl space-y-6">
-      <div className="flex items-center gap-3">
-        <Link href="/platform-admin/national-orgs">
-          <Button variant="ghost" size="icon-xs">
-            <ArrowLeft size={14} />
-          </Button>
+    <div className="max-w-3xl space-y-6">
+      <div className="space-y-3">
+        <Link
+          href="/platform-admin/national-orgs"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground"
+        >
+          <ArrowLeft size={14} aria-hidden="true" />
+          All nationals
         </Link>
-        <div>
-          <h2 className="text-xl font-semibold text-foreground">{org.name}</h2>
-          <p className="text-sm text-muted-foreground">
-            {org.org_type ?? 'organization'}
-            {org.founded_year && ` · Founded ${org.founded_year}`}
-          </p>
-        </div>
+        <PageHeader
+          title={org.name}
+          description={`${capitalize(getLabel(ORG_TYPE_LABELS, org.org_type))}${org.founded_year ? ` · Founded ${org.founded_year}` : ''}`}
+        />
       </div>
 
       <NationalOrgTabs

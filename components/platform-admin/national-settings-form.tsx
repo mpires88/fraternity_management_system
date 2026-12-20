@@ -4,10 +4,14 @@ import { Lock, LockOpen, Save } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useMemo, useState, useTransition } from 'react'
 import { updateParentOrgSettings } from '@/actions/platform-admin.action'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/admin/settings-card'
+import { Button, Input, Label } from '@/components/platform-admin/pa-ui'
 import type { NationalOrgTemplateRow, ParentOrgRow } from '@/dal/platform-admin'
 import { FEATURE_CATALOG } from '@/lib/constants/features'
 import { nationalTierFromJson, SETTINGS_REGISTRY } from '@/lib/utils/settings'
@@ -127,26 +131,38 @@ export function NationalSettingsForm({ org, templates, platformValues, platformF
             value={values[def.key] ?? ''}
             onChange={(e) => setValue(def.key, e.target.value)}
             placeholder={
-              platformDefault !== undefined ? `${platformDefault} (platform default)` : 'Inherit'
+              platformDefault !== undefined
+                ? `${platformDefault} (platform default)`
+                : 'Platform default'
             }
           />
         </div>
         {def.lockable && (
-          <Button
-            variant={isLocked ? 'default' : 'outline'}
-            size="icon"
+          <button
+            type="button"
+            aria-pressed={isLocked}
             title={
               !hasValue
                 ? 'Set a value to lock it'
                 : isLocked
-                  ? 'Locked — chapters cannot override'
-                  : 'Unlocked — chapters may override'
+                  ? 'Locked: chapters cannot change it'
+                  : 'Not locked: chapters may change it'
             }
             disabled={!hasValue}
             onClick={() => toggleLock(def.key)}
+            className={`flex h-[42px] w-[92px] shrink-0 items-center justify-center gap-1.5 rounded-full border text-xs font-semibold transition-colors disabled:opacity-40 ${
+              isLocked
+                ? 'border-brand bg-brand/10 text-brand'
+                : 'border-border text-muted-foreground hover:bg-accent'
+            }`}
           >
-            {isLocked ? <Lock size={14} /> : <LockOpen size={14} />}
-          </Button>
+            {isLocked ? (
+              <Lock size={12} aria-hidden="true" />
+            ) : (
+              <LockOpen size={12} aria-hidden="true" />
+            )}
+            {isLocked ? 'Locked' : 'Lock'}
+          </button>
         )}
       </div>
     )
@@ -156,10 +172,9 @@ export function NationalSettingsForm({ org, templates, platformValues, platformF
     <div className="space-y-6">
       <Card>
         <CardHeader>
-          <CardTitle>Terminology defaults</CardTitle>
+          <CardTitle>Default wording</CardTitle>
           <CardDescription>
-            Labels chapters inherit. The lock forces the value — a locked key cannot be overridden
-            in a chapter&apos;s settings (enforced when the chapter saves, not just hidden).
+            The words its chapters use. Lock one and a chapter cannot change it.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -169,10 +184,10 @@ export function NationalSettingsForm({ org, templates, platformValues, platformF
 
       <Card>
         <CardHeader>
-          <CardTitle>Governance policy</CardTitle>
+          <CardTitle>Voting rules</CardTitle>
           <CardDescription>
-            Fractions between 0 and 1 (0.667 = two thirds). The bid vote threshold applies to
-            standard bid votes; legacy-prospect thresholds stay per-group.
+            Fractions between 0 and 1 (0.667 is two thirds). The bid vote threshold covers standard
+            bid votes only.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -184,8 +199,8 @@ export function NationalSettingsForm({ org, templates, platformValues, platformF
         <CardHeader>
           <CardTitle>Default features for new chapters</CardTitle>
           <CardDescription>
-            Applied when a chapter is provisioned, on top of the platform default-on set. Existing
-            chapters are not changed — manage those in each group&apos;s admin settings.
+            Used when a chapter is set up, on top of the platform list. Chapters already here are
+            not changed.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-1">
@@ -193,10 +208,7 @@ export function NationalSettingsForm({ org, templates, platformValues, platformF
             const state = features[f.key] === undefined ? 'inherit' : features[f.key] ? 'on' : 'off'
             const platformOn = platformFeatures[f.key] === true
             return (
-              <div
-                key={f.key}
-                className="flex items-center justify-between py-2.5 -mx-4 px-4 rounded"
-              >
+              <div key={f.key} className="flex items-center justify-between py-2.5">
                 <div>
                   <p className="text-sm font-medium text-foreground">{f.label}</p>
                   <p className="text-xs text-muted-foreground">{f.description}</p>
@@ -204,9 +216,9 @@ export function NationalSettingsForm({ org, templates, platformValues, platformF
                 <select
                   value={state}
                   onChange={(e) => setFeature(f.key, e.target.value as 'inherit' | 'on' | 'off')}
-                  className="px-2 py-1.5 border border-input rounded-lg text-sm bg-background text-foreground"
+                  className="rounded-full border border-border bg-background px-3 py-1.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-brand/40"
                 >
-                  <option value="inherit">Inherit ({platformOn ? 'On' : 'Off'})</option>
+                  <option value="inherit">Platform default ({platformOn ? 'on' : 'off'})</option>
                   <option value="on">On</option>
                   <option value="off">Off</option>
                 </select>
@@ -219,14 +231,12 @@ export function NationalSettingsForm({ org, templates, platformValues, platformF
       <Card>
         <CardHeader>
           <CardTitle>Chapter templates</CardTitle>
-          <CardDescription>
-            Default requirement and position packs applied at provisioning.
-          </CardDescription>
+          <CardDescription>Starter requirements and positions a new chapter gets.</CardDescription>
         </CardHeader>
         <CardContent>
           {templates.length === 0 ? (
             <p className="text-sm text-muted-foreground">
-              No templates yet — provisioning uses the built-in starter roles and statuses.
+              No templates yet. New chapters get the built-in starter roles and statuses.
             </p>
           ) : (
             <ul className="space-y-2">
@@ -238,7 +248,7 @@ export function NationalSettingsForm({ org, templates, platformValues, platformF
                     <span className="text-xs text-muted-foreground">· {t.term_structure}</span>
                   )}
                   {t.is_default && (
-                    <span className="text-[10px] font-medium uppercase tracking-wide bg-brand/10 text-brand px-1.5 py-0.5 rounded">
+                    <span className="rounded-full bg-brand/10 px-2.5 py-0.5 text-xs font-semibold text-brand">
                       Default
                     </span>
                   )}
@@ -249,13 +259,24 @@ export function NationalSettingsForm({ org, templates, platformValues, platformF
         </CardContent>
       </Card>
 
-      {error && <p className="text-sm text-destructive">{error}</p>}
+      {error && (
+        <p
+          role="alert"
+          className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive"
+        >
+          {error}
+        </p>
+      )}
       <div className="flex items-center gap-3">
         <Button onClick={handleSave} disabled={isPending}>
-          <Save size={14} className="mr-1.5" />
-          {isPending ? 'Saving...' : 'Save Settings'}
+          <Save size={14} aria-hidden="true" />
+          {isPending ? 'Saving...' : 'Save changes'}
         </Button>
-        {saved && <span className="text-sm text-success">Saved</span>}
+        {saved && (
+          <span role="status" className="text-sm font-semibold text-success">
+            Saved
+          </span>
+        )}
       </div>
     </div>
   )

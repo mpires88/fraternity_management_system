@@ -1,6 +1,7 @@
 import Link from 'next/link'
-import { Card, CardContent } from '@/components/ui/card'
+import { EmptyCard, PA_PANEL, PageHeader } from '@/components/platform-admin/pa-ui'
 import { listParentOrgs } from '@/dal/platform-admin'
+import { getLabel, ORG_TYPE_LABELS } from '@/lib/constants/labels'
 import { createClient } from '@/lib/supabase/server'
 
 export default async function NationalOrgsPage() {
@@ -8,53 +9,48 @@ export default async function NationalOrgsPage() {
   const orgs = await listParentOrgs(supabase)
 
   return (
-    <div className="max-w-5xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-foreground">National Organizations</h1>
-        <p className="text-sm text-muted-foreground mt-1">
-          {orgs.length} organizations — manage branding, colors, and details
-        </p>
-      </div>
+    <div className="space-y-6">
+      <PageHeader
+        title="Nationals"
+        description={`${orgs.length} national ${orgs.length === 1 ? 'organization' : 'organizations'}. Open one to change its name, colors and defaults.`}
+      />
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        {orgs.map((org) => (
-          <Link key={org.id} href={`/platform-admin/national-orgs/${org.id}`}>
-            <Card className="hover:ring-brand/30 transition-all cursor-pointer group h-full">
-              <CardContent className="pt-0">
-                <div className="flex items-center gap-3">
-                  <div className="flex gap-1 shrink-0">
-                    {org.primary_color && (
-                      <div
-                        className="w-4 h-4 rounded-full border border-border"
-                        style={{ backgroundColor: org.primary_color }}
-                      />
-                    )}
-                    {org.secondary_color && (
-                      <div
-                        className="w-4 h-4 rounded-full border border-border"
-                        style={{ backgroundColor: org.secondary_color }}
-                      />
-                    )}
-                    {!org.primary_color && !org.secondary_color && (
-                      <div className="w-4 h-4 rounded-full bg-muted border border-border" />
-                    )}
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium text-foreground group-hover:text-brand transition-colors truncate">
-                      {org.name}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {org.abbreviation && `${org.abbreviation} · `}
-                      {org.org_type ?? 'organization'}
-                      {org.founded_year && ` · ${org.founded_year}`}
-                    </p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          </Link>
-        ))}
-      </div>
+      {orgs.length === 0 ? (
+        <EmptyCard title="No nationals yet" />
+      ) : (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {orgs.map((org) => (
+            <Link
+              key={org.id}
+              href={`/platform-admin/national-orgs/${org.id}`}
+              className={`${PA_PANEL} flex items-center gap-3 p-4 transition-colors hover:border-brand/40`}
+            >
+              <span aria-hidden="true" className="flex shrink-0 -space-x-2">
+                <span
+                  className="h-9 w-9 rounded-full border-2 border-card bg-muted"
+                  style={org.primary_color ? { backgroundColor: org.primary_color } : undefined}
+                />
+                {org.secondary_color && (
+                  <span
+                    className="h-9 w-9 rounded-full border-2 border-card ring-1 ring-border"
+                    style={{ backgroundColor: org.secondary_color }}
+                  />
+                )}
+              </span>
+              <span className="min-w-0">
+                <span className="block truncate text-sm font-semibold text-foreground">
+                  {org.name}
+                </span>
+                <span className="block text-xs text-muted-foreground first-letter:uppercase">
+                  {org.abbreviation && `${org.abbreviation} · `}
+                  {getLabel(ORG_TYPE_LABELS, org.org_type)}
+                  {org.founded_year && ` · Founded ${org.founded_year}`}
+                </span>
+              </span>
+            </Link>
+          ))}
+        </div>
+      )}
     </div>
   )
 }

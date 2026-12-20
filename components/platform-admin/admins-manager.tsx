@@ -3,7 +3,14 @@
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { invitePlatformAdmin, revokePlatformAdmin } from '@/actions/platform-admins.action'
-import { Card, CardContent } from '@/components/ui/card'
+import {
+  EmptyCard,
+  PA_INPUT,
+  PA_PANEL,
+  PA_PILL,
+  PA_PRIMARY,
+} from '@/components/platform-admin/pa-ui'
+import { MemberAvatar } from '@/components/shared/member-avatar'
 
 type Admin = { id: string; email: string; created_at: string | null }
 
@@ -62,83 +69,83 @@ export function AdminsManager({ admins, myUserId }: { admins: Admin[]; myUserId:
   return (
     <div className="space-y-4">
       {error && (
-        <div className="text-sm text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20 rounded px-3 py-2">
+        <div
+          role="alert"
+          className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive"
+        >
           {error}
         </div>
       )}
       {notice && (
-        <div className="text-sm text-green-700 dark:text-green-400 bg-green-50 dark:bg-green-900/20 rounded px-3 py-2">
+        <div
+          role="status"
+          className="rounded-xl border border-success/30 bg-success/10 px-4 py-3 text-sm text-foreground"
+        >
           {notice}
         </div>
       )}
 
-      <form onSubmit={handleInvite} className="flex items-end gap-2">
-        <div className="flex-1">
-          <label htmlFor="invite-email" className="text-xs font-medium text-muted-foreground">
-            Invite a platform admin by email
-          </label>
+      <form onSubmit={handleInvite} className={`${PA_PANEL} p-5`}>
+        <label htmlFor="invite-email" className="block text-[13px] font-semibold text-foreground">
+          Add an administrator by email
+        </label>
+        <div className="mt-1.5 flex flex-wrap items-center gap-2">
           <input
             id="invite-email"
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="person@example.com"
-            className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+            aria-describedby="invite-email-hint"
+            className={`${PA_INPUT} min-w-0 flex-1`}
           />
-          <p className="mt-1 text-xs text-muted-foreground">
-            They must already have an account (signed in at least once); platform admins can see and
-            manage every tenant.
-          </p>
+          <button type="submit" disabled={busy || !email.trim()} className={PA_PRIMARY}>
+            {busy ? 'Working…' : 'Add'}
+          </button>
         </div>
-        <button
-          type="submit"
-          disabled={busy || !email.trim()}
-          className="px-3 py-2 text-sm font-medium rounded-md bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 transition-colors"
-        >
-          {busy ? 'Working…' : 'Invite'}
-        </button>
+        <p id="invite-email-hint" className="mt-2 text-[13px] text-muted-foreground">
+          They must already have an account and have signed in at least once. Platform
+          administrators can see and manage every organization.
+        </p>
       </form>
 
-      <div className="space-y-3">
-        {admins.map((admin) => (
-          <Card key={admin.id}>
-            <CardContent className="pt-0">
-              <div className="flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-sm font-medium text-foreground truncate">
-                    {admin.email}
-                    {admin.id === myUserId && (
-                      <span className="ml-2 text-xs text-muted-foreground">(you)</span>
-                    )}
-                  </p>
-                  <p className="text-xs text-muted-foreground font-mono truncate">{admin.id}</p>
-                </div>
-                <div className="flex items-center gap-3 shrink-0">
-                  {admin.created_at && (
-                    <p className="text-xs text-muted-foreground">
-                      Added {new Date(admin.created_at).toLocaleDateString()}
-                    </p>
+      {admins.length === 0 ? (
+        <EmptyCard title="No platform administrators found" />
+      ) : (
+        <ul className={`${PA_PANEL} divide-y divide-border`}>
+          {admins.map((admin) => (
+            <li key={admin.id} className="flex flex-wrap items-center gap-3 px-5 py-3.5">
+              <MemberAvatar fullName={admin.email ?? '?'} size="md" />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-semibold text-foreground">
+                  {admin.email}
+                  {admin.id === myUserId && (
+                    <span className={`${PA_PILL} ml-2 bg-muted text-muted-foreground`}>You</span>
                   )}
-                  <button
-                    type="button"
-                    disabled={busy || admins.length <= 1}
-                    title={
-                      admins.length <= 1 ? 'The last platform admin cannot be removed' : undefined
-                    }
-                    onClick={() => handleRevoke(admin)}
-                    className="text-xs px-2 py-1 rounded text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 disabled:opacity-40 transition-colors"
-                  >
-                    Revoke
-                  </button>
-                </div>
+                </p>
+                {admin.created_at && (
+                  <p className="text-xs text-muted-foreground">
+                    Added {new Date(admin.created_at).toLocaleDateString()}
+                  </p>
+                )}
               </div>
-            </CardContent>
-          </Card>
-        ))}
-        {admins.length === 0 && (
-          <p className="text-sm text-muted-foreground py-8 text-center">No platform admins found</p>
-        )}
-      </div>
+              <button
+                type="button"
+                disabled={busy || admins.length <= 1}
+                title={
+                  admins.length <= 1
+                    ? 'The last platform administrator cannot be removed'
+                    : undefined
+                }
+                onClick={() => handleRevoke(admin)}
+                className="rounded-full px-3 py-1.5 text-[13px] font-semibold text-destructive hover:bg-destructive/10 disabled:opacity-40 transition-colors"
+              >
+                Remove
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   )
 }

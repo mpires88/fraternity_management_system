@@ -47,35 +47,36 @@ export function FacilityCard({ facility, rooms }: Props) {
   const floorGroups = groupByFloor(activeRooms)
 
   return (
-    <div className="rounded-lg border border-border overflow-hidden">
+    <div className="overflow-hidden rounded-2xl border border-border bg-card">
       <button
         type="button"
         onClick={() => setExpanded(!expanded)}
+        aria-expanded={expanded}
         className="w-full flex items-start gap-4 px-5 py-4 text-left hover:bg-muted/30 transition-colors"
       >
-        <span className="mt-0.5 text-muted-foreground">
+        <span className="mt-0.5 text-muted-foreground" aria-hidden="true">
           {expanded ? <ChevronDown size={18} /> : <ChevronRight size={18} />}
         </span>
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2">
             <h2 className="text-base font-semibold text-foreground">{facility.name}</h2>
             {!facility.is_active && (
-              <span className="text-xs px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
-                Inactive
+              <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold text-muted-foreground">
+                Not in use
               </span>
             )}
           </div>
           {address && <p className="text-sm text-muted-foreground mt-0.5">{address}</p>}
           <div className="flex flex-wrap gap-x-5 gap-y-1 mt-2 text-xs text-muted-foreground">
-            {facility.capacity != null && <span>Capacity: {facility.capacity}</span>}
-            {facility.floors != null && <span>Floors: {facility.floors}</span>}
-            <span>Rooms: {activeRooms.length}</span>
-            {bedrooms.length > 0 && <span>Bedrooms: {bedrooms.length}</span>}
-            {totalBeds > 0 && <span>Beds: {totalBeds}</span>}
-            {facility.organizations?.name && <span>Org: {facility.organizations.name}</span>}
-            {facility.groups?.name && <span>Managed by: {facility.groups.name}</span>}
-            {facility.acquired_date && <span>Acquired: {facility.acquired_date}</span>}
-            {facility.vacated_date && <span>Vacated: {facility.vacated_date}</span>}
+            {facility.capacity != null && <span>Sleeps {facility.capacity}</span>}
+            {facility.floors != null && <span>{facility.floors} floors</span>}
+            <span>{activeRooms.length} rooms</span>
+            {bedrooms.length > 0 && <span>{bedrooms.length} bedrooms</span>}
+            {totalBeds > 0 && <span>{totalBeds} beds</span>}
+            {facility.organizations?.name && <span>Chapter: {facility.organizations.name}</span>}
+            {facility.groups?.name && <span>Run by {facility.groups.name}</span>}
+            {facility.acquired_date && <span>Since {facility.acquired_date}</span>}
+            {facility.vacated_date && <span>Left {facility.vacated_date}</span>}
           </div>
           {facility.notes && (
             <p className="text-xs text-muted-foreground mt-1 italic">{facility.notes}</p>
@@ -87,63 +88,61 @@ export function FacilityCard({ facility, rooms }: Props) {
         <div className="border-t border-border">
           {activeRooms.length === 0 ? (
             <p className="px-5 py-6 text-sm text-muted-foreground text-center">
-              No rooms configured for this facility.
+              No rooms have been added to this house yet.
             </p>
           ) : (
             <div className="divide-y divide-border">
               {[...floorGroups.entries()].map(([floor, floorRooms]) => (
                 <div key={floor}>
                   <div className="px-5 py-2 bg-muted/40">
-                    <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-                      {floor}
-                    </p>
+                    <p className="text-xs font-semibold text-muted-foreground">{floor}</p>
                   </div>
                   <div className="overflow-x-auto">
-                    <table className="w-full text-sm">
-                      <thead className="bg-muted/20">
+                    <table className="w-full table-fixed text-sm">
+                      <thead>
                         <tr>
-                          <th className="text-left px-4 py-1.5 font-medium text-muted-foreground text-xs">
+                          <th className="text-left px-5 py-2 font-medium text-muted-foreground text-xs">
                             Room
                           </th>
-                          <th className="text-left px-4 py-1.5 font-medium text-muted-foreground text-xs">
+                          <th className="text-left px-5 py-2 font-medium text-muted-foreground text-xs">
                             Nickname
                           </th>
-                          <th className="text-left px-4 py-1.5 font-medium text-muted-foreground text-xs">
+                          <th className="text-left px-5 py-2 font-medium text-muted-foreground text-xs">
                             Type
                           </th>
-                          <th className="text-right px-4 py-1.5 font-medium text-muted-foreground text-xs">
-                            Cap
+                          <th className="text-right px-5 py-2 font-medium text-muted-foreground text-xs">
+                            Sleeps
                           </th>
-                          <th className="text-right px-4 py-1.5 font-medium text-muted-foreground text-xs">
+                          <th className="text-right px-5 py-2 font-medium text-muted-foreground text-xs">
                             Beds
                           </th>
-                          <th className="text-right px-4 py-1.5 font-medium text-muted-foreground text-xs">
-                            Sq Ft
+                          <th className="text-right px-5 py-2 font-medium text-muted-foreground text-xs">
+                            Sq ft
                           </th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-border">
                         {floorRooms.map((room) => (
-                          <tr key={room.id} className="hover:bg-muted/20 transition-colors">
-                            <td className="px-4 py-1.5 font-medium text-foreground tabular-nums">
+                          <tr key={room.id}>
+                            <td className="px-5 py-2 font-medium text-foreground tabular-nums">
                               {room.room_number ?? room.name}
                             </td>
-                            <td className="px-4 py-1.5 text-muted-foreground">
+                            <td className="px-5 py-2 text-muted-foreground">
                               {room.nickname ?? '—'}
                             </td>
-                            <td className="px-4 py-1.5 text-muted-foreground">
+                            <td className="px-5 py-2 text-muted-foreground">
                               {ROOM_TYPE_LABELS[room.type ?? ''] ??
                                 ROOM_TYPE_LABELS[room.floor_plan_use ?? ''] ??
                                 room.type ??
                                 '—'}
                             </td>
-                            <td className="px-4 py-1.5 text-right text-muted-foreground tabular-nums">
+                            <td className="px-5 py-2 text-right text-muted-foreground tabular-nums">
                               {room.capacity ?? '—'}
                             </td>
-                            <td className="px-4 py-1.5 text-right text-muted-foreground tabular-nums">
+                            <td className="px-5 py-2 text-right text-muted-foreground tabular-nums">
                               {room.beds ?? '—'}
                             </td>
-                            <td className="px-4 py-1.5 text-right text-muted-foreground tabular-nums">
+                            <td className="px-5 py-2 text-right text-muted-foreground tabular-nums">
                               {room.square_footage ?? '—'}
                             </td>
                           </tr>
