@@ -1,4 +1,4 @@
-import { type DbClient, type MutationResult, untypedClient } from '@/dal/types'
+import type { DbClient, MutationResult } from '@/dal/types'
 import type { Json } from '@/lib/supabase/types'
 import { type EmailMatch, exactEmailMatches } from '@/lib/utils/advisory-admin'
 import { escapeLikePattern } from '@/lib/utils/like-pattern'
@@ -569,7 +569,7 @@ export type OrgSwitcherOrg = {
 /** Every organization with its groups (primary first) for the admin switcher. */
 export async function getOrgSwitcherDataDal(supabase: DbClient): Promise<OrgSwitcherOrg[]> {
   const [{ data: orgs }, { data: groups }] = await Promise.all([
-    untypedClient(supabase).from('organizations').select('id, name, slug, code').order('name'),
+    supabase.from('organizations').select('id, name, slug, code').order('name'),
     supabase.from('groups').select('id, name, slug, organization_id, is_primary'),
   ])
 

@@ -1757,6 +1757,7 @@ export type Database = {
       }
       organizations: {
         Row: {
+          code: string
           created_at: string | null
           features: Json | null
           id: string
@@ -1772,6 +1773,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          code: string
           created_at?: string | null
           features?: Json | null
           id?: string
@@ -1786,6 +1788,7 @@ export type Database = {
           university_id?: string | null
         }
         Update: {
+          code?: string
           created_at?: string | null
           features?: Json | null
           id?: string
@@ -2644,6 +2647,56 @@ export type Database = {
           },
         ]
       }
+      reimbursement_line_allocations: {
+        Row: {
+          amount: number
+          created_at: string
+          created_by: string | null
+          id: string
+          line_item_id: string
+          reimbursement_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          line_item_id: string
+          reimbursement_id: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          line_item_id?: string
+          reimbursement_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reimbursement_line_allocations_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "persons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reimbursement_line_allocations_line_item_id_fkey"
+            columns: ["line_item_id"]
+            isOneToOne: false
+            referencedRelation: "budget_line_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reimbursement_line_allocations_reimbursement_id_fkey"
+            columns: ["reimbursement_id"]
+            isOneToOne: false
+            referencedRelation: "reimbursements"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       reimbursements: {
         Row: {
           amount: number
@@ -2662,6 +2715,7 @@ export type Database = {
           resolution_note: string | null
           resolved_at: string | null
           resolved_by: string | null
+          return_note: string | null
           status: string
           submitted_by: string
           term_id: string | null
@@ -2685,6 +2739,7 @@ export type Database = {
           resolution_note?: string | null
           resolved_at?: string | null
           resolved_by?: string | null
+          return_note?: string | null
           status?: string
           submitted_by: string
           term_id?: string | null
@@ -2707,6 +2762,7 @@ export type Database = {
           resolution_note?: string | null
           resolved_at?: string | null
           resolved_by?: string | null
+          return_note?: string | null
           status?: string
           submitted_by?: string
           term_id?: string | null
@@ -3625,6 +3681,15 @@ export type Database = {
         Returns: boolean
       }
       current_lottery_turn: { Args: { p_lottery_id: string }; Returns: string }
+      generate_organization_code: {
+        Args: {
+          p_org_id: string
+          p_org_name: string
+          p_parent_organization_id: string
+          p_university_id: string
+        }
+        Returns: string
+      }
       get_my_admin_group_ids: {
         Args: Record<PropertyKey, never>
         Returns: string[]
@@ -3675,6 +3740,7 @@ export type Database = {
         Returns: boolean
       }
       lottery_turn_open: { Args: { p_entrant_id: string }; Returns: boolean }
+      name_initials: { Args: { p_name: string }; Returns: string }
       provision_advisory_group: {
         Args: {
           p_active: boolean
@@ -3718,6 +3784,10 @@ export type Database = {
           p_zip_code: string
         }
         Returns: string
+      }
+      set_reimbursement_allocations: {
+        Args: { p_allocations: Json; p_reimbursement_id: string }
+        Returns: undefined
       }
     }
     Enums: {

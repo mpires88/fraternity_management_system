@@ -1,4 +1,3 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
 import { currentHolderFilter, groupTodayDal } from '@/dal/positions'
 import type { DbClient, MutationResult } from '@/dal/types'
 import type { LineAllocation, SpendingRow } from '@/lib/utils/budgets'
@@ -43,15 +42,6 @@ export type ReimbursementWithDetails = ReimbursementRow & {
 }
 
 // ── Queries ────────────────────────────────────────────────────────────────
-
-/**
- * `reimbursement_line_allocations`, `reimbursements.return_note` and
- * `set_reimbursement_allocations()` come from migration 20261220000003 and are
- * not in the generated types until `npm run types:db` is re-run after the push.
- * Queries that touch them go through this untyped view of the same client.
- * TODO: drop this (use `supabase` directly) once types.ts is regenerated.
- */
-const untyped = (supabase: DbClient) => supabase as unknown as SupabaseClient
 
 const DETAIL_SELECT = `*,
   submitter:persons!reimbursements_submitted_by_fkey(full_name),
@@ -105,7 +95,7 @@ export async function getReimbursementsForGroupDal(
   groupId: string,
   termId?: string
 ): Promise<ReimbursementWithDetails[]> {
-  let query = untyped(supabase)
+  let query = supabase
     .from('reimbursements')
     .select(DETAIL_SELECT)
     .eq('group_id', groupId)
@@ -123,7 +113,7 @@ export async function getReimbursementByIdDal(
   supabase: DbClient,
   reimbursementId: string
 ): Promise<ReimbursementWithDetails | null> {
-  const { data } = await untyped(supabase)
+  const { data } = await supabase
     .from('reimbursements')
     .select(DETAIL_SELECT)
     .eq('id', reimbursementId)
@@ -170,7 +160,7 @@ export async function approveReimbursementDal(
   approvedBy: string
 ): Promise<MutationResult<void>> {
   const now = new Date().toISOString()
-  const { data, error } = await untyped(supabase)
+  const { data, error } = await supabase
     .from('reimbursements')
     .update({
       status: 'approved',
@@ -199,7 +189,7 @@ export async function sendBackReimbursementDal(
   reimbursementId: string,
   note: string
 ): Promise<MutationResult<void>> {
-  const { data, error } = await untyped(supabase)
+  const { data, error } = await supabase
     .from('reimbursements')
     .update({
       status: 'submitted',
@@ -228,7 +218,7 @@ export async function setReimbursementAllocationsDal(
   reimbursementId: string,
   allocations: LineAllocation[]
 ): Promise<MutationResult<void>> {
-  const { error } = await untyped(supabase).rpc('set_reimbursement_allocations', {
+  const { error } = await supabase.rpc('set_reimbursement_allocations', {
     p_reimbursement_id: reimbursementId,
     p_allocations: allocations,
   })
@@ -247,7 +237,7 @@ export async function getSpendingForProposalsDal(
   proposalIds: string[]
 ): Promise<SpendingRow[]> {
   if (proposalIds.length === 0) return []
-  const { data } = await untyped(supabase)
+  const { data } = await supabase
     .from('reimbursements')
     .select('proposal_id, amount, allocations:reimbursement_line_allocations(line_item_id, amount)')
     .in('proposal_id', proposalIds)

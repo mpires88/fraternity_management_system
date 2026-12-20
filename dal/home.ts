@@ -1,4 +1,4 @@
-import { type DbClient, untypedClient } from '@/dal/types'
+import type { DbClient } from '@/dal/types'
 
 export type HomeOrg = {
   group_id: string
@@ -33,7 +33,7 @@ export async function getHomeData(supabase: DbClient, userId: string): Promise<H
   // Deduplicate by group_id (person can have multiple roles in same org)
   const groupIds = [...new Set(active.map((m) => m.group_id))]
 
-  const { data: orgs } = await untypedClient(supabase)
+  const { data: orgs } = await supabase
     .from('organizations')
     .select('id, name, slug, code, org_type, parent_organizations(slug)')
     .in('id', groupIds)

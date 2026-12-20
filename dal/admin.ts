@@ -1,4 +1,4 @@
-import { type DbClient, untypedClient } from '@/dal/types'
+import type { DbClient } from '@/dal/types'
 import { UserFacingError } from '@/lib/errors'
 import type { Json } from '@/lib/supabase/types'
 
@@ -98,7 +98,7 @@ export async function getAdminSettings(
   if (!group) return null
 
   const [orgRes, affRes, statusRes, posRes, termDefRes, termsRes] = await Promise.all([
-    untypedClient(supabase)
+    supabase
       .from('organizations')
       .select('id, name, legal_name, slug, code, org_type, features')
       .eq('id', group.organization_id)
@@ -201,7 +201,7 @@ export async function updateOrgDetailsDal(
   // Only touch the organization when a name actually changed: the Features
   // tab calls this with the name untouched, and people who may edit a group
   // may not be allowed to edit its organization.
-  const { data: org } = await untypedClient(supabase)
+  const { data: org } = await supabase
     .from('organizations')
     .select('name, legal_name, code')
     .eq('id', group.organization_id)
@@ -213,7 +213,7 @@ export async function updateOrgDetailsDal(
     return
   }
 
-  const { data: changed, error: nameError } = await untypedClient(supabase)
+  const { data: changed, error: nameError } = await supabase
     .from('organizations')
     .update({ name, legal_name: legalName, ...(code ? { code } : {}) })
     .eq('id', group.organization_id)

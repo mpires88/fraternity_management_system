@@ -3,7 +3,7 @@ import { cache } from 'react'
 import { canSeeOversightDal } from '@/dal/oversight'
 import { buildEffectiveSettingsDal, getOverseerTierDal } from '@/dal/platform-settings'
 import { getActiveSystemRolesForPersonDal } from '@/dal/positions'
-import { type Database, type DbClient, untypedClient } from '@/dal/types'
+import type { Database, DbClient } from '@/dal/types'
 import type { ActiveRole, ParentOrgInfo } from '@/lib/context/org-context'
 import type {
   ModuleRoles,
@@ -136,11 +136,7 @@ async function loadGroupContext(
   // Independent lookups first: organization (by its address code), person,
   // platform-admin flag
   const [orgRes, personRes, adminRes] = await Promise.all([
-    untypedClient(supabase)
-      .from('organizations')
-      .select('*')
-      .eq('code', slugs.orgCode)
-      .maybeSingle(),
+    supabase.from('organizations').select('*').eq('code', slugs.orgCode).maybeSingle(),
     // Person (platform-level) — resolve via auth_user_id, not id
     supabase.from('persons').select('*').eq('auth_user_id', userId).maybeSingle(),
     supabase.rpc('is_platform_admin'),
@@ -161,7 +157,7 @@ async function loadGroupContext(
           .eq('id', org.parent_organization_id)
           .maybeSingle()
       : Promise.resolve({ data: null }),
-    untypedClient(supabase)
+    supabase
       .from('group_memberships')
       .select('group_id, groups(*, organizations(code))')
       .eq('person_id', person.id)

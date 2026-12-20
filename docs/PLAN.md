@@ -6,6 +6,26 @@ this document wins.
 
 ## Progress
 
+- **This branch's two migrations are LIVE (2026-12-20, user: "yes").**
+  `20261220000003_reimbursement_line_split` and
+  `20261220000004_organization_code` pushed to the hosted database (dry run
+  first: exactly these two). `lib/supabase/types.ts` regenerated; the
+  `untypedClient` / `untyped` workarounds are removed (dal/admin,
+  group-context, home, orgs, platform-admin, reimbursements, types) — the
+  notes below that say "not pushed" / "app does not load" are superseded.
+  Read back from the database: codes are `sn-et` (Epsilon Theta — no school
+  abbreviation is set, so it fell back to the chapter's initials, not
+  `sn-mit`) and `tn-tc` (Test Chapter); 5 reimbursements, none had a budget
+  line, so the split table starts empty. Check green, 400 tests.
+  Signed in as `officer@test.com` on a production build: every chapter page
+  answers on `/tn-tc/chapter/…`, the old `/test-national/test-chapter/…`
+  address redirects to the code, `/home` lands on the picker, the
+  Reimbursements page renders, and the real chapter's `/sn-et/…` is a 404
+  for the test persona. NOT done: `supabase/schema-reference.sql` (Docker
+  Desktop is off); filing a split, sending a request back, and changing a
+  code were not exercised (no writes made). Seen, unchanged: an unknown
+  page under a group (`/tn-tc/chapter/nonsense`) answers 200, not 404.
+
 - **`main` merged into this branch (2026-12-20, user: "bring it up to date
   with main").** Brings in PRs #3 and #4: office needs an eligible status,
   relationships and group create/delete are platform-admin only, officer

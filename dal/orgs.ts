@@ -1,4 +1,4 @@
-import { type DbClient, untypedClient } from '@/dal/types'
+import type { DbClient } from '@/dal/types'
 import type { GroupSlugPath } from '@/lib/utils/hrefs'
 
 /**
@@ -9,7 +9,7 @@ export async function getGroupSlugPathDal(
   supabase: DbClient,
   groupId: string
 ): Promise<GroupSlugPath | null> {
-  const { data } = await untypedClient(supabase)
+  const { data } = await supabase
     .from('groups')
     .select('slug, organizations(code)')
     .eq('id', groupId)
@@ -30,7 +30,7 @@ export async function getOrgCodeByLegacySlugsDal(
   parentSlug: string,
   orgSlug: string
 ): Promise<string | null> {
-  const { data } = await untypedClient(supabase)
+  const { data } = await supabase
     .from('organizations')
     .select('code, parent_organizations(slug)')
     .eq('slug', orgSlug)
@@ -68,7 +68,7 @@ export async function getGroupPickerDataDal(
   authUserId: string,
   orgCode: string
 ): Promise<GroupPickerData | null> {
-  const { data: org } = await untypedClient(supabase)
+  const { data: org } = await supabase
     .from('organizations')
     .select('id, name, parent_organizations(name)')
     .eq('code', orgCode)
@@ -247,7 +247,7 @@ export async function resolvePostLoginRedirect(
   // Get all groups with their org info
   const groupIds = [...new Set(active.map((m) => m.group_id))]
 
-  const { data: groups } = await untypedClient(supabase)
+  const { data: groups } = await supabase
     .from('groups')
     .select('id, slug, organization_id, organizations(code)')
     .in('id', groupIds)
