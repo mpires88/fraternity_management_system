@@ -20,12 +20,12 @@ export function MonthGrid({
   const cells = monthCells(year, month)
 
   return (
-    <div className="overflow-hidden rounded-lg border border-border">
-      <div className="grid grid-cols-7 border-b border-border bg-muted/50">
+    <div className="overflow-hidden rounded-2xl border border-border bg-card">
+      <div className="grid grid-cols-7 border-b border-border">
         {WEEKDAYS.map((wd) => (
           <div
             key={wd}
-            className="px-1 py-1.5 text-center text-xs font-medium text-muted-foreground"
+            className="px-1 py-2 text-center text-[11px] font-semibold uppercase tracking-wide text-muted-foreground"
           >
             {wd}
           </div>
@@ -40,8 +40,8 @@ export function MonthGrid({
             <div
               // biome-ignore lint/suspicious/noArrayIndexKey: fixed calendar grid slots
               key={i}
-              className={`min-h-[74px] border-b border-r border-border p-1 last-of-type:border-r-0 ${
-                day ? '' : 'bg-muted/20'
+              className={`min-h-[88px] border-b border-r border-border p-1.5 last-of-type:border-r-0 ${
+                day ? '' : 'bg-muted/30'
               }`}
             >
               {day && date && (
@@ -50,10 +50,10 @@ export function MonthGrid({
                     type="button"
                     onClick={() => onPickDay(date)}
                     aria-label={`View ${date.toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}`}
-                    className={`mb-1 flex h-5 w-5 items-center justify-center rounded-full text-xs transition-colors ${
+                    className={`mb-1 flex h-6 w-6 items-center justify-center rounded-full text-[13px] transition-colors ${
                       isToday
-                        ? 'bg-primary text-primary-foreground font-semibold'
-                        : 'text-muted-foreground hover:bg-muted'
+                        ? 'bg-brand text-brand-foreground font-semibold'
+                        : 'text-foreground hover:bg-accent'
                     }`}
                   >
                     {day}

@@ -6,6 +6,13 @@ this document wins.
 
 ## Progress
 
+- **Recruitment Events tab and prospect profile restyled (2026-12-20, user).**
+  Events tab: date-block list with check-in, pill Day/Week/Month calendar, add-event
+  form moved into `FormDialog` (rejects end before start), check-in errors shown.
+  Calendar now opens on today's week (was the 1st of the month) and the week label
+  is fixed ("Dec 20 – 26, 2026"). Prospect profile: header with photo/status/actions,
+  feedback, details, events attended; breadcrumb replaced by a back link. Seen with
+  sample data only — no signed-in run, no action executed.
 - **Recruitment main screen restyled (2026-12-20, user).** `/recruitment`
   has the shared header, a Prospects / Events pill switch, status filter
   chips, and the prospect table as a row list (avatar, school year, event

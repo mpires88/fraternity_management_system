@@ -1,7 +1,5 @@
-import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { ProspectDetailView } from '@/components/recruitment/prospect-detail-view'
-import { PageHeader } from '@/components/ui/page-header'
 import { getGroupContext } from '@/dal/group-context'
 import { resolveProspectPhotoUrlDal } from '@/dal/prospect-photos'
 import { getProspectDetailDal, type ProspectDetail } from '@/dal/recruitment'
@@ -34,26 +32,13 @@ export default async function ProspectDetailPage({
   const basePath = `/${parentSlug}/${orgSlug}/${groupSlug}`
 
   return (
-    <div className="p-8 space-y-6">
-      <div className="flex items-center gap-2 text-sm text-muted-foreground">
-        <Link href={`${basePath}/recruitment`} className="hover:underline">
-          Recruitment
-        </Link>
-        <span>/</span>
-        <span className="text-foreground">{prospect.full_name}</span>
-      </div>
-
-      <PageHeader
-        title={prospect.full_name}
-        description={`Added by ${prospect.added_by_name} · ${new Date(prospect.created_at).toLocaleDateString()}`}
-        info="Everything the chapter knows about this prospect: event check-ins, brother feedback, and bid-vote status. Feedback is wiped automatically if a bid is accepted."
-      />
-
+    <div className="p-4 md:p-8 max-w-[1240px] mx-auto">
       <ProspectDetailView
         prospect={prospect}
         canManage={canManage}
         personId={ctx.person.id}
         photoUrl={photoUrl}
+        backHref={`${basePath}/recruitment`}
       />
     </div>
   )

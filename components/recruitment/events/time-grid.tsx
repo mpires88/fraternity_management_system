@@ -31,10 +31,10 @@ export function TimeGrid({
   const hasHeaders = columns.some((c) => c.header)
 
   return (
-    <div className="overflow-x-auto rounded-lg border border-border">
+    <div className="overflow-x-auto rounded-2xl border border-border bg-card">
       <div className={minWidthClass ?? ''}>
         {hasHeaders && (
-          <div className="flex border-b border-border bg-muted/50">
+          <div className="flex border-b border-border">
             <div className="w-14 shrink-0 border-r border-border" />
             {columns.map((col) => (
               <div key={col.key} className="flex-1 border-r border-border last:border-r-0">
@@ -52,7 +52,7 @@ export function TimeGrid({
             {hourList.slice(0, -1).map((h) => (
               <div
                 key={h}
-                className="absolute right-1.5 text-[10px] tabular-nums text-muted-foreground"
+                className="absolute right-2 text-[11px] tabular-nums text-muted-foreground"
                 style={{ top: (h - startHour) * HOUR_PX }}
               >
                 {formatHour(h)}
@@ -91,10 +91,10 @@ export function TimeGrid({
                           left: `calc(${(lane / cols) * 100}% + 1px)`,
                           width: `calc(${100 / cols}% - 2px)`,
                         }}
-                        className={`absolute overflow-hidden rounded px-1 py-0.5 text-left text-[10px] leading-tight ring-1 transition-colors ${
+                        className={`absolute overflow-hidden rounded-md px-1.5 py-0.5 text-left text-[11px] leading-tight ring-1 transition-colors ${
                           isSelected
-                            ? 'bg-primary text-primary-foreground ring-primary'
-                            : 'bg-primary/10 text-primary ring-primary/20 hover:bg-primary/20'
+                            ? 'bg-brand text-brand-foreground ring-brand'
+                            : 'bg-brand/10 text-brand ring-brand/20 hover:bg-brand/20'
                         }`}
                       >
                         <span className="block truncate font-medium">{event.title}</span>
