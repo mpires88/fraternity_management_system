@@ -51,3 +51,4 @@ export const ACTIVE_STATUSES = ['open', 'acknowledged', 'in_progress']
 export type Facility = { id: string; name: string }
 export type Room = { id: string; name: string; facility_id: string }
 export type Member = { id: string; name: string }
+export type Contact = { id: string; name: string; phone: string | null }

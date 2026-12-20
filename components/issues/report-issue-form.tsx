@@ -1,13 +1,13 @@
 'use client'
 
-import { ImagePlus, X } from 'lucide-react'
+import { CircleCheck, ImagePlus, Phone, X } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { reportIssue } from '@/actions/issues.action'
 import { PILL, PILL_BRAND, PILL_QUIET } from '@/components/home/pill-styles'
 import { FIELD_INPUT, FIELD_LABEL, FormDialog } from '@/components/ui/form-dialog'
 import { createClient } from '@/lib/supabase/client'
 import { FIX_WITHIN_TEXT, PRIORITY_ORDER } from '@/lib/utils/issue-urgency'
-import { ERROR_BANNER, type Facility, type Room } from './issue-labels'
+import { type Contact, ERROR_BANNER, type Facility, type Room } from './issue-labels'
 
 const MAX_PHOTO_BYTES = 10 * 1024 * 1024 // matches the bucket's file_size_limit
 
@@ -39,12 +39,14 @@ const KIND_HELP: Record<string, string> = {
 export function ReportForm({
   facilities,
   rooms,
+  emergencyContacts,
   personId,
   onSubmitted,
   onCancel,
 }: {
   facilities: Facility[]
   rooms: Room[]
+  emergencyContacts: Contact[]
   personId: string
   onSubmitted: () => void
   onCancel: () => void
@@ -61,6 +63,7 @@ export function ReportForm({
   const [uploading, setUploading] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [sentEmergency, setSentEmergency] = useState(false)
   const onError = setError
   const fileRef = useRef<HTMLInputElement>(null)
 
@@ -110,13 +113,37 @@ export function ReportForm({
         photo_paths: photoPaths.length > 0 ? photoPaths : null,
       })
       if (result.success) {
-        onSubmitted()
+        // An emergency stays open to show who to call; anything else closes.
+        if (form.priority === 'emergency') setSentEmergency(true)
+        else onSubmitted()
       } else {
         onError(result.error ?? 'Could not send the report. Please try again.')
       }
     } finally {
       setSubmitting(false)
     }
+  }
+
+  if (sentEmergency) {
+    return (
+      <FormDialog
+        title="Report sent. Now call."
+        description="Your report is in, but do not wait for someone to see it. Call now."
+        onClose={onSubmitted}
+        footer={
+          <button type="button" onClick={onSubmitted} className={`${PILL} ${PILL_BRAND} px-4 py-2`}>
+            Done
+          </button>
+        }
+      >
+        <div className="flex items-center gap-2 rounded-xl bg-emerald-100 px-3.5 py-2.5 text-sm font-semibold text-emerald-900 dark:bg-emerald-900/30 dark:text-emerald-300">
+          <CircleCheck size={16} className="shrink-0" />
+          <span className="min-w-0 truncate">Reported: {form.title.trim()}</span>
+        </div>
+        <ContactList contacts={emergencyContacts} large />
+        <p className="text-xs text-muted-foreground">If anyone is in danger, call 911 first.</p>
+      </FormDialog>
+    )
   }
 
   return (
@@ -222,9 +249,14 @@ export function ReportForm({
             })}
           </div>
           {form.priority === 'emergency' && (
-            <p className="mt-1.5 text-xs font-semibold text-destructive">
-              Call the house manager directly as well. Do not wait for a reply here.
-            </p>
+            <div className="mt-2 rounded-xl border border-destructive/30 bg-destructive/5 px-3.5 py-3">
+              <p className="text-[13px] font-semibold text-destructive">
+                Call as well. Do not wait for a reply here.
+              </p>
+              <div className="mt-2">
+                <ContactList contacts={emergencyContacts} />
+              </div>
+            </div>
           )}
         </fieldset>
         <div>
@@ -337,5 +369,51 @@ export function ReportForm({
         </div>
       </form>
     </FormDialog>
+  )
+}
+
+/** Who to call in an emergency, with tap-to-call numbers. */
+function ContactList({ contacts, large = false }: { contacts: Contact[]; large?: boolean }) {
+  if (contacts.length === 0) {
+    return (
+      <p className="text-sm text-foreground">
+        No house manager is set up yet. Find an officer in person.
+      </p>
+    )
+  }
+  return (
+    <ul className={large ? 'space-y-2' : 'space-y-1.5'}>
+      {contacts.map((c) => (
+        <li
+          key={c.id}
+          className={
+            large
+              ? 'flex items-center justify-between gap-3 rounded-xl border border-border px-3.5 py-3'
+              : 'flex items-center justify-between gap-3'
+          }
+        >
+          <span
+            className={`min-w-0 truncate font-semibold text-foreground ${large ? 'text-[15px]' : 'text-sm'}`}
+          >
+            {c.name}
+          </span>
+          {c.phone ? (
+            <a
+              href={`tel:${c.phone.replace(/[^\d+]/g, '')}`}
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full font-semibold tabular-nums transition-colors ${
+                large
+                  ? 'bg-brand px-3.5 py-1.5 text-sm text-brand-foreground hover:bg-brand-hover'
+                  : 'text-sm text-brand hover:underline'
+              }`}
+            >
+              <Phone size={large ? 15 : 13} />
+              {c.phone}
+            </a>
+          ) : (
+            <span className="shrink-0 text-[13px] text-muted-foreground">No number on file</span>
+          )}
+        </li>
+      ))}
+    </ul>
   )
 }

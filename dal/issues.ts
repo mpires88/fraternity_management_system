@@ -329,3 +329,21 @@ export async function getGroupNameDal(supabase: DbClient, groupId: string): Prom
   const { data } = await supabase.from('groups').select('name').eq('id', groupId).maybeSingle()
   return data?.name ?? null
 }
+
+/** Name and phone of the given people, sorted by name (for "who to call"). */
+export async function getPersonContactsDal(
+  supabase: DbClient,
+  personIds: string[]
+): Promise<Array<{ id: string; name: string; phone: string | null }>> {
+  if (personIds.length === 0) return []
+  const { data } = await supabase
+    .from('persons')
+    .select('id, full_name, phone')
+    .in('id', personIds)
+    .order('full_name')
+  return (data ?? []).map((p) => ({
+    id: p.id,
+    name: p.full_name,
+    phone: p.phone?.trim() || null,
+  }))
+}

@@ -6,8 +6,11 @@ import {
   getFacilitiesForOrgDal,
   getIssuesForGroupDal,
   getOverseeingGroupDal,
+  getPersonContactsDal,
   getRoomsForFacilityDal,
 } from '@/dal/issues'
+import { getFullAccessPersonIdsDal } from '@/dal/members'
+import { getHouseManagerPersonIdsDal } from '@/dal/positions'
 import { createClient, getAuthUser } from '@/lib/supabase/server'
 import { canManageFromContext } from '@/lib/utils/resolve-permissions'
 
@@ -25,11 +28,21 @@ export default async function IssuesPage({
 
   const canManage = canManageFromContext(ctx, 'houseManager')
 
-  const [issues, facilities, oversight] = await Promise.all([
+  const [issues, facilities, oversight, houseManagerIds] = await Promise.all([
     getIssuesForGroupDal(supabase, ctx.group.id),
     getFacilitiesForOrgDal(supabase, ctx.org.id),
     getOverseeingGroupDal(supabase, ctx.group.id),
+    getHouseManagerPersonIdsDal(supabase, ctx.group.id),
   ])
+
+  // Who to call in an emergency: the house manager(s), or the group's admins
+  // when nobody holds that position.
+  const emergencyContacts = await getPersonContactsDal(
+    supabase,
+    houseManagerIds.length > 0
+      ? houseManagerIds
+      : await getFullAccessPersonIdsDal(supabase, ctx.group.id)
+  )
 
   const rooms = (
     await Promise.all(
@@ -49,6 +62,7 @@ export default async function IssuesPage({
         personId={ctx.person.id}
         facilities={facilities}
         rooms={rooms}
+        emergencyContacts={emergencyContacts}
         members={members}
         hasOversight={!!oversight}
       />

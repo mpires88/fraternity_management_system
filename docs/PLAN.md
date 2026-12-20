@@ -6,6 +6,16 @@ this document wins.
 
 ## Progress
 
+- **Issues: who to call in an emergency (2026-12-20, user asked).** The
+  issues page loads the house manager(s)' name and phone
+  (`getHouseManagerPersonIdsDal` → new `getPersonContactsDal` in
+  `dal/issues.ts`; falls back to full-access admins when nobody holds the
+  position) with the member's own client — `persons` is already readable by
+  fellow group members, no RLS change. The report form shows them when
+  Emergency is picked, and after an emergency report is sent the dialog
+  stays open on a "Report sent. Now call." screen with tap-to-call numbers.
+  Sample data only; the contact query has not been run against the database.
+
 - **Issues: fix-by timeframes and a room picker (2026-12-20, user asked).**
   New pure helper `lib/utils/issue-urgency.ts` (+ tests): emergency = same
   day, high = 3 days, medium = 14, low = 60, counted in local calendar days

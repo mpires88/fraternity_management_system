@@ -8,6 +8,7 @@ import type { IssueWithDetails } from '@/dal/issues'
 import { IssueCard } from './issue-card'
 import {
   ACTIVE_STATUSES,
+  type Contact,
   ERROR_BANNER,
   type Facility,
   type Member,
@@ -21,6 +22,7 @@ type Props = {
   personId: string
   facilities: Facility[]
   rooms: Room[]
+  emergencyContacts: Contact[]
   members: Member[]
   hasOversight: boolean
 }
@@ -31,6 +33,7 @@ export function IssueList({
   personId,
   facilities,
   rooms,
+  emergencyContacts,
   members,
   hasOversight,
 }: Props) {
@@ -127,6 +130,7 @@ export function IssueList({
         <ReportForm
           facilities={facilities}
           rooms={rooms}
+          emergencyContacts={emergencyContacts}
           personId={personId}
           onSubmitted={() => {
             setShowReport(false)
