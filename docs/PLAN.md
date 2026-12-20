@@ -6,6 +6,17 @@ this document wins.
 
 ## Progress
 
+- **Recruitment main screen restyled (2026-12-20, user).** `/recruitment`
+  has the shared header, a Prospects / Events pill switch, status filter
+  chips, and the prospect table as a row list (avatar, school year, event
+  and feedback counts, status pill, expand for detail). Add prospect and
+  the convert window ("Add as member") use `FormDialog`. Failed actions
+  now show a message. Button names changed: Create vote → Start bid vote,
+  View ballot → See bid vote, Convert → Add as member, Decline → Mark
+  declined. No action, DAL or RLS change. **Not restyled yet:** the Events
+  tab (`components/recruitment/events/*`) and the prospect profile page.
+  Seen with sample data only.
+
 - **Signing panel and comments restyled (2026-12-20, user).**
   `SigningPanel` (status pill, deadline in chapter time, signer rows,
   pill-button dialogs) and the shared `CommentsSection` (also used on the

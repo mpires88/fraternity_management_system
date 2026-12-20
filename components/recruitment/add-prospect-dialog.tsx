@@ -1,7 +1,8 @@
 'use client'
 
 import { useState } from 'react'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { PILL, PILL_BRAND, PILL_QUIET } from '@/components/home/pill-styles'
+import { FIELD_INPUT, FIELD_LABEL, FormDialog } from '@/components/ui/form-dialog'
 import { SCHOOL_YEAR_OPTIONS } from '@/lib/constants/labels'
 
 type Props = {
@@ -35,101 +36,90 @@ export function AddProspectDialog({ onSubmit, onClose }: Props) {
   }
 
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-md">
-        <DialogHeader>
-          <DialogTitle>Add Prospect</DialogTitle>
-        </DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="space-y-3">
-            <div>
-              <label htmlFor="ap-name" className="text-sm font-medium text-muted-foreground">
-                Full Name *
-              </label>
-              <input
-                id="ap-name"
-                type="text"
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                required
-                className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
-              />
-            </div>
+    <FormDialog
+      title="Add prospect"
+      description="Only a name is needed. Any member can add someone they have met."
+      onClose={onClose}
+      footer={
+        <>
+          <button type="button" onClick={onClose} className={`${PILL} ${PILL_QUIET}`}>
+            Cancel
+          </button>
+          <button
+            type="submit"
+            form="add-prospect-form"
+            disabled={!fullName.trim()}
+            className={`${PILL} ${PILL_BRAND} disabled:opacity-50`}
+          >
+            Add prospect
+          </button>
+        </>
+      }
+    >
+      <form id="add-prospect-form" onSubmit={handleSubmit} className="space-y-4">
+        <label className="block">
+          <span className={FIELD_LABEL}>Full name</span>
+          <input
+            type="text"
+            value={fullName}
+            onChange={(e) => setFullName(e.target.value)}
+            required
+            className={FIELD_INPUT}
+          />
+        </label>
 
-            <div>
-              <label htmlFor="ap-email" className="text-sm font-medium text-muted-foreground">
-                Email
-              </label>
-              <input
-                id="ap-email"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
-              />
-            </div>
+        <div className="grid grid-cols-2 gap-3">
+          <label className="block">
+            <span className={FIELD_LABEL}>Email (optional)</span>
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className={FIELD_INPUT}
+            />
+          </label>
+          <label className="block">
+            <span className={FIELD_LABEL}>Phone (optional)</span>
+            <input
+              type="tel"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              className={FIELD_INPUT}
+            />
+          </label>
+        </div>
 
-            <div>
-              <label htmlFor="ap-phone" className="text-sm font-medium text-muted-foreground">
-                Phone
-              </label>
-              <input
-                id="ap-phone"
-                type="tel"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
-              />
-            </div>
+        <label className="block">
+          <span className={FIELD_LABEL}>School year (optional)</span>
+          <select
+            value={schoolYear}
+            onChange={(e) => setSchoolYear(e.target.value)}
+            className={FIELD_INPUT}
+          >
+            <option value="">Not sure</option>
+            {SCHOOL_YEAR_OPTIONS.map((y) => (
+              <option key={y} value={y}>
+                {y}
+              </option>
+            ))}
+          </select>
+        </label>
 
-            <div>
-              <label htmlFor="ap-year" className="text-sm font-medium text-muted-foreground">
-                School Year
-              </label>
-              <select
-                id="ap-year"
-                value={schoolYear}
-                onChange={(e) => setSchoolYear(e.target.value)}
-                className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-              >
-                <option value="">Select...</option>
-                {SCHOOL_YEAR_OPTIONS.map((y) => (
-                  <option key={y} value={y}>
-                    {y}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={isLegacy}
-                onChange={(e) => setIsLegacy(e.target.checked)}
-                className="rounded border-input"
-              />
-              <span className="text-sm">Legacy candidate</span>
-            </label>
-          </div>
-
-          <div className="flex justify-end gap-2 pt-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-3 py-1.5 text-sm rounded-md text-muted-foreground hover:bg-muted transition-colors"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={!fullName.trim()}
-              className="px-3 py-1.5 text-sm font-medium rounded-md bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 transition-colors"
-            >
-              Add Prospect
-            </button>
-          </div>
-        </form>
-      </DialogContent>
-    </Dialog>
+        <label className="flex items-start gap-2.5 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={isLegacy}
+            onChange={(e) => setIsLegacy(e.target.checked)}
+            className="mt-1 accent-[var(--brand)]"
+          />
+          <span>
+            <span className="block text-sm font-semibold text-foreground">Legacy</span>
+            <span className="block text-[13px] text-muted-foreground">
+              A relative is or was a member.
+            </span>
+          </span>
+        </label>
+      </form>
+    </FormDialog>
   )
 }
