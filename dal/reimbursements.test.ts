@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { approveReimbursementDal } from '@/dal/reimbursements'
+import { approveReimbursementDal, setReimbursementLineItemDal } from '@/dal/reimbursements'
 import { createFakeDb } from '@/test/fake-db'
 
 describe('approveReimbursementDal', () => {
@@ -45,5 +45,28 @@ describe('approveReimbursementDal', () => {
     const [first, second] = db.callsTo('reimbursements', 'update')
     expect(first.payload).not.toHaveProperty('line_item_id')
     expect(second.payload).toHaveProperty('line_item_id', null)
+  })
+})
+
+describe('setReimbursementLineItemDal', () => {
+  it('only touches a request that is approved and not yet paid', async () => {
+    const db = createFakeDb()
+    db.reply('reimbursements', 'update', { data: [{ id: 'r1' }], error: null })
+
+    const result = await setReimbursementLineItemDal(db.client, 'r1', 'line-1')
+
+    expect(result).toEqual({ success: true })
+    const [call] = db.callsTo('reimbursements', 'update')
+    expect(call.filters).toContainEqual(['eq', 'id', 'r1'])
+    expect(call.filters).toContainEqual(['eq', 'status', 'approved'])
+    expect(call.payload).toMatchObject({ line_item_id: 'line-1' })
+    expect(call.payload).not.toHaveProperty('status')
+  })
+
+  it('reports failure when no row changed', async () => {
+    const db = createFakeDb()
+    db.reply('reimbursements', 'update', { data: [], error: null })
+
+    expect((await setReimbursementLineItemDal(db.client, 'r1', null)).success).toBe(false)
   })
 })

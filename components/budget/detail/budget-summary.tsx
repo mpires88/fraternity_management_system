@@ -1,12 +1,16 @@
 import { money } from '../budget-status'
+import { SpentBar } from './spent-bar'
 
 /** Grand total with proposal count, and spending by category. */
 export function BudgetSummary({
   rollup,
   proposalCount,
+  spent,
 }: {
   rollup: { grandTotal: number; byCategory: Record<string, number> }
   proposalCount: number
+  /** Total spent so far, or null when the viewer may not see it. */
+  spent: number | null
 }) {
   const categories = Object.entries(rollup.byCategory).sort(([, a], [, b]) => b - a)
   const largest = categories[0]?.[1] ?? 0
@@ -22,6 +26,15 @@ export function BudgetSummary({
           {proposalCount} proposal{proposalCount !== 1 ? 's' : ''} · {categories.length} categor
           {categories.length !== 1 ? 'ies' : 'y'}
         </div>
+        {spent !== null && spent > 0 && (
+          <div className="mt-3 border-t border-border pt-3">
+            <SpentBar spent={spent} budgeted={rollup.grandTotal} />
+            <div className="mt-1.5 text-sm text-muted-foreground">
+              <span className="font-semibold tabular-nums text-foreground">${money(spent)}</span>{' '}
+              spent so far
+            </div>
+          </div>
+        )}
       </div>
       <div className="rounded-2xl border border-border bg-card px-5 py-5">
         <div className="text-[13px] font-semibold text-muted-foreground mb-3">By category</div>

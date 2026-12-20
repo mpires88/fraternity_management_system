@@ -31,6 +31,7 @@ import {
   rejectReimbursementDal,
   resolveReceiptUrlsDal,
   revertCreditReimbursementDal,
+  setReimbursementLineItemDal,
   withdrawReimbursementDal,
 } from '@/dal/reimbursements'
 import { createProgressEntryDal } from '@/dal/requirements'
@@ -42,6 +43,7 @@ import {
   approveReimbursementSchema,
   reimburseSchema,
   rejectReimbursementSchema,
+  setReimbursementLineItemSchema,
   submitReimbursementSchema,
   withdrawReimbursementSchema,
 } from '@/lib/validations/reimbursement'
@@ -184,6 +186,50 @@ export const approveReimbursement = createValidatedOrgAction(
     })
   },
   { revalidatePaths: ['/reimbursements'] }
+)
+
+// ── Change the budget line (area officer or treasurer, before payout) ──────
+
+export const setReimbursementLineItem = createValidatedOrgAction(
+  setReimbursementLineItemSchema,
+  async (supabase, actor, groupId, input) => {
+    const owner = await getReimbursementOwnerDal(supabase, input.id)
+    if (!owner) throw new UserFacingError('Reimbursement not found')
+    assertSameGroup(owner.group_id, groupId)
+    if (owner.status !== 'approved')
+      throw new UserFacingError(
+        'The budget line can only be changed while the request is approved and not yet paid'
+      )
+    if (!owner.proposal_id)
+      throw new UserFacingError('This request has no budget area to pick a line from')
+
+    // Same people who may approve: the treasurer or the area's own officer
+    const { data: adminGroups } = await supabase.rpc('get_my_module_admin_group_ids', {
+      p_module: 'treasurer',
+    })
+    const isTreasurer = ((adminGroups as string[] | null) ?? []).includes(groupId)
+    if (!isTreasurer) {
+      const holders = await getProposalPositionHoldersDal(supabase, owner.proposal_id, groupId)
+      if (!holders.includes(actor.personId))
+        throw new UserFacingError(
+          "Only the treasurer or this budget area's officer can change the budget line"
+        )
+    }
+
+    if (input.line_item_id) {
+      const belongs = await lineItemBelongsToProposalDal(
+        supabase,
+        input.line_item_id,
+        owner.proposal_id
+      )
+      if (!belongs)
+        throw new UserFacingError("The chosen line item is not part of this request's budget area")
+    }
+
+    const result = await setReimbursementLineItemDal(supabase, input.id, input.line_item_id)
+    if (!result.success) throw new UserFacingError(result.error ?? 'Could not change the line')
+  },
+  { revalidatePaths: ['/reimbursements', '/budget'] }
 )
 
 // ── Reject (officer while submitted; treasurer at either stage) ────────────

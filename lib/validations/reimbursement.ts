@@ -18,6 +18,11 @@ export const approveReimbursementSchema = z.object({
   line_item_id: z.string().uuid().nullable().optional(),
 })
 
+export const setReimbursementLineItemSchema = z.object({
+  id: z.string().uuid(),
+  line_item_id: z.string().uuid().nullable(),
+})
+
 export const rejectReimbursementSchema = z.object({
   id: z.string().uuid(),
   note: z.string().max(2000).nullable().optional(),

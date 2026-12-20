@@ -9,6 +9,7 @@ import {
 } from '@/actions/reimbursements.action'
 import { PILL, PILL_BRAND, PILL_QUIET } from '@/components/home/pill-styles'
 import type { ReimbursementWithDetails } from '@/dal/reimbursements'
+import { BudgetLinePicker } from './budget-line-picker'
 import { ReceiptLinks } from './receipt-links'
 import { ReimbursementActions } from './reimbursement-actions'
 import { dayText, money, STATUS_COLORS, STATUS_LABELS } from './reimbursement-status'
@@ -113,6 +114,14 @@ export function ReimbursementCard({
               {item.status === 'rejected' ? 'Rejected' : 'Closed'} by {item.resolver_name}
               {item.resolution_note && `: ${item.resolution_note}`}
             </div>
+          )}
+          {item.status === 'approved' && item.proposal_id && (isTreasurer || isAreaOfficer) && (
+            <BudgetLinePicker
+              item={item}
+              disabled={isPending || acting}
+              onSaved={onAction}
+              onError={onError}
+            />
           )}
           <ReceiptLinks item={item} onError={onError} />
         </div>

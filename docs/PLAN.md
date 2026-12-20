@@ -6,6 +6,19 @@ this document wins.
 
 ## Progress
 
+- **Spent against budget + change budget line (2026-12-20, user asked).** Budget
+  detail now shows, per line, what has been spent (approved / paid out /
+  credited reimbursements assigned to it) next to the budgeted amount, amber
+  when over; proposal header shows "$X spent of $Y"; unassigned spending gets
+  its own row; treasurer also gets a grand total. Shown only to the treasurer
+  (all proposals) and an area's own officer (their proposal), matching
+  `reimbursements_select`. New `rollupSpending` (lib, unit-tested, integer
+  cents), `getSpendingForProposalsDal`, and `setReimbursementLineItem` action +
+  DAL so the officer/treasurer can assign or change the line while a request is
+  approved and unpaid. NO schema change: `enforce_reimbursement_transition`
+  freezes paid/credited/rejected rows, so the line cannot be changed after
+  payout (would need a trigger migration). Seen with sample data only — the new
+  query and action have NOT been run against the database.
 - **Reimbursements restyled (2026-12-20, user).** Header + "Request reimbursement"
   in a `FormDialog` (errors shown inside it), three totals tiles (needs approval /
   approved, not paid yet / paid out or credited — summed in integer cents),

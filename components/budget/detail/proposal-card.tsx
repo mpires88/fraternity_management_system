@@ -25,6 +25,7 @@ export function ProposalCard({
   budgetStatus,
   isExpanded,
   onToggle,
+  spending,
   isPending,
   onRefresh,
 }: {
@@ -35,6 +36,8 @@ export function ProposalCard({
   budgetStatus: string
   isExpanded: boolean
   onToggle: () => void
+  /** Spent against this proposal; null when the viewer may not see it. */
+  spending: { spent: number; unassigned: number; byLine: Record<string, number> } | null
   isPending: boolean
   onRefresh: () => void
 }) {
@@ -94,6 +97,8 @@ export function ProposalCard({
   }
 
   const small = `${PILL} px-3 py-1 text-xs disabled:opacity-50`
+  // Nothing to compare until something has been spent in this area
+  const showSpending = spending !== null && spending.spent > 0
 
   return (
     <div className="rounded-2xl border border-border bg-card overflow-hidden">
@@ -116,6 +121,13 @@ export function ProposalCard({
             {proposal.line_items.length} item{proposal.line_items.length !== 1 ? 's' : ''}
           </span>
           <span className="text-[15px] font-semibold tabular-nums text-foreground">
+            {showSpending && (
+              <span
+                className={`font-normal ${spending.spent > total ? 'text-amber-700 dark:text-amber-400' : 'text-muted-foreground'}`}
+              >
+                ${money(spending.spent)} spent of{' '}
+              </span>
+            )}
             ${money(total)}
           </span>
           <ChevronDown
@@ -148,6 +160,7 @@ export function ProposalCard({
             <LineItemsTable
               items={proposal.line_items}
               canEdit={canEdit}
+              spending={showSpending ? spending : null}
               isPending={isPending}
               onError={setActionError}
               onRefresh={onRefresh}

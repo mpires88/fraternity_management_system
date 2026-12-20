@@ -148,3 +148,55 @@ export function canCompile(proposals: ProposalInput[]): boolean {
   if (proposals.length === 0) return false
   return proposals.every((p) => p.status === 'submitted')
 }
+
+// ── Spending against the budget ────────────────────────────────────────────
+
+export type SpendingRow = {
+  proposal_id: string | null
+  line_item_id: string | null
+  amount: number
+}
+
+export type ProposalSpending = {
+  /** Everything spent in this budget area, assigned to a line or not. */
+  spent: number
+  /** The part of `spent` not assigned to any budget line. */
+  unassigned: number
+}
+
+export type SpendingRollup = {
+  byLine: Record<string, number>
+  byProposal: Record<string, ProposalSpending>
+}
+
+/**
+ * Add up approved / paid reimbursements per budget line and per proposal.
+ * Sums in integer cents so float error never shows in a total.
+ */
+export function rollupSpending(rows: SpendingRow[]): SpendingRollup {
+  const lineCents: Record<string, number> = {}
+  const proposalCents: Record<string, { spent: number; unassigned: number }> = {}
+
+  for (const row of rows) {
+    if (!row.proposal_id) continue
+    const cents = Math.round(row.amount * 100)
+    const proposal = proposalCents[row.proposal_id] ?? { spent: 0, unassigned: 0 }
+    proposal.spent += cents
+    if (row.line_item_id) {
+      lineCents[row.line_item_id] = (lineCents[row.line_item_id] ?? 0) + cents
+    } else {
+      proposal.unassigned += cents
+    }
+    proposalCents[row.proposal_id] = proposal
+  }
+
+  return {
+    byLine: Object.fromEntries(Object.entries(lineCents).map(([id, c]) => [id, c / 100])),
+    byProposal: Object.fromEntries(
+      Object.entries(proposalCents).map(([id, p]) => [
+        id,
+        { spent: p.spent / 100, unassigned: p.unassigned / 100 },
+      ])
+    ),
+  }
+}

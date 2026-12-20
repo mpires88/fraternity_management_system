@@ -4,17 +4,21 @@ import { useState } from 'react'
 import { deleteLineItem, updateLineItem } from '@/actions/budgets.action'
 import type { ProposalWithItems } from '@/dal/budgets'
 import { money } from '../budget-status'
+import { SpentBar } from './spent-bar'
 
 /** A proposal's line items, with inline edit/delete when the viewer may edit. */
 export function LineItemsTable({
   items,
   canEdit,
+  spending,
   isPending,
   onError,
   onRefresh,
 }: {
   items: ProposalWithItems['line_items']
   canEdit: boolean
+  /** Spent per line (and not assigned to any line); null hides the column. */
+  spending: { unassigned: number; byLine: Record<string, number> } | null
   isPending: boolean
   onError: (message: string | null) => void
   onRefresh: () => void
@@ -55,7 +59,12 @@ export function LineItemsTable({
           <tr className="text-[13px] text-muted-foreground">
             <th className="text-left px-4 md:px-5 py-2.5 font-semibold">Description</th>
             <th className="text-left px-4 md:px-5 py-2.5 font-semibold">Category</th>
-            <th className="text-right px-4 md:px-5 py-2.5 font-semibold">Amount</th>
+            <th className="text-right px-4 md:px-5 py-2.5 font-semibold">
+              {spending ? 'Budgeted' : 'Amount'}
+            </th>
+            {spending && (
+              <th className="text-left px-4 md:px-5 py-2.5 font-semibold w-56">Spent</th>
+            )}
             {canEdit && (
               <th className="w-28 px-4 md:px-5 py-2.5">
                 <span className="sr-only">Actions</span>
@@ -96,6 +105,7 @@ export function LineItemsTable({
                     className="w-28 rounded-lg border border-border bg-background px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand/40 text-right ml-auto block"
                   />
                 </td>
+                {spending && <td />}
                 <td className="px-4 md:px-5 py-2.5">
                   <div className="flex gap-3 justify-end">
                     <button
@@ -128,6 +138,11 @@ export function LineItemsTable({
                 <td className="px-4 md:px-5 py-2.5 text-right tabular-nums font-semibold">
                   ${money(item.amount)}
                 </td>
+                {spending && (
+                  <td className="px-4 md:px-5 py-2.5">
+                    <SpentCell spent={spending.byLine[item.id] ?? 0} budgeted={item.amount} />
+                  </td>
+                )}
                 {canEdit && (
                   <td className="px-4 md:px-5 py-2.5">
                     <div className="flex gap-3 justify-end">
@@ -159,8 +174,38 @@ export function LineItemsTable({
               </tr>
             )
           )}
+          {spending && spending.unassigned > 0 && (
+            <tr className="border-t border-border">
+              <td className="px-4 md:px-5 py-2.5 text-muted-foreground" colSpan={3}>
+                Not assigned to a line
+              </td>
+              <td className="px-4 md:px-5 py-2.5 font-semibold tabular-nums">
+                ${money(spending.unassigned)}
+              </td>
+              {canEdit && <td />}
+            </tr>
+          )}
         </tbody>
       </table>
+    </div>
+  )
+}
+
+/** Spent amount with a bar against the line's budget; amber once it goes over. */
+function SpentCell({ spent, budgeted }: { spent: number; budgeted: number }) {
+  if (spent <= 0) return <span className="text-muted-foreground">$0.00</span>
+  const overCents = Math.round(spent * 100) - Math.round(budgeted * 100)
+  return (
+    <div>
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="font-semibold tabular-nums">${money(spent)}</span>
+        {overCents > 0 && (
+          <span className="text-xs font-semibold text-amber-700 dark:text-amber-400">
+            ${money(overCents / 100)} over
+          </span>
+        )}
+      </div>
+      <SpentBar spent={spent} budgeted={budgeted} />
     </div>
   )
 }

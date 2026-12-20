@@ -8,7 +8,7 @@ import { CommentsSection } from '@/components/comments/comments-section'
 import { PILL, PILL_BRAND, PILL_QUIET } from '@/components/home/pill-styles'
 import type { BudgetWithProposals } from '@/dal/budgets'
 import type { CommentWithAuthor } from '@/dal/documents'
-import { canCompile, rollupBudget } from '@/lib/utils/budgets'
+import { canCompile, rollupBudget, type SpendingRollup } from '@/lib/utils/budgets'
 import { ERROR_BANNER, type PollSummary } from './budget-status'
 import { AddProposalDialog } from './detail/add-proposal-form'
 import { BudgetStatusBar } from './detail/budget-status-bar'
@@ -28,6 +28,10 @@ type Props = {
   myPositionIds: string[]
   comments: CommentWithAuthor[]
   pollSummary: PollSummary | null
+  /** Spent-against-budget totals; null when this viewer may not see any. */
+  spending: SpendingRollup | null
+  /** The proposals `spending` is complete for (all of them for the treasurer). */
+  spendingProposalIds: string[]
 }
 
 export function BudgetDetail({
@@ -41,6 +45,8 @@ export function BudgetDetail({
   myPositionIds,
   comments,
   pollSummary,
+  spending,
+  spendingProposalIds,
 }: Props) {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
@@ -117,7 +123,19 @@ export function BudgetDetail({
         </div>
       )}
 
-      <BudgetSummary rollup={rollup} proposalCount={budget.proposals.length} />
+      <BudgetSummary
+        rollup={rollup}
+        proposalCount={budget.proposals.length}
+        spent={
+          // Only a viewer who sees every proposal's spending gets a grand total
+          spending && spendingProposalIds.length === budget.proposals.length
+            ? Object.values(spending.byProposal).reduce(
+                (cents, p) => cents + Math.round(p.spent * 100),
+                0
+              ) / 100
+            : null
+        }
+      />
 
       {/* My proposal entry point — position holders add their own proposal */}
       {!canManage && isDrafting && myMissingPositions.length > 0 && (
@@ -193,6 +211,15 @@ export function BudgetDetail({
                   isExpanded={expandedProposal === proposal.id}
                   onToggle={() =>
                     setExpandedProposal(expandedProposal === proposal.id ? null : proposal.id)
+                  }
+                  spending={
+                    spending && spendingProposalIds.includes(proposal.id)
+                      ? {
+                          spent: spending.byProposal[proposal.id]?.spent ?? 0,
+                          unassigned: spending.byProposal[proposal.id]?.unassigned ?? 0,
+                          byLine: spending.byLine,
+                        }
+                      : null
                   }
                   isPending={isPending}
                   onRefresh={() => startTransition(() => router.refresh())}

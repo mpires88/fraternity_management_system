@@ -198,6 +198,53 @@ export async function approveReimbursementDal(
   return { success: true }
 }
 
+/**
+ * Assign (or clear) the budget line of a request that is approved but not yet
+ * paid. The DB trigger freezes resolved rows, so this is the only window.
+ */
+export async function setReimbursementLineItemDal(
+  supabase: DbClient,
+  reimbursementId: string,
+  lineItemId: string | null
+): Promise<MutationResult<void>> {
+  const { data, error } = await supabase
+    .from('reimbursements')
+    .update({ line_item_id: lineItemId, updated_at: new Date().toISOString() })
+    .eq('id', reimbursementId)
+    .eq('status', 'approved')
+    .select('id')
+  if (error) return { success: false, error: error.message }
+  if (!data?.length)
+    return {
+      success: false,
+      error: 'The budget line can only be changed while the request is approved and not yet paid',
+    }
+  return { success: true }
+}
+
+/**
+ * Approved / paid / credited requests filed under the given proposals — the
+ * "spent" side of spent-against-budget. RLS limits this to the treasurer and
+ * the proposal's own officer (others only get their own requests back, so
+ * callers must not show totals to them).
+ */
+export async function getSpendingForProposalsDal(
+  supabase: DbClient,
+  proposalIds: string[]
+): Promise<Array<{ proposal_id: string | null; line_item_id: string | null; amount: number }>> {
+  if (proposalIds.length === 0) return []
+  const { data } = await supabase
+    .from('reimbursements')
+    .select('proposal_id, line_item_id, amount')
+    .in('proposal_id', proposalIds)
+    .in('status', ['approved', 'reimbursed', 'credited'])
+  return (data ?? []) as Array<{
+    proposal_id: string | null
+    line_item_id: string | null
+    amount: number
+  }>
+}
+
 export async function rejectReimbursementDal(
   supabase: DbClient,
   reimbursementId: string,

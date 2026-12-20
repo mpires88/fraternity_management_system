@@ -9,6 +9,7 @@ import {
   type ProposalInput,
   pollRatifiesFrom,
   rollupBudget,
+  rollupSpending,
   type TransitionContext,
 } from './budgets'
 
@@ -298,5 +299,38 @@ describe('canCompile', () => {
         makeProposal({ id: 'b', status: 'returned' }),
       ])
     ).toBe(false)
+  })
+})
+
+describe('rollupSpending', () => {
+  it('adds up spending per line and per proposal', () => {
+    const result = rollupSpending([
+      { proposal_id: 'p1', line_item_id: 'l1', amount: 100 },
+      { proposal_id: 'p1', line_item_id: 'l1', amount: 50.25 },
+      { proposal_id: 'p1', line_item_id: 'l2', amount: 20 },
+      { proposal_id: 'p2', line_item_id: 'l3', amount: 5 },
+    ])
+    expect(result.byLine).toEqual({ l1: 150.25, l2: 20, l3: 5 })
+    expect(result.byProposal.p1).toEqual({ spent: 170.25, unassigned: 0 })
+    expect(result.byProposal.p2).toEqual({ spent: 5, unassigned: 0 })
+  })
+
+  it('counts spending with no line toward the proposal as unassigned', () => {
+    const result = rollupSpending([
+      { proposal_id: 'p1', line_item_id: null, amount: 40 },
+      { proposal_id: 'p1', line_item_id: 'l1', amount: 60 },
+    ])
+    expect(result.byLine).toEqual({ l1: 60 })
+    expect(result.byProposal.p1).toEqual({ spent: 100, unassigned: 40 })
+  })
+
+  it('ignores rows with no budget area and has no float drift', () => {
+    const result = rollupSpending([
+      { proposal_id: null, line_item_id: null, amount: 999 },
+      { proposal_id: 'p1', line_item_id: 'l1', amount: 0.1 },
+      { proposal_id: 'p1', line_item_id: 'l1', amount: 0.2 },
+    ])
+    expect(result.byLine.l1).toBe(0.3)
+    expect(result.byProposal).toEqual({ p1: { spent: 0.3, unassigned: 0 } })
   })
 })
