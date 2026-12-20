@@ -6,6 +6,22 @@ this document wins.
 
 ## Progress
 
+- **Decision 7 BUILT (2026-12-19): the advisory-group form shows who an
+  email matches before creating anything.** The form is now two steps:
+  "Check and continue" looks the first admin's email up
+  (`previewAdvisoryGroupAdmin` → `findPersonsByEmailDal`, service role after
+  `assertPlatformAdmin`, exact match with LIKE wildcards escaped) and shows
+  one of: a new person will be created; the email belongs to NAME (their
+  current groups, account or not) and the group will be added to them; or
+  several people share it and the setup would refuse. "Confirm and create"
+  then calls the unchanged `provision_advisory_group`. Pure logic in
+  `lib/utils/advisory-admin.ts`, 6 tests. No database change. Check green,
+  334 tests. NOT verified: the form itself and the lookup against the live
+  database — both need a platform-admin session (none of the test personas
+  is one). The confirmation is not binding in the database: the function
+  matches again at create time, so a person added or changed between the two
+  clicks could differ from the one shown.
+
 - **Decision 1 WRITTEN, NOT applied (2026-12-19): who is related to whom is
   decided by platform admins only.**
   National and school needed nothing: they are `organizations` columns

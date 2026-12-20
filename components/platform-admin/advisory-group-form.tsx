@@ -1,7 +1,11 @@
 'use client'
 
 import { useState } from 'react'
-import { provisionAdvisoryGroup } from '@/actions/tenant-onboarding.action'
+import {
+  previewAdvisoryGroupAdmin,
+  provisionAdvisoryGroup,
+} from '@/actions/tenant-onboarding.action'
+import type { AdvisoryAdminPreview } from '@/lib/utils/advisory-admin'
 import { ADVISORY_GROUP_TYPES } from '@/lib/validations/tenant-onboarding'
 
 type Chapter = { id: string; name: string }
@@ -35,6 +39,8 @@ export function AdvisoryGroupForm({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [done, setDone] = useState<Done[]>([])
+  /** Set once the email has been looked up: the form waits for a confirmation */
+  const [preview, setPreview] = useState<AdvisoryAdminPreview | null>(null)
 
   const [chapterId, setChapterId] = useState(fixedChapterId ?? chapters[0]?.id ?? '')
   const [name, setName] = useState('')
@@ -49,6 +55,7 @@ export function AdvisoryGroupForm({
 
   const selectedType = relationshipTypes.find((t) => t.slug === relationship)
 
+  /** Step 1: look the email up and show what will happen. Creates nothing. */
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     setError(null)
@@ -56,6 +63,22 @@ export function AdvisoryGroupForm({
       setError('Pick a chapter first')
       return
     }
+    setBusy(true)
+    try {
+      const result = await previewAdvisoryGroupAdmin({ admin_email: adminEmail.trim() })
+      if (!result.success || !result.data) {
+        setError(result.error ?? 'Could not check that email')
+        return
+      }
+      setPreview(result.data)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  /** Step 2: the platform admin has seen the match and confirmed. */
+  async function handleConfirm() {
+    setError(null)
     setBusy(true)
     try {
       const result = await provisionAdvisoryGroup({
@@ -78,6 +101,7 @@ export function AdvisoryGroupForm({
         adminWasExisting: result.data.admin_was_existing,
       }
       setDone((d) => [...d, created])
+      setPreview(null)
       setName('')
       setSlug('')
       setAdminName('')
@@ -119,8 +143,81 @@ export function AdvisoryGroupForm({
         </div>
       ))}
 
-      <form onSubmit={handleSubmit} className="space-y-4">
-        {error && (
+      {preview && (
+        <div className="rounded-lg border border-border p-3 space-y-3 text-sm">
+          {error && (
+            <div className="text-sm text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20 rounded px-3 py-2">
+              {error}
+            </div>
+          )}
+          <p className="font-medium">Check the first admin before creating {name.trim()}</p>
+          {preview.outcome === 'new' && (
+            <p>
+              Nobody on the platform has <strong>{adminEmail.trim()}</strong>. A new person,{' '}
+              <strong>{adminName.trim()}</strong>, will be created.
+            </p>
+          )}
+          {preview.outcome === 'existing' && (
+            <>
+              <p>
+                <strong>{adminEmail.trim()}</strong> already belongs to{' '}
+                <strong>{preview.match.full_name}</strong>. The group will be added to that person;
+                no second record is created and the name you typed is not used.
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {preview.match.groups.length > 0
+                  ? `Currently in: ${preview.match.groups.join(', ')}. `
+                  : 'Not in any group right now. '}
+                {preview.match.has_account
+                  ? 'Has an account already.'
+                  : 'Has not signed in yet — you will get a claim link to send.'}
+              </p>
+            </>
+          )}
+          {preview.outcome === 'ambiguous' && (
+            <>
+              <p>
+                More than one person has <strong>{adminEmail.trim()}</strong>, so the group cannot
+                be created with it. Go back and use an address only one person has.
+              </p>
+              <ul className="text-xs text-muted-foreground list-disc pl-5">
+                {preview.matches.map((m) => (
+                  <li key={m.person_id}>
+                    {m.full_name}
+                    {m.groups.length > 0 ? ` — ${m.groups.join(', ')}` : ''}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          <div className="flex gap-2">
+            {preview.outcome !== 'ambiguous' && (
+              <button
+                type="button"
+                onClick={handleConfirm}
+                disabled={busy}
+                className="px-4 py-2 text-sm font-medium rounded-md bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 transition-colors"
+              >
+                {busy ? 'Creating…' : 'Confirm and create'}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setError(null)
+                setPreview(null)
+              }}
+              disabled={busy}
+              className="px-4 py-2 text-sm font-medium rounded-md border border-border hover:bg-muted disabled:opacity-50 transition-colors"
+            >
+              Back
+            </button>
+          </div>
+        </div>
+      )}
+
+      <form onSubmit={handleSubmit} className={preview ? 'hidden' : 'space-y-4'}>
+        {error && !preview && (
           <div className="text-sm text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20 rounded px-3 py-2">
             {error}
           </div>
@@ -232,7 +329,8 @@ export function AdvisoryGroupForm({
         </div>
         <p className="text-xs text-muted-foreground">
           If that email already belongs to someone on a roster, the group is added to that person
-          rather than creating a second record. Nothing is emailed automatically.
+          rather than creating a second record — you will be shown who before anything is created.
+          Nothing is emailed automatically.
         </p>
 
         <button
@@ -240,7 +338,7 @@ export function AdvisoryGroupForm({
           disabled={busy || relationshipTypes.length === 0}
           className="px-4 py-2 text-sm font-medium rounded-md bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 transition-colors"
         >
-          {busy ? 'Creating…' : 'Add advisory group'}
+          {busy ? 'Checking…' : 'Check and continue'}
         </button>
       </form>
     </div>

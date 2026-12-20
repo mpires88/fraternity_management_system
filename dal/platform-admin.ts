@@ -1,5 +1,6 @@
 import type { DbClient, MutationResult } from '@/dal/types'
 import type { Json } from '@/lib/supabase/types'
+import { type EmailMatch, exactEmailMatches } from '@/lib/utils/advisory-admin'
 import { escapeLikePattern } from '@/lib/utils/like-pattern'
 import { mergeNationalSettingsSections, type NationalSettingsSections } from '@/lib/utils/settings'
 
@@ -315,6 +316,54 @@ export async function provisionAdvisoryGroupDal(
     return { success: false, error: error.message }
   }
   return { success: true, data: data as unknown as ProvisionAdvisoryGroupResult }
+}
+
+/**
+ * The people `provision_advisory_group` would match for this email (exact,
+ * case-insensitive, personal or school address), with the groups they are in
+ * so the platform admin can tell who it is. Reads across every tenant: pass
+ * the service-role client, and only after asserting platform admin.
+ */
+export async function findPersonsByEmailDal(
+  service: DbClient,
+  email: string
+): Promise<EmailMatch[]> {
+  // Same guard as findAccountsByEmailDal: .or() parses commas and parens
+  const wanted = email.trim()
+  if (/[,()\s]/.test(wanted)) return []
+  const pattern = escapeLikePattern(wanted)
+  const { data: rows, error } = await service
+    .from('persons')
+    .select('id, full_name, personal_email, school_email, auth_user_id')
+    .or(`personal_email.ilike.${pattern},school_email.ilike.${pattern}`)
+    .limit(20)
+  if (error) throw new Error(`person lookup failed: ${error.message}`)
+  const persons = exactEmailMatches(rows ?? [], email)
+  if (persons.length === 0) return []
+
+  const { data: memberships } = await service
+    .from('group_memberships')
+    .select('person_id, groups(name)')
+    .in(
+      'person_id',
+      persons.map((p) => p.id)
+    )
+    .is('ended_at', null)
+  const groupsByPerson = new Map<string, Set<string>>()
+  for (const m of memberships ?? []) {
+    const name = (m.groups as { name: string } | null)?.name
+    if (!name) continue
+    const set = groupsByPerson.get(m.person_id) ?? new Set<string>()
+    set.add(name)
+    groupsByPerson.set(m.person_id, set)
+  }
+
+  return persons.map((p) => ({
+    person_id: p.id,
+    full_name: p.full_name,
+    has_account: p.auth_user_id != null,
+    groups: [...(groupsByPerson.get(p.id) ?? [])].sort(),
+  }))
 }
 
 export type RelationshipTypeRow = {
