@@ -149,6 +149,17 @@ export async function updateGroupSettingsDal(
   if (!data?.length) throw new UserFacingError('Settings not saved — admin access required')
 }
 
+/**
+ * Saves the group's module switches and, when it changed, the organization's
+ * name. Each write is checked for a changed row: RLS matching nothing is not
+ * an error, and both used to report "Saved" on a no-op (recurring finding #1).
+ * Unchanged values are not written, so a caller allowed only one of the two
+ * (a platform admin outside the group; a group admin) can still save it.
+ *
+ * The name belongs to the organization, which the chapter, housing corp and
+ * alumni group share: only platform admins may change it
+ * (`organizations_admin_all`).
+ */
 export async function updateOrgDetailsDal(
   supabase: DbClient,
   groupId: string,
@@ -156,25 +167,49 @@ export async function updateOrgDetailsDal(
 ): Promise<void> {
   const { data: group } = await supabase
     .from('groups')
-    .select('organization_id')
+    .select('organization_id, features, organizations(name)')
     .eq('id', groupId)
     .single()
 
   if (!group) throw new UserFacingError('Group not found')
 
+  const name = input.name.trim()
+  if (name === '') throw new UserFacingError('The name cannot be empty')
+
   // Features are per-group (chapter vs housing corp vs alumni differ, and the
   // sidebar reads the group's flags); the name stays on the organization.
-  const { error: featError } = await supabase
-    .from('groups')
-    .update({ features: input.features })
-    .eq('id', groupId)
-  if (featError) throw new UserFacingError(featError.message)
+  if (!sameFlags(group.features as Record<string, unknown> | null, input.features)) {
+    const { data, error } = await supabase
+      .from('groups')
+      .update({ features: input.features })
+      .eq('id', groupId)
+      .select('id')
+    if (error) throw new UserFacingError(error.message)
+    if (!data?.length) throw new UserFacingError('Modules not saved — admin access required')
+  }
 
-  const { error: nameError } = await supabase
-    .from('organizations')
-    .update({ name: input.name })
-    .eq('id', group.organization_id)
-  if (nameError) throw new UserFacingError(nameError.message)
+  const currentName = (group.organizations as { name: string } | null)?.name
+  if (name !== currentName) {
+    const { data, error } = await supabase
+      .from('organizations')
+      .update({ name })
+      .eq('id', group.organization_id)
+      .select('id')
+    if (error) throw new UserFacingError(error.message)
+    if (!data?.length)
+      throw new UserFacingError('Only a platform admin can rename the organization')
+  }
+}
+
+function sameFlags(
+  current: Record<string, unknown> | null | undefined,
+  next: Record<string, boolean>
+): boolean {
+  const keys = new Set([...Object.keys(current ?? {}), ...Object.keys(next)])
+  for (const key of keys) {
+    if ((current?.[key] === true) !== (next[key] === true)) return false
+  }
+  return true
 }
 
 export async function upsertRoleTypeDal(

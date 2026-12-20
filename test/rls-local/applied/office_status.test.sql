@@ -3,7 +3,7 @@
 -- People (auth id aa…NN): 1 chapter officer (Commander), 5 SNHC plain member.
 \set chapter '''6a000000-0000-0000-0000-000000000001'''
 \set snhc_officer_setup 'INSERT INTO positions (id, group_id, title, slug) VALUES (''1a000000-0000-0000-0000-000000000002'',''6a000000-0000-0000-0000-000000000002'',''Director'',''director''); INSERT INTO position_assignments (id, position_id, person_id, group_id, term_id) VALUES (''9a000000-0000-0000-0000-000000000001'',''1a000000-0000-0000-0000-000000000002'',''bb000000-0000-0000-0000-000000000005'',''6a000000-0000-0000-0000-000000000002'',''3a000000-0000-0000-0000-000000000001'')'
-\set no_office 'UPDATE status_definitions SET override_can_hold_office = false WHERE slug = ''alumni'''
+\set no_office 'UPDATE status_definitions SET override_can_hold_office = false WHERE slug = ''alumni_brother'''
 \set make_alumni 'UPDATE group_memberships SET status_id = ''5a000000-0000-0000-0000-000000000002'' WHERE person_id = '
 
 BEGIN;  -- eligible status: the position counts

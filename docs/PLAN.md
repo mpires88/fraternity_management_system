@@ -6,6 +6,29 @@ this document wins.
 
 ## Progress
 
+- **Two found bugs FIXED (2026-12-19, user: "fix them"); the database half
+  of the first is NOT PUSHED.**
+  (1) *Alumni-only oversight showed nobody.*
+  `20261219000004_alumni_oversight_status.sql` (written, in `migrations/`,
+  NOT pushed — awaiting the user's go-ahead) makes
+  `get_my_overseen_person_ids` and `group_memberships_oversight_select` match
+  `alumni_brother`, the real status slug (no status is called `alumni`).
+  `alumni_suspended` deliberately stays out. It sits in `migrations/` rather
+  than `proposed/` because the offline fixture now uses `alumni_brother` too,
+  and the baseline run must load the fix with it. EFFECT WHEN PUSHED: the
+  admins (and, by default, officers) of a group whose relationship grants
+  `can_view_alumni` start seeing the alumni-status members of the group
+  below — for the real chapter that is about 303 people's names and contact
+  rows becoming visible to the alumni group, as Phase 18 intended.
+  (2) *Renaming an organization silently did nothing.* `updateOrgDetailsDal`
+  now writes the modules and the name only when they changed and checks each
+  write changed a row: "Modules not saved — admin access required" / "Only a
+  platform admin can rename the organization". DECISION MADE HERE, easy to
+  reverse: the name stays platform-admin only (the existing database rule;
+  the organization is shared by all its groups) — Org Details shows it
+  read-only, with no Save button, to everyone else. `dal/admin.test.ts`, 6
+  tests. Check green, 340 tests. Not seen in a browser.
+
 - **Decisions 2 and 1 PUSHED (2026-12-19, user: "1. every status 2. push,
   pr 3. yes").** `20261219000002_office_needs_eligible_status.sql` and
   `20261219000003_relationships_platform_admin_only.sql` are live; PR #3 is
