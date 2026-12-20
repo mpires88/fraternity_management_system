@@ -6,6 +6,23 @@ this document wins.
 
 ## Progress
 
+- **Group naming: "Epsilon Theta Chapter of Sigma Nu" (2026-12-20, user
+  asked).** New pure helper `lib/utils/group-names.ts` (unit-tested) builds
+  the on-screen name from the three stored names: the organization's
+  primary group reads "{org} {primary group name}" with the national
+  underneath; any other group keeps its own name with "{chapter} of
+  {national}" underneath. The national's everyday name is the stored name
+  with legal endings trimmed ("Fraternity, Inc." etc. — user chose trimming
+  over a new column). Keys on `is_primary`, never group type. Applied to:
+  sidebar + group switcher (also fixed the switcher listing the current
+  group), phone top bar, both pickers, Home card, invitation page, Oversight,
+  and the header sentences on Settings / Events / Polls / Documents.
+  `dal/claims.ts`, `dal/orgs.ts`, `dal/oversight.ts` select the extra name
+  fields. A person outside the primary group cannot read its row, so its
+  name falls back to "Chapter". NOT changed: emails, notifications,
+  contracts, platform-admin, the national home page. Checked with sample
+  data in the preview only — the new selects were not run against the DB.
+
 - **Invitation page restyled (2026-12-20, user asked; UI only).**
   `/claim/[token]` now uses `AuthShell` and the shared `AUTH_*` styles:
   "You're invited" with a card naming the person and group, then "Create my

@@ -23,6 +23,7 @@ import { getMyAssignments, getRequirementsForGroup } from '@/dal/requirements'
 import { createClient, getAuthUser } from '@/lib/supabase/server'
 import { dateInTimeZone } from '@/lib/utils/dates'
 import { isEnabled } from '@/lib/utils/features'
+import { groupNamesFromContext } from '@/lib/utils/group-names'
 import { bucketChecklist, comingUp, nextDeadline, summarizeChapter } from '@/lib/utils/home'
 import { resolvePermissionsFromContext } from '@/lib/utils/resolve-permissions'
 import { chapterTimeZone } from '@/lib/utils/settings'
@@ -169,7 +170,7 @@ export default async function DashboardPage({
         <div className="space-y-7 min-w-0">
           <ChapterCard
             base={base}
-            title={group.name}
+            title={groupNamesFromContext(ctx).short}
             counts={dash.memberCounts}
             officers={dash.currentOfficers}
           />

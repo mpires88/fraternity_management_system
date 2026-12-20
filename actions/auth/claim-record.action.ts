@@ -8,10 +8,13 @@ import {
   markClaimTokenClaimedDal,
 } from '@/dal/claims'
 import { createServiceRoleClient as makeAdminClient } from '@/lib/supabase/service-role'
+import { groupNames } from '@/lib/utils/group-names'
 
 export type ClaimTokenInfo = {
   personName: string
   groupName: string
+  /** Second line for a group that is not the chapter itself, e.g. the chapter's name. */
+  groupContext: string | null
   expired: boolean
   claimed: boolean
 }
@@ -29,9 +32,27 @@ export const getClaimTokenInfo = createOptionalAuthAction(
     const row = await getClaimTokenDal(admin, input.token)
     if (!row) return null
 
+    // Invitation wording: "Epsilon Theta Chapter of Sigma Nu" for the chapter
+    // itself; any other group keeps its name with the chapter underneath.
+    const names =
+      row.groupName && row.orgName
+        ? groupNames({
+            groupName: row.groupName,
+            isPrimary: row.groupIsPrimary,
+            orgName: row.orgName,
+            parentName: row.parentName,
+            primaryGroupName: row.primaryGroupName,
+          })
+        : null
+
     return {
       personName: row.personName ?? 'Unknown',
-      groupName: row.groupName ?? 'Unknown',
+      groupName: names
+        ? row.groupIsPrimary
+          ? names.full
+          : names.short
+        : (row.groupName ?? 'Unknown'),
+      groupContext: names && !row.groupIsPrimary ? names.context : null,
       expired: new Date(row.expires_at) < new Date(),
       claimed: row.claimed_at != null,
     } satisfies ClaimTokenInfo

@@ -4,6 +4,7 @@ import { getGroupContext } from '@/dal/group-context'
 import { getGroupPersonNamesDal } from '@/dal/members'
 import { getPollsForGroup } from '@/dal/polls'
 import { createClient, getAuthUser } from '@/lib/supabase/server'
+import { groupNamesFromContext } from '@/lib/utils/group-names'
 import { resolvePermissionsFromContext } from '@/lib/utils/resolve-permissions'
 
 export default async function PollsPage({
@@ -28,7 +29,12 @@ export default async function PollsPage({
 
   return (
     <div className="p-4 md:p-8 max-w-[1240px] mx-auto">
-      <PollsView polls={polls} isAdmin={isAdmin} members={members} groupName={ctx.group.name} />
+      <PollsView
+        polls={polls}
+        isAdmin={isAdmin}
+        members={members}
+        groupName={groupNamesFromContext(ctx).short}
+      />
     </div>
   )
 }

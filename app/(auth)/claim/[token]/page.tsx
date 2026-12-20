@@ -198,9 +198,12 @@ export default function ClaimPage() {
           <span className="block truncate text-sm font-semibold text-foreground">
             {tokenInfo?.personName}
           </span>
-          <span className="block truncate text-sm text-muted-foreground">
+          <span className="block text-sm text-muted-foreground">
             Joining {tokenInfo?.groupName}
           </span>
+          {tokenInfo?.groupContext && (
+            <span className="block text-xs text-muted-foreground">{tokenInfo.groupContext}</span>
+          )}
         </span>
       </div>
 

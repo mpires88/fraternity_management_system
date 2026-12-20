@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { PICKER_CARD_CLASS, PickerEmpty, PickerShell } from '@/components/home/picker-shell'
 import { Badge } from '@/components/ui/badge'
 import type { GroupPickerGroup, MyOrganization } from '@/dal/orgs'
+import { chapterName, nationalShortName } from '@/lib/utils/group-names'
 
 const ARROW_CLASS =
   'text-muted-foreground transition group-hover:translate-x-0.5 group-hover:text-brand motion-reduce:transition-none'
@@ -26,8 +27,14 @@ export function GroupPicker({
   basePath: string
   groups: GroupPickerGroup[]
 }) {
+  const primaryName = groups.find((g) => g.isPrimary)?.name
+  const shown = (g: GroupPickerGroup) => (g.isPrimary ? chapterName(orgName, g.name) : g.name)
   return (
-    <PickerShell eyebrow={parentOrgName} title={orgName} subtitle="Choose a group to continue.">
+    <PickerShell
+      eyebrow={parentOrgName ? nationalShortName(parentOrgName) : null}
+      title={chapterName(orgName, primaryName)}
+      subtitle="Choose a group to continue."
+    >
       {groups.length === 0 ? (
         <PickerEmpty>You don&apos;t belong to any groups in this organization.</PickerEmpty>
       ) : (
@@ -37,12 +44,12 @@ export function GroupPicker({
               <Link href={`${basePath}/${g.slug}/dashboard`} className={PICKER_CARD_CLASS}>
                 <div className="flex items-start justify-between">
                   <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand/10 text-base font-semibold text-brand">
-                    {g.name.charAt(0)}
+                    {shown(g).charAt(0)}
                   </div>
                   <ArrowRight size={18} className={ARROW_CLASS} aria-hidden="true" />
                 </div>
                 <div className="mt-5">
-                  <p className="text-base font-semibold text-foreground">{g.name}</p>
+                  <p className="text-base font-semibold text-foreground">{shown(g)}</p>
                   {g.group_type && (
                     <p className="mt-0.5 text-sm capitalize text-muted-foreground">
                       {g.group_type.replaceAll('_', ' ')}
@@ -95,15 +102,19 @@ export function OrganizationPicker({ orgs }: { orgs: MyOrganization[] }) {
                   <ArrowRight size={18} className={ARROW_CLASS} aria-hidden="true" />
                 </div>
                 <div className="mt-5">
-                  <p className="text-base font-semibold text-foreground">{org.name}</p>
+                  <p className="text-base font-semibold text-foreground">
+                    {chapterName(org.name, org.groups.find((g) => g.isPrimary)?.name)}
+                  </p>
                   {org.parentName && (
-                    <p className="mt-0.5 text-sm text-muted-foreground">{org.parentName}</p>
+                    <p className="mt-0.5 text-sm text-muted-foreground">
+                      {nationalShortName(org.parentName)}
+                    </p>
                   )}
                 </div>
                 <div className="mt-auto flex flex-wrap items-center gap-1.5 pt-6">
                   {org.groups.map((g) => (
                     <Badge key={g.slug} variant="secondary">
-                      {g.name}
+                      {g.isPrimary ? chapterName(org.name, g.name) : g.name}
                     </Badge>
                   ))}
                 </div>

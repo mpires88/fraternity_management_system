@@ -3,6 +3,7 @@ import { EventsCalendar } from '@/components/events/events-calendar'
 import { getCategoriesForGroupDal, getEventsWithCategoriesDal } from '@/dal/events'
 import { getGroupContext } from '@/dal/group-context'
 import { createClient, getAuthUser } from '@/lib/supabase/server'
+import { groupNamesFromContext } from '@/lib/utils/group-names'
 
 export default async function EventsPage({
   params,
@@ -28,7 +29,7 @@ export default async function EventsPage({
           Events
         </h1>
         <p className="text-sm text-muted-foreground mt-0.5">
-          Everything on the {ctx.group.name} calendar.
+          Everything on the {groupNamesFromContext(ctx).short} calendar.
         </p>
       </div>
       <EventsCalendar events={events} categories={categories} />

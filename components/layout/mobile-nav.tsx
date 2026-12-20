@@ -9,17 +9,19 @@ import { NotificationBell } from '@/components/layout/notification-bell'
 import { useNavigation } from '@/components/layout/use-navigation'
 import { useOrg } from '@/lib/context/org-context'
 import { createClient } from '@/lib/supabase/client'
+import { groupNamesFromContext } from '@/lib/utils/group-names'
 import { isNavActive, navHref } from '@/lib/utils/navigation'
 
 /** Phone-only header: which group you are in, and notifications. */
 export function MobileTopBar() {
-  const { group, parentOrg } = useOrg()
+  const { group, org, parentOrg, allGroups } = useOrg()
+  const names = groupNamesFromContext({ group, org, parentOrg, allGroups })
   return (
     <header className="md:hidden flex items-center justify-between gap-3 px-4 py-2.5 border-b border-border bg-background shrink-0">
       <div className="min-w-0">
-        <p className="text-sm font-semibold text-foreground truncate">{group.name}</p>
-        {parentOrg?.name && (
-          <p className="text-[11px] text-muted-foreground truncate">{parentOrg.name}</p>
+        <p className="text-sm font-semibold text-foreground truncate">{names.short}</p>
+        {names.context && (
+          <p className="text-[11px] text-muted-foreground truncate">{names.context}</p>
         )}
       </div>
       <NotificationBell placement="below" />

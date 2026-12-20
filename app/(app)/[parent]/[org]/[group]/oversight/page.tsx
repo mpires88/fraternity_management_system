@@ -18,6 +18,7 @@ import { getOverseenGroupsDal, getOversightRosterDal } from '@/dal/oversight'
 import { holdsCurrentPositionDal } from '@/dal/positions'
 import { createClient, getAuthUser } from '@/lib/supabase/server'
 import { dateInTimeZone } from '@/lib/utils/dates'
+import { groupNamesFromContext } from '@/lib/utils/group-names'
 import { countOfficers } from '@/lib/utils/officers'
 import { oversightViews, pickOversightView } from '@/lib/utils/oversight-views'
 import { resolvePermissionsFromContext } from '@/lib/utils/resolve-permissions'
@@ -48,6 +49,7 @@ export default async function OversightPage({
   if (!ctx) notFound()
   const isAdmin = resolvePermissionsFromContext(ctx).access_level === 'full'
   const base = `/${parentSlug}/${orgSlug}/${groupSlug}/oversight`
+  const viewerName = groupNamesFromContext(ctx).short
 
   const [overseen, isOfficer] = await Promise.all([
     getOverseenGroupsDal(supabase, ctx.group.id),
@@ -58,11 +60,11 @@ export default async function OversightPage({
   if (visible.length === 0) {
     return (
       <div className="p-4 md:p-8 max-w-[1240px] mx-auto space-y-6">
-        <OversightHeader viewerGroupName={ctx.group.name} />
+        <OversightHeader viewerGroupName={viewerName} />
         <OversightEmpty title="Nothing to show">
           {overseen.length === 0
-            ? `${ctx.group.name} does not oversee another group, or you are not one of the people who can see it.`
-            : `Only ${ctx.group.name}'s admins can see the groups it oversees.`}
+            ? `${viewerName} does not oversee another group, or you are not one of the people who can see it.`
+            : `Only ${viewerName}'s admins can see the groups it oversees.`}
         </OversightEmpty>
       </div>
     )
@@ -87,7 +89,7 @@ export default async function OversightPage({
   return (
     <div className="p-4 md:p-8 max-w-[1240px] mx-auto space-y-6">
       <OversightHeader
-        viewerGroupName={ctx.group.name}
+        viewerGroupName={viewerName}
         selectedName={selected.name}
         relationshipName={selected.relationshipName}
         viewOnly={view !== 'settings'}
@@ -109,7 +111,7 @@ export default async function OversightPage({
         <AudienceControl
           relationshipId={selected.relationshipId}
           audience={selected.audience}
-          viewerGroupName={ctx.group.name}
+          viewerGroupName={viewerName}
         />
       )}
 

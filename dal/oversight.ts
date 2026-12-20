@@ -1,6 +1,7 @@
 import { SETTINGS_OVERSEER_TYPES } from '@/dal/platform-settings'
 import { holdsCurrentPositionDal } from '@/dal/positions'
 import type { DbClient, MutationResult } from '@/dal/types'
+import { chapterName } from '@/lib/utils/group-names'
 import {
   canViewOversight,
   effectiveOversightPermissions,
@@ -23,6 +24,13 @@ export type OverseenGroup = {
   canSetSettings: boolean
   /** Stored `group_relationships.settings`, for writes that must keep it */
   settings: unknown
+}
+
+/** The primary group reads "Epsilon Theta Chapter"; the organization name
+ * comes back only when the database lets this person see it. */
+function overseenName(group: { name: string; is_primary: boolean | null; organizations: unknown }) {
+  const orgName = (group.organizations as { name: string } | null)?.name
+  return group.is_primary && orgName ? chapterName(orgName, group.name) : group.name
 }
 
 /**
@@ -49,7 +57,7 @@ export async function getOverseenGroupsDal(
       .in('id', [...new Set(rels.map((r) => r.relationship_type_id))]),
     supabase
       .from('groups')
-      .select('id, name, organization_id')
+      .select('id, name, organization_id, is_primary, organizations(name)')
       .in(
         'id',
         rels.map((r) => r.child_group_id)
@@ -67,7 +75,7 @@ export async function getOverseenGroupsDal(
     out.push({
       relationshipId: r.id,
       groupId: group.id,
-      name: group.name,
+      name: overseenName(group),
       organizationId: group.organization_id,
       relationshipName: type.name,
       audience: oversightAudience(r.settings),

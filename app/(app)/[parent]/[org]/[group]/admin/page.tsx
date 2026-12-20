@@ -8,6 +8,7 @@ import { getOverseerTierDal } from '@/dal/platform-settings'
 import { getPositionsForGroupDal } from '@/dal/positions'
 import { isPlatformAdmin } from '@/lib/auth/org-context'
 import { createClient, getAuthUser } from '@/lib/supabase/server'
+import { groupNamesFromContext } from '@/lib/utils/group-names'
 import { resolvePermissionsFromContext } from '@/lib/utils/resolve-permissions'
 
 export default async function AdminPage({
@@ -43,7 +44,8 @@ export default async function AdminPage({
           Settings
         </h1>
         <p className="text-sm text-muted-foreground mt-1">
-          How {ctx.group.name} is set up. Changes here affect every member of this group.
+          How {groupNamesFromContext(ctx).short} is set up. Changes here affect every member of this
+          group.
         </p>
       </div>
 

@@ -33,6 +33,7 @@ export interface GroupPickerGroup {
   name: string
   slug: string
   group_type: string | null
+  isPrimary: boolean
   roleName: string
   statusName: string
   memberCount: number
@@ -123,6 +124,7 @@ export async function getGroupPickerDataDal(
         name: g.name,
         slug: g.slug,
         group_type: g.group_type,
+        isPrimary: g.is_primary === true,
         roleName: (membership?.role_types as { name: string } | null)?.name ?? 'Member',
         statusName: (membership?.status_definitions as { name: string } | null)?.name ?? 'Active',
         memberCount: counts[g.id] ?? 0,
@@ -138,7 +140,7 @@ export interface MyOrganization {
   parentSlug: string | null
   parentName: string | null
   logoUrl: string | null
-  groups: { name: string; slug: string }[]
+  groups: { name: string; slug: string; isPrimary: boolean }[]
 }
 
 /**
@@ -160,7 +162,7 @@ export async function getMyOrganizationsDal(
   const { data: memberships } = await supabase
     .from('group_memberships')
     .select(
-      'group_id, status_definitions(slug), groups(id, name, slug, organizations(id, name, slug, logo_url, parent_organizations(name, slug)))'
+      'group_id, status_definitions(slug), groups(id, name, slug, is_primary, organizations(id, name, slug, logo_url, parent_organizations(name, slug)))'
     )
     .eq('person_id', personRow.id)
     .is('ended_at', null)
@@ -172,6 +174,7 @@ export async function getMyOrganizationsDal(
       id: string
       name: string
       slug: string
+      is_primary: boolean | null
       organizations: {
         id: string
         name: string
@@ -195,7 +198,7 @@ export async function getMyOrganizationsDal(
     }
     const entry = orgs.get(o.id)!
     if (!entry.groups.some((eg) => eg.slug === g.slug)) {
-      entry.groups.push({ name: g.name, slug: g.slug })
+      entry.groups.push({ name: g.name, slug: g.slug, isPrimary: g.is_primary === true })
     }
   }
   return [...orgs.values()].sort((a, b) => a.name.localeCompare(b.name))

@@ -10,6 +10,7 @@ import { NotificationBell } from '@/components/layout/notification-bell'
 import { useNavigation } from '@/components/layout/use-navigation'
 import { useOrg } from '@/lib/context/org-context'
 import { createClient } from '@/lib/supabase/client'
+import { chapterName, groupNamesFromContext } from '@/lib/utils/group-names'
 import { isNavActive, type NavItem, navHref } from '@/lib/utils/navigation'
 
 const STORAGE_KEY = 'sidebar-collapsed'
@@ -18,6 +19,10 @@ export function AppSidebar() {
   const { parentOrg, org, group, person, allGroups, switchGroup, isPlatformAdmin } = useOrg()
   const { nav, base } = useNavigation()
   const pathname = usePathname()
+  const names = groupNamesFromContext({ group, org, parentOrg, allGroups })
+  const primaryGroupName = allGroups.find(
+    (m) => m.group.organization_id === org.id && m.group.is_primary
+  )?.group.name
   const router = useRouter()
   const [switcherOpen, setSwitcherOpen] = useState(false)
   const [collapsed, setCollapsed] = useState(false)
@@ -30,6 +35,11 @@ export function AppSidebar() {
     const next = !collapsed
     setCollapsed(next)
     localStorage.setItem(STORAGE_KEY, next ? '1' : '0')
+  }
+
+  /** Same-organization groups get the chapter wording; others keep their own name. */
+  function switcherName(g: typeof group) {
+    return g.organization_id === org.id && g.is_primary ? chapterName(org.name, g.name) : g.name
   }
 
   async function handleSignOut() {
@@ -52,12 +62,12 @@ export function AppSidebar() {
               // biome-ignore lint/performance/noImgElement: external URL, domain unknown at build time
               <img
                 src={parentOrg.logo_url}
-                alt={group.name}
+                alt={names.full}
                 className="w-7 h-7 rounded object-contain"
               />
             ) : (
               <div className="w-7 h-7 rounded bg-brand flex items-center justify-center text-brand-foreground text-xs font-bold">
-                {group.name.charAt(0)}
+                {names.short.charAt(0)}
               </div>
             )
           ) : (
@@ -70,19 +80,21 @@ export function AppSidebar() {
                   // biome-ignore lint/performance/noImgElement: external URL, domain unknown at build time
                   <img
                     src={parentOrg.logo_url}
-                    alt={group.name}
+                    alt={names.full}
                     className="w-7 h-7 rounded object-contain shrink-0"
                   />
                 ) : (
                   <div className="w-7 h-7 rounded bg-brand flex items-center justify-center text-brand-foreground text-xs font-bold shrink-0">
-                    {group.name.charAt(0)}
+                    {names.short.charAt(0)}
                   </div>
                 )}
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold text-sidebar-foreground truncate">
-                    {group.name}
+                  <p className="text-sm font-semibold leading-tight text-sidebar-foreground line-clamp-2">
+                    {names.short}
                   </p>
-                  <p className="text-xs text-muted-foreground truncate">{parentOrg?.name}</p>
+                  {names.context && (
+                    <p className="text-xs text-muted-foreground truncate">{names.context}</p>
+                  )}
                 </div>
                 {allGroups.length > 1 && (
                   <ChevronDown
@@ -105,7 +117,7 @@ export function AppSidebar() {
         {switcherOpen && !collapsed && (
           <div className="absolute left-2 right-2 top-full mt-1 bg-popover border border-border rounded-lg shadow-lg z-50 py-1">
             {allGroups
-              .filter((m) => m.group.id !== org.id)
+              .filter((m) => m.group.id !== group.id)
               .map((m) => (
                 <button
                   key={m.group.id}
@@ -116,13 +128,15 @@ export function AppSidebar() {
                   className="flex items-center gap-2 w-full px-3 py-2 text-left hover:bg-accent transition-colors"
                 >
                   <div className="w-6 h-6 rounded bg-muted flex items-center justify-center text-muted-foreground text-xs font-bold shrink-0">
-                    {m.group.name.charAt(0)}
+                    {switcherName(m.group).charAt(0)}
                   </div>
                   <div className="min-w-0">
-                    <p className="text-sm text-foreground truncate">{m.group.name}</p>
-                    <p className="text-xs text-muted-foreground truncate">
-                      {m.group.group_type ?? 'group'}
-                    </p>
+                    <p className="text-sm text-foreground truncate">{switcherName(m.group)}</p>
+                    {m.group.organization_id === org.id && !m.group.is_primary && (
+                      <p className="text-xs text-muted-foreground truncate">
+                        {chapterName(org.name, primaryGroupName)}
+                      </p>
+                    )}
                   </div>
                 </button>
               ))}

@@ -14,6 +14,11 @@ export type ClaimTokenRow = {
   claimed_at: string | null
   personName: string | null
   groupName: string | null
+  groupIsPrimary: boolean
+  orgName: string | null
+  parentName: string | null
+  /** The organization's primary group, when this invite is for another group. */
+  primaryGroupName: string | null
 }
 
 export async function getClaimTokenDal(
@@ -22,13 +27,30 @@ export async function getClaimTokenDal(
 ): Promise<ClaimTokenRow | null> {
   const { data, error } = await admin
     .from('claim_tokens')
-    .select('id, person_id, email, expires_at, claimed_at, persons(full_name), groups(name)')
+    .select(
+      'id, person_id, email, expires_at, claimed_at, persons(full_name), groups(name, is_primary, organization_id, organizations(name, parent_organizations(name)))'
+    )
     .eq('token', token)
     .single()
   if (error || !data) return null
 
   const persons = data.persons as unknown as { full_name: string } | null
-  const groups = data.groups as unknown as { name: string } | null
+  const groups = data.groups as unknown as {
+    name: string
+    is_primary: boolean | null
+    organization_id: string
+    organizations: { name: string; parent_organizations: { name: string } | null } | null
+  } | null
+  let primaryGroupName: string | null = null
+  if (groups && !groups.is_primary) {
+    const { data: primary } = await admin
+      .from('groups')
+      .select('name')
+      .eq('organization_id', groups.organization_id)
+      .eq('is_primary', true)
+      .maybeSingle()
+    primaryGroupName = primary?.name ?? null
+  }
   return {
     id: data.id,
     person_id: data.person_id,
@@ -37,6 +59,10 @@ export async function getClaimTokenDal(
     claimed_at: data.claimed_at,
     personName: persons?.full_name ?? null,
     groupName: groups?.name ?? null,
+    groupIsPrimary: groups?.is_primary === true,
+    orgName: groups?.organizations?.name ?? null,
+    parentName: groups?.organizations?.parent_organizations?.name ?? null,
+    primaryGroupName,
   }
 }
 
