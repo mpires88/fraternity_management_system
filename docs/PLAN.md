@@ -35,7 +35,7 @@ this document wins.
   organization-admin branch of `is_relationship_superuser` is dropped. This
   ENDS the propose / accept flow of 20261212000004 — no app screen used it;
   `provision_advisory_group` runs as a platform admin and is unaffected.
-  Tests: `test/rls-local/proposed/relationships.test.sql` (17 checks) — NOT
+  Tests: `test/rls-local/proposed/relationships.test.sql` (16 checks) — NOT
   RUN (Docker off). The six assertions of the old flow were removed from
   `applied/oversight.test.sql`, because the proposed run loads both.
   Consequence to know: a dormant (pending) relationship can now be switched
