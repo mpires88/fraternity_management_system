@@ -31,7 +31,7 @@ export default async function DocumentDetailPage({
   ])
 
   return (
-    <div className="p-8">
+    <div className="p-4 md:p-8 max-w-[1240px] mx-auto">
       <DocumentDetail
         document={doc}
         comments={comments}

@@ -3,8 +3,8 @@
 import { useEffect, useState, useTransition } from 'react'
 import { getPollDetail } from '@/actions/polls.action'
 import { PILL, PILL_QUIET } from '@/components/home/pill-styles'
+import { FormDialog } from '@/components/ui/form-dialog'
 import type { PollResult } from '@/lib/utils/voting/types'
-import { PollDialog } from './poll-dialog'
 
 type Props = {
   pollId: string
@@ -38,7 +38,7 @@ export function PollResults({ pollId, onClose }: Props) {
   }, [pollId])
 
   return (
-    <PollDialog
+    <FormDialog
       title={title || 'Results'}
       description={title ? 'Results' : undefined}
       onClose={onClose}
@@ -55,7 +55,7 @@ export function PollResults({ pollId, onClose }: Props) {
       )}
       {isPending && !results && <p className="text-sm text-muted-foreground">Loading…</p>}
       {results && <ResultsBody method={method} options={options} results={results} />}
-    </PollDialog>
+    </FormDialog>
   )
 }
 

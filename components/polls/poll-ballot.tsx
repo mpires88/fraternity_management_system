@@ -4,8 +4,8 @@ import { ArrowDown, ArrowUp, Check, X } from 'lucide-react'
 import { useEffect, useState, useTransition } from 'react'
 import { castVote, getPollDetail } from '@/actions/polls.action'
 import { PILL, PILL_BRAND, PILL_QUIET } from '@/components/home/pill-styles'
+import { FormDialog } from '@/components/ui/form-dialog'
 import type { VoteData } from '@/lib/utils/voting/types'
-import { PollDialog } from './poll-dialog'
 
 type Props = {
   pollId: string
@@ -67,7 +67,7 @@ export function PollBallot({ pollId, onClose }: Props) {
 
   if (!poll) {
     return (
-      <PollDialog
+      <FormDialog
         title="Vote"
         onClose={onClose}
         footer={
@@ -83,13 +83,13 @@ export function PollBallot({ pollId, onClose }: Props) {
         ) : (
           <p className="text-sm text-muted-foreground">Loading…</p>
         )}
-      </PollDialog>
+      </FormDialog>
     )
   }
 
   if (poll.voted) {
     return (
-      <PollDialog
+      <FormDialog
         title={poll.title}
         onClose={onClose}
         footer={
@@ -102,7 +102,7 @@ export function PollBallot({ pollId, onClose }: Props) {
           <Check size={16} className="text-brand" />
           You have already voted in this poll.
         </p>
-      </PollDialog>
+      </FormDialog>
     )
   }
 
@@ -170,7 +170,7 @@ export function BallotForm({
   const dimmed = abstain ? 'opacity-50' : ''
 
   return (
-    <PollDialog
+    <FormDialog
       title={title}
       description={INSTRUCTIONS[method]}
       onClose={onCancel}
@@ -341,6 +341,6 @@ export function BallotForm({
           {error}
         </p>
       )}
-    </PollDialog>
+    </FormDialog>
   )
 }

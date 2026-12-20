@@ -7,8 +7,8 @@ export const FIELD_LABEL = 'block text-[13px] font-semibold text-foreground mb-1
 export const FIELD_INPUT =
   'w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-brand/40'
 
-/** The shared frame for the vote, results and new-poll windows. */
-export function PollDialog({
+/** The shared frame for form and result windows (polls, documents). */
+export function FormDialog({
   title,
   description,
   onClose,

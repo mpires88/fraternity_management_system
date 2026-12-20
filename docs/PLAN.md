@@ -6,6 +6,18 @@ this document wins.
 
 ## Progress
 
+- **Documents pages restyled (2026-12-20, user).** `/documents` groups
+  documents into In review / Drafts / Approved with archived ones folded
+  away, and adds a "Waiting for your signature" section from the existing
+  `getMyPendingSignaturesDal`. The document page has a back link, status
+  pill and pill actions; failed actions show a message. In review, the old
+  "Edit & Return to Draft" button opened an editor with no Save; it is now
+  "Edit" with Save/Cancel (the status is not changed — there is no
+  return-to-draft action). `PollDialog` moved to
+  `components/ui/form-dialog.tsx` (`FormDialog`) so documents can share
+  it. `SigningPanel` and `CommentsSection` are untouched. No action, DAL
+  or RLS change. Seen with sample data only.
+
 - **Closed-poll results are tallied with the service role (2026-12-19,
   user).** Found by reading RLS, not by running it: `votes_select` shows a
   member only their own vote on a secret ballot, and

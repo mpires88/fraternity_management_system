@@ -4,7 +4,7 @@ import { X } from 'lucide-react'
 import { type ReactNode, useState, useTransition } from 'react'
 import { createPoll } from '@/actions/polls.action'
 import { PILL, PILL_BRAND, PILL_QUIET } from '@/components/home/pill-styles'
-import { FIELD_INPUT, FIELD_LABEL, PollDialog } from './poll-dialog'
+import { FIELD_INPUT, FIELD_LABEL, FormDialog } from '@/components/ui/form-dialog'
 
 type Method = 'plurality' | 'approval' | 'rcv' | 'supermajority'
 
@@ -155,7 +155,7 @@ export function CreatePollWizard({
   const last = step === STEPS.length - 1
 
   return (
-    <PollDialog
+    <FormDialog
       wide
       title="New poll"
       description={`Step ${step + 1} of ${STEPS.length} · ${STEPS[step]}`}
@@ -432,6 +432,6 @@ export function CreatePollWizard({
           )}
         </>
       )}
-    </PollDialog>
+    </FormDialog>
   )
 }
