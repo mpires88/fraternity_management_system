@@ -6,6 +6,12 @@ this document wins.
 
 ## Progress
 
+- **Sign-up password minimum is 8 (2026-12-21, USER DECISION).** The
+  invitation page now asks for at least 8 characters, matching the reset
+  page; `supabase/config.toml` `minimum_password_length` is 8 too. The hosted
+  project's own minimum is set in the Supabase dashboard (Authentication →
+  Sign In / Providers → Email) and is NOT changed by this commit.
+
 - **This branch's two migrations are LIVE (2026-12-20, user: "yes").**
   `20261220000003_reimbursement_line_split` and
   `20261220000004_organization_code` pushed to the hosted database (dry run

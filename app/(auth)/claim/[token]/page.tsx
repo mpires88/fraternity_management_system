@@ -77,6 +77,10 @@ export default function ClaimPage() {
   async function handleSignup(e: React.FormEvent) {
     e.preventDefault()
     setFormError('')
+    if (password.length < 8) {
+      setFormError('Your password needs at least 8 characters.')
+      return
+    }
     setFormLoading(true)
 
     const { error: signupError } = await supabase.auth.signUp({ email, password })
@@ -267,10 +271,10 @@ export default function ClaimPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
-                minLength={isSignup ? 6 : undefined}
+                minLength={isSignup ? 8 : undefined}
                 className={AUTH_INPUT}
               />
-              {isSignup && <p className="text-xs text-muted-foreground">At least 6 characters</p>}
+              {isSignup && <p className="text-xs text-muted-foreground">At least 8 characters</p>}
             </div>
 
             {formError && (
