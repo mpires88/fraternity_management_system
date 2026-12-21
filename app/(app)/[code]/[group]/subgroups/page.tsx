@@ -19,14 +19,18 @@ export default async function SubgroupsPage({
   if (!ctx) notFound()
   const perms = resolvePermissionsFromContext(ctx)
 
-  const subgroups = await getSubgroupsByOrg(supabase, ctx.group.id)
+  const canManage = perms.access_level === 'full'
+  // Archived subgroups are kept for admins to bring back; members do not see them.
+  const subgroups = (await getSubgroupsByOrg(supabase, ctx.group.id)).filter(
+    (s) => canManage || !s.archived_at
+  )
 
   return (
     <div className="p-4 md:p-8 max-w-[1240px] mx-auto">
       <SubgroupList
         subgroups={subgroups}
         base={`/${orgCode}/${groupSlug}`}
-        canManage={perms.access_level === 'full'}
+        canManage={canManage}
         terminology={ctx.group.terminology}
       />
     </div>

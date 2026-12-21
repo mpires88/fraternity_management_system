@@ -2,7 +2,8 @@ import { notFound, redirect } from 'next/navigation'
 import { SubgroupDetailView } from '@/components/subgroups/subgroup-detail'
 import { getGroupContext } from '@/dal/group-context'
 import { getMembersByOrg } from '@/dal/members'
-import { getSubgroupBySlug } from '@/dal/subgroups'
+import { getPositionsForGroupDal } from '@/dal/positions'
+import { getMyManagedSubgroupIdsDal, getSubgroupBySlug } from '@/dal/subgroups'
 import { createClient, getAuthUser } from '@/lib/supabase/server'
 import { resolvePermissionsFromContext } from '@/lib/utils/resolve-permissions'
 
@@ -23,9 +24,16 @@ export default async function SubgroupDetailPage({
   if (!subgroup) notFound()
 
   const perms = resolvePermissionsFromContext(ctx)
-  const canManage = perms.access_level === 'full'
+  const canAdmin = perms.access_level === 'full'
+  // An archived subgroup is for admins only (to bring it back).
+  if (subgroup.archived_at && !canAdmin) notFound()
+  // Admins, the office that leads it, the rush chair for a new member class.
+  const canManage = canAdmin || (await getMyManagedSubgroupIdsDal(supabase)).includes(subgroup.id)
 
-  const roster = canManage ? await getMembersByOrg(supabase, ctx.group.id) : []
+  const [roster, positions] = await Promise.all([
+    canManage ? getMembersByOrg(supabase, ctx.group.id) : [],
+    canAdmin ? getPositionsForGroupDal(supabase, ctx.group.id) : [],
+  ])
 
   return (
     <div className="p-4 md:p-8 max-w-[1240px] mx-auto">
@@ -33,6 +41,8 @@ export default async function SubgroupDetailPage({
         subgroup={subgroup}
         base={`/${orgCode}/${groupSlug}`}
         canManage={canManage}
+        canAdmin={canAdmin}
+        positions={positions.map((p) => ({ id: p.id, title: p.title }))}
         roster={roster.map((m) => ({ person_id: m.person.id, full_name: m.person.full_name }))}
         terminology={ctx.group.terminology}
       />

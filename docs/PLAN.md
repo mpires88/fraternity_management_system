@@ -6,6 +6,39 @@ this document wins.
 
 ## Progress
 
+- **2026-12-21 — Phase 20.6a: permanent subgroups and the executive board —
+  MIGRATION NOT YET PUSHED.** `supabase/migrations/20261221000010_permanent_subgroups.sql`:
+  - Subgroups are archived, never deleted (`archived_at`/`archived_by`, no
+    delete policy); a name is unique per group, archived ones included
+    (`subgroups_group_name_key`; duplicates that exist at deploy get " (2)").
+    Creating a name that matches an archived one offers "Bring it back".
+  - Every group has one locked `exec_board` subgroup: backfilled for existing
+    groups (a subgroup already called "Executive Board" is adopted), made by
+    trigger for new groups, renamable, cannot be archived or change kind.
+  - Members = current holders of ticked positions (`subgroup_positions`) +
+    hand-added people with `subgroup_members.is_voting`.
+    `subgroup_current_members(subgroup)` is the one definition (used for the
+    board vote in 20.5b). **My default for the open point: someone there by
+    position always votes** (confirm with the user).
+  - SECURITY FIX found on the way: any member of a group could create,
+    rename and delete subgroups and add/remove anyone (RLS was "is in the
+    group"; the actions had no check). Now: subgroup rows admin only; member
+    lists by admins, the holder of the subgroup's head position (not the
+    executive board), or the rush chair for a new member class
+    (`get_my_managed_subgroup_ids()`); only people in the group can be added;
+    actions authorize and validate (`lib/validations/subgroup.ts`).
+  - `get_my_subgroup_ids()` now counts by-position members and skips archived
+    subgroups, so "run by a subgroup" works for them. NOT YET: a requirement
+    "for a subgroup" (`requirement_audience_person_ids`) still counts
+    hand-added members only, and still counts an archived subgroup's members.
+  - Screens: subgroup list (Permanent tag, Archived section for admins),
+    detail (Rename, Archive, Bring back, "Members by office" checklist,
+    Voting / Non-voting switch on boards). Rename/archive/offices are desktop
+    only. Someone who left and is re-added comes back on the same row.
+  Checked: offline RLS suite 419/419 (39 new), `npm run check`, sample-data
+  screenshots at 1440 and 390 px. Not checked signed in or on the hosted DB.
+  NEXT (20.6b): core offices + the per-office "has a committee" switch.
+
 - **2026-12-21 — Settings page tidy-up** (user said yes to four points). No
   schema change. (1) One saving rule: pill/radio choices save on click; typed
   fields and dropdowns get one Save per card (Wording and Voting no longer have
