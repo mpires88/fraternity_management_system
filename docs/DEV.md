@@ -109,10 +109,11 @@ polls, housing, a budget and reimbursements. All passwords `password123`:
 | `outsider@test.com` | valid login, no membership anywhere — must see nothing |
 | `platform@test.com` | platform admin, no membership — for `/platform-admin/*` |
 
-**Still to do (needs the owner's yes — it is a deletion on the live
-database):** the same Test National tenant and four `@test.com` logins also
-exist in production from before 2026-12-20. Until they are removed, treat them
-as off limits: do not sign in to the live site with them.
+**Leftovers in production (see the PLAN ledger, 2026-12-20):** the Test
+National tenant and the four `@test.com` people still exist there from before
+the split. Sign-in is disabled for `officer@`, `member@` and `outsider@`;
+`admin@test.com` is the owner's. Do not sign in to the live site with any of
+them, and do not re-enable them.
 
 ## Verifying in the running app
 

@@ -34,10 +34,23 @@ this document wins.
     platform admin each sign in and land where they should (the platform
     admin reaches `/platform-admin` and Relationships; the others are
     turned away from it; the outsider gets 404 on the chapter).
-  - **NOT done, needs the user's yes (a deletion on the live database):**
-    removing the Test National tenant and the four `@test.com` logins from
-    production. **Not checked:** which database the Vercel preview
-    deployments use.
+  - **Production, 2026-12-20 (user: "yes delete the test accounts in
+    production"):** read-only inventory first. Sign-in is now DISABLED
+    (auth ban, reversible, nothing deleted) for `officer@`, `member@` and
+    `outsider@test.com` — the three with the public password; checked:
+    sign-in refused. `admin@test.com` (private password, the owner's own)
+    left as is. **Nothing deleted yet — found more than expected:**
+    - The Test National tenant is entirely made-up (no real person is a
+      member): 1 organization, 3 groups, about 136 rows.
+    - The four test people also had memberships in the REAL chapter, its
+      alumni group and SNHC (all ended 2026-12-15, so no access now), and
+      from July 2026 they left sample data INSIDE the real chapter: 20
+      budgets (19 "E2E…", plus "Spring 2026 Chapter Budget"), 8 events,
+      4 polls, 7 prospects, 3 reimbursements, 5 requirements, 1 document.
+      A person row cannot be deleted while those rows point at it, and
+      some may be real work done through `admin@test.com`. Waiting on the
+      owner to say what is fake.
+  - **Not checked:** which database the Vercel preview deployments use.
 
 - **Schema reference regenerated (2026-12-20).** `supabase/schema-reference.sql`
   is a fresh dump of the live public schema, through
