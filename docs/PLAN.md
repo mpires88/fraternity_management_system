@@ -6,6 +6,13 @@ this document wins.
 
 ## Progress
 
+- **2026-12-21 — Chapter setup is desktop only (user decision).** On a phone
+  the Settings page shows a short note and only "Profile changes" (my call:
+  answering those is day-to-day work, not setup); every setup section is
+  hidden below `md`. Display only, like requirement creation: the actions
+  are still guarded by admin checks, not by screen size. Checked with
+  sample data at 390 and 1440; not checked signed in.
+
 - **2026-12-21 — Phase 20.6b: core offices and office committees —
   MIGRATION NOT YET PUSHED.**
   `supabase/migrations/20261221000011_core_offices_and_committees.sql`:

@@ -122,89 +122,101 @@ export function AdminPanel({
   const [activeTab, setActiveTab] = useState<TabId>(tabs[0].id)
 
   return (
-    <div className="flex flex-col gap-5 md:flex-row md:gap-8">
-      <nav
-        aria-label="Settings sections"
-        className="flex shrink-0 gap-1 overflow-x-auto md:w-56 md:flex-col md:overflow-visible"
-      >
-        {tabs.map((tab, i) => (
-          <Fragment key={tab.id}>
-            {tab.group !== tabs[i - 1]?.group && (
-              <p
-                className={`px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground max-md:hidden ${i > 0 ? 'pt-4' : ''}`}
-              >
-                {tab.group}
-              </p>
-            )}
-            <button
-              type="button"
-              onClick={() => setActiveTab(tab.id)}
-              aria-current={activeTab === tab.id ? 'page' : undefined}
-              className={`flex items-center gap-2.5 whitespace-nowrap rounded-xl px-3 py-2 text-left text-sm transition-colors md:w-full ${
-                activeTab === tab.id
-                  ? 'bg-brand/10 font-semibold text-brand'
-                  : 'font-medium text-muted-foreground hover:bg-accent hover:text-foreground'
-              }`}
-            >
-              {tab.icon}
-              {tab.label}
-              {tab.id === 'change-requests' && changeRequests.length > 0 && (
-                <span className="ml-auto rounded-full bg-destructive px-1.5 py-0.5 text-[11px] font-bold leading-none text-destructive-foreground">
-                  {changeRequests.length}
-                </span>
-              )}
-            </button>
-          </Fragment>
-        ))}
-      </nav>
-
-      <div className="min-w-0 flex-1 md:max-w-3xl">
-        {activeTab === 'org' && (
-          <div className="space-y-5">
-            <OrgDetailsTab settings={settings} canEditNames={isSuperUser} />
-            <TimeZoneCard />
-          </div>
-        )}
-        {activeTab === 'features' && isSuperUser && <FeatureFlagsTab settings={settings} />}
-        {activeTab === 'terminology' && (
-          <TerminologyTab
-            section="terminology"
-            effectiveSettings={effectiveSettings}
-            nationalName={nationalName}
-            overseerName={overseerName}
-          />
-        )}
-        {activeTab === 'roles' && <RoleTypesTab settings={settings} />}
-        {activeTab === 'statuses' && <StatusDefinitionsTab settings={settings} />}
-        {activeTab === 'positions' && <PositionsTab settings={settings} />}
-        {activeTab === 'terms' && (
-          <div className="space-y-5">
-            <TermDefinitionsTab settings={settings} />
-            <RushPeriodCard />
-          </div>
-        )}
-        {activeTab === 'rollover' && (
-          <div className="space-y-5">
-            <RolloverTab positions={positions} members={members} />
-            <HandoverCard />
-          </div>
-        )}
-        {activeTab === 'requirements' && (
-          <div className="space-y-5">
-            <CandidatesCard />
-            <FixWindowCard />
-          </div>
-        )}
-        {activeTab === 'voting' && (
-          <TerminologyTab
-            section="governance"
-            effectiveSettings={effectiveSettings}
-            nationalName={nationalName}
-            overseerName={overseerName}
-          />
-        )}
-        {activeTab === 'change-requests' && <ChangeRequestsTab requests={changeRequests} />}
+    <>
+      {/* Chapter setup is done on a computer. A phone gets the one day-to-day
+          job on this page: profile changes waiting for an answer. */}
+      <div className="space-y-5 md:hidden">
+        <p className="rounded-xl bg-muted px-4 py-3 text-[13px] text-muted-foreground">
+          Setting up the chapter (roles, positions, terms and rules) is done on a computer. Here you
+          can answer profile changes that are waiting.
+        </p>
+        <ChangeRequestsTab requests={changeRequests} />
       </div>
-    </div>
+
+      <div className="flex gap-8 max-md:hidden">
+        <nav
+          aria-label="Settings sections"
+          className="flex shrink-0 gap-1 overflow-x-auto md:w-56 md:flex-col md:overflow-visible"
+        >
+          {tabs.map((tab, i) => (
+            <Fragment key={tab.id}>
+              {tab.group !== tabs[i - 1]?.group && (
+                <p
+                  className={`px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground max-md:hidden ${i > 0 ? 'pt-4' : ''}`}
+                >
+                  {tab.group}
+                </p>
+              )}
+              <button
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                aria-current={activeTab === tab.id ? 'page' : undefined}
+                className={`flex items-center gap-2.5 whitespace-nowrap rounded-xl px-3 py-2 text-left text-sm transition-colors md:w-full ${
+                  activeTab === tab.id
+                    ? 'bg-brand/10 font-semibold text-brand'
+                    : 'font-medium text-muted-foreground hover:bg-accent hover:text-foreground'
+                }`}
+              >
+                {tab.icon}
+                {tab.label}
+                {tab.id === 'change-requests' && changeRequests.length > 0 && (
+                  <span className="ml-auto rounded-full bg-destructive px-1.5 py-0.5 text-[11px] font-bold leading-none text-destructive-foreground">
+                    {changeRequests.length}
+                  </span>
+                )}
+              </button>
+            </Fragment>
+          ))}
+        </nav>
+
+        <div className="min-w-0 flex-1 md:max-w-3xl">
+          {activeTab === 'org' && (
+            <div className="space-y-5">
+              <OrgDetailsTab settings={settings} canEditNames={isSuperUser} />
+              <TimeZoneCard />
+            </div>
+          )}
+          {activeTab === 'features' && isSuperUser && <FeatureFlagsTab settings={settings} />}
+          {activeTab === 'terminology' && (
+            <TerminologyTab
+              section="terminology"
+              effectiveSettings={effectiveSettings}
+              nationalName={nationalName}
+              overseerName={overseerName}
+            />
+          )}
+          {activeTab === 'roles' && <RoleTypesTab settings={settings} />}
+          {activeTab === 'statuses' && <StatusDefinitionsTab settings={settings} />}
+          {activeTab === 'positions' && <PositionsTab settings={settings} />}
+          {activeTab === 'terms' && (
+            <div className="space-y-5">
+              <TermDefinitionsTab settings={settings} />
+              <RushPeriodCard />
+            </div>
+          )}
+          {activeTab === 'rollover' && (
+            <div className="space-y-5">
+              <RolloverTab positions={positions} members={members} />
+              <HandoverCard />
+            </div>
+          )}
+          {activeTab === 'requirements' && (
+            <div className="space-y-5">
+              <CandidatesCard />
+              <FixWindowCard />
+            </div>
+          )}
+          {activeTab === 'voting' && (
+            <TerminologyTab
+              section="governance"
+              effectiveSettings={effectiveSettings}
+              nationalName={nationalName}
+              overseerName={overseerName}
+            />
+          )}
+          {activeTab === 'change-requests' && <ChangeRequestsTab requests={changeRequests} />}
+        </div>
+      </div>
+    </>
   )
 }
