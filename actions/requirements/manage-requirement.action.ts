@@ -50,6 +50,7 @@ import {
 import type { DbClient } from '@/dal/types'
 import { UserFacingError } from '@/lib/errors'
 import {
+  inFixWindow,
   type LockedRules,
   lockedChangeProblem,
   STRICT_ONLY_WORDING,
@@ -150,7 +151,11 @@ export const updateRequirement = createOrgAuthenticatedAction<UpdateRequirementI
     const current = await getRequirementById(supabase, id)
     if (!current) throw new UserFacingError('That requirement is no longer there')
 
-    if (current.stage === 'published') {
+    // For a short while after publishing an admin can still correct it.
+    const fixing = access.canAdmin && inFixWindow(current.published_at, new Date())
+    if (current.stage === 'published' && fixing) {
+      await updateRequirementDal(supabase, id, fields)
+    } else if (current.stage === 'published') {
       // Locked: say why before the database refuses (it is the boundary).
       const currentProgramId = (current as { program_id?: string | null }).program_id ?? null
       const program = currentProgramId ? await getProgramByIdDal(supabase, currentProgramId) : null

@@ -6,6 +6,20 @@ this document wins.
 
 ## Progress
 
+- **2026-12-21 — Phase 20.5a: 48-hour fix window after publishing** (user decision).
+  For 48 hours after a requirement is published an admin can still correct it:
+  dates, amount, target, officer confirmation, archive, program, strict programs
+  included. Never after publishing: kind, term, who it is for, going back to a
+  draft. A chair gets no extra rights. "Late addition needs a reason" and "strict
+  program is closed" now start when something in the term/program was published
+  more than 48 hours ago (was: an earlier day). This replaces the "no correction
+  window" behaviour of the 20.5a entry below. Migration
+  `20261221000008_requirement_fix_window.sql` (`requirement_fix_window()`, mirrored
+  by `FIX_WINDOW_HOURS` in `lib/utils/requirement-stage.ts`). Members are not told
+  about a correction. **MIGRATION NOT YET PUSHED** (run `supabase db push`, then
+  `npm run types:db`; covers 20261221000001–8). Checked: offline RLS suite 374/374,
+  `npm run check`; not checked signed in or against the hosted database.
+
 - **Phase 20.5a "Draft → published → locked" built (2026-12-21) — MIGRATION
   NOT YET PUSHED.** First half of 20.5; change proposals + the approver
   settings are 20.5b (the executive-board vote needs 20.6).

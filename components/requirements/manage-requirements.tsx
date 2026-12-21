@@ -46,6 +46,8 @@ import {
   type ProgramRow,
 } from '@/lib/utils/requirement-programs'
 import {
+  fixWindowEnds,
+  inFixWindow,
   LATE_REASON_MAX,
   LATE_REASON_MIN,
   lockedChangeProblem,
@@ -395,7 +397,7 @@ export function ManageRequirements({
             </h2>
             <InfoHint
               label="About managing requirements"
-              text="New requirements start as drafts that members cannot see; publish them when the set is ready, and from then on they can be made easier but not harder. Create what members owe this term: tasks, payments, event attendance, or a number to reach such as service hours. Give it to everyone or to chosen roles, positions or subgroups. A requirement given to a position follows the office, so it moves to the new officer at turnover. Copy last term's set to avoid retyping, and download a spreadsheet of who has finished for national reporting."
+              text="New requirements start as drafts that members cannot see; publish them when the set is ready. For 48 hours after publishing an admin can still correct a mistake; from then on they can be made easier but not harder. Create what members owe this term: tasks, payments, event attendance, or a number to reach such as service hours. Give it to everyone or to chosen roles, positions or subgroups. A requirement given to a position follows the office, so it moves to the new officer at turnover. Copy last term's set to avoid retyping, and download a spreadsheet of who has finished for national reporting."
             />
           </div>
           <p className="text-sm text-muted-foreground mt-0.5">
@@ -799,6 +801,16 @@ function RequirementDialog({
 
   // Dates are chapter dates: due = end of that chapter day (Phase 19)
   const { chapterTimeZone: tz } = useOrg()
+  // For 48 hours after publishing an admin can still correct a mistake.
+  const fixing =
+    isAdmin && editing?.stage === 'published' && inFixWindow(editing.published_at, new Date())
+  const fixUntil = fixing
+    ? fixWindowEnds(editing?.published_at ?? null)?.toLocaleString(undefined, {
+        weekday: 'long',
+        hour: 'numeric',
+        minute: '2-digit',
+      })
+    : null
   const startProgram = editing ? undefined : programs.find((p) => p.id === currentProgramId)
   const [form, setForm] = useState<FormState>({
     title: editing?.title ?? '',
@@ -875,7 +887,7 @@ function RequirementDialog({
       requires_verification: form.requires_verification,
     }
     // Published = locked: say why here rather than after a round trip.
-    if (editing && editing.stage === 'published') {
+    if (editing && editing.stage === 'published' && !fixing) {
       const problem = lockedChangeProblem(editing, rules, strictProgram)
       if (problem) {
         setError(problem)
@@ -979,9 +991,11 @@ function RequirementDialog({
           ? 'Something members owe this term.'
           : isDraft
             ? 'A draft: members cannot see it yet. Everything but the kind can still change.'
-            : strictProgram
-              ? 'Published in a strict program: only the title and details can change.'
-              : 'Published: the wording can change and it can be made easier (a later date, a lower target). Making it harder needs approval.'
+            : fixing
+              ? `Just published: you can still correct it until ${fixUntil}. After that it can only be made easier. Its kind and who it is for are already fixed.`
+              : strictProgram
+                ? 'Published in a strict program: only the title and details can change.'
+                : 'Published: the wording can change and it can be made easier (a later date, a lower target). Making it harder needs approval.'
       }
       onClose={onClose}
       wide
@@ -1709,7 +1723,7 @@ function PublishDialog({
   return (
     <FormDialog
       title={`Publish ${count} requirement${count !== 1 ? 's' : ''}?`}
-      description="Members will see them and be told once. After this they are locked: you can make one easier, but not harder, and they cannot go back to drafts."
+      description="Members will see them and be told once. You have 48 hours to correct a mistake. After that they are locked: you can make one easier, but not harder. They cannot go back to drafts, and who they are for cannot change."
       onClose={onClose}
       footer={
         <>

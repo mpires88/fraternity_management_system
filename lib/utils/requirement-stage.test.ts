@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
+  fixWindowEnds,
   harderChanges,
+  inFixWindow,
   type LockedRules,
   lockedChangeProblem,
   needsLateReason,
@@ -87,16 +89,29 @@ describe('lockedChangeProblem', () => {
   })
 })
 
+describe('the fix window', () => {
+  const now = new Date('2027-03-10T15:00:00.000Z')
+
+  it('lasts 48 hours from publishing', () => {
+    expect(inFixWindow('2027-03-08T15:00:01.000Z', now)).toBe(true)
+    expect(inFixWindow('2027-03-08T15:00:00.000Z', now)).toBe(false)
+    expect(inFixWindow(null, now)).toBe(false)
+    expect(fixWindowEnds('2027-03-08T15:00:00.000Z')?.toISOString()).toBe(
+      '2027-03-10T15:00:00.000Z'
+    )
+  })
+})
+
 describe('needsLateReason', () => {
   const now = new Date('2027-03-10T15:00:00.000Z')
 
-  it('is false for the first publication and for more on the same day', () => {
+  it('is false for the first publication and while the rest is still in its fix window', () => {
     expect(needsLateReason([], now)).toBe(false)
     expect(needsLateReason([null, null], now)).toBe(false)
-    expect(needsLateReason(['2027-03-10T01:00:00.000Z'], now)).toBe(false)
+    expect(needsLateReason(['2027-03-09T01:00:00.000Z'], now)).toBe(false)
   })
 
-  it('is true once something was published on an earlier day', () => {
-    expect(needsLateReason([null, '2027-03-09T23:59:00.000Z'], now)).toBe(true)
+  it('is true once something was published more than 48 hours ago', () => {
+    expect(needsLateReason([null, '2027-03-08T14:59:00.000Z'], now)).toBe(true)
   })
 })

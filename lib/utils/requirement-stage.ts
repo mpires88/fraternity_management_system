@@ -6,8 +6,9 @@
  * before it happens.
  *
  *   draft      members do not see it, nobody is assigned, anything can change
- *   published  locked: it can be made easier, never harder; in a strict
- *              program only the wording can change
+ *   published  for FIX_WINDOW_HOURS an admin can still correct it (not its
+ *              kind, term or who it is for); then locked: it can be made
+ *              easier, never harder; in a strict program only the wording
  */
 
 export type RequirementStage = 'draft' | 'published'
@@ -80,14 +81,28 @@ export function lockedChangeProblem(
   return `${HARDER_NEEDS_APPROVAL} (${harder.join(', ')}).`
 }
 
+/** Mirrors `requirement_fix_window()` (migration 20261221000008). */
+export const FIX_WINDOW_HOURS = 48
+const FIX_WINDOW_MS = FIX_WINDOW_HOURS * 60 * 60 * 1000
+
+/** When the fix window of something published at `publishedAt` closes. */
+export function fixWindowEnds(publishedAt: string | null): Date | null {
+  return publishedAt ? new Date(new Date(publishedAt).getTime() + FIX_WINDOW_MS) : null
+}
+
+/** Still inside the fix window: an admin can correct it. */
+export function inFixWindow(publishedAt: string | null, now: Date): boolean {
+  const ends = fixWindowEnds(publishedAt)
+  return ends !== null && now.getTime() < ends.getTime()
+}
+
 /**
- * Publishing on a later day than something already published in the same
- * term is a late addition and needs a reason. Days are UTC days on purpose:
- * the database decides with CURRENT_DATE, which is UTC.
+ * Publishing once something else in the term is past its fix window is a
+ * late addition and needs a reason. Before that it is still the same set
+ * being put together.
  */
 export function needsLateReason(publishedAts: (string | null)[], now: Date): boolean {
-  const today = now.toISOString().slice(0, 10)
-  return publishedAts.some((at) => at !== null && new Date(at).toISOString().slice(0, 10) < today)
+  return publishedAts.some((at) => at !== null && !inFixWindow(at, now))
 }
 
 export const LATE_REASON_MIN = 3

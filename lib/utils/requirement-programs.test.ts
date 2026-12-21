@@ -15,6 +15,7 @@ const program = (id: string, name: string, managers: string[] = []): ProgramRow 
   earns_label: null,
   assign_to: 'all_active',
   audience_role_type_ids: null,
+  audience_status_ids: null,
   audience_position_ids: null,
   audience_subgroup_ids: null,
   is_active: true,

@@ -5,7 +5,7 @@
 -- (target 5, due 2027-04-01) and draft 8a…s2, and the Service Chair
 -- position (person 3) who chairs draft 8a…d1 and published 8a…02.
 CREATE OR REPLACE FUNCTION t.setup_stage() RETURNS void LANGUAGE sql AS $$
-  UPDATE requirements SET published_at = now() - interval '2 days';
+  UPDATE requirements SET published_at = now() - interval '3 days';
   INSERT INTO positions (id, group_id, title, slug) VALUES
     ('1a000000-0000-0000-0000-000000000002','6a000000-0000-0000-0000-000000000001','Service Chair','service-chair');
   INSERT INTO position_assignments (position_id, person_id, group_id, term_id) VALUES
@@ -14,8 +14,8 @@ CREATE OR REPLACE FUNCTION t.setup_stage() RETURNS void LANGUAGE sql AS $$
     ('9a000000-0000-0000-0000-000000000001','6a000000-0000-0000-0000-000000000001','3a000000-0000-0000-0000-000000000001','New Member Program','strict');
   INSERT INTO requirements (id, group_id, term_id, created_by, title, kind, quota_target, due_at, stage, published_at, program_id) VALUES
     ('8a000000-0000-0000-0000-0000000000d1','6a000000-0000-0000-0000-000000000001','3a000000-0000-0000-0000-000000000001','bb000000-0000-0000-0000-000000000001','Service hours','quota',10,'2027-04-01','draft',NULL,NULL),
-    ('8a000000-0000-0000-0000-0000000000e1','6a000000-0000-0000-0000-000000000001','3a000000-0000-0000-0000-000000000001','bb000000-0000-0000-0000-000000000001','Study hours','quota',10,'2027-04-01','published',now() - interval '2 days',NULL),
-    ('8a000000-0000-0000-0000-0000000000f1','6a000000-0000-0000-0000-000000000001','3a000000-0000-0000-0000-000000000001','bb000000-0000-0000-0000-000000000001','Interviews','quota',5,'2027-04-01','published',now() - interval '2 days','9a000000-0000-0000-0000-000000000001'),
+    ('8a000000-0000-0000-0000-0000000000e1','6a000000-0000-0000-0000-000000000001','3a000000-0000-0000-0000-000000000001','bb000000-0000-0000-0000-000000000001','Study hours','quota',10,'2027-04-01','published',now() - interval '3 days',NULL),
+    ('8a000000-0000-0000-0000-0000000000f1','6a000000-0000-0000-0000-000000000001','3a000000-0000-0000-0000-000000000001','bb000000-0000-0000-0000-000000000001','Interviews','quota',5,'2027-04-01','published',now() - interval '3 days','9a000000-0000-0000-0000-000000000001'),
     ('8a000000-0000-0000-0000-0000000000f2','6a000000-0000-0000-0000-000000000001','3a000000-0000-0000-0000-000000000001','bb000000-0000-0000-0000-000000000001','Extra interviews','quota',5,'2027-04-01','draft',NULL,'9a000000-0000-0000-0000-000000000001');
   INSERT INTO requirement_managers (requirement_id, position_id) VALUES
     ('8a000000-0000-0000-0000-0000000000d1','1a000000-0000-0000-0000-000000000002'),
@@ -107,4 +107,27 @@ SELECT t.setup_stage();
 UPDATE group_relationships SET settings = jsonb_set(coalesce(settings, '{}'), '{permissions}', '{"can_view_requirements": true}') WHERE child_group_id = '6a000000-0000-0000-0000-000000000001';
 SELECT t.login('aa000000-0000-0000-0000-000000000004');
 SELECT t.ok(t.rows($$SELECT 1 FROM requirements WHERE id = '8a000000-0000-0000-0000-0000000000d1'$$) = 0, 'an overseer never sees a draft');
+ROLLBACK;
+
+BEGIN;  -- the fix window: 48 hours after publishing
+SELECT t.setup_stage();
+UPDATE requirements SET published_at = now() - interval '1 hour' WHERE id IN ('8a000000-0000-0000-0000-0000000000e1','8a000000-0000-0000-0000-0000000000f1');
+SELECT t.login('aa000000-0000-0000-0000-000000000001');
+SELECT t.ok(t.rows($$UPDATE requirements SET quota_target = 12, due_at = '2027-03-15', requires_verification = true WHERE id = '8a000000-0000-0000-0000-0000000000e1'$$) = 1, 'an admin can make a just-published requirement harder');
+SELECT t.ok(t.rows($$UPDATE requirements SET quota_target = 3, due_at = '2027-05-01' WHERE id = '8a000000-0000-0000-0000-0000000000f1'$$) = 1, 'and correct one in a strict program');
+SELECT t.ok(t.rows($$UPDATE requirements SET is_active = false WHERE id = '8a000000-0000-0000-0000-0000000000f1'$$) = 1, 'or archive it');
+SELECT t.ok(t.rows($$UPDATE requirements SET assign_to = 'statuses', audience_status_ids = '{5a000000-0000-0000-0000-000000000001}' WHERE id = '8a000000-0000-0000-0000-0000000000e1'$$) <= 0, 'but who it is for is fixed from the moment it is published');
+SELECT t.ok(t.rows($$UPDATE requirements SET kind = 'task' WHERE id = '8a000000-0000-0000-0000-0000000000e1'$$) <= 0, 'and so is its kind');
+SELECT t.ok(t.rows($$UPDATE requirements SET stage = 'draft' WHERE id = '8a000000-0000-0000-0000-0000000000e1'$$) <= 0, 'and it does not go back to a draft');
+SELECT t.ok(t.rows($$UPDATE requirements SET quota_target = 11 WHERE id = '8a000000-0000-0000-0000-000000000001' OR id = '8a000000-0000-0000-0000-000000000003'$$) <= 0, 'one published three days ago is past the window');
+SELECT t.login('aa000000-0000-0000-0000-000000000003');
+SELECT t.ok(t.rows($$UPDATE requirements SET quota_target = 12 WHERE id = '8a000000-0000-0000-0000-0000000000e1'$$) <= 0, 'the chair cannot make it harder, window or not');
+SELECT t.ok(t.rows($$UPDATE requirements SET quota_target = 9 WHERE id = '8a000000-0000-0000-0000-0000000000e1'$$) = 1, 'only easier, as always');
+ROLLBACK;
+
+BEGIN;  -- within the window more can be published without a reason
+SELECT t.setup_stage();
+UPDATE requirements SET published_at = now() - interval '1 hour' WHERE stage = 'published';
+SELECT t.login('aa000000-0000-0000-0000-000000000001');
+SELECT t.ok(t.rows($$UPDATE requirements SET stage = 'published' WHERE id IN ('8a000000-0000-0000-0000-0000000000d1','8a000000-0000-0000-0000-0000000000f2')$$) = 2, 'a forgotten requirement can still be published, into a strict program too');
 ROLLBACK;
