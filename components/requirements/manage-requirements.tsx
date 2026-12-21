@@ -9,6 +9,7 @@ import {
   DollarSign,
   Download,
   FolderPlus,
+  ListChecks,
   Lock,
   type LucideIcon,
   Pencil,
@@ -652,6 +653,7 @@ export function ManageRequirements({
                 program={section.program}
                 audienceNames={audienceNames}
                 count={section.items.length}
+                readinessHref={`${pathname}/programs/${section.program.id}`}
                 isAdmin={isAdmin}
                 busy={isPending}
                 onAdd={() => openCreate(section.program?.id)}
@@ -1631,6 +1633,7 @@ function ProgramHeader({
   program,
   audienceNames,
   count,
+  readinessHref,
   isAdmin,
   busy,
   onAdd,
@@ -1640,6 +1643,8 @@ function ProgramHeader({
   program: ProgramRow
   audienceNames: Record<string, string>
   count: number
+  /** where each person stands across the program */
+  readinessHref: string
   isAdmin: boolean
   busy: boolean
   onAdd: () => void
@@ -1683,6 +1688,13 @@ function ProgramHeader({
           <p className="mt-1 max-w-3xl text-[13px] text-muted-foreground">{program.description}</p>
         )}
       </div>
+      <Link
+        href={readinessHref}
+        className={`${PILL} ${PILL_QUIET} gap-1.5 px-3.5 py-1.5 text-[13px]`}
+      >
+        <ListChecks className="h-4 w-4" aria-hidden="true" />
+        Readiness
+      </Link>
       {isAdmin && (
         <div className="flex items-center gap-2 max-md:hidden">
           <button

@@ -2,6 +2,12 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { DbClient } from '@/dal/types'
 import { UserFacingError } from '@/lib/errors'
 import type { RateDetail, RateSummaryRow } from '@/lib/utils/attendance-rate'
+import {
+  missingDetail,
+  type ReadinessAssignment,
+  type ReadinessRequirement,
+  type UnfinishedItem,
+} from '@/lib/utils/readiness'
 import type { EntryConfirmation } from '@/lib/utils/requirement-entries'
 import type { RequirementStage } from '@/lib/utils/requirement-stage'
 import { groupOwnCandidatesCountAsActive, groupOwnFixWindowHours } from '@/lib/utils/settings'
@@ -976,4 +982,133 @@ export async function getAttendanceRateSummaryDal(
     p_requirement_id: requirementId,
   })
   return Object.fromEntries(((data ?? []) as RateSummaryRow[]).map((r) => [r.assignment_id, r]))
+}
+
+// --- Readiness (Phase 20.9) ---
+
+const READINESS_REQUIREMENT_COLUMNS =
+  'id, title, kind, due_at, amount_cents, quota_target, quota_unit'
+
+/**
+ * A program's published requirements and everyone's standing on them. RLS
+ * decides what comes back: admins see all of it, the people who run the
+ * program see the requirements they run.
+ */
+export async function getProgramReadinessDal(
+  supabase: DbClient,
+  programId: string
+): Promise<{ requirements: ReadinessRequirement[]; assignments: ReadinessAssignment[] }> {
+  const { data: reqs } = await untyped(supabase)
+    .from('requirements')
+    .select(READINESS_REQUIREMENT_COLUMNS)
+    .eq('program_id', programId)
+    .eq('stage', 'published')
+    .eq('is_active', true)
+    .order('due_at', { ascending: true, nullsFirst: false })
+    .order('created_at', { ascending: true })
+  const requirements = (reqs ?? []) as ReadinessRequirement[]
+  if (requirements.length === 0) return { requirements, assignments: [] }
+
+  const { data } = await untyped(supabase)
+    .from('requirement_assignments')
+    .select(
+      'id, requirement_id, person_id, status, progress, note, voided_at, persons!requirement_assignments_person_id_fkey(full_name), verifier:persons!requirement_assignments_verified_by_fkey(full_name)'
+    )
+    .in(
+      'requirement_id',
+      requirements.map((r) => r.id)
+    )
+  type Raw = Omit<ReadinessAssignment, 'person_name' | 'verified_by_name'> & {
+    persons: { full_name: string } | null
+    verifier: { full_name: string } | null
+  }
+  const assignments = ((data ?? []) as unknown as Raw[]).map(({ persons, verifier, ...a }) => ({
+    ...a,
+    status: a.status ?? 'pending',
+    progress: a.progress ?? 0,
+    person_name: persons?.full_name ?? 'Unknown',
+    verified_by_name: verifier?.full_name ?? null,
+  }))
+  return { requirements, assignments }
+}
+
+/**
+ * What one person has not finished in a group this term: published, active
+ * requirements, void and excused items left out. For the warning before a
+ * role or status change.
+ */
+export async function getUnfinishedItemsDal(
+  supabase: DbClient,
+  groupId: string,
+  termId: string,
+  personId: string
+): Promise<UnfinishedItem[]> {
+  const client = untyped(supabase)
+  const { data: reqs } = await client
+    .from('requirements')
+    .select(`${READINESS_REQUIREMENT_COLUMNS}, program_id`)
+    .eq('group_id', groupId)
+    .eq('term_id', termId)
+    .eq('stage', 'published')
+    .eq('is_active', true)
+  const requirements = (reqs ?? []) as (ReadinessRequirement & { program_id: string | null })[]
+  if (requirements.length === 0) return []
+
+  const programIds = [...new Set(requirements.flatMap((r) => (r.program_id ? [r.program_id] : [])))]
+  const [{ data: rows }, { data: programs }] = await Promise.all([
+    client
+      .from('requirement_assignments')
+      .select('id, requirement_id, person_id, status, progress, note')
+      .eq('person_id', personId)
+      .is('voided_at', null)
+      .in('status', ['pending', 'in_progress', 'submitted'])
+      .in(
+        'requirement_id',
+        requirements.map((r) => r.id)
+      ),
+    programIds.length > 0
+      ? client.from('requirement_programs').select('id, name').in('id', programIds)
+      : Promise.resolve({ data: [] }),
+  ])
+  const byId = new Map(requirements.map((r) => [r.id, r]))
+  const programName = new Map(
+    ((programs ?? []) as { id: string; name: string }[]).map((p) => [p.id, p.name])
+  )
+  type Raw = {
+    id: string
+    requirement_id: string
+    person_id: string
+    status: string
+    progress: number | null
+    note: string | null
+  }
+  return ((rows ?? []) as Raw[])
+    .flatMap((a) => {
+      const r = byId.get(a.requirement_id)
+      if (!r) return []
+      return [
+        {
+          requirement_id: r.id,
+          title: r.title,
+          program_name: r.program_id ? (programName.get(r.program_id) ?? null) : null,
+          detail: missingDetail(r, {
+            ...a,
+            progress: a.progress ?? 0,
+            person_name: '',
+            verified_by_name: null,
+            voided_at: null,
+          }),
+        },
+      ]
+    })
+    .sort(
+      (a, b) =>
+        (a.program_name ?? '~').localeCompare(b.program_name ?? '~') ||
+        a.title.localeCompare(b.title)
+    )
+}
+
+export async function getTermNameDal(supabase: DbClient, termId: string): Promise<string | null> {
+  const { data } = await supabase.from('terms').select('name').eq('id', termId).maybeSingle()
+  return data?.name ?? null
 }

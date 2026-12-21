@@ -91,8 +91,6 @@ export default async function RequirementDetailPage({
     perms.access_level === 'full',
     await getMyRequirementAccessDal(supabase)
   )
-  // `?view=mine` lets someone who runs it see their own part, where they can
-  // ask to be excused like anyone else.
   // An attendance rate changes as events end, with no write: recount first.
   const isRate = requirement.kind === 'attendance_rate'
   let rateCategoryName: string | null = null
@@ -105,6 +103,8 @@ export default async function RequirementDetailPage({
     ])
     rateCategoryName = category?.name ?? null
   }
+  // `?view=mine` lets someone who runs it see their own part, where they can
+  // ask to be excused like anyone else.
   if (!access.canRun || viewParam === 'mine') {
     const assignment = await getMyAssignmentForRequirement(supabase, ctx.person.id, id)
     const [entries, excuseRequests, rate] = await Promise.all([

@@ -1,11 +1,13 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { useId, useState, useTransition } from 'react'
+import { useEffect, useId, useState, useTransition } from 'react'
 import { updateMember } from '@/actions/members/update-member.action'
+import { getUnfinishedItems } from '@/actions/requirements/readiness.action'
 import { PILL, PILL_BRAND, PILL_QUIET } from '@/components/home/pill-styles'
 import { FIELD_INPUT, FIELD_LABEL, FormDialog } from '@/components/ui/form-dialog'
 import type { PersonProfile } from '@/dal/person-profile'
+import { type UnfinishedItem, unfinishedHeadline, warningName } from '@/lib/utils/readiness'
 import { ERROR_BANNER } from './member-styles'
 
 export function EditMemberDialog({
@@ -36,6 +38,30 @@ export function EditMemberDialog({
     role_type_id: profile.membership.role_type_id ?? '',
     status_id: profile.membership.status_id ?? '',
   })
+
+  // Changing someone's role or status is the moment unfinished requirements
+  // matter (a candidate becoming a brother). Warn; never block.
+  const standingChanged =
+    form.role_type_id !== (profile.membership.role_type_id ?? '') ||
+    form.status_id !== (profile.membership.status_id ?? '')
+  const [unfinished, setUnfinished] = useState<UnfinishedItem[] | null>(null)
+  useEffect(() => {
+    if (!standingChanged || unfinished !== null) return
+    let cancelled = false
+    getUnfinishedItems({ personId: profile.id }).then((result) => {
+      if (!cancelled) setUnfinished(result.success ? (result.data ?? []) : [])
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [standingChanged, unfinished, profile.id])
+  const warning =
+    standingChanged && unfinished
+      ? unfinishedHeadline(
+          warningName(profile.full_name, profile.preferred_name),
+          unfinished.length
+        )
+      : null
 
   function update(key: string, value: string) {
     setForm((f) => ({ ...f, [key]: value }))
@@ -88,7 +114,7 @@ export function EditMemberDialog({
             disabled={isPending}
             className={`${PILL} ${PILL_BRAND} disabled:opacity-50`}
           >
-            {isPending ? 'Saving…' : 'Save'}
+            {isPending ? 'Saving…' : warning ? 'Save anyway' : 'Save'}
           </button>
         </>
       }
@@ -147,6 +173,28 @@ export function EditMemberDialog({
           <p className="text-xs text-muted-foreground">
             The role is what they are in the group. The status is how they stand right now.
           </p>
+          {warning && unfinished && (
+            <div
+              role="status"
+              className="rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm"
+            >
+              <p className="font-semibold text-foreground">{warning}</p>
+              <ul className="mt-1.5 space-y-0.5 text-[13px] text-muted-foreground">
+                {unfinished.slice(0, 6).map((item) => (
+                  <li key={item.requirement_id}>
+                    <span className="font-medium text-foreground">{item.title}</span>
+                    {item.program_name ? ` · ${item.program_name}` : ''}
+                    {item.detail ? ` · ${item.detail}` : ''}
+                  </li>
+                ))}
+                {unfinished.length > 6 && <li>and {unfinished.length - 6} more</li>}
+              </ul>
+              <p className="mt-2 text-[13px] text-muted-foreground">
+                You can still save. Items that no longer apply after the change stop counting; the
+                record of them is kept.
+              </p>
+            </div>
+          )}
         </Section>
 
         <Section title="Name">

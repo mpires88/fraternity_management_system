@@ -6,6 +6,31 @@ this document wins.
 
 ## Progress
 
+- **2026-12-21 — Phase 20.9: readiness list and promotion warning — no
+  schema change.** (decision 7)
+  - Readiness list per program at
+    `/[code]/[group]/requirements/programs/[id]`, reached from a
+    "Readiness" button on each program header of the manage screen. For
+    each person: finished / excused and why / missing (with how far along
+    and an Overdue tag), people with the most missing first. Admins see the
+    whole program; someone who runs only some of its requirements sees those
+    (and is told so); anyone else gets "not found". Only published, active
+    requirements; void items are skipped.
+  - Warning in the Edit member dialog: when an admin changes the role or
+    status, it lists what the member has not finished this term ("Alex has
+    2 unfinished items") and the button reads "Save anyway". It never
+    blocks. Action `getUnfinishedItems` (admin only).
+  - Code: `lib/utils/readiness.ts` (+ tests), `getProgramReadinessDal`,
+    `getUnfinishedItemsDal`, `getTermNameDal` in `dal/requirements.ts`,
+    `components/requirements/program-readiness.tsx`.
+  - Checks: `npm run check` green; sample-data screenshots only. The two
+    new reads rely on the existing row rules (admins and runners read
+    assignments) and were NOT run against a database, signed in or offline.
+  - Defaults to confirm: the warning covers the active term only and every
+    unfinished requirement, not just candidate programs; requirements
+    outside any program have no readiness list; the recruitment "prospect"
+    flow has no warning (it is not a status change of a member).
+
 - **2026-12-21 — Phase 20.8b: attendance-rate requirements — MIGRATION NOT
   YET PUSHED.**
   `supabase/migrations/20261221000015_attendance_rate_requirements.sql`
