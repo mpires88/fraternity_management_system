@@ -1,6 +1,15 @@
 'use client'
 
-import { Archive, Copy, Download, Pencil, Plus, RefreshCw, Users } from 'lucide-react'
+import {
+  CalendarCheck,
+  ClipboardCheck,
+  Copy,
+  DollarSign,
+  Download,
+  type LucideIcon,
+  Plus,
+  Timer,
+} from 'lucide-react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useState, useTransition } from 'react'
@@ -11,18 +20,9 @@ import {
   syncRequirementAssignments,
   updateRequirement,
 } from '@/actions/requirements/manage-requirement.action'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
+import { PILL, PILL_BRAND, PILL_QUIET } from '@/components/home/pill-styles'
+import { FIELD_INPUT, FIELD_LABEL, FormDialog } from '@/components/ui/form-dialog'
 import { InfoHint } from '@/components/ui/info-hint'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
 import { DeadlineText } from '@/components/ui/zoned-time'
 import type { RequirementRow } from '@/dal/requirements'
 import { useOrg } from '@/lib/context/org-context'
@@ -43,20 +43,47 @@ type Props = {
   otherTerms: TermOption[]
 }
 
-const KIND_LABELS: Record<string, string> = {
-  task: 'Task',
-  payment: 'Payment',
-  attendance: 'Attendance',
-  quota: 'Quota',
-}
+const KINDS: { value: string; label: string; help: string; icon: LucideIcon }[] = [
+  {
+    value: 'task',
+    label: 'Task',
+    help: 'Something to do once, like signing a form.',
+    icon: ClipboardCheck,
+  },
+  {
+    value: 'payment',
+    label: 'Payment',
+    help: 'Money owed, like dues. An officer records what comes in.',
+    icon: DollarSign,
+  },
+  {
+    value: 'attendance',
+    label: 'Attendance',
+    help: 'Showing up to one event. An officer marks who came.',
+    icon: CalendarCheck,
+  },
+  {
+    value: 'quota',
+    label: 'Quota',
+    help: 'A number to reach over the term, like 10 service hours.',
+    icon: Timer,
+  },
+]
+const KIND_BY_VALUE = new Map(KINDS.map((k) => [k.value, k]))
 
 const ASSIGN_TO_LABELS: Record<string, string> = {
-  all_active: 'All active',
-  role_types: 'By role',
-  positions: 'By position',
-  subgroups: 'By subgroup',
-  custom: 'Custom',
+  all_active: 'All active members',
+  role_types: 'Chosen roles',
+  positions: 'Chosen positions',
+  subgroups: 'Chosen subgroups',
+  custom: 'Chosen people',
 }
+
+const CARD = 'rounded-2xl border border-border bg-card'
+const ERROR_BANNER =
+  'rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive'
+const ROW_ACTION = `${PILL} px-3 py-1 text-xs disabled:opacity-50`
+const HELP = 'mt-1.5 text-[13px] text-muted-foreground'
 
 export function ManageRequirements({
   requirements,
@@ -71,43 +98,66 @@ export function ManageRequirements({
   const router = useRouter()
   const pathname = usePathname()
   const [isPending, startTransition] = useTransition()
+  const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editing, setEditing] = useState<RequirementRow | null>(null)
+  const [archiving, setArchiving] = useState<RequirementRow | null>(null)
   const [cloneOpen, setCloneOpen] = useState(false)
   const [cloneTermId, setCloneTermId] = useState('')
-  const [cloneResult, setCloneResult] = useState<string | null>(null)
 
   const active = requirements.filter((r) => r.is_active)
   const archived = requirements.filter((r) => !r.is_active)
 
-  function handleArchive(id: string) {
+  function handleArchive() {
+    if (!archiving) return
+    const id = archiving.id
+    setError(null)
+    setNotice(null)
     startTransition(async () => {
-      await archiveRequirement({ id })
+      const result = await archiveRequirement({ id })
+      if (!result.success) {
+        setError(result.error ?? 'That did not work. Please try again.')
+        return
+      }
+      setArchiving(null)
       router.refresh()
     })
   }
 
-  function handleSync(requirementId: string) {
+  function handleSync(req: RequirementRow) {
+    setError(null)
+    setNotice(null)
     startTransition(async () => {
-      await syncRequirementAssignments({ requirementId, termId })
+      const result = await syncRequirementAssignments({ requirementId: req.id, termId })
+      if (!result.success) {
+        setError(result.error ?? 'That did not work. Please try again.')
+        return
+      }
+      setNotice(`“${req.title}” now matches the current member list.`)
       router.refresh()
     })
   }
 
   function handleClone() {
     if (!cloneTermId) return
-    setCloneResult(null)
+    setError(null)
+    setNotice(null)
     startTransition(async () => {
       const result = await cloneRequirementsFromTerm({
         sourceTermId: cloneTermId,
         targetTermId: termId,
       })
-      if (result.success) {
-        setCloneResult(`Cloned ${result.data} requirement${result.data !== 1 ? 's' : ''}`)
-        router.refresh()
-      } else {
-        setCloneResult(result.error ?? 'Clone failed')
+      if (!result.success) {
+        setError(result.error ?? 'The copy did not work. Please try again.')
+        return
       }
+      setNotice(
+        `Copied ${result.data} requirement${result.data !== 1 ? 's' : ''} into ${termName}.`
+      )
+      setCloneOpen(false)
+      setCloneTermId('')
+      router.refresh()
     })
   }
 
@@ -122,7 +172,7 @@ export function ManageRequirements({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="relative flex items-center gap-2">
@@ -131,173 +181,233 @@ export function ManageRequirements({
             </h2>
             <InfoHint
               label="About managing requirements"
-              text="Create what members owe this term — tasks, dues payments, event attendance, or hour quotas. Target everyone or a specific role, position, or subgroup (position-targeted requirements follow the office, so they transfer automatically when officers turn over). Turn on verification to require officer sign-off. Clone last term's set to avoid retyping, and export completion as a CSV for national reporting."
+              text="Create what members owe this term: tasks, payments, event attendance, or a number to reach such as service hours. Give it to everyone or to chosen roles, positions or subgroups. A requirement given to a position follows the office, so it moves to the new officer at turnover. Copy last term's set to avoid retyping, and download a spreadsheet of who has finished for national reporting."
             />
           </div>
           <p className="text-sm text-muted-foreground mt-0.5">
             {active.length} active &middot; what members owe in {termName}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {active.length > 0 && (
-            <Button variant="outline" asChild>
-              <a
-                href={`/api/export/requirements?groupId=${groupId}&termId=${termId}&termName=${encodeURIComponent(termName)}`}
-              >
-                <Download size={14} data-icon="inline-start" />
-                Export CSV
-              </a>
-            </Button>
+            <a
+              href={`/api/export/requirements?groupId=${groupId}&termId=${termId}&termName=${encodeURIComponent(termName)}`}
+              className={`${PILL} ${PILL_QUIET} gap-1.5`}
+            >
+              <Download size={14} />
+              Download spreadsheet
+            </a>
           )}
           {otherTerms.length > 0 && (
-            <Button variant="outline" onClick={() => setCloneOpen(!cloneOpen)}>
-              <Copy size={14} data-icon="inline-start" />
-              Clone from term
-            </Button>
+            <button
+              type="button"
+              onClick={() => setCloneOpen(!cloneOpen)}
+              aria-expanded={cloneOpen}
+              className={`${PILL} ${PILL_QUIET} gap-1.5`}
+            >
+              <Copy size={14} />
+              Copy from another term
+            </button>
           )}
-          <Button onClick={openCreate}>
-            <Plus size={14} data-icon="inline-start" />
-            New Requirement
-          </Button>
+          <button type="button" onClick={openCreate} className={`${PILL} ${PILL_BRAND} gap-1.5`}>
+            <Plus size={14} />
+            New requirement
+          </button>
         </div>
       </div>
 
+      {error && !dialogOpen && !archiving && (
+        <div role="alert" className={ERROR_BANNER}>
+          {error}
+        </div>
+      )}
+      {notice && (
+        <p
+          role="status"
+          className="rounded-xl border border-success/30 bg-success/10 px-4 py-3 text-sm text-foreground"
+        >
+          {notice}
+        </p>
+      )}
+
       {cloneOpen && (
-        <Card className="p-4">
-          <div className="flex items-end gap-3">
-            <div className="flex-1">
-              <label className="block text-xs font-medium text-muted-foreground mb-1">
-                Source term
-              </label>
-              <select
-                value={cloneTermId}
-                onChange={(e) => {
-                  setCloneTermId(e.target.value)
-                  setCloneResult(null)
-                }}
-                className="w-full px-3 py-2 border border-input rounded-lg text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-brand"
-              >
-                <option value="">Select a term…</option>
-                {otherTerms.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <Button onClick={handleClone} disabled={!cloneTermId || isPending}>
-              {isPending ? 'Cloning…' : 'Clone'}
-            </Button>
-          </div>
-          {cloneResult && <p className="text-sm text-muted-foreground mt-2">{cloneResult}</p>}
-        </Card>
-      )}
-
-      {active.length === 0 && !cloneOpen && (
-        <p className="text-muted-foreground">No requirements for this term yet.</p>
-      )}
-
-      {active.length > 0 && (
-        <Card>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Title</TableHead>
-                <TableHead>Kind</TableHead>
-                <TableHead>Audience</TableHead>
-                <TableHead>Completion</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {active.map((req) => (
-                <TableRow key={req.id}>
-                  <TableCell>
-                    <Link href={`${pathname}/${req.id}`} className="block hover:underline">
-                      <p className="font-medium text-foreground">{req.title}</p>
-                      {req.due_at && (
-                        <p className="text-xs text-muted-foreground">
-                          Due <DeadlineText iso={req.due_at} />
-                        </p>
-                      )}
-                    </Link>
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant="outline">{KIND_LABELS[req.kind] ?? req.kind}</Badge>
-                  </TableCell>
-                  <TableCell>
-                    <span className="text-sm text-muted-foreground">
-                      {ASSIGN_TO_LABELS[req.assign_to] ?? req.assign_to}
-                    </span>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex items-center gap-2">
-                      <Users size={13} className="text-muted-foreground" />
-                      <span className="text-sm">
-                        {req.completed_assignments}/{req.total_assignments}
-                      </span>
-                      {req.total_assignments > 0 && (
-                        <div className="w-16 h-1.5 bg-muted rounded-full overflow-hidden">
-                          <div
-                            className="h-full bg-brand rounded-full"
-                            style={{
-                              width: `${(req.completed_assignments / req.total_assignments) * 100}%`,
-                            }}
-                          />
-                        </div>
-                      )}
-                    </div>
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex items-center justify-end gap-1">
-                      <Button
-                        size="icon-xs"
-                        variant="ghost"
-                        onClick={() => openEdit(req)}
-                        title="Edit"
-                      >
-                        <Pencil size={13} />
-                      </Button>
-                      <Button
-                        size="icon-xs"
-                        variant="ghost"
-                        onClick={() => handleSync(req.id)}
-                        disabled={isPending}
-                        title="Sync assignments"
-                      >
-                        <RefreshCw size={13} />
-                      </Button>
-                      <Button
-                        size="icon-xs"
-                        variant="ghost"
-                        onClick={() => handleArchive(req.id)}
-                        disabled={isPending}
-                        title="Archive"
-                      >
-                        <Archive size={13} />
-                      </Button>
-                    </div>
-                  </TableCell>
-                </TableRow>
+        <div className={`${CARD} px-5 py-4`}>
+          <label htmlFor="clone-term" className={FIELD_LABEL}>
+            Copy every requirement from
+          </label>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <select
+              id="clone-term"
+              value={cloneTermId}
+              onChange={(e) => setCloneTermId(e.target.value)}
+              className={`${FIELD_INPUT} min-w-0 flex-1 basis-56 sm:max-w-xs`}
+            >
+              <option value="">Choose a term…</option>
+              {otherTerms.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
               ))}
-            </TableBody>
-          </Table>
-        </Card>
+            </select>
+            <button
+              type="button"
+              onClick={handleClone}
+              disabled={!cloneTermId || isPending}
+              className={`${PILL} ${PILL_BRAND} px-4 py-2 disabled:opacity-50`}
+            >
+              {isPending ? 'Copying…' : `Copy into ${termName}`}
+            </button>
+          </div>
+          <p className={HELP}>
+            Each one is copied with its due date moved to match the new term. Members start from
+            zero.
+          </p>
+        </div>
+      )}
+
+      {active.length === 0 ? (
+        <div className={`${CARD} px-5 py-10 text-center`}>
+          <p className="text-sm font-semibold text-foreground">No requirements this term yet</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Add the first one{otherTerms.length > 0 ? ', or copy the set from another term' : ''}.
+          </p>
+        </div>
+      ) : (
+        <ul className={`${CARD} divide-y divide-border overflow-hidden`}>
+          {active.map((req) => {
+            const kind = KIND_BY_VALUE.get(req.kind)
+            const Icon = kind?.icon ?? ClipboardCheck
+            const percent =
+              req.total_assignments > 0
+                ? Math.round((req.completed_assignments / req.total_assignments) * 100)
+                : 0
+            return (
+              <li
+                key={req.id}
+                className="flex flex-wrap items-center gap-x-3.5 gap-y-2.5 px-4 py-3.5 md:flex-nowrap md:px-5"
+              >
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand/10 text-brand">
+                  <Icon size={18} />
+                </span>
+                <Link href={`${pathname}/${req.id}`} className="group flex-1 min-w-0">
+                  <span className="block text-sm font-semibold text-foreground group-hover:underline md:truncate">
+                    {req.title}
+                  </span>
+                  <span className="block text-[13px] text-muted-foreground md:truncate">
+                    {kind?.label ?? req.kind}
+                    {' · '}
+                    {ASSIGN_TO_LABELS[req.assign_to] ?? req.assign_to}
+                    {req.due_at && (
+                      <>
+                        {' · Due '}
+                        <DeadlineText iso={req.due_at} />
+                      </>
+                    )}
+                  </span>
+                </Link>
+                <span className="basis-full pl-[54px] md:basis-auto md:w-[150px] md:shrink-0 md:pl-0">
+                  <span className="block text-[13px] text-muted-foreground tabular-nums">
+                    {req.total_assignments > 0
+                      ? `${req.completed_assignments} of ${req.total_assignments} finished`
+                      : 'Nobody has it yet'}
+                  </span>
+                  <span className="mt-1.5 block h-1.5 max-w-[150px] rounded-full bg-muted overflow-hidden">
+                    <span
+                      className="block h-full rounded-full bg-brand"
+                      style={{ width: `${percent}%` }}
+                    />
+                  </span>
+                </span>
+                <span className="flex basis-full items-center gap-1.5 pl-[54px] md:basis-auto md:gap-2 md:pl-0">
+                  <button
+                    type="button"
+                    onClick={() => openEdit(req)}
+                    className={`${ROW_ACTION} ${PILL_QUIET}`}
+                  >
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSync(req)}
+                    disabled={isPending}
+                    title="Give it to members who joined or changed roles since it was created"
+                    className={`${ROW_ACTION} ${PILL_QUIET}`}
+                  >
+                    Update members
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setError(null)
+                      setArchiving(req)
+                    }}
+                    disabled={isPending}
+                    className={`${ROW_ACTION} max-md:px-2 text-muted-foreground hover:bg-accent hover:text-foreground`}
+                  >
+                    Archive
+                  </button>
+                </span>
+              </li>
+            )
+          })}
+        </ul>
       )}
 
       {archived.length > 0 && (
-        <details className="text-sm">
-          <summary className="text-muted-foreground cursor-pointer">
+        <details className="group">
+          <summary className="cursor-pointer text-sm font-semibold text-muted-foreground hover:text-foreground">
             {archived.length} archived requirement{archived.length !== 1 ? 's' : ''}
           </summary>
-          <div className="mt-2 space-y-1">
+          <ul className={`${CARD} mt-2.5 divide-y divide-border overflow-hidden`}>
             {archived.map((req) => (
-              <p key={req.id} className="text-muted-foreground pl-4">
-                {req.title} ({KIND_LABELS[req.kind]})
-              </p>
+              <li key={req.id} className="px-4 py-3 md:px-5">
+                <Link
+                  href={`${pathname}/${req.id}`}
+                  className="text-sm font-medium text-muted-foreground hover:text-foreground hover:underline"
+                >
+                  {req.title}
+                </Link>
+                <span className="text-[13px] text-muted-foreground">
+                  {' · '}
+                  {KIND_BY_VALUE.get(req.kind)?.label ?? req.kind}
+                </span>
+              </li>
             ))}
-          </div>
+          </ul>
         </details>
+      )}
+
+      {archiving && (
+        <FormDialog
+          title={`Archive “${archiving.title}”?`}
+          description="Members stop seeing it on their list. What they already did is kept."
+          onClose={() => setArchiving(null)}
+          footer={
+            <>
+              <button
+                type="button"
+                onClick={() => setArchiving(null)}
+                className={`${PILL} ${PILL_QUIET} px-4 py-2`}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleArchive}
+                disabled={isPending}
+                className={`${PILL} ${PILL_BRAND} px-4 py-2 disabled:opacity-50`}
+              >
+                {isPending ? 'Archiving…' : 'Archive'}
+              </button>
+            </>
+          }
+        >
+          {error && (
+            <div role="alert" className={ERROR_BANNER}>
+              {error}
+            </div>
+          )}
+        </FormDialog>
       )}
 
       {dialogOpen && (
@@ -402,7 +512,7 @@ function RequirementDialog({
           requires_verification: form.requires_verification,
         })
         if (!result.success) {
-          setError(result.error ?? 'Failed to update')
+          setError(result.error ?? 'Your changes were not saved. Please try again.')
           return
         }
       } else {
@@ -425,7 +535,7 @@ function RequirementDialog({
           term_id: termId,
         })
         if (!result.success) {
-          setError(result.error ?? 'Failed to create')
+          setError(result.error ?? 'The requirement was not created. Please try again.')
           return
         }
       }
@@ -435,241 +545,253 @@ function RequirementDialog({
   }
 
   const isCreate = !editing
+  const kind = editing?.kind ?? form.kind
+  const audience =
+    form.assign_to === 'role_types'
+      ? { key: 'audience_role_type_ids' as const, label: 'Which roles', options: roleTypes }
+      : form.assign_to === 'positions'
+        ? { key: 'audience_position_ids' as const, label: 'Which positions', options: positions }
+        : form.assign_to === 'subgroups'
+          ? { key: 'audience_subgroup_ids' as const, label: 'Which subgroups', options: subgroups }
+          : null
+  const audienceMissing = audience !== null && form[audience.key].length === 0
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
-      onClick={onClose}
+    <FormDialog
+      title={isCreate ? 'New requirement' : 'Edit requirement'}
+      description={
+        isCreate
+          ? 'Something members owe this term.'
+          : 'The kind and who it is for cannot be changed after it is created.'
+      }
+      onClose={onClose}
+      wide
+      footer={
+        <>
+          <button type="button" onClick={onClose} className={`${PILL} ${PILL_QUIET} px-4 py-2`}>
+            Cancel
+          </button>
+          <button
+            type="submit"
+            form="requirement-form"
+            disabled={isPending || !form.title.trim() || (isCreate && audienceMissing)}
+            className={`${PILL} ${PILL_BRAND} px-4 py-2 disabled:opacity-50`}
+          >
+            {isPending ? 'Saving…' : isCreate ? 'Create requirement' : 'Save changes'}
+          </button>
+        </>
+      }
     >
-      <div
-        className="bg-card rounded-xl shadow-xl w-full max-w-lg max-h-[85vh] overflow-y-auto mx-4"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <form onSubmit={handleSubmit}>
-          <div className="px-6 py-4 border-b border-border flex items-center justify-between">
-            <h2 className="text-base font-semibold text-foreground">
-              {isCreate ? 'New Requirement' : 'Edit Requirement'}
-            </h2>
-            <button
-              type="button"
-              onClick={onClose}
-              className="text-muted-foreground hover:text-foreground text-lg"
-            >
-              &times;
-            </button>
+      <form id="requirement-form" onSubmit={handleSubmit} className="space-y-4">
+        {error && (
+          <div role="alert" className={ERROR_BANNER}>
+            {error}
           </div>
+        )}
 
-          <div className="px-6 py-5 space-y-4">
-            <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">Title</label>
+        <div>
+          <label htmlFor="req-title" className={FIELD_LABEL}>
+            Title
+          </label>
+          <input
+            id="req-title"
+            type="text"
+            value={form.title}
+            onChange={(e) => update('title', e.target.value)}
+            required
+            placeholder="e.g. Spring dues"
+            className={FIELD_INPUT}
+          />
+        </div>
+
+        <div>
+          <label htmlFor="req-description" className={FIELD_LABEL}>
+            Details <span className="font-normal text-muted-foreground">(optional)</span>
+          </label>
+          <textarea
+            id="req-description"
+            value={form.description}
+            onChange={(e) => update('description', e.target.value)}
+            rows={2}
+            className={`${FIELD_INPUT} resize-none`}
+          />
+        </div>
+
+        {isCreate && (
+          <fieldset className="min-w-0">
+            <legend className={FIELD_LABEL}>Kind</legend>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {KINDS.map((k) => {
+                const on = form.kind === k.value
+                return (
+                  <label
+                    key={k.value}
+                    className={`flex cursor-pointer items-start gap-2.5 rounded-xl border px-3.5 py-3 transition-colors ${on ? 'border-brand bg-brand/5' : 'border-border hover:bg-accent'}`}
+                  >
+                    <input
+                      type="radio"
+                      name="req-kind"
+                      value={k.value}
+                      checked={on}
+                      onChange={() => update('kind', k.value)}
+                      className="sr-only"
+                    />
+                    <k.icon
+                      size={16}
+                      className={`mt-0.5 shrink-0 ${on ? 'text-brand' : 'text-muted-foreground'}`}
+                    />
+                    <span className="min-w-0">
+                      <span className="block text-sm font-semibold text-foreground">{k.label}</span>
+                      <span className="block text-[13px] leading-snug text-muted-foreground">
+                        {k.help}
+                      </span>
+                    </span>
+                  </label>
+                )
+              })}
+            </div>
+          </fieldset>
+        )}
+
+        {kind === 'payment' && (
+          <div>
+            <label htmlFor="req-amount" className={FIELD_LABEL}>
+              Amount each person owes
+            </label>
+            <div className="relative">
+              <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
+                $
+              </span>
               <input
+                id="req-amount"
+                type="number"
+                inputMode="decimal"
+                step="0.01"
+                min="0.01"
+                value={form.amount_dollars}
+                onChange={(e) => update('amount_dollars', e.target.value)}
+                placeholder="0.00"
+                className={`${FIELD_INPUT} pl-7`}
+              />
+            </div>
+          </div>
+        )}
+
+        {kind === 'quota' && (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="req-target" className={FIELD_LABEL}>
+                Number to reach
+              </label>
+              <input
+                id="req-target"
+                type="number"
+                inputMode="numeric"
+                min="1"
+                value={form.quota_target}
+                onChange={(e) => update('quota_target', e.target.value)}
+                placeholder="10"
+                className={FIELD_INPUT}
+              />
+            </div>
+            <div>
+              <label htmlFor="req-unit" className={FIELD_LABEL}>
+                Counted in
+              </label>
+              <input
+                id="req-unit"
                 type="text"
-                value={form.title}
-                onChange={(e) => update('title', e.target.value)}
-                required
-                className="w-full px-3 py-2 border border-input rounded-lg text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-brand"
+                value={form.quota_unit}
+                onChange={(e) => update('quota_unit', e.target.value)}
+                placeholder="hours"
+                className={FIELD_INPUT}
               />
             </div>
+          </div>
+        )}
 
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          {kind === 'attendance' && (
             <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">
-                Description
+              <label htmlFor="req-occurs" className={FIELD_LABEL}>
+                Event date
               </label>
-              <textarea
-                value={form.description}
-                onChange={(e) => update('description', e.target.value)}
-                rows={2}
-                className="w-full px-3 py-2 border border-input rounded-lg text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-brand resize-none"
-              />
-            </div>
-
-            {isCreate && (
-              <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1">Kind</label>
-                <select
-                  value={form.kind}
-                  onChange={(e) => update('kind', e.target.value)}
-                  className="w-full px-3 py-2 border border-input rounded-lg text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-brand"
-                >
-                  <option value="task">Task</option>
-                  <option value="payment">Payment</option>
-                  <option value="attendance">Attendance</option>
-                  <option value="quota">Quota</option>
-                </select>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Task = a to-do or form · Payment = dues the treasurer records · Attendance = show
-                  up to an event · Quota = accumulate units (e.g. service hours).
-                </p>
-              </div>
-            )}
-
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1">
-                  Due date
-                </label>
-                <input
-                  type="date"
-                  value={form.due_at}
-                  onChange={(e) => update('due_at', e.target.value)}
-                  className="w-full px-3 py-2 border border-input rounded-lg text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-brand"
-                />
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Due by 11:59 PM chapter time ({zoneLongLabel(tz)}).
-                </p>
-              </div>
-              {(form.kind === 'attendance' || editing?.kind === 'attendance') && (
-                <div>
-                  <label className="block text-xs font-medium text-muted-foreground mb-1">
-                    Event date
-                  </label>
-                  <input
-                    type="date"
-                    value={form.occurs_at}
-                    onChange={(e) => update('occurs_at', e.target.value)}
-                    className="w-full px-3 py-2 border border-input rounded-lg text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-brand"
-                  />
-                </div>
-              )}
-            </div>
-
-            {(form.kind === 'payment' || editing?.kind === 'payment') && (
-              <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1">
-                  Amount ($)
-                </label>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0.01"
-                  value={form.amount_dollars}
-                  onChange={(e) => update('amount_dollars', e.target.value)}
-                  className="w-full px-3 py-2 border border-input rounded-lg text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-brand"
-                />
-              </div>
-            )}
-
-            {(form.kind === 'quota' || editing?.kind === 'quota') && (
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-medium text-muted-foreground mb-1">
-                    Target
-                  </label>
-                  <input
-                    type="number"
-                    min="1"
-                    value={form.quota_target}
-                    onChange={(e) => update('quota_target', e.target.value)}
-                    className="w-full px-3 py-2 border border-input rounded-lg text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-brand"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-muted-foreground mb-1">
-                    Unit (e.g. hours)
-                  </label>
-                  <input
-                    type="text"
-                    value={form.quota_unit}
-                    onChange={(e) => update('quota_unit', e.target.value)}
-                    className="w-full px-3 py-2 border border-input rounded-lg text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-brand"
-                  />
-                </div>
-              </div>
-            )}
-
-            <div className="flex items-center gap-2">
               <input
-                type="checkbox"
-                id="requires_verification"
-                checked={form.requires_verification}
-                onChange={(e) => update('requires_verification', e.target.checked)}
-                className="rounded border-input"
+                id="req-occurs"
+                type="date"
+                value={form.occurs_at}
+                onChange={(e) => update('occurs_at', e.target.value)}
+                className={FIELD_INPUT}
               />
-              <label htmlFor="requires_verification" className="text-sm text-foreground">
-                Requires officer verification
-              </label>
             </div>
-            {isCreate && (
-              <p className="-mt-2 text-xs text-muted-foreground">
-                When on, a member marking this done goes to &ldquo;submitted&rdquo; and waits for an
-                officer to confirm before it counts as complete.
+          )}
+          <div>
+            <label htmlFor="req-due" className={FIELD_LABEL}>
+              Due date <span className="font-normal text-muted-foreground">(optional)</span>
+            </label>
+            <input
+              id="req-due"
+              type="date"
+              value={form.due_at}
+              onChange={(e) => update('due_at', e.target.value)}
+              className={FIELD_INPUT}
+            />
+            <p className={HELP}>Due by 11:59 PM, {zoneLongLabel(tz)}.</p>
+          </div>
+        </div>
+
+        <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-border px-3.5 py-3">
+          <input
+            type="checkbox"
+            checked={form.requires_verification}
+            onChange={(e) => update('requires_verification', e.target.checked)}
+            className="mt-0.5 h-4 w-4 shrink-0 rounded border-input accent-brand"
+          />
+          <span>
+            <span className="block text-sm font-semibold text-foreground">
+              An officer has to confirm it
+            </span>
+            <span className="block text-[13px] leading-snug text-muted-foreground">
+              When a member says they are done, it waits for an officer before it counts.
+            </span>
+          </span>
+        </label>
+
+        {isCreate && (
+          <div>
+            <label htmlFor="req-assign" className={FIELD_LABEL}>
+              Who is it for
+            </label>
+            <select
+              id="req-assign"
+              value={form.assign_to}
+              onChange={(e) => update('assign_to', e.target.value)}
+              className={FIELD_INPUT}
+            >
+              <option value="all_active">All active members</option>
+              <option value="role_types">Chosen roles</option>
+              <option value="positions">Chosen positions</option>
+              <option value="subgroups">Chosen subgroups</option>
+            </select>
+            {form.assign_to === 'positions' && (
+              <p className={HELP}>
+                It follows the office, not the person: when a new officer takes over, it moves to
+                them.
               </p>
             )}
-
-            {isCreate && (
-              <>
-                <div>
-                  <label className="block text-xs font-medium text-muted-foreground mb-1">
-                    Assign to
-                  </label>
-                  <select
-                    value={form.assign_to}
-                    onChange={(e) => update('assign_to', e.target.value)}
-                    className="w-full px-3 py-2 border border-input rounded-lg text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-brand"
-                  >
-                    <option value="all_active">All active members</option>
-                    <option value="role_types">By role type</option>
-                    <option value="positions">By position</option>
-                    <option value="subgroups">By subgroup</option>
-                  </select>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    Who owes this. Position targeting follows the office, not the person — e.g. a
-                    &ldquo;file the 990-N&rdquo; task stays with whoever is Treasurer across
-                    turnover. Subgroups cover committees and candidate classes.
-                  </p>
-                </div>
-
-                {form.assign_to === 'role_types' && roleTypes.length > 0 && (
-                  <CheckboxGroup
-                    label="Role types"
-                    options={roleTypes}
-                    selected={form.audience_role_type_ids}
-                    onToggle={(id) => toggleArrayItem('audience_role_type_ids', id)}
-                  />
-                )}
-
-                {form.assign_to === 'positions' && positions.length > 0 && (
-                  <CheckboxGroup
-                    label="Positions"
-                    options={positions}
-                    selected={form.audience_position_ids}
-                    onToggle={(id) => toggleArrayItem('audience_position_ids', id)}
-                  />
-                )}
-
-                {form.assign_to === 'subgroups' && subgroups.length > 0 && (
-                  <CheckboxGroup
-                    label="Subgroups"
-                    options={subgroups}
-                    selected={form.audience_subgroup_ids}
-                    onToggle={(id) => toggleArrayItem('audience_subgroup_ids', id)}
-                  />
-                )}
-              </>
-            )}
-
-            {error && <p className="text-sm text-destructive">{error}</p>}
           </div>
+        )}
 
-          <div className="px-6 py-4 border-t border-border flex justify-end gap-3">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={isPending}
-              className="px-4 py-2 bg-brand hover:bg-brand-hover disabled:opacity-50 text-brand-foreground text-sm rounded-lg font-medium transition-colors"
-            >
-              {isPending ? 'Saving…' : isCreate ? 'Create' : 'Save'}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+        {isCreate && audience && (
+          <CheckboxGroup
+            label={audience.label}
+            options={audience.options}
+            selected={form[audience.key]}
+            onToggle={(id) => toggleArrayItem(audience.key, id)}
+          />
+        )}
+      </form>
+    </FormDialog>
   )
 }
 
@@ -685,21 +807,31 @@ function CheckboxGroup({
   onToggle: (id: string) => void
 }) {
   return (
-    <div>
-      <p className="text-xs font-medium text-muted-foreground mb-2">{label}</p>
-      <div className="space-y-1.5 max-h-32 overflow-y-auto">
-        {options.map((opt) => (
-          <label key={opt.id} className="flex items-center gap-2 text-sm text-foreground">
-            <input
-              type="checkbox"
-              checked={selected.includes(opt.id)}
-              onChange={() => onToggle(opt.id)}
-              className="rounded border-input"
-            />
-            {opt.name}
-          </label>
-        ))}
-      </div>
-    </div>
+    <fieldset className="min-w-0">
+      <legend className={FIELD_LABEL}>{label}</legend>
+      {options.length === 0 ? (
+        <p className="text-[13px] text-muted-foreground">This group has none set up yet.</p>
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          {options.map((opt) => {
+            const on = selected.includes(opt.id)
+            return (
+              <label
+                key={opt.id}
+                className={`cursor-pointer rounded-full border px-3 py-1.5 text-[13px] font-semibold transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand/40 ${on ? 'border-brand bg-brand/10 text-brand' : 'border-border text-foreground hover:bg-accent'}`}
+              >
+                <input
+                  type="checkbox"
+                  checked={on}
+                  onChange={() => onToggle(opt.id)}
+                  className="sr-only"
+                />
+                {opt.name}
+              </label>
+            )
+          })}
+        </div>
+      )}
+    </fieldset>
   )
 }

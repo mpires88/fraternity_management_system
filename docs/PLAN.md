@@ -6,6 +6,19 @@ this document wins.
 
 ## Progress
 
+- **Requirements manage screen restyled (2026-12-21, UI only).**
+  `components/requirements/manage-requirements.tsx`: the table became a card
+  list (kind icon, title link, "Kind · who it is for · due", finished bar,
+  worded Edit / Update members / Archive). Create/edit moved to `FormDialog`
+  with visible labels; kind is four choice cards with a one-line explanation
+  each; roles/positions/subgroups are chips, and Create stays disabled until
+  one is chosen. Archive now asks first. Archive, Update members and Copy
+  show their errors (they were ignored before) and a success note. Wording:
+  "Clone from term" → "Copy from another term", "Export CSV" → "Download
+  spreadsheet", "chapter time" → the zone name (group-generic). No
+  action/DAL change. Checked with sample data only (desktop, phone, dark
+  pop-up); no real action was run.
+
 - **Officer view of one requirement restyled (2026-12-21, UI only).**
   `components/requirements/requirement-detail.tsx` rewritten in the shared
   design language: 28px header with a plain sub-line, a summary card (bar +
