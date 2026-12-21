@@ -100,6 +100,21 @@ export const SETTINGS_REGISTRY: SettingDefinition[] = [
     lockable: false,
     national: false,
   },
+  // Phase 20.10: which subgroup reviews unfinished obligations (absent =
+  // off) and how long after the due date before someone is referred. The
+  // chapter's own calls (user decision 2026-12-21).
+  {
+    key: 'general.review_committee_subgroup_id',
+    label: 'Review committee',
+    lockable: false,
+    national: false,
+  },
+  {
+    key: 'general.review_grace_days',
+    label: 'Days after the due date before a referral',
+    lockable: false,
+    national: false,
+  },
 ]
 
 export type TierValues = {
@@ -592,4 +607,33 @@ export function changeNoticeDays(effective: EffectiveSettings | null | undefined
     value <= MAX_CHANGE_NOTICE_DAYS
     ? value
     : DEFAULT_CHANGE_NOTICE_DAYS
+}
+
+/*
+ * Phase 20.10: the review committee. The group's own settings; the database
+ * reads the same stored values (`review_committee_subgroup`, `review_grace`,
+ * migration 20261221000016).
+ */
+export const DEFAULT_REVIEW_GRACE_DAYS = 7
+export const MAX_REVIEW_GRACE_DAYS = 60
+
+/** The subgroup that reviews unfinished obligations; null = off. */
+export function reviewCommitteeSubgroupId(
+  effective: EffectiveSettings | null | undefined
+): string | null {
+  const resolved = effective?.['general.review_committee_subgroup_id']
+  const value = resolved?.source === 'group' ? resolved.value : undefined
+  return typeof value === 'string' && value.length > 0 ? value : null
+}
+
+/** Days after the due date before someone is referred. */
+export function reviewGraceDays(effective: EffectiveSettings | null | undefined): number {
+  const resolved = effective?.['general.review_grace_days']
+  const value = resolved?.source === 'group' ? resolved.value : undefined
+  return typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= 0 &&
+    value <= MAX_REVIEW_GRACE_DAYS
+    ? value
+    : DEFAULT_REVIEW_GRACE_DAYS
 }

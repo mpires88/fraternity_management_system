@@ -668,3 +668,63 @@ export async function notifyIssueEscalated(
 
   await insertNotifications(supabase, rows)
 }
+
+/** Phase 20.10: a member was referred to the review committee. Tell them. */
+export async function notifyReviewReferred(
+  supabase: DbClient,
+  groupId: string,
+  personId: string,
+  committeeName: string,
+  featurePath: string
+) {
+  await insertNotifications(supabase, {
+    person_id: personId,
+    group_id: groupId,
+    type: NOTIFICATION_TYPES.REVIEW_REFERRED,
+    title: `An overdue requirement was referred to the ${committeeName}. See what is unfinished`,
+    href: await resolveHref(supabase, groupId, featurePath),
+  })
+}
+
+/** Phase 20.10: tell the committee there are cases waiting for it. */
+export async function notifyReviewCaseOpened(
+  supabase: DbClient,
+  groupId: string,
+  count: number,
+  featurePath: string,
+  committeePersonIds: string[]
+) {
+  if (committeePersonIds.length === 0 || count <= 0) return
+  const href = await resolveHref(supabase, groupId, featurePath)
+  await insertNotifications(
+    supabase,
+    committeePersonIds.map((pid) => ({
+      person_id: pid,
+      group_id: groupId,
+      type: NOTIFICATION_TYPES.REVIEW_CASE_OPENED,
+      group_key: `${NOTIFICATION_TYPES.REVIEW_CASE_OPENED}:${groupId}`,
+      title:
+        count === 1
+          ? 'A case is waiting for the review committee'
+          : `${count} cases are waiting for the review committee`,
+      href,
+    }))
+  )
+}
+
+/** Phase 20.10: the committee recorded a decision. Tell the member. */
+export async function notifyReviewDecided(
+  supabase: DbClient,
+  groupId: string,
+  personId: string,
+  committeeName: string,
+  featurePath: string
+) {
+  await insertNotifications(supabase, {
+    person_id: personId,
+    group_id: groupId,
+    type: NOTIFICATION_TYPES.REVIEW_DECIDED,
+    title: `The ${committeeName} recorded a decision on your case`,
+    href: await resolveHref(supabase, groupId, featurePath),
+  })
+}

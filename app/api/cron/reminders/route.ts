@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { Resend } from 'resend'
 import { resolveGroupSettingsDal } from '@/dal/platform-settings'
+import { runReviewReferralsDal } from '@/dal/requirement-review'
 import { EMAIL_FROM, NOTIFICATION_TYPES } from '@/lib/constants/notifications'
 import { createServiceRoleClient } from '@/lib/supabase/service-role'
 import { DEFAULT_TIME_ZONE } from '@/lib/utils/dates'
@@ -23,6 +24,10 @@ export async function GET(request: Request) {
 
   const supabase = createServiceRoleClient()
 
+  // Phase 20.10: refer what is overdue past each group's grace period to its
+  // review committee, and tell the people concerned (in the app only).
+  const referred = await runReviewReferralsDal(supabase, null)
+
   const now = new Date()
   // due_at is a timestamptz — compare instants, not UTC date strings.
   const threeDaysOut = new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000).toISOString()
@@ -35,7 +40,7 @@ export async function GET(request: Request) {
     .lte('requirements.due_at', threeDaysOut)
 
   if (!dueSoon || dueSoon.length === 0) {
-    return NextResponse.json({ notified: 0, emailed: 0 })
+    return NextResponse.json({ notified: 0, emailed: 0, referred })
   }
 
   const { data: existingNotifs } = await supabase

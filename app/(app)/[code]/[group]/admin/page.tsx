@@ -5,6 +5,7 @@ import { getPendingChangeRequests } from '@/dal/change-requests'
 import { getEventCategoriesDal } from '@/dal/events'
 import { getGroupContext } from '@/dal/group-context'
 import { getAssignableMembersDal } from '@/dal/housing'
+import { getSubgroupOptionsDal } from '@/dal/lookups'
 import { getOverseerTierDal } from '@/dal/platform-settings'
 import { getPositionsForGroupDal } from '@/dal/positions'
 import { isPlatformAdmin } from '@/lib/auth/org-context'
@@ -28,16 +29,25 @@ export default async function AdminPage({
 
   if (perms.access_level !== 'full') notFound()
 
-  const [settings, changeRequests, isSuperUser, positions, members, overseer, eventCategories] =
-    await Promise.all([
-      getAdminSettings(supabase, ctx.group.id),
-      getPendingChangeRequests(supabase, ctx.group.id),
-      isPlatformAdmin(supabase),
-      getPositionsForGroupDal(supabase, ctx.group.id),
-      getAssignableMembersDal(supabase, ctx.group.id),
-      getOverseerTierDal(supabase, ctx.group.id),
-      getEventCategoriesDal(supabase, ctx.group.id),
-    ])
+  const [
+    settings,
+    changeRequests,
+    isSuperUser,
+    positions,
+    members,
+    overseer,
+    eventCategories,
+    subgroups,
+  ] = await Promise.all([
+    getAdminSettings(supabase, ctx.group.id),
+    getPendingChangeRequests(supabase, ctx.group.id),
+    isPlatformAdmin(supabase),
+    getPositionsForGroupDal(supabase, ctx.group.id),
+    getAssignableMembersDal(supabase, ctx.group.id),
+    getOverseerTierDal(supabase, ctx.group.id),
+    getEventCategoriesDal(supabase, ctx.group.id),
+    getSubgroupOptionsDal(supabase, ctx.group.id),
+  ])
   if (!settings) notFound()
 
   return (
@@ -59,6 +69,7 @@ export default async function AdminPage({
         positions={positions}
         members={members}
         eventCategories={eventCategories}
+        subgroups={subgroups}
         effectiveSettings={ctx.effectiveSettings}
         nationalName={ctx.parentOrg?.name ?? null}
         overseerName={overseer?.overseerName ?? null}

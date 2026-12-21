@@ -6,6 +6,53 @@ this document wins.
 
 ## Progress
 
+- **2026-12-21 — Phase 20.10: review committee — MIGRATION NOT YET PUSHED.**
+  `supabase/migrations/20261221000016_requirement_review_committee.sql`
+  (decision 8). This finishes Phase 20 except minutes (parked).
+  - Settings (group's own): `general.review_committee_subgroup_id` (absent
+    = off) and `general.review_grace_days` (default 7, 0–60). Card "Review
+    committee" in Settings → Requirements. SQL twins
+    `review_committee_subgroup`, `review_grace`.
+  - Tables `requirement_review_cases` (one per member per term; open /
+    waiting / closed), `requirement_review_items` (an assignment is referred
+    once, ever), `requirement_review_decisions` (every decision kept);
+    `requirements.review_case_id` marks a follow-up. Read: the member, the
+    admins, the committee. No direct writes.
+  - `refer_overdue_requirements(group)`: refers published, active, non-void
+    assignments still unfinished past due date + grace (attendance rates
+    with no due date: the day after the term ends; other undated
+    requirements are never referred); reopens a parked case whose date ran
+    out with something still owed; closes a case with nothing left owed.
+    Idempotent. Called by the cron route (all groups, service role) and by
+    the Requirements and Review pages (one group).
+  - `decide_review_case(...)`: committee members only, never their own
+    case, only an open case, note required. no_action closes; new_deadline
+    parks until the date; follow_up creates a published payment or task for
+    that member only, run by the committee, in the same case, and parks
+    until its due date (the decision is the approval: it uses the
+    `app.approved_change` door of 20.5b); status_change updates the
+    member's active memberships directly and closes.
+  - Readers `get_review_cases(group)` (committee and admins; never the
+    caller's own case; `can_decide` only for committee members) and
+    `get_my_review_cases(group)`.
+  - App: `lib/utils/review.ts` (+ tests), `dal/requirement-review.ts`,
+    `actions/requirements/review.action.ts`, page
+    `/requirements/review` (segment "Review" with the open count on the
+    Requirements header), decision dialog, and a card on the member's own
+    Requirements page. In-app notifications: member referred, committee has
+    cases waiting, member told of a decision.
+  - Checks: offline RLS suite 718/718 (46 new,
+    `test/rls-local/applied/zz_review_committee.test.sql`); `npm run check`
+    green; sample-data screenshots only. NOT checked: signed in, hosted DB,
+    the notifications, the cron call.
+  - Defaults to confirm: admins can read cases but only committee members
+    decide; a case closes by itself when everything on it is finished; a
+    pending excuse request does not hold back a referral (the committee
+    sees it); the committee's note is shown to the member; a follow-up
+    belongs to the case's term, so one created after that term ended shows
+    on the case card but not in the member's current-term list; turning the
+    committee on refers everything already overdue in every term.
+
 - **2026-12-21 — Phase 20.9: readiness list and promotion warning — no
   schema change.** (decision 7)
   - Readiness list per program at

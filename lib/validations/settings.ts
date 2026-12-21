@@ -42,6 +42,9 @@ export const groupGeneralSettingsSchema = z
       .enum(['majority_all', 'majority_voting', 'two_thirds', 'unanimous'])
       .optional(),
     board_tie_rule: z.enum(['fails', 'presiding_decides']).optional(),
+    // Phase 20.10: the review committee (absent = off) and its grace period
+    review_committee_subgroup_id: z.string().uuid().optional(),
+    review_grace_days: z.number().int().min(0).max(60).optional(),
   })
   .strict()
 

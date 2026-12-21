@@ -29,6 +29,7 @@ import { FixWindowCard } from './tabs/fix-window-card'
 import { HandoverCard } from './tabs/handover-card'
 import { OrgDetailsTab } from './tabs/org-details-tab'
 import { PositionsTab } from './tabs/positions-tab'
+import { ReviewCommitteeCard } from './tabs/review-committee-card'
 import { RoleTypesTab } from './tabs/role-types-tab'
 import { RolloverTab } from './tabs/rollover-tab'
 import { RushPeriodCard } from './tabs/rush-period-card'
@@ -117,6 +118,7 @@ export function AdminPanel({
   positions,
   members,
   eventCategories,
+  subgroups,
   effectiveSettings,
   nationalName,
   overseerName,
@@ -126,6 +128,7 @@ export function AdminPanel({
   changeRequests: ChangeRequest[]
   positions: PositionRow[]
   eventCategories: EventCategory[]
+  subgroups: { id: string; name: string }[]
   members: Array<{ id: string; name: string }>
   effectiveSettings: EffectiveSettings
   nationalName: string | null
@@ -221,6 +224,7 @@ export function AdminPanel({
               <CandidatesCard />
               <FixWindowCard />
               <ChangeApprovalCard />
+              <ReviewCommitteeCard subgroups={subgroups} />
             </div>
           )}
           {activeTab === 'voting' && (

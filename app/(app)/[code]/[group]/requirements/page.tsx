@@ -3,6 +3,7 @@ import { ChangeProposals } from '@/components/requirements/change-proposals'
 import { EntriesToConfirm } from '@/components/requirements/entries-to-confirm'
 import { ManageRequirements } from '@/components/requirements/manage-requirements'
 import { MyRequirements } from '@/components/requirements/my-requirements'
+import { MyReviewCase } from '@/components/requirements/my-review-case'
 import { PageHeader } from '@/components/ui/page-header'
 import { SegmentedLinks } from '@/components/ui/segmented-links'
 import { getEventCategoriesDal } from '@/dal/events'
@@ -20,6 +21,11 @@ import { getMyRequirementAccessDal, getRequirementManagersDal } from '@/dal/requ
 import { getProgramsForGroupDal, getRequirementProgramIdsDal } from '@/dal/requirement-programs'
 import { getChangeContextDal, getChangeProposalsDal } from '@/dal/requirement-proposals'
 import {
+  getMyReviewCasesDal,
+  getReviewCasesDal,
+  runReviewReferralsDal,
+} from '@/dal/requirement-review'
+import {
   getEntriesAwaitingMeDal,
   getMyAssignments,
   getRequirementsForGroup,
@@ -29,7 +35,7 @@ import { createClient, getAuthUser } from '@/lib/supabase/server'
 import { dateInTimeZone } from '@/lib/utils/dates'
 import { latestExcuseByAssignment } from '@/lib/utils/requirement-excuses'
 import { resolvePermissionsFromContext } from '@/lib/utils/resolve-permissions'
-import { chapterTimeZone } from '@/lib/utils/settings'
+import { chapterTimeZone, reviewCommitteeSubgroupId } from '@/lib/utils/settings'
 
 export default async function RequirementsPage({
   params,
@@ -68,6 +74,17 @@ export default async function RequirementsPage({
   // An attendance rate changes as events end, with no write: recount before
   // anything is read. It does nothing in a group with no such requirement.
   await refreshAttendanceRatesDal(supabase, ctx.group.id)
+  // The review committee (Phase 20.10): refer what is overdue past the grace
+  // period. It does nothing when the group has no committee or nothing changed.
+  const hasReview = reviewCommitteeSubgroupId(ctx.effectiveSettings) !== null
+  if (hasReview) await runReviewReferralsDal(supabase, ctx.group.id)
+  const [reviewList, myReview] = hasReview
+    ? await Promise.all([
+        getReviewCasesDal(supabase, ctx.group.id),
+        getMyReviewCasesDal(supabase, ctx.group.id),
+      ])
+    : [null, { committee_name: null, cases: [] }]
+  const openCases = reviewList?.cases.filter((c) => c.status === 'open').length ?? 0
   const allRequirements = await getRequirementsForGroup(supabase, ctx.group.id, activeTerm.id)
   const requirements = isAdmin
     ? allRequirements
@@ -87,16 +104,23 @@ export default async function RequirementsPage({
         </h1>
         <p className="text-sm text-muted-foreground mt-0.5">{activeTerm.name}</p>
       </div>
-      {canManage && (
+      {(canManage || reviewList) && (
         <SegmentedLinks
           label="Requirements view"
           items={[
             { href: base, label: 'Mine', active: view === 'mine' },
-            {
-              href: `${base}?view=manage`,
-              label: isAdmin ? 'Manage' : 'I run',
-              active: view === 'manage',
-            },
+            ...(canManage
+              ? [
+                  {
+                    href: `${base}?view=manage`,
+                    label: isAdmin ? 'Manage' : 'I run',
+                    active: view === 'manage',
+                  },
+                ]
+              : []),
+            ...(reviewList
+              ? [{ href: `${base}/review`, label: 'Review', active: false, count: openCases }]
+              : []),
           ]}
         />
       )}
@@ -143,6 +167,11 @@ export default async function RequirementsPage({
       <div className="p-4 md:p-8 max-w-[1240px] mx-auto">
         {header}
         <div className="max-w-3xl">
+          <MyReviewCase
+            cases={myReview.cases}
+            committeeName={myReview.committee_name}
+            timeZone={timeZone}
+          />
           <EntriesToConfirm entries={await getEntriesAwaitingMeDal(supabase, ctx.group.id)} />
           {changeProposals}
           <MyRequirements
