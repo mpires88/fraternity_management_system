@@ -16,7 +16,8 @@ this document wins.
   window" behaviour of the 20.5a entry below. Migration
   `20261221000008_requirement_fix_window.sql` (`requirement_fix_window()`, mirrored
   by `FIX_WINDOW_HOURS` in `lib/utils/requirement-stage.ts`). Members are not told
-  about a correction. **MIGRATION NOT YET PUSHED** (run `supabase db push`, then
+  about a correction. The 48 hours stay fixed, not a chapter setting (user
+  decision 2026-12-21). **MIGRATION NOT YET PUSHED** (run `supabase db push`, then
   `npm run types:db`; covers 20261221000001–8). Checked: offline RLS suite 374/374,
   `npm run check`; not checked signed in or against the hosted database.
 
