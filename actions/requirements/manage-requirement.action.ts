@@ -49,6 +49,11 @@ import {
 } from '@/dal/requirements'
 import type { DbClient } from '@/dal/types'
 import { UserFacingError } from '@/lib/errors'
+import {
+  type LockedRules,
+  lockedChangeProblem,
+  STRICT_ONLY_WORDING,
+} from '@/lib/utils/requirement-stage'
 import { expandAudience } from '@/lib/utils/requirements'
 import type { CreateRequirementInput, UpdateRequirementInput } from '@/lib/validations/requirement'
 
@@ -76,10 +81,30 @@ export const createRequirement = createOrgAuthenticatedAction<CreateRequirementI
     if (input.program_id) {
       await assertProgramFits(supabase, groupId, input.term_id, input.program_id)
     }
-    const requirementId = await createRequirementDal(supabase, groupId, actor.personId, input)
+    // A new requirement is a draft: members see nothing and nobody is assigned
+    // until an admin publishes it (Phase 20.5a). The one exception is a list
+    // of chosen people, which is not stored and so cannot wait.
+    const isDraft = input.assign_to !== 'custom'
+    const requirementId = await createRequirementDal(supabase, groupId, actor.personId, {
+      ...input,
+      stage: isDraft ? 'draft' : 'published',
+    })
     if (input.program_id) {
       await setRequirementProgramDal(supabase, requirementId, input.program_id)
     }
+
+    const managerPositionIds = input.manager_position_ids ?? []
+    const managerSubgroupIds = input.manager_subgroup_ids ?? []
+    if (managerPositionIds.length > 0 || managerSubgroupIds.length > 0) {
+      await setRequirementManagersDal(
+        supabase,
+        requirementId,
+        actor.personId,
+        managerPositionIds,
+        managerSubgroupIds
+      )
+    }
+    if (isDraft) return
 
     const ctx = await getAudienceContext(supabase, groupId, input.term_id)
     const personIds = expandAudience(
@@ -96,18 +121,6 @@ export const createRequirement = createOrgAuthenticatedAction<CreateRequirementI
 
     await insertAssignmentsDal(supabase, requirementId, personIds)
 
-    const managerPositionIds = input.manager_position_ids ?? []
-    const managerSubgroupIds = input.manager_subgroup_ids ?? []
-    if (managerPositionIds.length > 0 || managerSubgroupIds.length > 0) {
-      await setRequirementManagersDal(
-        supabase,
-        requirementId,
-        actor.personId,
-        managerPositionIds,
-        managerSubgroupIds
-      )
-    }
-
     const assigneesExceptCreator = personIds.filter((pid) => pid !== actor.personId)
     await notifyRequirementAssigned(
       supabase,
@@ -121,9 +134,62 @@ export const createRequirement = createOrgAuthenticatedAction<CreateRequirementI
 
 export const updateRequirement = createOrgAuthenticatedAction<UpdateRequirementInput, void>(
   async (supabase, actor, groupId, input) => {
-    const { id, manager_position_ids, manager_subgroup_ids, program_id, ...fields } = input
+    const {
+      id,
+      manager_position_ids,
+      manager_subgroup_ids,
+      program_id,
+      assign_to,
+      audience_role_type_ids,
+      audience_status_ids,
+      audience_position_ids,
+      audience_subgroup_ids,
+      ...fields
+    } = input
     const access = await assertCanEditRequirement(supabase, groupId, id)
-    await updateRequirementDal(supabase, id, fields)
+    const current = await getRequirementById(supabase, id)
+    if (!current) throw new UserFacingError('That requirement is no longer there')
+
+    if (current.stage === 'published') {
+      // Locked: say why before the database refuses (it is the boundary).
+      const currentProgramId = (current as { program_id?: string | null }).program_id ?? null
+      const program = currentProgramId ? await getProgramByIdDal(supabase, currentProgramId) : null
+      const before: LockedRules = {
+        due_at: current.due_at,
+        occurs_at: current.occurs_at,
+        amount_cents: current.amount_cents,
+        quota_target: current.quota_target,
+        requires_verification: current.requires_verification,
+      }
+      const after: LockedRules = {
+        due_at: fields.due_at === undefined ? before.due_at : fields.due_at,
+        occurs_at: fields.occurs_at === undefined ? before.occurs_at : fields.occurs_at,
+        amount_cents: fields.amount_cents === undefined ? before.amount_cents : fields.amount_cents,
+        quota_target: fields.quota_target === undefined ? before.quota_target : fields.quota_target,
+        requires_verification: fields.requires_verification ?? before.requires_verification,
+      }
+      const problem = lockedChangeProblem(before, after, program?.firmness === 'strict')
+      if (problem) throw new UserFacingError(problem)
+      if (program_id !== undefined && program_id !== currentProgramId) {
+        const target = program_id ? await getProgramByIdDal(supabase, program_id) : null
+        if (program?.firmness === 'strict' || target?.firmness === 'strict') {
+          throw new UserFacingError(`${STRICT_ONLY_WORDING}.`)
+        }
+      }
+      await updateRequirementDal(supabase, id, fields)
+    } else {
+      // A draft: who it is for can still change.
+      const audience = assign_to
+        ? {
+            assign_to,
+            audience_role_type_ids: assign_to === 'role_types' ? audience_role_type_ids : null,
+            audience_status_ids: assign_to === 'statuses' ? audience_status_ids : null,
+            audience_position_ids: assign_to === 'positions' ? audience_position_ids : null,
+            audience_subgroup_ids: assign_to === 'subgroups' ? audience_subgroup_ids : null,
+          }
+        : {}
+      await updateRequirementDal(supabase, id, { ...fields, ...audience })
+    }
 
     // Moving it between programs changes who runs it: admin work.
     if (program_id !== undefined) {
@@ -235,6 +301,9 @@ export const syncRequirementAssignments = createOrgAuthenticatedAction<SyncInput
     await assertGroupAdmin(supabase, groupId, 'Only group admins can manage requirements')
     const req = await getRequirementById(supabase, input.requirementId)
     if (!req) return
+    if (req.stage === 'draft') {
+      throw new UserFacingError('Publish this requirement first: a draft is not given to anyone')
+    }
 
     const ctx = await getAudienceContext(supabase, groupId, input.termId)
     const personIds = expandAudience(
@@ -340,8 +409,6 @@ export const cloneRequirementsFromTerm = createOrgAuthenticatedAction<CloneInput
       return new Date(new Date(iso).getTime() + deltaMs).toISOString()
     }
 
-    const ctx = await getAudienceContext(supabase, groupId, input.targetTermId)
-
     for (const req of sourceReqs) {
       const reqId = await createRequirementDal(supabase, groupId, actor.personId, {
         title: req.title,
@@ -359,6 +426,8 @@ export const cloneRequirementsFromTerm = createOrgAuthenticatedAction<CloneInput
         audience_position_ids: req.audience_position_ids,
         audience_subgroup_ids: req.audience_subgroup_ids,
         term_id: input.targetTermId,
+        // Copies are drafts: edit them freely, then publish.
+        stage: 'draft',
       })
 
       const copiedProgramId = newProgramId[programIdBySource[req.id] ?? '']
@@ -375,19 +444,6 @@ export const cloneRequirementsFromTerm = createOrgAuthenticatedAction<CloneInput
           own.flatMap((m) => (m.subgroup_id ? [m.subgroup_id] : []))
         )
       }
-
-      const personIds = expandAudience(
-        {
-          assign_to: req.assign_to as 'all_active',
-          audience_role_type_ids: req.audience_role_type_ids,
-          audience_status_ids: req.audience_status_ids,
-          audience_position_ids: req.audience_position_ids,
-          audience_subgroup_ids: req.audience_subgroup_ids,
-        },
-        ctx
-      )
-
-      await insertAssignmentsDal(supabase, reqId, personIds)
     }
 
     return sourceReqs.length

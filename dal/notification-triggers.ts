@@ -62,6 +62,37 @@ export async function notifyRequirementAssigned(
   await insertNotifications(supabase, rows)
 }
 
+/**
+ * One notice per person when requirements are published (Phase 20.5a): the
+ * title when it is a single requirement, a count otherwise. A late addition
+ * carries its reason.
+ */
+export async function notifyRequirementsPublished(
+  supabase: DbClient,
+  groupId: string,
+  featurePath: string,
+  titlesByPerson: Map<string, string[]>,
+  lateReason: string | null
+) {
+  if (titlesByPerson.size === 0) return
+
+  const href = await resolveHref(supabase, groupId, featurePath)
+  const suffix = lateReason ? ` Added because: ${lateReason}` : ''
+  const rows = [...titlesByPerson].map(([personId, titles]) => ({
+    person_id: personId,
+    group_id: groupId,
+    type: NOTIFICATION_TYPES.REQUIREMENT_ASSIGNED,
+    group_key: `${NOTIFICATION_TYPES.REQUIREMENT_ASSIGNED}:${groupId}`,
+    title:
+      (titles.length === 1
+        ? `New requirement: ${titles[0]}.`
+        : `${titles.length} new requirements for you.`) + suffix,
+    href,
+  }))
+
+  await insertNotifications(supabase, rows)
+}
+
 export async function notifySubmissionToVerify(
   supabase: DbClient,
   groupId: string,

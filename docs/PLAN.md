@@ -6,6 +6,39 @@ this document wins.
 
 ## Progress
 
+- **Phase 20.5a "Draft → published → locked" built (2026-12-21) — MIGRATION
+  NOT YET PUSHED.** First half of 20.5; change proposals + the approver
+  settings are 20.5b (the executive-board vote needs 20.6).
+  `supabase/migrations/20261221000007_requirement_stage.sql`:
+  `requirements.stage` (draft|published; existing rows = published),
+  `published_at`, `published_by`, `late_reason`; members and overseers do
+  not see drafts (RLS; admins and the people who run it do); drafts are
+  never handed out (`sync_requirement_assignments`); `guard_requirement_publish`
+  (admin only; never back to draft; a late addition — the term already has
+  requirements published on an earlier UTC day — needs a reason; a strict
+  program published on an earlier day takes no new requirement);
+  `guard_requirement_write` now locks a published requirement FOR EVERYONE,
+  admins included: easier is allowed (later/removed date, lower
+  amount/target, confirmation off, archive), harder is refused (earlier or
+  newly set date, higher amount/target, confirmation on, any change to who
+  it is for, kind, term, un-archive); in a strict program only title and
+  details change (no archive, no move in or out); a strict program cannot
+  be made flexible once published. Excuses unaffected. **Proven offline
+  only** (`test/rls-local/applied/requirement_stage.test.sql`, 42
+  assertions; suite 364/364). App: new requirements and copies are drafts
+  (no assignments, no notices); `publishRequirements` action (admin) hands
+  them out and sends ONE notice per person (reason included when late);
+  manage screen shows Draft pills, a "n drafts not published yet" banner
+  with a Publish step and confirmation; who-it-is-for is editable while a
+  draft; a locked edit is explained before saving
+  (`lib/utils/requirement-stage.ts`, the TS twin of the guard). A
+  requirement the system makes itself (housing payments) and a "chosen
+  people" one are published at once, as before. **Decided without asking
+  (veto if unwanted):** publishing locks immediately — "published" and
+  "locked" are one state, there is no correction window; strict blocks
+  easier changes and archiving too; until 20.5b a harder change has no
+  path at all. NOT verified: signed in, hosted DB, real actions,
+  notifications.
 - **Phase 20.4c "All active members leaves out Away and Alumni" built
   (2026-12-21) — MIGRATION NOT YET PUSHED.** User decision 2026-12-21.
   `supabase/migrations/20261221000006_requirement_active_excludes_away_alumni.sql`

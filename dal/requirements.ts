@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { DbClient } from '@/dal/types'
 import { UserFacingError } from '@/lib/errors'
+import type { RequirementStage } from '@/lib/utils/requirement-stage'
 import { groupOwnCandidatesCountAsActive } from '@/lib/utils/settings'
 
 /**
@@ -27,6 +28,11 @@ export type RequirementRow = {
   audience_position_ids: string[] | null
   audience_subgroup_ids: string[] | null
   is_active: boolean
+  /** draft: members do not see it. published: locked (Phase 20.5a). */
+  stage: RequirementStage
+  published_at: string | null
+  /** Why it was added after the term's other requirements were published. */
+  late_reason: string | null
   term_id: string
   created_by: string
   created_at: string
@@ -74,6 +80,22 @@ export type RequirementDetailRow = {
    * as it was but no longer counts (migration 20261221000005).
    */
   voided_at: string | null
+}
+
+type StageColumns = {
+  stage: RequirementStage
+  published_at: string | null
+  late_reason: string | null
+}
+
+/** Columns from migration 20261221000007, not in the generated types yet. */
+function stageColumns(row: unknown): StageColumns {
+  const r = row as Partial<StageColumns>
+  return {
+    stage: r.stage === 'draft' ? 'draft' : 'published',
+    published_at: r.published_at ?? null,
+    late_reason: r.late_reason ?? null,
+  }
 }
 
 export async function getRequirementsForGroup(
@@ -124,6 +146,7 @@ export async function getRequirementsForGroup(
     audience_position_ids: r.audience_position_ids,
     audience_subgroup_ids: r.audience_subgroup_ids,
     is_active: r.is_active,
+    ...stageColumns(r),
     term_id: r.term_id,
     created_by: r.created_by,
     created_at: r.created_at,
@@ -199,7 +222,7 @@ export async function getRequirementById(supabase: DbClient, requirementId: stri
   // Not in the generated types yet (see `untyped` above); `*` returns it.
   const audienceStatusIds =
     (data as { audience_status_ids?: string[] | null }).audience_status_ids ?? null
-  return { ...data, audience_status_ids: audienceStatusIds }
+  return { ...data, audience_status_ids: audienceStatusIds, ...stageColumns(data) }
 }
 
 export async function getRequirementDetail(
@@ -251,6 +274,8 @@ export async function createRequirementDal(
     audience_position_ids?: string[] | null
     audience_subgroup_ids?: string[] | null
     term_id: string
+    /** Left out = published at once (requirements the system makes itself). */
+    stage?: RequirementStage
   }
 ): Promise<string> {
   const { data, error } = await untyped(supabase)
@@ -273,6 +298,7 @@ export async function createRequirementDal(
       audience_position_ids: input.audience_position_ids ?? null,
       audience_subgroup_ids: input.audience_subgroup_ids ?? null,
       term_id: input.term_id,
+      stage: input.stage ?? 'published',
     })
     .select('id')
     .single()
@@ -293,13 +319,41 @@ export async function updateRequirementDal(
     quota_target?: number | null
     quota_unit?: string | null
     requires_verification?: boolean
+    /** Who it is for: only while it is a draft (the database refuses later). */
+    assign_to?: string
+    audience_role_type_ids?: string[] | null
+    audience_status_ids?: string[] | null
+    audience_position_ids?: string[] | null
+    audience_subgroup_ids?: string[] | null
   }
 ): Promise<void> {
-  const { error } = await supabase
+  const { error } = await untyped(supabase)
     .from('requirements')
     .update({ ...input, updated_at: new Date().toISOString() })
     .eq('id', id)
   if (error) throw new UserFacingError(error.message)
+}
+
+/**
+ * Publish drafts: members can see them from here on and they are locked.
+ * Compare-and-set on `stage = 'draft'`; returns the ids that were published
+ * (RLS and the publish guard refuse silently or with a message).
+ */
+export async function publishRequirementsDal(
+  supabase: DbClient,
+  requirementIds: string[],
+  lateReason: string | null
+): Promise<string[]> {
+  if (requirementIds.length === 0) return []
+  const { data, error } = await untyped(supabase)
+    .from('requirements')
+    .update({ stage: 'published', late_reason: lateReason, updated_at: new Date().toISOString() })
+    .in('id', requirementIds)
+    .eq('stage', 'draft')
+    .eq('is_active', true)
+    .select('id')
+  if (error) throw new UserFacingError(error.message)
+  return ((data ?? []) as { id: string }[]).map((row) => row.id)
 }
 
 export async function archiveRequirementDal(supabase: DbClient, id: string): Promise<void> {

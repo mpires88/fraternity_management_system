@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { EXCUSE_REASON_MAX, EXCUSE_REASON_MIN } from '@/lib/utils/requirement-excuses'
+import { LATE_REASON_MAX, LATE_REASON_MIN } from '@/lib/utils/requirement-stage'
 
 const assignToEnum = z.enum([
   'all_active',
@@ -68,6 +69,12 @@ export const updateRequirementSchema = z.object({
   quota_target: z.number().positive().nullable().optional(),
   quota_unit: z.string().nullable().optional(),
   requires_verification: z.boolean().optional(),
+  /** Who it is for can change only while it is a draft. */
+  assign_to: z.enum(['all_active', 'role_types', 'statuses', 'positions', 'subgroups']).optional(),
+  audience_role_type_ids: z.array(z.string().uuid()).nullable().optional(),
+  audience_status_ids: z.array(z.string().uuid()).nullable().optional(),
+  audience_position_ids: z.array(z.string().uuid()).nullable().optional(),
+  audience_subgroup_ids: z.array(z.string().uuid()).nullable().optional(),
   /** Admin only. Omit to leave it where it is; null takes it out of its program. */
   program_id: z.string().uuid().nullable().optional(),
   /** Admin only. Omit both to leave who runs it unchanged. */
@@ -121,3 +128,19 @@ const programFields = {
 export const createProgramSchema = z.object({ term_id: z.string().uuid(), ...programFields })
 export const updateProgramSchema = z.object({ id: z.string().uuid(), ...programFields })
 export const programIdSchema = z.object({ id: z.string().uuid() })
+
+// --- Publishing (Phase 20.5a) ---
+
+export const publishRequirementsSchema = z.object({
+  termId: z.string().uuid(),
+  /** Which drafts to publish; omit for every draft of the term. */
+  requirementIds: z.array(z.string().uuid()).min(1).max(200).optional(),
+  /** Needed when the term already has requirements published on an earlier day. */
+  reason: z
+    .string()
+    .trim()
+    .min(LATE_REASON_MIN, 'Write a short reason')
+    .max(LATE_REASON_MAX, 'Keep the reason under 500 characters')
+    .nullable()
+    .optional(),
+})

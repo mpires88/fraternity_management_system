@@ -13,6 +13,7 @@ import {
   type LucideIcon,
   Pencil,
   Plus,
+  Send,
   Timer,
   UserRoundPlus,
 } from 'lucide-react'
@@ -27,6 +28,7 @@ import {
   updateRequirement,
 } from '@/actions/requirements/manage-requirement.action'
 import { archiveProgram, createProgram, updateProgram } from '@/actions/requirements/program.action'
+import { publishRequirements } from '@/actions/requirements/publish.action'
 import { PILL, PILL_BRAND, PILL_QUIET } from '@/components/home/pill-styles'
 import { FIELD_INPUT, FIELD_LABEL, FormDialog } from '@/components/ui/form-dialog'
 import { InfoHint } from '@/components/ui/info-hint'
@@ -43,6 +45,12 @@ import {
   type ProgramFirmness,
   type ProgramRow,
 } from '@/lib/utils/requirement-programs'
+import {
+  LATE_REASON_MAX,
+  LATE_REASON_MIN,
+  lockedChangeProblem,
+  needsLateReason,
+} from '@/lib/utils/requirement-stage'
 import { describeAudience } from '@/lib/utils/requirements'
 
 type AudienceOption = { id: string; name: string }
@@ -140,12 +148,16 @@ export function ManageRequirements({
   const [createInProgram, setCreateInProgram] = useState('')
   const [programDialog, setProgramDialog] = useState<{ editing: ProgramRow | null } | null>(null)
   const [archivingProgram, setArchivingProgram] = useState<ProgramRow | null>(null)
+  const [publishOpen, setPublishOpen] = useState(false)
+  const [publishReason, setPublishReason] = useState('')
 
   const audienceNames = Object.fromEntries(
     [...roleTypes, ...statuses, ...positions, ...subgroups].map((o) => [o.id, o.name])
   )
   const active = requirements.filter((r) => r.is_active)
   const archived = requirements.filter((r) => !r.is_active)
+  // Drafts: members do not see them and nobody has them yet (Phase 20.5a).
+  const drafts = active.filter((r) => r.stage === 'draft')
   const managersFor = (id: string) => managers.filter((m) => m.requirement_id === id)
   // Admins see every program (an empty one needs its first requirement);
   // people who run something see only the programs their requirements are in.
@@ -166,6 +178,28 @@ export function ManageRequirements({
       }
       setArchivingProgram(null)
       setNotice(`“${name}” and its requirements were archived.`)
+      router.refresh()
+    })
+  }
+
+  function handlePublish(late: boolean) {
+    const count = drafts.length
+    setError(null)
+    setNotice(null)
+    startTransition(async () => {
+      const result = await publishRequirements({
+        termId,
+        ...(late ? { reason: publishReason } : {}),
+      })
+      if (!result.success) {
+        setError(result.error ?? 'That did not work. Please try again.')
+        return
+      }
+      setPublishOpen(false)
+      setPublishReason('')
+      setNotice(
+        `Published ${count} requirement${count !== 1 ? 's' : ''}. Members can see ${count !== 1 ? 'them' : 'it'} now and were told once.`
+      )
       router.refresh()
     })
   }
@@ -241,6 +275,7 @@ export function ManageRequirements({
     // Named on the requirement itself; a program's own offices show on its header.
     const runBy = joinNames(managersFor(req.id).map((m) => m.name))
     const canEdit = isAdmin || chairedIds.includes(req.id)
+    const isDraft = req.stage === 'draft'
     const percent =
       req.total_assignments > 0
         ? Math.round((req.completed_assignments / req.total_assignments) * 100)
@@ -254,8 +289,15 @@ export function ManageRequirements({
           <Icon size={18} />
         </span>
         <Link href={`${pathname}/${req.id}`} className="group flex-1 min-w-0">
-          <span className="block text-sm font-semibold text-foreground group-hover:underline md:truncate">
-            {req.title}
+          <span className="flex items-center gap-2">
+            <span className="min-w-0 text-sm font-semibold text-foreground group-hover:underline md:truncate">
+              {req.title}
+            </span>
+            {isDraft && (
+              <span className="shrink-0 rounded-full bg-warning/15 px-2.5 py-0.5 text-xs font-semibold text-warning">
+                Draft
+              </span>
+            )}
           </span>
           <span className="block text-[13px] text-muted-foreground md:truncate">
             {kind?.label ?? req.kind}
@@ -276,13 +318,20 @@ export function ManageRequirements({
         </Link>
         <span className="basis-full pl-[54px] md:basis-auto md:w-[150px] md:shrink-0 md:pl-0">
           <span className="block text-[13px] text-muted-foreground tabular-nums">
-            {req.total_assignments > 0
-              ? `${req.completed_assignments} of ${req.total_assignments} finished`
-              : 'Nobody has it yet'}
+            {isDraft
+              ? 'Not published yet'
+              : req.total_assignments > 0
+                ? `${req.completed_assignments} of ${req.total_assignments} finished`
+                : 'Nobody has it yet'}
           </span>
-          <span className="mt-1.5 block h-1.5 max-w-[150px] rounded-full bg-muted overflow-hidden">
-            <span className="block h-full rounded-full bg-brand" style={{ width: `${percent}%` }} />
-          </span>
+          {!isDraft && (
+            <span className="mt-1.5 block h-1.5 max-w-[150px] rounded-full bg-muted overflow-hidden">
+              <span
+                className="block h-full rounded-full bg-brand"
+                style={{ width: `${percent}%` }}
+              />
+            </span>
+          )}
         </span>
         <span className="flex basis-full items-center gap-1.5 pl-[54px] md:basis-auto md:gap-2 md:pl-0">
           <Link
@@ -304,7 +353,7 @@ export function ManageRequirements({
               <Pencil className="h-4 w-4" aria-hidden="true" />
             </button>
           )}
-          {isAdmin && (
+          {isAdmin && !isDraft && (
             <button
               type="button"
               onClick={() => handleSync(req)}
@@ -346,12 +395,12 @@ export function ManageRequirements({
             </h2>
             <InfoHint
               label="About managing requirements"
-              text="Create what members owe this term: tasks, payments, event attendance, or a number to reach such as service hours. Give it to everyone or to chosen roles, positions or subgroups. A requirement given to a position follows the office, so it moves to the new officer at turnover. Copy last term's set to avoid retyping, and download a spreadsheet of who has finished for national reporting."
+              text="New requirements start as drafts that members cannot see; publish them when the set is ready, and from then on they can be made easier but not harder. Create what members owe this term: tasks, payments, event attendance, or a number to reach such as service hours. Give it to everyone or to chosen roles, positions or subgroups. A requirement given to a position follows the office, so it moves to the new officer at turnover. Copy last term's set to avoid retyping, and download a spreadsheet of who has finished for national reporting."
             />
           </div>
           <p className="text-sm text-muted-foreground mt-0.5">
             {isAdmin
-              ? `${active.length} active · what members owe in ${termName}`
+              ? `${active.length - drafts.length} published${drafts.length > 0 ? `, ${drafts.length} draft${drafts.length !== 1 ? 's' : ''}` : ''} · what members owe in ${termName}`
               : `${active.length} in ${termName} · you can see everyone’s progress and act on it`}
           </p>
         </div>
@@ -407,11 +456,16 @@ export function ManageRequirements({
         </p>
       )}
 
-      {error && !dialogOpen && !archiving && !programDialog && !archivingProgram && (
-        <div role="alert" className={ERROR_BANNER}>
-          {error}
-        </div>
-      )}
+      {error &&
+        !dialogOpen &&
+        !archiving &&
+        !programDialog &&
+        !archivingProgram &&
+        !publishOpen && (
+          <div role="alert" className={ERROR_BANNER}>
+            {error}
+          </div>
+        )}
       {notice && (
         <p
           role="status"
@@ -419,6 +473,51 @@ export function ManageRequirements({
         >
           {notice}
         </p>
+      )}
+
+      {drafts.length > 0 && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl border border-warning/40 bg-warning/10 px-5 py-4">
+          <div className="min-w-0 flex-1 basis-64">
+            <p className="text-sm font-semibold text-foreground">
+              {drafts.length} draft{drafts.length !== 1 ? 's' : ''} not published yet
+            </p>
+            <p className="mt-0.5 text-[13px] text-muted-foreground">
+              {isAdmin
+                ? 'Members cannot see drafts and nobody has them yet. Change anything you like, then publish them together.'
+                : 'Members cannot see drafts yet. An admin publishes them.'}
+            </p>
+          </div>
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => {
+                setError(null)
+                setPublishOpen(true)
+              }}
+              disabled={isPending}
+              className={`${PILL} ${PILL_BRAND} gap-1.5 px-4 py-2 disabled:opacity-50`}
+            >
+              <Send size={14} />
+              Publish {drafts.length} draft{drafts.length !== 1 ? 's' : ''}
+            </button>
+          )}
+        </div>
+      )}
+
+      {publishOpen && (
+        <PublishDialog
+          drafts={drafts}
+          late={needsLateReason(
+            active.filter((r) => r.stage === 'published').map((r) => r.published_at),
+            new Date()
+          )}
+          reason={publishReason}
+          onReason={setPublishReason}
+          error={error}
+          busy={isPending}
+          onPublish={handlePublish}
+          onClose={() => setPublishOpen(false)}
+        />
       )}
 
       {cloneOpen && (
@@ -767,19 +866,40 @@ function RequirementDialog({
     e.preventDefault()
     setError('')
 
+    // Due = end of that chapter day; the event date = its start
+    const rules = {
+      due_at: form.due_at ? zonedDayEndIso(form.due_at, tz) : null,
+      occurs_at: form.occurs_at ? zonedDayStartIso(form.occurs_at, tz) : null,
+      amount_cents: form.amount_dollars ? Math.round(Number(form.amount_dollars) * 100) : null,
+      quota_target: form.quota_target ? Number(form.quota_target) : null,
+      requires_verification: form.requires_verification,
+    }
+    // Published = locked: say why here rather than after a round trip.
+    if (editing && editing.stage === 'published') {
+      const problem = lockedChangeProblem(editing, rules, strictProgram)
+      if (problem) {
+        setError(problem)
+        return
+      }
+    }
+
     startTransition(async () => {
       if (editing) {
         const result = await updateRequirement({
           id: editing.id,
           title: form.title,
           description: form.description || null,
-          // Due = end of that chapter day; the event date = its start
-          due_at: form.due_at ? zonedDayEndIso(form.due_at, tz) : null,
-          occurs_at: form.occurs_at ? zonedDayStartIso(form.occurs_at, tz) : null,
-          amount_cents: form.amount_dollars ? Math.round(Number(form.amount_dollars) * 100) : null,
-          quota_target: form.quota_target ? Number(form.quota_target) : null,
+          ...rules,
           quota_unit: form.quota_unit || null,
-          requires_verification: form.requires_verification,
+          ...(editing.stage === 'draft'
+            ? {
+                assign_to: form.assign_to as 'all_active',
+                audience_role_type_ids: form.audience_role_type_ids,
+                audience_status_ids: form.audience_status_ids,
+                audience_position_ids: form.audience_position_ids,
+                audience_subgroup_ids: form.audience_subgroup_ids,
+              }
+            : {}),
           // Only an admin chooses who runs it; the chair's edit leaves it alone.
           ...(isAdmin
             ? {
@@ -827,6 +947,9 @@ function RequirementDialog({
   }
 
   const isCreate = !editing
+  // Who it is for can change until it is published.
+  const isDraft = !editing || editing.stage === 'draft'
+  const strictProgram = programs.find((p) => p.id === currentProgramId)?.firmness === 'strict'
   const inherited = effectiveManagerNames(
     [],
     programs.find((p) => p.id === form.program_id)
@@ -854,7 +977,11 @@ function RequirementDialog({
       description={
         isCreate
           ? 'Something members owe this term.'
-          : 'The kind and who it is for cannot be changed after it is created.'
+          : isDraft
+            ? 'A draft: members cannot see it yet. Everything but the kind can still change.'
+            : strictProgram
+              ? 'Published in a strict program: only the title and details can change.'
+              : 'Published: the wording can change and it can be made easier (a later date, a lower target). Making it harder needs approval.'
       }
       onClose={onClose}
       wide
@@ -866,7 +993,7 @@ function RequirementDialog({
           <button
             type="submit"
             form="requirement-form"
-            disabled={isPending || !form.title.trim() || (isCreate && audienceMissing)}
+            disabled={isPending || !form.title.trim() || (isDraft && audienceMissing)}
             className={`${PILL} ${PILL_BRAND} px-4 py-2 disabled:opacity-50`}
           >
             {isPending ? 'Saving…' : isCreate ? 'Create requirement' : 'Save changes'}
@@ -1070,7 +1197,7 @@ function RequirementDialog({
           </span>
         </label>
 
-        {isCreate && (
+        {isDraft && (
           <div>
             <label htmlFor="req-assign" className={FIELD_LABEL}>
               Who is it for
@@ -1097,7 +1224,7 @@ function RequirementDialog({
           </div>
         )}
 
-        {isCreate && audience && (
+        {isDraft && audience && (
           <CheckboxGroup
             label={audience.label}
             options={audience.options}
@@ -1552,6 +1679,94 @@ function ProgramDialog({
           </div>
         </fieldset>
       </form>
+    </FormDialog>
+  )
+}
+
+/** The one deliberate step that shows drafts to members and locks them. */
+function PublishDialog({
+  drafts,
+  late,
+  reason,
+  onReason,
+  error,
+  busy,
+  onPublish,
+  onClose,
+}: {
+  drafts: RequirementRow[]
+  /** The term already has requirements published on an earlier day. */
+  late: boolean
+  reason: string
+  onReason: (value: string) => void
+  error: string | null
+  busy: boolean
+  onPublish: (late: boolean) => void
+  onClose: () => void
+}) {
+  const count = drafts.length
+  const reasonMissing = late && reason.trim().length < LATE_REASON_MIN
+  return (
+    <FormDialog
+      title={`Publish ${count} requirement${count !== 1 ? 's' : ''}?`}
+      description="Members will see them and be told once. After this they are locked: you can make one easier, but not harder, and they cannot go back to drafts."
+      onClose={onClose}
+      footer={
+        <>
+          <button type="button" onClick={onClose} className={`${PILL} ${PILL_QUIET} px-4 py-2`}>
+            Not yet
+          </button>
+          <button
+            type="button"
+            onClick={() => onPublish(late)}
+            disabled={busy || reasonMissing}
+            className={`${PILL} ${PILL_BRAND} px-4 py-2 disabled:opacity-50`}
+          >
+            {busy ? 'Publishing…' : 'Publish'}
+          </button>
+        </>
+      }
+    >
+      {error && (
+        <div role="alert" className={ERROR_BANNER}>
+          {error}
+        </div>
+      )}
+      <ul className="max-h-56 divide-y divide-border overflow-y-auto rounded-xl border border-border">
+        {drafts.map((r) => (
+          <li key={r.id} className="px-4 py-2.5 text-sm text-foreground">
+            {r.title}
+            <span className="block text-[13px] text-muted-foreground">
+              {KIND_BY_VALUE.get(r.kind)?.label ?? r.kind}
+              {r.due_at && (
+                <>
+                  {' · Due '}
+                  <DeadlineText iso={r.due_at} />
+                </>
+              )}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {late && (
+        <div>
+          <label htmlFor="publish-reason" className={FIELD_LABEL}>
+            Why are these being added now?
+          </label>
+          <textarea
+            id="publish-reason"
+            value={reason}
+            onChange={(e) => onReason(e.target.value)}
+            rows={2}
+            maxLength={LATE_REASON_MAX}
+            className={`${FIELD_INPUT} resize-none`}
+          />
+          <p className={HELP}>
+            This term’s requirements were already published. Members see this reason with the
+            notice.
+          </p>
+        </div>
+      )}
     </FormDialog>
   )
 }
