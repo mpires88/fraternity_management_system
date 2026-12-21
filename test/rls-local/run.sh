@@ -13,7 +13,7 @@ shopt -s nullglob
 # Last migration included in supabase/schema-reference.sql. Later migrations are
 # loaded on top of the snapshot. Bump this (or drop the loop) when the snapshot
 # is regenerated with `supabase db dump` (needs Docker).
-REF_UPTO=20261219000001
+REF_UPTO=20261220000004
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 DB="${RLS_DB:-rls_local}"
 MODE="${1:-baseline}"
