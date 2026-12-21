@@ -98,3 +98,21 @@ SELECT t.login('aa000000-0000-0000-0000-000000000001');
 UPDATE group_memberships SET status_id = '5a000000-0000-0000-0000-0000000000c2' WHERE person_id = 'bb000000-0000-0000-0000-000000000009' AND group_id = '6a000000-0000-0000-0000-000000000001';
 SELECT t.ok(t.rows($$SELECT 1 FROM requirement_assignments WHERE person_id = 'bb000000-0000-0000-0000-000000000009' AND voided_at IS NOT NULL$$) = 1, 'an admin moving a candidate out of the status voids the candidate requirement');
 ROLLBACK;
+
+BEGIN;  -- away and alumni are not "all active members"
+SELECT t.setup_void();
+INSERT INTO status_definitions (id, name, slug, group_id) VALUES
+  ('5a000000-0000-0000-0000-0000000000c3','Away','away','6a000000-0000-0000-0000-000000000001'),
+  ('5a000000-0000-0000-0000-0000000000c4','Probation','probation','6a000000-0000-0000-0000-000000000001');
+UPDATE requirement_assignments SET status = 'complete' WHERE id = '8b000000-0000-0000-0000-000000000002';
+UPDATE group_memberships SET status_id = '5a000000-0000-0000-0000-0000000000c3' WHERE person_id = 'bb000000-0000-0000-0000-000000000002' AND group_id = '6a000000-0000-0000-0000-000000000001';
+SELECT t.ok(t.void_count(2) = 2, 'going away voids the unfinished all-member items');
+SELECT t.ok(NOT t.is_void(2, '02'), 'and leaves the finished one');
+UPDATE group_memberships SET status_id = '5a000000-0000-0000-0000-0000000000c4' WHERE person_id = 'bb000000-0000-0000-0000-000000000002' AND group_id = '6a000000-0000-0000-0000-000000000001';
+SELECT t.ok(t.void_count(2) = 0, 'a status the chapter added itself counts as active');
+UPDATE group_memberships SET status_id = '5a000000-0000-0000-0000-000000000002' WHERE person_id = 'bb000000-0000-0000-0000-000000000002' AND group_id = '6a000000-0000-0000-0000-000000000001';
+SELECT t.ok(t.void_count(2) = 2, 'becoming an alumni brother voids them');
+INSERT INTO group_memberships (person_id, group_id, role_type_id, status_id) VALUES
+  ('bb000000-0000-0000-0000-000000000007','6a000000-0000-0000-0000-000000000001','7a000000-0000-0000-0000-000000000012','5a000000-0000-0000-0000-0000000000c3');
+SELECT t.ok(t.req_count(7) = 0, 'someone who joins as away gets nothing');
+ROLLBACK;

@@ -1090,7 +1090,9 @@ function RequirementDialog({
             <p className={HELP}>
               {form.assign_to === 'positions'
                 ? 'Whoever takes one of these offices during the term gets it too.'
-                : 'Anyone who comes into this during the term gets it by themselves. Nobody loses it automatically.'}
+                : form.assign_to === 'all_active'
+                  ? 'Everyone in good standing. People who are away, alumni or expelled are left out. Anyone who becomes active during the term gets it by themselves.'
+                  : 'Anyone who comes into this during the term gets it by themselves. If they leave before finishing, their item is kept but stops counting.'}
             </p>
           </div>
         )}

@@ -6,6 +6,18 @@ this document wins.
 
 ## Progress
 
+- **Phase 20.4c "All active members leaves out Away and Alumni" built
+  (2026-12-21) — MIGRATION NOT YET PUSHED.** User decision 2026-12-21.
+  `supabase/migrations/20261221000006_requirement_active_excludes_away_alumni.sql`
+  re-creates `requirement_audience_person_ids`: `all_active` skips status
+  slugs `expelled`, `away`, `alumni`, `alumni_brother` (TS twin:
+  `NOT_ACTIVE_STATUS_SLUGS`); a chapter's own extra statuses still count.
+  A one-off statement voids the unfinished all-member items those people
+  already hold in active terms (adds and deletes nothing). "Chosen roles"
+  is unchanged (skips only expelled). Offline suite 322/322. **Watch:** a
+  group whose members ALL carry an alumni status (an alumni chapter) gets
+  nobody from "All active members" — use "Chosen statuses" there; raise
+  with the user if such a group starts using requirements.
 - **Phase 20.4b "Void on leaving + candidates count as active" built
   (2026-12-21) — MIGRATION NOT YET PUSHED.** User decisions 2026-12-21:
   (1) a chapter setting decides whether a candidate/pledge is considered
@@ -31,9 +43,7 @@ this document wins.
   void items** (20.9 readiness, 20.10 review committee referral). Not
   built: a "left the chapter" action — today someone leaves an audience by
   a status change, being expelled, or leaving an office/committee
-  (`ended_at` is honoured but no screen sets it). Known and unchanged: "All
-  active members" still includes every non-expelled status (Away, Alumni
-  Brother) — ask the user. NOT verified: signed in, hosted DB.
+  (`ended_at` is honoured but no screen sets it). NOT verified: signed in, hosted DB.
 - **Phase 20.4 "Status audience + automatic assignment" built (2026-12-21) —
   MIGRATION NOT YET PUSHED.**
   `supabase/migrations/20261221000004_requirement_audience_auto_assign.sql`:

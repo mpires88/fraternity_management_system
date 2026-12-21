@@ -93,7 +93,8 @@ SELECT t.setup_audience();
 SELECT t.ok(NOT t.has_req(2, 'b1'), 'before the term starts nobody is added automatically');
 UPDATE terms SET status = 'completed' WHERE id = '3a000000-0000-0000-0000-000000000001';
 UPDATE terms SET status = 'active' WHERE id = '3a000000-0000-0000-0000-000000000009';
-SELECT t.ok(t.has_req(1, 'b1') AND t.has_req(2, 'b1') AND t.has_req(3, 'b1'), 'when a term becomes active its requirements go to everyone they are for');
+SELECT t.ok(t.has_req(1, 'b1') AND t.has_req(2, 'b1'), 'when a term becomes active its requirements go to everyone they are for');
+SELECT t.ok(NOT t.has_req(3, 'b1'), 'an alumni brother is not one of all active members');
 INSERT INTO group_memberships (person_id, group_id, role_type_id, status_id) VALUES
   ('bb000000-0000-0000-0000-000000000009','6a000000-0000-0000-0000-000000000001','7a000000-0000-0000-0000-000000000012','5a000000-0000-0000-0000-000000000001');
 SELECT t.ok(t.has_req(9, 'b1'), 'someone who joins now gets the new term''s requirement');

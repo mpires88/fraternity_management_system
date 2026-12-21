@@ -18,6 +18,13 @@ export type AudienceContext = {
   candidatesCountAsActive?: boolean
 }
 
+/**
+ * Statuses that are members of the group but not "active members": they are
+ * left out of "All active members" (user decision 2026-12-21). A chapter's own
+ * extra statuses count as active. Same list in SQL, migration 20261221000006.
+ */
+export const NOT_ACTIVE_STATUS_SLUGS = ['expelled', 'away', 'alumni', 'alumni_brother']
+
 export type AudienceSpec = {
   assign_to: 'all_active' | 'role_types' | 'statuses' | 'positions' | 'subgroups' | 'custom'
   audience_role_type_ids?: string[] | null
@@ -40,6 +47,7 @@ export function expandAudience(spec: AudienceSpec, ctx: AudienceContext): string
     case 'all_active':
       return dedupe(
         activeMembers
+          .filter((m) => !NOT_ACTIVE_STATUS_SLUGS.includes(m.status_slug))
           .filter((m) => ctx.candidatesCountAsActive !== false || m.status_slug !== 'candidate')
           .map((m) => m.person_id)
       )

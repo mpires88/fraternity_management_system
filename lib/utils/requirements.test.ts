@@ -39,15 +39,25 @@ const ctx: AudienceContext = {
 }
 
 describe('expandAudience', () => {
-  it('all_active returns every non-expelled member', () => {
+  it('all_active leaves out expelled, away and alumni members', () => {
     const spec: AudienceSpec = { assign_to: 'all_active' }
     const result = expandAudience(spec, ctx)
-    expect(result).toHaveLength(4)
+    expect(result).toHaveLength(3)
     expect(result).toContain(ALICE)
     expect(result).toContain(BOB)
     expect(result).toContain(CAROL)
-    expect(result).toContain(EVE)
+    expect(result).not.toContain(EVE)
     expect(result).not.toContain(DAN)
+    const withAlumni = {
+      ...ctx,
+      members: [
+        ...ctx.members,
+        { person_id: 'p-alum', role_type_id: null, status_slug: 'alumni_brother' },
+        { person_id: 'p-prob', role_type_id: null, status_slug: 'probation' },
+      ],
+    }
+    expect(expandAudience(spec, withAlumni)).not.toContain('p-alum')
+    expect(expandAudience(spec, withAlumni)).toContain('p-prob')
   })
 
   it('role_types filters by role type IDs', () => {
