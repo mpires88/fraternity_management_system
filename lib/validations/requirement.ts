@@ -30,6 +30,8 @@ export const createRequirementSchema = z
     manager_position_ids: z.array(z.string().uuid()).optional(),
     manager_subgroup_ids: z.array(z.string().uuid()).optional(),
     term_id: z.string().uuid(),
+    /** The program it belongs to, if any (Phase 20.3). */
+    program_id: z.string().uuid().nullable().optional(),
   })
   .refine((d) => d.kind !== 'payment' || (d.amount_cents && d.amount_cents > 0), {
     message: 'Payment requires amount_cents',
@@ -58,6 +60,8 @@ export const updateRequirementSchema = z.object({
   quota_target: z.number().positive().nullable().optional(),
   quota_unit: z.string().nullable().optional(),
   requires_verification: z.boolean().optional(),
+  /** Admin only. Omit to leave it where it is; null takes it out of its program. */
+  program_id: z.string().uuid().nullable().optional(),
   /** Admin only. Omit both to leave who runs it unchanged. */
   manager_position_ids: z.array(z.string().uuid()).optional(),
   manager_subgroup_ids: z.array(z.string().uuid()).optional(),
@@ -89,3 +93,22 @@ export const declineExcuseRequestSchema = z.object({
   requestId: z.string().uuid(),
   note: z.string().trim().max(EXCUSE_REASON_MAX).nullable(),
 })
+
+// --- Programs (Phase 20.3) ---
+
+const programFields = {
+  name: z.string().trim().min(1, 'Give the program a name').max(120),
+  description: z.string().trim().max(2000).nullable(),
+  firmness: z.enum(['flexible', 'strict']),
+  earns_label: z.string().trim().max(120).nullable(),
+  assign_to: z.enum(['all_active', 'role_types', 'positions', 'subgroups']),
+  audience_role_type_ids: z.array(z.string().uuid()).nullable(),
+  audience_position_ids: z.array(z.string().uuid()).nullable(),
+  audience_subgroup_ids: z.array(z.string().uuid()).nullable(),
+  manager_position_ids: z.array(z.string().uuid()),
+  manager_subgroup_ids: z.array(z.string().uuid()),
+}
+
+export const createProgramSchema = z.object({ term_id: z.string().uuid(), ...programFields })
+export const updateProgramSchema = z.object({ id: z.string().uuid(), ...programFields })
+export const programIdSchema = z.object({ id: z.string().uuid() })

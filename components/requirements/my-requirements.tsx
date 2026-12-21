@@ -18,11 +18,15 @@ import {
   excuseRequestLine,
   type MyExcuseRequest,
 } from '@/lib/utils/requirement-excuses'
+import { type ProgramRow, programProgress } from '@/lib/utils/requirement-programs'
 
 type Props = {
   assignments: AssignmentRow[]
   /** the viewer's newest request to be excused, by assignment id */
   excuses?: Record<string, MyExcuseRequest>
+  /** this term's programs, and which one each requirement is in */
+  programs?: ProgramRow[]
+  programIdByRequirement?: Record<string, string>
   /** today's calendar date in the chapter's time zone (YYYY-MM-DD) */
   today: string
   timeZone: string
@@ -64,7 +68,15 @@ function KindIcon({ kind, tone }: { kind: string; tone: Tone }) {
   )
 }
 
-export function MyRequirements({ assignments, excuses = {}, today, timeZone }: Props) {
+export function MyRequirements({
+  assignments,
+  excuses = {},
+  programs = [],
+  programIdByRequirement = {},
+  today,
+  timeZone,
+}: Props) {
+  const programRows = programProgress(assignments, programIdByRequirement, programs)
   const pathname = usePathname()
   const buckets = bucketChecklist(assignments, today, timeZone)
   const done = assignments.filter((a) => a.status === 'complete' || a.status === 'waived')
@@ -106,6 +118,51 @@ export function MyRequirements({ assignments, excuses = {}, today, timeZone }: P
           <div className="h-full rounded-full bg-brand" style={{ width: `${pct}%` }} />
         </div>
       </div>
+
+      {programRows.length > 0 && (
+        <section>
+          <h2 className={HEADING}>Your programs</h2>
+          <ul className={LIST}>
+            {programRows.map(({ program, done: finished, total: all }) => (
+              <li
+                key={program.id}
+                className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3.5 md:px-5"
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="text-[15px] font-semibold text-foreground">
+                    {program.name}
+                    {program.firmness === 'strict' && (
+                      <span className="ml-2 rounded-full bg-foreground px-2 py-0.5 align-middle text-[11px] font-semibold text-background">
+                        Strict
+                      </span>
+                    )}
+                  </p>
+                  <p className="text-[13px] text-muted-foreground">
+                    {finished === all
+                      ? program.earns_label
+                        ? `All done · ${program.earns_label}`
+                        : 'All done'
+                      : program.earns_label
+                        ? `Finish all ${all} for: ${program.earns_label}`
+                        : `${all - finished} left`}
+                  </p>
+                </div>
+                <div className="w-full sm:w-[180px]">
+                  <p className="text-[13px] text-muted-foreground tabular-nums sm:text-right">
+                    {finished} of {all} done
+                  </p>
+                  <div className="mt-1.5 h-1.5 rounded-full bg-muted overflow-hidden">
+                    <div
+                      className={`h-full rounded-full ${finished === all ? 'bg-success' : 'bg-brand'}`}
+                      style={{ width: `${Math.round((finished / all) * 100)}%` }}
+                    />
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {sections
         .filter((s) => s.rows.length > 0)

@@ -1,6 +1,6 @@
 'use client'
 
-import { ShieldCheck, Users } from 'lucide-react'
+import { Layers, ShieldCheck, Users } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState, useTransition } from 'react'
@@ -42,6 +42,9 @@ type Requirement = {
   is_active: boolean
 }
 
+/** What the requirement pages show about the program a requirement is in. */
+export type ProgramInfo = { name: string; firmness: string; earns_label: string | null }
+
 type PendingEntry = ProgressEntryRow & {
   person_id: string
   person_name: string
@@ -54,6 +57,8 @@ type Props = {
   pendingEntries: PendingEntry[]
   /** Members who asked to be excused. Only admins and the chair are sent any. */
   excuseRequests: PendingExcuseRequest[]
+  /** The program it is part of, if any. */
+  program: ProgramInfo | null
   /** Names of the offices and committees that run it; empty = admins only. */
   runBy: string
   viewerPersonId: string
@@ -104,6 +109,7 @@ export function RequirementDetailView({
   assignees,
   pendingEntries,
   excuseRequests,
+  program,
   runBy,
   viewerPersonId,
   isAdmin,
@@ -268,6 +274,7 @@ export function RequirementDetailView({
           )}
         </p>
         <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1">
+          {program && <ProgramTag program={program} />}
           {runBy && (
             <p className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground">
               <Users size={14} className="text-brand" />
@@ -762,5 +769,20 @@ export function RequirementDetailView({
         </FormDialog>
       )}
     </div>
+  )
+}
+
+/** "Part of New Member Program · Strict" — shared by the officer's and the member's page. */
+export function ProgramTag({ program }: { program: ProgramInfo }) {
+  return (
+    <p className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground">
+      <Layers size={14} className="text-brand" />
+      Part of {program.name}
+      {program.firmness === 'strict' && (
+        <span className="rounded-full bg-foreground px-2 py-0.5 text-[11px] font-semibold text-background">
+          Strict
+        </span>
+      )}
+    </p>
   )
 }

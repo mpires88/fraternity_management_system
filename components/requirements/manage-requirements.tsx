@@ -8,6 +8,8 @@ import {
   Copy,
   DollarSign,
   Download,
+  FolderPlus,
+  Lock,
   type LucideIcon,
   Pencil,
   Plus,
@@ -24,6 +26,7 @@ import {
   syncRequirementAssignments,
   updateRequirement,
 } from '@/actions/requirements/manage-requirement.action'
+import { archiveProgram, createProgram, updateProgram } from '@/actions/requirements/program.action'
 import { PILL, PILL_BRAND, PILL_QUIET } from '@/components/home/pill-styles'
 import { FIELD_INPUT, FIELD_LABEL, FormDialog } from '@/components/ui/form-dialog'
 import { InfoHint } from '@/components/ui/info-hint'
@@ -33,6 +36,13 @@ import type { RequirementRow } from '@/dal/requirements'
 import { useOrg } from '@/lib/context/org-context'
 import { isoToZonedDate, zonedDayEndIso, zonedDayStartIso, zoneLongLabel } from '@/lib/utils/dates'
 import { joinNames } from '@/lib/utils/requirement-access'
+import {
+  effectiveManagerNames,
+  FIRMNESS,
+  groupByProgram,
+  type ProgramFirmness,
+  type ProgramRow,
+} from '@/lib/utils/requirement-programs'
 
 type AudienceOption = { id: string; name: string }
 
@@ -42,6 +52,12 @@ type Props = {
   requirements: RequirementRow[]
   /** Who runs each requirement (positions and subgroups). */
   managers: RequirementManagerRow[]
+  /** This term's active programs. */
+  programs: ProgramRow[]
+  /** Which program each requirement belongs to (absent = none). */
+  programIdByRequirement: Record<string, string>
+  /** Programs of the other terms, for copying one program at a time. */
+  otherTermPrograms: { id: string; name: string; term_id: string }[]
   /** Admins create, archive, copy and choose who runs what. */
   isAdmin: boolean
   /** Requirements the viewer chairs: they may edit these without being an admin. */
@@ -101,6 +117,9 @@ const HELP = 'mt-1.5 text-[13px] text-muted-foreground'
 export function ManageRequirements({
   requirements,
   managers,
+  programs,
+  programIdByRequirement,
+  otherTermPrograms,
   isAdmin,
   chairedIds,
   groupId,
@@ -121,10 +140,37 @@ export function ManageRequirements({
   const [archiving, setArchiving] = useState<RequirementRow | null>(null)
   const [cloneOpen, setCloneOpen] = useState(false)
   const [cloneTermId, setCloneTermId] = useState('')
+  const [cloneProgramId, setCloneProgramId] = useState('')
+  /** The program a new requirement starts in ('' = none). */
+  const [createInProgram, setCreateInProgram] = useState('')
+  const [programDialog, setProgramDialog] = useState<{ editing: ProgramRow | null } | null>(null)
+  const [archivingProgram, setArchivingProgram] = useState<ProgramRow | null>(null)
 
   const active = requirements.filter((r) => r.is_active)
   const archived = requirements.filter((r) => !r.is_active)
   const managersFor = (id: string) => managers.filter((m) => m.requirement_id === id)
+  // Admins see every program (an empty one needs its first requirement);
+  // people who run something see only the programs their requirements are in.
+  const sections = groupByProgram(active, programIdByRequirement, programs, isAdmin)
+  const hasPrograms = sections.some((s) => s.program !== null)
+  const cloneTermPrograms = otherTermPrograms.filter((p) => p.term_id === cloneTermId)
+
+  function handleArchiveProgram() {
+    if (!archivingProgram) return
+    const { id, name } = archivingProgram
+    setError(null)
+    setNotice(null)
+    startTransition(async () => {
+      const result = await archiveProgram({ id })
+      if (!result.success) {
+        setError(result.error ?? 'That did not work. Please try again.')
+        return
+      }
+      setArchivingProgram(null)
+      setNotice(`“${name}” and its requirements were archived.`)
+      router.refresh()
+    })
+  }
 
   function handleArchive() {
     if (!archiving) return
@@ -164,6 +210,7 @@ export function ManageRequirements({
       const result = await cloneRequirementsFromTerm({
         sourceTermId: cloneTermId,
         targetTermId: termId,
+        ...(cloneProgramId ? { programId: cloneProgramId } : {}),
       })
       if (!result.success) {
         setError(result.error ?? 'The copy did not work. Please try again.')
@@ -174,18 +221,121 @@ export function ManageRequirements({
       )
       setCloneOpen(false)
       setCloneTermId('')
+      setCloneProgramId('')
       router.refresh()
     })
   }
 
-  function openCreate() {
+  function openCreate(programId = '') {
     setEditing(null)
+    setCreateInProgram(programId)
     setDialogOpen(true)
   }
 
   function openEdit(req: RequirementRow) {
     setEditing(req)
     setDialogOpen(true)
+  }
+
+  function renderRow(req: RequirementRow) {
+    const kind = KIND_BY_VALUE.get(req.kind)
+    const Icon = kind?.icon ?? ClipboardCheck
+    // Named on the requirement itself; a program's own offices show on its header.
+    const runBy = joinNames(managersFor(req.id).map((m) => m.name))
+    const canEdit = isAdmin || chairedIds.includes(req.id)
+    const percent =
+      req.total_assignments > 0
+        ? Math.round((req.completed_assignments / req.total_assignments) * 100)
+        : 0
+    return (
+      <li
+        key={req.id}
+        className="flex flex-wrap items-center gap-x-3.5 gap-y-2.5 px-4 py-3.5 md:flex-nowrap md:px-5"
+      >
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand/10 text-brand">
+          <Icon size={18} />
+        </span>
+        <Link href={`${pathname}/${req.id}`} className="group flex-1 min-w-0">
+          <span className="block text-sm font-semibold text-foreground group-hover:underline md:truncate">
+            {req.title}
+          </span>
+          <span className="block text-[13px] text-muted-foreground md:truncate">
+            {kind?.label ?? req.kind}
+            {' · '}
+            {ASSIGN_TO_LABELS[req.assign_to] ?? req.assign_to}
+            {req.due_at && (
+              <>
+                {' · Due '}
+                <DeadlineText iso={req.due_at} />
+              </>
+            )}
+          </span>
+          {runBy && (
+            <span className="mt-1 inline-block max-w-full truncate rounded-full bg-brand/10 px-2.5 py-0.5 text-xs font-semibold text-brand align-top">
+              Run by {runBy}
+            </span>
+          )}
+        </Link>
+        <span className="basis-full pl-[54px] md:basis-auto md:w-[150px] md:shrink-0 md:pl-0">
+          <span className="block text-[13px] text-muted-foreground tabular-nums">
+            {req.total_assignments > 0
+              ? `${req.completed_assignments} of ${req.total_assignments} finished`
+              : 'Nobody has it yet'}
+          </span>
+          <span className="mt-1.5 block h-1.5 max-w-[150px] rounded-full bg-muted overflow-hidden">
+            <span className="block h-full rounded-full bg-brand" style={{ width: `${percent}%` }} />
+          </span>
+        </span>
+        <span className="flex basis-full items-center gap-1.5 pl-[54px] md:basis-auto md:gap-2 md:pl-0">
+          <Link
+            href={`${pathname}/${req.id}`}
+            aria-label={`Open ${req.title}`}
+            title="Open"
+            className={ICON_ACTION}
+          >
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
+          {canEdit && (
+            <button
+              type="button"
+              onClick={() => openEdit(req)}
+              aria-label={`Edit ${req.title}`}
+              title="Edit"
+              className={`${ICON_ACTION} max-md:hidden`}
+            >
+              <Pencil className="h-4 w-4" aria-hidden="true" />
+            </button>
+          )}
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => handleSync(req)}
+              disabled={isPending}
+              aria-label={`Update members for ${req.title}`}
+              title="Update members: give it to people who joined or changed roles since it was created"
+              className={ICON_ACTION}
+            >
+              <UserRoundPlus className="h-4 w-4" aria-hidden="true" />
+            </button>
+          )}
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => {
+                setError(null)
+                setArchiving(req)
+              }}
+              disabled={isPending}
+              aria-label={`Archive ${req.title}`}
+              title="Archive"
+              className={ICON_ACTION}
+            >
+              <Archive className="h-4 w-4" aria-hidden="true" />
+            </button>
+          )}
+        </span>
+      </li>
+    )
   }
 
   return (
@@ -230,7 +380,18 @@ export function ManageRequirements({
           )}
           <button
             type="button"
-            onClick={openCreate}
+            onClick={() => {
+              setError(null)
+              setProgramDialog({ editing: null })
+            }}
+            className={`${PILL} ${PILL_QUIET} gap-1.5 max-md:hidden`}
+          >
+            <FolderPlus size={14} />
+            New program
+          </button>
+          <button
+            type="button"
+            onClick={() => openCreate()}
             className={`${PILL} ${PILL_BRAND} gap-1.5 max-md:hidden`}
           >
             <Plus size={14} />
@@ -248,7 +409,7 @@ export function ManageRequirements({
         </p>
       )}
 
-      {error && !dialogOpen && !archiving && (
+      {error && !dialogOpen && !archiving && !programDialog && !archivingProgram && (
         <div role="alert" className={ERROR_BANNER}>
           {error}
         </div>
@@ -265,13 +426,16 @@ export function ManageRequirements({
       {cloneOpen && (
         <div className={`${CARD} px-5 py-4`}>
           <label htmlFor="clone-term" className={FIELD_LABEL}>
-            Copy every requirement from
+            Copy from
           </label>
           <div className="flex flex-wrap items-center gap-2.5">
             <select
               id="clone-term"
               value={cloneTermId}
-              onChange={(e) => setCloneTermId(e.target.value)}
+              onChange={(e) => {
+                setCloneTermId(e.target.value)
+                setCloneProgramId('')
+              }}
               className={`${FIELD_INPUT} min-w-0 flex-1 basis-56 sm:max-w-xs`}
             >
               <option value="">Choose a term…</option>
@@ -281,6 +445,21 @@ export function ManageRequirements({
                 </option>
               ))}
             </select>
+            {cloneTermPrograms.length > 0 && (
+              <select
+                aria-label="What to copy"
+                value={cloneProgramId}
+                onChange={(e) => setCloneProgramId(e.target.value)}
+                className={`${FIELD_INPUT} min-w-0 flex-1 basis-56 sm:max-w-xs`}
+              >
+                <option value="">Everything</option>
+                {cloneTermPrograms.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    Only {p.name}
+                  </option>
+                ))}
+              </select>
+            )}
             <button
               type="button"
               onClick={handleClone}
@@ -291,8 +470,8 @@ export function ManageRequirements({
             </button>
           </div>
           <p className={HELP}>
-            Each one is copied with its due date moved to match the new term. Members start from
-            zero.
+            Each requirement is copied with its due date moved to match the new term, in the same
+            program and run by the same offices and committees. Members start from zero.
           </p>
         </div>
       )}
@@ -309,110 +488,42 @@ export function ManageRequirements({
           </p>
         </div>
       ) : (
-        <ul className={`${CARD} divide-y divide-border overflow-hidden`}>
-          {active.map((req) => {
-            const kind = KIND_BY_VALUE.get(req.kind)
-            const Icon = kind?.icon ?? ClipboardCheck
-            const runBy = joinNames(managersFor(req.id).map((m) => m.name))
-            const canEdit = isAdmin || chairedIds.includes(req.id)
-            const percent =
-              req.total_assignments > 0
-                ? Math.round((req.completed_assignments / req.total_assignments) * 100)
-                : 0
-            return (
-              <li
-                key={req.id}
-                className="flex flex-wrap items-center gap-x-3.5 gap-y-2.5 px-4 py-3.5 md:flex-nowrap md:px-5"
-              >
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand/10 text-brand">
-                  <Icon size={18} />
-                </span>
-                <Link href={`${pathname}/${req.id}`} className="group flex-1 min-w-0">
-                  <span className="block text-sm font-semibold text-foreground group-hover:underline md:truncate">
-                    {req.title}
-                  </span>
-                  <span className="block text-[13px] text-muted-foreground md:truncate">
-                    {kind?.label ?? req.kind}
-                    {' · '}
-                    {ASSIGN_TO_LABELS[req.assign_to] ?? req.assign_to}
-                    {req.due_at && (
-                      <>
-                        {' · Due '}
-                        <DeadlineText iso={req.due_at} />
-                      </>
-                    )}
-                  </span>
-                  {runBy && (
-                    <span className="mt-1 inline-block max-w-full truncate rounded-full bg-brand/10 px-2.5 py-0.5 text-xs font-semibold text-brand align-top">
-                      Run by {runBy}
-                    </span>
-                  )}
-                </Link>
-                <span className="basis-full pl-[54px] md:basis-auto md:w-[150px] md:shrink-0 md:pl-0">
-                  <span className="block text-[13px] text-muted-foreground tabular-nums">
-                    {req.total_assignments > 0
-                      ? `${req.completed_assignments} of ${req.total_assignments} finished`
-                      : 'Nobody has it yet'}
-                  </span>
-                  <span className="mt-1.5 block h-1.5 max-w-[150px] rounded-full bg-muted overflow-hidden">
-                    <span
-                      className="block h-full rounded-full bg-brand"
-                      style={{ width: `${percent}%` }}
-                    />
-                  </span>
-                </span>
-                <span className="flex basis-full items-center gap-1.5 pl-[54px] md:basis-auto md:gap-2 md:pl-0">
-                  <Link
-                    href={`${pathname}/${req.id}`}
-                    aria-label={`Open ${req.title}`}
-                    title="Open"
-                    className={ICON_ACTION}
-                  >
-                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                  </Link>
-                  {canEdit && (
-                    <button
-                      type="button"
-                      onClick={() => openEdit(req)}
-                      aria-label={`Edit ${req.title}`}
-                      title="Edit"
-                      className={`${ICON_ACTION} max-md:hidden`}
-                    >
-                      <Pencil className="h-4 w-4" aria-hidden="true" />
-                    </button>
-                  )}
-                  {isAdmin && (
-                    <button
-                      type="button"
-                      onClick={() => handleSync(req)}
-                      disabled={isPending}
-                      aria-label={`Update members for ${req.title}`}
-                      title="Update members: give it to people who joined or changed roles since it was created"
-                      className={ICON_ACTION}
-                    >
-                      <UserRoundPlus className="h-4 w-4" aria-hidden="true" />
-                    </button>
-                  )}
-                  {isAdmin && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setError(null)
-                        setArchiving(req)
-                      }}
-                      disabled={isPending}
-                      aria-label={`Archive ${req.title}`}
-                      title="Archive"
-                      className={ICON_ACTION}
-                    >
-                      <Archive className="h-4 w-4" aria-hidden="true" />
-                    </button>
-                  )}
-                </span>
-              </li>
-            )
-          })}
-        </ul>
+        sections.map((section) => (
+          <section key={section.program?.id ?? 'none'} className={`${CARD} overflow-hidden`}>
+            {section.program ? (
+              <ProgramHeader
+                program={section.program}
+                count={section.items.length}
+                isAdmin={isAdmin}
+                busy={isPending}
+                onAdd={() => openCreate(section.program?.id)}
+                onEdit={() => {
+                  setError(null)
+                  setProgramDialog({ editing: section.program })
+                }}
+                onArchive={() => {
+                  setError(null)
+                  setArchivingProgram(section.program)
+                }}
+              />
+            ) : (
+              hasPrograms && (
+                <div className="border-b border-border bg-muted/40 px-4 py-3 md:px-5">
+                  <h3 className="text-[15px] font-semibold tracking-tight text-foreground">
+                    Not in a program
+                  </h3>
+                </div>
+              )
+            )}
+            {section.items.length === 0 ? (
+              <p className="px-4 py-5 text-sm text-muted-foreground md:px-5">
+                Nothing in this program yet. Add its first requirement.
+              </p>
+            ) : (
+              <ul className="divide-y divide-border">{section.items.map(renderRow)}</ul>
+            )}
+          </section>
+        ))
       )}
 
       {archived.length > 0 && (
@@ -472,9 +583,55 @@ export function ManageRequirements({
         </FormDialog>
       )}
 
+      {archivingProgram && (
+        <FormDialog
+          title={`Archive “${archivingProgram.name}”?`}
+          description="The program and every requirement in it leave members' lists. What they already did is kept."
+          onClose={() => setArchivingProgram(null)}
+          footer={
+            <>
+              <button
+                type="button"
+                onClick={() => setArchivingProgram(null)}
+                className={`${PILL} ${PILL_QUIET} px-4 py-2`}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleArchiveProgram}
+                disabled={isPending}
+                className={`${PILL} ${PILL_BRAND} px-4 py-2 disabled:opacity-50`}
+              >
+                {isPending ? 'Archiving…' : 'Archive program'}
+              </button>
+            </>
+          }
+        >
+          {error && (
+            <div role="alert" className={ERROR_BANNER}>
+              {error}
+            </div>
+          )}
+        </FormDialog>
+      )}
+
+      {programDialog && (
+        <ProgramDialog
+          editing={programDialog.editing}
+          termId={termId}
+          roleTypes={roleTypes}
+          positions={positions}
+          subgroups={subgroups}
+          onClose={() => setProgramDialog(null)}
+        />
+      )}
+
       {dialogOpen && (
         <RequirementDialog
           editing={editing}
+          programs={programs}
+          currentProgramId={editing ? (programIdByRequirement[editing.id] ?? '') : createInProgram}
           isAdmin={isAdmin}
           currentManagers={editing ? managersFor(editing.id) : []}
           termId={termId}
@@ -490,6 +647,9 @@ export function ManageRequirements({
 
 type DialogProps = {
   editing: RequirementRow | null
+  programs: ProgramRow[]
+  /** '' = not in a program */
+  currentProgramId: string
   isAdmin: boolean
   currentManagers: RequirementManagerRow[]
   termId: string
@@ -515,10 +675,13 @@ type FormState = {
   audience_subgroup_ids: string[]
   manager_position_ids: string[]
   manager_subgroup_ids: string[]
+  program_id: string
 }
 
 function RequirementDialog({
   editing,
+  programs,
+  currentProgramId,
   isAdmin,
   currentManagers,
   termId,
@@ -533,6 +696,7 @@ function RequirementDialog({
 
   // Dates are chapter dates: due = end of that chapter day (Phase 19)
   const { chapterTimeZone: tz } = useOrg()
+  const startProgram = editing ? undefined : programs.find((p) => p.id === currentProgramId)
   const [form, setForm] = useState<FormState>({
     title: editing?.title ?? '',
     description: editing?.description ?? '',
@@ -543,16 +707,38 @@ function RequirementDialog({
     quota_target: editing?.quota_target?.toString() ?? '',
     quota_unit: editing?.quota_unit ?? '',
     requires_verification: editing?.requires_verification ?? false,
-    assign_to: editing?.assign_to ?? 'all_active',
-    audience_role_type_ids: editing?.audience_role_type_ids ?? [],
-    audience_position_ids: editing?.audience_position_ids ?? [],
-    audience_subgroup_ids: editing?.audience_subgroup_ids ?? [],
+    // A new requirement starts with its program's "who it is for".
+    assign_to: editing?.assign_to ?? startProgram?.assign_to ?? 'all_active',
+    audience_role_type_ids:
+      editing?.audience_role_type_ids ?? startProgram?.audience_role_type_ids ?? [],
+    audience_position_ids:
+      editing?.audience_position_ids ?? startProgram?.audience_position_ids ?? [],
+    audience_subgroup_ids:
+      editing?.audience_subgroup_ids ?? startProgram?.audience_subgroup_ids ?? [],
+    program_id: currentProgramId,
     manager_position_ids: currentManagers.flatMap((m) => (m.position_id ? [m.position_id] : [])),
     manager_subgroup_ids: currentManagers.flatMap((m) => (m.subgroup_id ? [m.subgroup_id] : [])),
   })
 
   function update<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((f) => ({ ...f, [key]: value }))
+  }
+
+  /** Choosing a program on a new requirement brings in the program's "who it is for". */
+  function pickProgram(programId: string) {
+    const program = programs.find((p) => p.id === programId)
+    setForm((f) =>
+      editing || !program
+        ? { ...f, program_id: programId }
+        : {
+            ...f,
+            program_id: programId,
+            assign_to: program.assign_to,
+            audience_role_type_ids: program.audience_role_type_ids ?? [],
+            audience_position_ids: program.audience_position_ids ?? [],
+            audience_subgroup_ids: program.audience_subgroup_ids ?? [],
+          }
+    )
   }
 
   function toggleArrayItem(
@@ -590,6 +776,7 @@ function RequirementDialog({
           // Only an admin chooses who runs it; the chair's edit leaves it alone.
           ...(isAdmin
             ? {
+                program_id: form.program_id || null,
                 manager_position_ids: form.manager_position_ids,
                 manager_subgroup_ids: form.manager_subgroup_ids,
               }
@@ -618,6 +805,7 @@ function RequirementDialog({
           audience_subgroup_ids: form.assign_to === 'subgroups' ? form.audience_subgroup_ids : null,
           manager_position_ids: form.manager_position_ids,
           manager_subgroup_ids: form.manager_subgroup_ids,
+          program_id: form.program_id || null,
           term_id: termId,
         })
         if (!result.success) {
@@ -631,6 +819,10 @@ function RequirementDialog({
   }
 
   const isCreate = !editing
+  const inherited = effectiveManagerNames(
+    [],
+    programs.find((p) => p.id === form.program_id)
+  )
   const kind = editing?.kind ?? form.kind
   const audience =
     form.assign_to === 'role_types'
@@ -672,6 +864,27 @@ function RequirementDialog({
         {error && (
           <div role="alert" className={ERROR_BANNER}>
             {error}
+          </div>
+        )}
+
+        {isAdmin && programs.length > 0 && (
+          <div>
+            <label htmlFor="req-program" className={FIELD_LABEL}>
+              Program
+            </label>
+            <select
+              id="req-program"
+              value={form.program_id}
+              onChange={(e) => pickProgram(e.target.value)}
+              className={FIELD_INPUT}
+            >
+              <option value="">Not in a program</option>
+              {programs.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
           </div>
         )}
 
@@ -887,6 +1100,8 @@ function RequirementDialog({
               Whoever holds one of these offices, or sits on one of these committees, can see
               everyone&rsquo;s progress and act on it. The chair can also edit it and excuse people.
               Admins can always step in.
+              {inherited.fromProgram &&
+                ` Leave both empty and it is run by its program: ${joinNames(inherited.names)}.`}
             </p>
             <CheckboxGroup
               label="Offices"
@@ -947,5 +1162,365 @@ function CheckboxGroup({
         </div>
       )}
     </fieldset>
+  )
+}
+
+/** The strip at the top of a program's card: what it is, who it is for, who runs it. */
+function ProgramHeader({
+  program,
+  count,
+  isAdmin,
+  busy,
+  onAdd,
+  onEdit,
+  onArchive,
+}: {
+  program: ProgramRow
+  count: number
+  isAdmin: boolean
+  busy: boolean
+  onAdd: () => void
+  onEdit: () => void
+  onArchive: () => void
+}) {
+  const strict = program.firmness === 'strict'
+  const runBy = joinNames(program.managers.map((m) => m.name))
+  const facts: { label: string; value: string }[] = [
+    { label: 'For', value: ASSIGN_TO_LABELS[program.assign_to] ?? program.assign_to },
+    { label: 'Run by', value: runBy || 'Admins' },
+    ...(program.earns_label ? [{ label: 'Earns', value: program.earns_label }] : []),
+  ]
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5 border-b border-border bg-muted/40 px-4 py-3.5 md:px-5">
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+          <h3 className="text-[17px] font-semibold tracking-tight text-foreground">
+            {program.name}
+          </h3>
+          <span
+            title={FIRMNESS[program.firmness].help}
+            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${strict ? 'bg-foreground text-background' : 'bg-muted text-muted-foreground'}`}
+          >
+            {strict && <Lock size={11} aria-hidden="true" />}
+            {FIRMNESS[program.firmness].label}
+          </span>
+          <span className="text-[13px] text-muted-foreground tabular-nums">
+            {count} requirement{count !== 1 ? 's' : ''}
+          </span>
+        </div>
+        <p className="mt-0.5 text-[13px] text-muted-foreground">
+          {facts.map((fact, i) => (
+            <span key={fact.label}>
+              {i > 0 && ' · '}
+              <span className="font-semibold text-foreground">{fact.label}</span> {fact.value}
+            </span>
+          ))}
+        </p>
+        {program.description && (
+          <p className="mt-1 max-w-3xl text-[13px] text-muted-foreground">{program.description}</p>
+        )}
+      </div>
+      {isAdmin && (
+        <div className="flex items-center gap-2 max-md:hidden">
+          <button
+            type="button"
+            onClick={onAdd}
+            aria-label={`Add a requirement to ${program.name}`}
+            title="Add a requirement"
+            className={ICON_ACTION}
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={onEdit}
+            aria-label={`Edit ${program.name}`}
+            title="Edit program"
+            className={ICON_ACTION}
+          >
+            <Pencil className="h-4 w-4" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={onArchive}
+            disabled={busy}
+            aria-label={`Archive ${program.name}`}
+            title="Archive program"
+            className={ICON_ACTION}
+          >
+            <Archive className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+type ProgramFormState = {
+  name: string
+  description: string
+  firmness: ProgramFirmness
+  earns_label: string
+  assign_to: string
+  audience_role_type_ids: string[]
+  audience_position_ids: string[]
+  audience_subgroup_ids: string[]
+  manager_position_ids: string[]
+  manager_subgroup_ids: string[]
+}
+
+type ProgramArrayKey =
+  | 'audience_role_type_ids'
+  | 'audience_position_ids'
+  | 'audience_subgroup_ids'
+  | 'manager_position_ids'
+  | 'manager_subgroup_ids'
+
+/** Create or edit a program: a named set of requirements with shared defaults. Admins only. */
+function ProgramDialog({
+  editing,
+  termId,
+  roleTypes,
+  positions,
+  subgroups,
+  onClose,
+}: {
+  editing: ProgramRow | null
+  termId: string
+  roleTypes: AudienceOption[]
+  positions: AudienceOption[]
+  subgroups: AudienceOption[]
+  onClose: () => void
+}) {
+  const router = useRouter()
+  const [isPending, startTransition] = useTransition()
+  const [error, setError] = useState('')
+  const [form, setForm] = useState<ProgramFormState>({
+    name: editing?.name ?? '',
+    description: editing?.description ?? '',
+    firmness: editing?.firmness ?? 'flexible',
+    earns_label: editing?.earns_label ?? '',
+    assign_to: editing?.assign_to ?? 'all_active',
+    audience_role_type_ids: editing?.audience_role_type_ids ?? [],
+    audience_position_ids: editing?.audience_position_ids ?? [],
+    audience_subgroup_ids: editing?.audience_subgroup_ids ?? [],
+    manager_position_ids:
+      editing?.managers.flatMap((m) => (m.position_id ? [m.position_id] : [])) ?? [],
+    manager_subgroup_ids:
+      editing?.managers.flatMap((m) => (m.subgroup_id ? [m.subgroup_id] : [])) ?? [],
+  })
+
+  function update<K extends keyof ProgramFormState>(key: K, value: ProgramFormState[K]) {
+    setForm((f) => ({ ...f, [key]: value }))
+  }
+
+  function toggle(key: ProgramArrayKey, id: string) {
+    setForm((f) => {
+      const arr = f[key]
+      return { ...f, [key]: arr.includes(id) ? arr.filter((x) => x !== id) : [...arr, id] }
+    })
+  }
+
+  const audience =
+    form.assign_to === 'role_types'
+      ? { key: 'audience_role_type_ids' as const, label: 'Which roles', options: roleTypes }
+      : form.assign_to === 'positions'
+        ? { key: 'audience_position_ids' as const, label: 'Which positions', options: positions }
+        : form.assign_to === 'subgroups'
+          ? { key: 'audience_subgroup_ids' as const, label: 'Which subgroups', options: subgroups }
+          : null
+  const audienceMissing = audience !== null && form[audience.key].length === 0
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault()
+    setError('')
+    const fields = {
+      name: form.name,
+      description: form.description || null,
+      firmness: form.firmness,
+      earns_label: form.earns_label || null,
+      assign_to: form.assign_to,
+      audience_role_type_ids: form.audience_role_type_ids,
+      audience_position_ids: form.audience_position_ids,
+      audience_subgroup_ids: form.audience_subgroup_ids,
+      manager_position_ids: form.manager_position_ids,
+      manager_subgroup_ids: form.manager_subgroup_ids,
+    }
+    startTransition(async () => {
+      const result = editing
+        ? await updateProgram({ id: editing.id, ...fields })
+        : await createProgram({ term_id: termId, ...fields })
+      if (!result.success) {
+        setError(result.error ?? 'The program was not saved. Please try again.')
+        return
+      }
+      router.refresh()
+      onClose()
+    })
+  }
+
+  return (
+    <FormDialog
+      title={editing ? 'Edit program' : 'New program'}
+      description="A named set of requirements, like Chapter obligations or a New Member Program."
+      onClose={onClose}
+      wide
+      footer={
+        <>
+          <button type="button" onClick={onClose} className={`${PILL} ${PILL_QUIET} px-4 py-2`}>
+            Cancel
+          </button>
+          <button
+            type="submit"
+            form="program-form"
+            disabled={isPending || !form.name.trim() || audienceMissing}
+            className={`${PILL} ${PILL_BRAND} px-4 py-2 disabled:opacity-50`}
+          >
+            {isPending ? 'Saving…' : editing ? 'Save changes' : 'Create program'}
+          </button>
+        </>
+      }
+    >
+      <form id="program-form" onSubmit={handleSubmit} className="space-y-4">
+        {error && (
+          <div role="alert" className={ERROR_BANNER}>
+            {error}
+          </div>
+        )}
+
+        <div>
+          <label htmlFor="program-name" className={FIELD_LABEL}>
+            Name
+          </label>
+          <input
+            id="program-name"
+            type="text"
+            value={form.name}
+            onChange={(e) => update('name', e.target.value)}
+            required
+            maxLength={120}
+            placeholder="e.g. New Member Program"
+            className={FIELD_INPUT}
+          />
+        </div>
+
+        <div>
+          <label htmlFor="program-description" className={FIELD_LABEL}>
+            Details <span className="font-normal text-muted-foreground">(optional)</span>
+          </label>
+          <textarea
+            id="program-description"
+            value={form.description}
+            onChange={(e) => update('description', e.target.value)}
+            rows={2}
+            maxLength={2000}
+            className={`${FIELD_INPUT} resize-none`}
+          />
+        </div>
+
+        <fieldset className="min-w-0">
+          <legend className={FIELD_LABEL}>How firm is it</legend>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {(Object.keys(FIRMNESS) as ProgramFirmness[]).map((value) => {
+              const on = form.firmness === value
+              return (
+                <label
+                  key={value}
+                  className={`flex cursor-pointer items-start gap-2.5 rounded-xl border px-3.5 py-3 transition-colors ${on ? 'border-brand bg-brand/5' : 'border-border hover:bg-accent'}`}
+                >
+                  <input
+                    type="radio"
+                    name="program-firmness"
+                    value={value}
+                    checked={on}
+                    onChange={() => update('firmness', value)}
+                    className="sr-only"
+                  />
+                  <span className="min-w-0">
+                    <span className="block text-sm font-semibold text-foreground">
+                      {FIRMNESS[value].label}
+                    </span>
+                    <span className="block text-[13px] leading-snug text-muted-foreground">
+                      {FIRMNESS[value].help}
+                    </span>
+                  </span>
+                </label>
+              )
+            })}
+          </div>
+        </fieldset>
+
+        <div>
+          <label htmlFor="program-earns" className={FIELD_LABEL}>
+            What finishing it earns{' '}
+            <span className="font-normal text-muted-foreground">(optional)</span>
+          </label>
+          <input
+            id="program-earns"
+            type="text"
+            value={form.earns_label}
+            onChange={(e) => update('earns_label', e.target.value)}
+            maxLength={120}
+            placeholder="e.g. Eligible for initiation"
+            className={FIELD_INPUT}
+          />
+          <p className={HELP}>Shown to members next to their progress. It is only a label.</p>
+        </div>
+
+        <div>
+          <label htmlFor="program-assign" className={FIELD_LABEL}>
+            Who it is usually for
+          </label>
+          <select
+            id="program-assign"
+            value={form.assign_to}
+            onChange={(e) => update('assign_to', e.target.value)}
+            className={FIELD_INPUT}
+          >
+            <option value="all_active">All active members</option>
+            <option value="role_types">Chosen roles</option>
+            <option value="positions">Chosen positions</option>
+            <option value="subgroups">Chosen subgroups</option>
+          </select>
+          <p className={HELP}>
+            New requirements in this program start with this. One requirement can still differ.
+          </p>
+        </div>
+
+        {audience && (
+          <CheckboxGroup
+            label={audience.label}
+            options={audience.options}
+            selected={form[audience.key]}
+            onToggle={(id) => toggle(audience.key, id)}
+          />
+        )}
+
+        <fieldset className="min-w-0 border-t border-border pt-4">
+          <legend className="sr-only">Who runs it</legend>
+          <p className={FIELD_LABEL}>
+            Who runs it <span className="font-normal text-muted-foreground">(optional)</span>
+          </p>
+          <p className="-mt-1 mb-3 text-[13px] text-muted-foreground">
+            They run every requirement in the program that does not name its own office or
+            committee. Leave empty and admins run it.
+          </p>
+          <CheckboxGroup
+            label="Offices"
+            options={positions}
+            selected={form.manager_position_ids}
+            onToggle={(id) => toggle('manager_position_ids', id)}
+          />
+          <div className="mt-3">
+            <CheckboxGroup
+              label="Committees and other subgroups"
+              options={subgroups}
+              selected={form.manager_subgroup_ids}
+              onToggle={(id) => toggle('manager_subgroup_ids', id)}
+            />
+          </div>
+        </fieldset>
+      </form>
+    </FormDialog>
   )
 }

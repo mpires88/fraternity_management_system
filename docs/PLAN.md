@@ -6,6 +6,37 @@ this document wins.
 
 ## Progress
 
+- **Phase 20.3 "Programs" built (2026-12-21) — MIGRATION NOT YET PUSHED.**
+  `supabase/migrations/20261221000003_requirement_programs.sql`: tables
+  `requirement_programs` (per group + term; name unique among active ones;
+  firmness flexible|strict; earns label; default "who it is for"; archived,
+  never deleted) and `requirement_program_managers`; `requirements.program_id`
+  (same group and term, trigger-checked; only admins move a requirement
+  between programs); internal `requirement_effective_managers()` — a
+  requirement that names nobody to run it is run by its program's offices
+  and committees, naming someone on the requirement replaces them — and the
+  four 20.1/20.2 helpers now read it. Admin-only writes on programs.
+  **Proven offline only** (`test/rls-local/applied/requirement_programs.test.sql`,
+  38 assertions, suite 262/262). The user still has to run
+  `supabase db push` then `npm run types:db` (covers 20.1–20.3); then drop
+  `untyped()` in `dal/requirement-programs.ts` too.
+  App: `lib/utils/requirement-programs.ts` (+ tests),
+  `dal/requirement-programs.ts`, `actions/requirements/program.action.ts`
+  (create / update / archive — archiving a program archives its
+  requirements); requirement create/update take `program_id`; copy from
+  another term now copies programs (reusing one of the same name), keeps
+  each requirement in its program, copies who runs it, and can copy one
+  program only. Screens: manage list grouped into program cards (name,
+  Flexible/Strict, For / Run by / Earns, icon actions) plus "Not in a
+  program"; New program / Edit program window; Program picker in the
+  requirement form (prefills who it is for); "Your programs" with "n of m
+  done" on the member's list; "Part of X" on requirement pages. Program
+  create/edit is desktop only (decision 15).
+  **NOT built, belongs to later steps:** Strict does not lock anything yet
+  (20.5 draft → published → locked); per-class version pinning (needs 20.4
+  status/class audiences); the chair editing a program (admins only for
+  now). Checked with sample data only; nothing was run signed in.
+
 - **Phase 20.2 "Excuses" built (2026-12-21) — MIGRATION NOT YET PUSHED.**
   `supabase/migrations/20261221000002_requirement_excuse_requests.sql`:
   table `requirement_excuse_requests` (one waiting request per assignment;

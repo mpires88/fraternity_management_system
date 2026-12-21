@@ -6,6 +6,7 @@ import { RequirementDetailView } from '@/components/requirements/requirement-det
 import { getGroupContext } from '@/dal/group-context'
 import { getMyExcuseRequestsDal, getPendingExcuseRequestsDal } from '@/dal/requirement-excuses'
 import { getMyRequirementAccessDal, getRequirementManagersDal } from '@/dal/requirement-managers'
+import { getProgramByIdDal, getRequirementProgramIdsDal } from '@/dal/requirement-programs'
 import {
   getMyAssignmentForRequirement,
   getPendingEntriesForRequirement,
@@ -16,6 +17,7 @@ import {
 import { createClient, getAuthUser } from '@/lib/supabase/server'
 import { dateInTimeZone } from '@/lib/utils/dates'
 import { joinNames, resolveRequirementAccess } from '@/lib/utils/requirement-access'
+import { effectiveManagerNames } from '@/lib/utils/requirement-programs'
 import { resolvePermissionsFromContext } from '@/lib/utils/resolve-permissions'
 import { chapterTimeZone } from '@/lib/utils/settings'
 
@@ -71,6 +73,13 @@ export default async function RequirementDetailPage({
     </Link>
   )
 
+  // The program it is part of, if any (Phase 20.3).
+  const programId = (await getRequirementProgramIdsDal(supabase, [id]))[id]
+  const program = programId ? await getProgramByIdDal(supabase, programId) : null
+  const programInfo = program
+    ? { name: program.name, firmness: program.firmness, earns_label: program.earns_label }
+    : null
+
   // Members see the requirement and their own standing on it; admins and
   // the people who run it (Phase 20.1) get the everyone-at-once view below.
   const access = resolveRequirementAccess(
@@ -92,6 +101,7 @@ export default async function RequirementDetailPage({
         {backLink}
         <MyRequirementDetail
           requirement={requirement}
+          program={programInfo}
           assignment={assignment}
           entries={entries}
           excuseRequest={excuseRequests[0]}
@@ -119,7 +129,13 @@ export default async function RequirementDetailPage({
         assignees={assignees}
         pendingEntries={pendingEntries}
         excuseRequests={excuseRequests}
-        runBy={joinNames(managers.map((m) => m.name))}
+        program={programInfo}
+        runBy={joinNames(
+          effectiveManagerNames(
+            managers.map((m) => m.name),
+            program
+          ).names
+        )}
         viewerPersonId={ctx.person.id}
         isAdmin={access.canAdmin}
         canExcuse={access.canEdit}

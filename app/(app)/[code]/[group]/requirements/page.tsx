@@ -9,6 +9,7 @@ import { getPositionsForGroupDal } from '@/dal/positions'
 import { getActiveTermDal } from '@/dal/recruitment'
 import { getMyExcuseRequestsDal } from '@/dal/requirement-excuses'
 import { getMyRequirementAccessDal, getRequirementManagersDal } from '@/dal/requirement-managers'
+import { getProgramsForGroupDal, getRequirementProgramIdsDal } from '@/dal/requirement-programs'
 import { getMyAssignments, getRequirementsForGroup } from '@/dal/requirements'
 import { createClient, getAuthUser } from '@/lib/supabase/server'
 import { dateInTimeZone } from '@/lib/utils/dates'
@@ -87,6 +88,13 @@ export default async function RequirementsPage({
 
   if (view === 'mine') {
     const assignments = await getMyAssignments(supabase, ctx.person.id, activeTerm.id)
+    const [programs, programIdByRequirement] = await Promise.all([
+      getProgramsForGroupDal(supabase, ctx.group.id, activeTerm.id),
+      getRequirementProgramIdsDal(
+        supabase,
+        assignments.map((a) => a.requirement_id)
+      ),
+    ])
     const excuses = latestExcuseByAssignment(
       await getMyExcuseRequestsDal(
         supabase,
@@ -100,6 +108,8 @@ export default async function RequirementsPage({
         <div className="max-w-3xl">
           <MyRequirements
             assignments={assignments}
+            programs={programs}
+            programIdByRequirement={programIdByRequirement}
             excuses={excuses}
             today={today}
             timeZone={timeZone}
@@ -109,8 +119,22 @@ export default async function RequirementsPage({
     )
   }
 
-  const [managers, roleTypeRows, positionRows, subgroupRows, otherTerms] = await Promise.all([
+  const [
+    managers,
+    allPrograms,
+    programIdByRequirement,
+    roleTypeRows,
+    positionRows,
+    subgroupRows,
+    otherTerms,
+  ] = await Promise.all([
     getRequirementManagersDal(
+      supabase,
+      requirements.map((r) => r.id)
+    ),
+    // Every term's programs: this term's to show, the others' to copy from.
+    getProgramsForGroupDal(supabase, ctx.group.id),
+    getRequirementProgramIdsDal(
       supabase,
       requirements.map((r) => r.id)
     ),
@@ -126,6 +150,11 @@ export default async function RequirementsPage({
       <ManageRequirements
         requirements={requirements}
         managers={managers}
+        programs={allPrograms.filter((p) => p.term_id === activeTerm.id)}
+        programIdByRequirement={programIdByRequirement}
+        otherTermPrograms={allPrograms
+          .filter((p) => p.term_id !== activeTerm.id)
+          .map((p) => ({ id: p.id, name: p.name, term_id: p.term_id }))}
         isAdmin={isAdmin}
         chairedIds={myAccess.chairedIds}
         groupId={ctx.group.id}

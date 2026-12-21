@@ -529,6 +529,7 @@ export async function getAudienceContext(supabase: DbClient, groupId: string, te
 }
 
 export type CloneableRequirement = {
+  id: string
   title: string
   description: string | null
   kind: string
@@ -552,7 +553,7 @@ export async function getRequirementsForClone(
   const { data } = await supabase
     .from('requirements')
     .select(
-      'title, description, kind, due_at, occurs_at, amount_cents, quota_target, quota_unit, requires_verification, assign_to, audience_role_type_ids, audience_position_ids, audience_subgroup_ids'
+      'id, title, description, kind, due_at, occurs_at, amount_cents, quota_target, quota_unit, requires_verification, assign_to, audience_role_type_ids, audience_position_ids, audience_subgroup_ids'
     )
     .eq('group_id', groupId)
     .eq('term_id', termId)

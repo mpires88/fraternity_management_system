@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { ExcuseRequestPanel } from '@/components/requirements/excuse-request-panel'
 import { AssignmentItem, type Tone } from '@/components/requirements/my-requirements'
+import { type ProgramInfo, ProgramTag } from '@/components/requirements/requirement-detail'
 import { DeadlineText } from '@/components/ui/zoned-time'
 import type { AssignmentRow, ProgressEntryRow } from '@/dal/requirements'
 import { formatDay } from '@/lib/utils/dates'
@@ -21,6 +22,8 @@ const CARD = 'rounded-2xl border border-border bg-card'
 
 type Props = {
   requirement: { title: string; description: string | null; kind: string; due_at: string | null }
+  /** the program it is part of, if any */
+  program?: ProgramInfo | null
   /** null when the requirement is not assigned to the viewer */
   assignment: AssignmentRow | null
   /** the viewer's own logged progress, newest first */
@@ -36,6 +39,7 @@ type Props = {
 /** What a member sees for one requirement: what it is, and where they stand on it. */
 export function MyRequirementDetail({
   requirement,
+  program,
   assignment,
   entries,
   excuseRequest,
@@ -67,6 +71,11 @@ export function MyRequirementDetail({
             </>
           )}
         </p>
+        {program && (
+          <div className="mt-2">
+            <ProgramTag program={program} />
+          </div>
+        )}
       </div>
 
       {everyoneHref && (

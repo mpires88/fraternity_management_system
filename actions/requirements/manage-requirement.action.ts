@@ -16,9 +16,18 @@ import {
   notifySubmissionToVerify,
 } from '@/dal/notification-triggers'
 import {
+  getRequirementManagersDal,
   getRequirementRunnerPersonIdsDal,
+  setProgramManagersDal,
   setRequirementManagersDal,
 } from '@/dal/requirement-managers'
+import {
+  createProgramDal,
+  getProgramByIdDal,
+  getProgramsForGroupDal,
+  getRequirementProgramIdsDal,
+  setRequirementProgramDal,
+} from '@/dal/requirement-programs'
 import {
   approveProgressEntryDal,
   archiveRequirementDal,
@@ -38,14 +47,39 @@ import {
   updateAssignmentStatusDal,
   updateRequirementDal,
 } from '@/dal/requirements'
+import type { DbClient } from '@/dal/types'
 import { UserFacingError } from '@/lib/errors'
 import { expandAudience } from '@/lib/utils/requirements'
 import type { CreateRequirementInput, UpdateRequirementInput } from '@/lib/validations/requirement'
 
+/** The program must be an active one of this group and term. */
+async function assertProgramFits(
+  supabase: DbClient,
+  groupId: string,
+  termId: string,
+  programId: string
+): Promise<void> {
+  const program = await getProgramByIdDal(supabase, programId)
+  if (
+    !program ||
+    program.group_id !== groupId ||
+    program.term_id !== termId ||
+    !program.is_active
+  ) {
+    throw new UserFacingError('That program is not part of this group and term')
+  }
+}
+
 export const createRequirement = createOrgAuthenticatedAction<CreateRequirementInput, void>(
   async (supabase, actor, groupId, input) => {
     await assertGroupAdmin(supabase, groupId, 'Only group admins can manage requirements')
+    if (input.program_id) {
+      await assertProgramFits(supabase, groupId, input.term_id, input.program_id)
+    }
     const requirementId = await createRequirementDal(supabase, groupId, actor.personId, input)
+    if (input.program_id) {
+      await setRequirementProgramDal(supabase, requirementId, input.program_id)
+    }
 
     const ctx = await getAudienceContext(supabase, groupId, input.term_id)
     const personIds = expandAudience(
@@ -86,9 +120,22 @@ export const createRequirement = createOrgAuthenticatedAction<CreateRequirementI
 
 export const updateRequirement = createOrgAuthenticatedAction<UpdateRequirementInput, void>(
   async (supabase, actor, groupId, input) => {
-    const { id, manager_position_ids, manager_subgroup_ids, ...fields } = input
+    const { id, manager_position_ids, manager_subgroup_ids, program_id, ...fields } = input
     const access = await assertCanEditRequirement(supabase, groupId, id)
     await updateRequirementDal(supabase, id, fields)
+
+    // Moving it between programs changes who runs it: admin work.
+    if (program_id !== undefined) {
+      if (!access.canAdmin) {
+        throw new UserFacingError('Only an admin can move a requirement to another program')
+      }
+      if (program_id) {
+        const requirement = await getRequirementById(supabase, id)
+        if (!requirement) throw new UserFacingError('That requirement is no longer there')
+        await assertProgramFits(supabase, groupId, requirement.term_id, program_id)
+      }
+      await setRequirementProgramDal(supabase, id, program_id)
+    }
 
     // Choosing who runs it is admin work; the chair's edit leaves it alone.
     if (manager_position_ids !== undefined || manager_subgroup_ids !== undefined) {
@@ -203,13 +250,76 @@ export const syncRequirementAssignments = createOrgAuthenticatedAction<SyncInput
   }
 )
 
-type CloneInput = { sourceTermId: string; targetTermId: string }
+type CloneInput = {
+  sourceTermId: string
+  targetTermId: string
+  /** Copy only this program and its requirements; omit to copy everything. */
+  programId?: string
+}
 
 export const cloneRequirementsFromTerm = createOrgAuthenticatedAction<CloneInput, number>(
   async (supabase, actor, groupId, input) => {
     await assertGroupAdmin(supabase, groupId, 'Only group admins can manage requirements')
-    const sourceReqs = await getRequirementsForClone(supabase, groupId, input.sourceTermId)
-    if (sourceReqs.length === 0) return 0
+    const allSource = await getRequirementsForClone(supabase, groupId, input.sourceTermId)
+    const [sourcePrograms, targetPrograms, programIdBySource, sourceManagers] = await Promise.all([
+      getProgramsForGroupDal(supabase, groupId, input.sourceTermId),
+      getProgramsForGroupDal(supabase, groupId, input.targetTermId),
+      getRequirementProgramIdsDal(
+        supabase,
+        allSource.map((r) => r.id)
+      ),
+      getRequirementManagersDal(
+        supabase,
+        allSource.map((r) => r.id)
+      ),
+    ])
+
+    const wantedPrograms = input.programId
+      ? sourcePrograms.filter((p) => p.id === input.programId)
+      : sourcePrograms
+    if (input.programId && wantedPrograms.length === 0) {
+      throw new UserFacingError('That program is not part of the term you are copying from')
+    }
+    const sourceReqs = input.programId
+      ? allSource.filter((r) => programIdBySource[r.id] === input.programId)
+      : allSource
+    if (sourceReqs.length === 0 && wantedPrograms.length === 0) return 0
+
+    // Each source program becomes a program of the new term. One with the
+    // same name already there is reused, so copying twice does not duplicate.
+    const targetByName = new Map(targetPrograms.map((p) => [p.name.trim().toLowerCase(), p.id]))
+    const newProgramId: Record<string, string> = {}
+    for (const program of wantedPrograms) {
+      const existing = targetByName.get(program.name.trim().toLowerCase())
+      if (existing) {
+        newProgramId[program.id] = existing
+        continue
+      }
+      const createdId = await createProgramDal(
+        supabase,
+        groupId,
+        input.targetTermId,
+        actor.personId,
+        {
+          name: program.name,
+          description: program.description,
+          firmness: program.firmness,
+          earns_label: program.earns_label,
+          assign_to: program.assign_to,
+          audience_role_type_ids: program.audience_role_type_ids,
+          audience_position_ids: program.audience_position_ids,
+          audience_subgroup_ids: program.audience_subgroup_ids,
+        }
+      )
+      await setProgramManagersDal(
+        supabase,
+        createdId,
+        actor.personId,
+        program.managers.flatMap((m) => (m.position_id ? [m.position_id] : [])),
+        program.managers.flatMap((m) => (m.subgroup_id ? [m.subgroup_id] : []))
+      )
+      newProgramId[program.id] = createdId
+    }
 
     const termStarts = await getTermStartDatesDal(supabase, [
       input.sourceTermId,
@@ -246,6 +356,21 @@ export const cloneRequirementsFromTerm = createOrgAuthenticatedAction<CloneInput
         audience_subgroup_ids: req.audience_subgroup_ids,
         term_id: input.targetTermId,
       })
+
+      const copiedProgramId = newProgramId[programIdBySource[req.id] ?? '']
+      if (copiedProgramId) await setRequirementProgramDal(supabase, reqId, copiedProgramId)
+
+      // Who runs it is copied too: offices and committees carry over terms.
+      const own = sourceManagers.filter((m) => m.requirement_id === req.id)
+      if (own.length > 0) {
+        await setRequirementManagersDal(
+          supabase,
+          reqId,
+          actor.personId,
+          own.flatMap((m) => (m.position_id ? [m.position_id] : [])),
+          own.flatMap((m) => (m.subgroup_id ? [m.subgroup_id] : []))
+        )
+      }
 
       const personIds = expandAudience(
         {

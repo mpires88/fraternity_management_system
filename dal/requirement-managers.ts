@@ -48,22 +48,30 @@ export async function getRequirementManagersDal(
     .sort((a, b) => a.name.localeCompare(b.name))
 }
 
+type ManagerTable = {
+  table: 'requirement_managers' | 'requirement_program_managers'
+  ownerColumn: 'requirement_id' | 'program_id'
+  failed: string
+}
+
 /**
- * Replace who runs a requirement. Admin only (RLS); every write checks that
- * rows actually changed, since RLS rejects silently.
+ * Replace the offices and committees named on one requirement or program.
+ * Admin only (RLS); every write checks that rows actually changed, since
+ * RLS rejects silently.
  */
-export async function setRequirementManagersDal(
+async function replaceManagers(
   supabase: DbClient,
-  requirementId: string,
+  target: ManagerTable,
+  ownerId: string,
   createdBy: string,
   positionIds: string[],
   subgroupIds: string[]
 ): Promise<void> {
   const client = untyped(supabase)
   const { data: current, error: readError } = await client
-    .from('requirement_managers')
+    .from(target.table)
     .select('id, position_id, subgroup_id')
-    .eq('requirement_id', requirementId)
+    .eq(target.ownerColumn, ownerId)
   if (readError) throw new UserFacingError(readError.message)
 
   type Existing = { id: string; position_id: string | null; subgroup_id: string | null }
@@ -87,26 +95,66 @@ export async function setRequirementManagersDal(
     ...[...wantSubgroups]
       .filter((id) => !haveSubgroups.has(id))
       .map((id) => ({ position_id: null, subgroup_id: id })),
-  ].map((row) => ({ ...row, requirement_id: requirementId, created_by: createdBy }))
+  ].map((row) => ({ ...row, [target.ownerColumn]: ownerId, created_by: createdBy }))
 
   if (removeIds.length > 0) {
     const { data, error } = await client
-      .from('requirement_managers')
+      .from(target.table)
       .delete()
       .in('id', removeIds)
       .select('id')
     if (error) throw new UserFacingError(error.message)
-    if ((data?.length ?? 0) !== removeIds.length) {
-      throw new UserFacingError('Could not change who runs this requirement')
-    }
+    if ((data?.length ?? 0) !== removeIds.length) throw new UserFacingError(target.failed)
   }
   if (add.length > 0) {
-    const { data, error } = await client.from('requirement_managers').insert(add).select('id')
+    const { data, error } = await client.from(target.table).insert(add).select('id')
     if (error) throw new UserFacingError(error.message)
-    if ((data?.length ?? 0) !== add.length) {
-      throw new UserFacingError('Could not change who runs this requirement')
-    }
+    if ((data?.length ?? 0) !== add.length) throw new UserFacingError(target.failed)
   }
+}
+
+/** Replace who runs a requirement. */
+export async function setRequirementManagersDal(
+  supabase: DbClient,
+  requirementId: string,
+  createdBy: string,
+  positionIds: string[],
+  subgroupIds: string[]
+): Promise<void> {
+  await replaceManagers(
+    supabase,
+    {
+      table: 'requirement_managers',
+      ownerColumn: 'requirement_id',
+      failed: 'Could not change who runs this requirement',
+    },
+    requirementId,
+    createdBy,
+    positionIds,
+    subgroupIds
+  )
+}
+
+/** Replace who runs a program (Phase 20.3). */
+export async function setProgramManagersDal(
+  supabase: DbClient,
+  programId: string,
+  createdBy: string,
+  positionIds: string[],
+  subgroupIds: string[]
+): Promise<void> {
+  await replaceManagers(
+    supabase,
+    {
+      table: 'requirement_program_managers',
+      ownerColumn: 'program_id',
+      failed: 'Could not change who runs this program',
+    },
+    programId,
+    createdBy,
+    positionIds,
+    subgroupIds
+  )
 }
 
 /** The requirements the signed-in person runs and chairs (any group). */
