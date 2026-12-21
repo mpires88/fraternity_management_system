@@ -26,7 +26,25 @@ type Props = {
  * disabled state on locked rows is presentation only — the write action
  * re-resolves and rejects locked keys server-side.
  */
-export function TerminologyTab({ effectiveSettings, nationalName, overseerName }: Props) {
+const SECTIONS = {
+  terminology: {
+    title: 'Wording',
+    description:
+      'The words this group uses. Each one comes from the national organization or the group overseeing yours unless you set your own here. Ones with a lock cannot be changed.',
+  },
+  governance: {
+    title: 'Voting rules',
+    description:
+      'The share of votes needed to pass things, as a number between 0 and 1 (0.667 is two thirds). Each one comes from the national organization or the group overseeing yours unless you set your own here. Ones with a lock cannot be changed.',
+  },
+} as const
+
+export function TerminologyTab({
+  effectiveSettings,
+  nationalName,
+  overseerName,
+  section,
+}: Props & { section: keyof typeof SECTIONS }) {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
   const [drafts, setDrafts] = useState<Record<string, string>>({})
@@ -77,17 +95,11 @@ export function TerminologyTab({ effectiveSettings, nationalName, overseerName }
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Wording and voting rules</CardTitle>
-        <CardDescription>
-          The words this group uses, and the share of votes needed to pass things. Each one comes
-          from the national organization or the group overseeing yours unless you set your own here.
-          Ones with a lock cannot be changed.
-        </CardDescription>
+        <CardTitle>{SECTIONS[section].title}</CardTitle>
+        <CardDescription>{SECTIONS[section].description}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-1">
-        {SETTINGS_REGISTRY.filter(
-          (def) => def.key.startsWith('terminology.') || def.key.startsWith('governance.')
-        ).map((def) => {
+        {SETTINGS_REGISTRY.filter((def) => def.key.startsWith(`${section}.`)).map((def) => {
           const resolved = effectiveSettings[def.key]
           if (!resolved) return null
           const isNumeric = def.key.startsWith('governance.')

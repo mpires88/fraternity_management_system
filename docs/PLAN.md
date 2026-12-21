@@ -6,6 +6,34 @@ this document wins.
 
 ## Progress
 
+- **2026-12-21 — Settings page reorganised** (user: "work on the chapter admin
+  page and make sure that's organized and everything we want is there"). No
+  schema change. The left menu is grouped: **Chapter** (General = names + time
+  zone; Wording; Features, platform admins only), **People** (Roles, Statuses,
+  Positions, Profile changes), **Calendar** (Terms + rush period; New term
+  rollover + officer handover, moved from General), **Rules** (Requirements =
+  candidates count as active + time to correct a published requirement, moved
+  from General; Voting = bid threshold + quorum, split out of "Wording and
+  voting rules"). `TerminologyTab` takes a `section` prop. A new setting goes
+  in the section it is about, not on General.
+  **Chapter settings the user has decided on that are NOT on the page yet,
+  because the feature behind each is not built** (add each with its sub-phase,
+  in the section named):
+  - Rules → Requirements: who approves a harder change (presiding officer or
+    executive board vote) — 20.5b; review committee (which subgroup, may be
+    off) and grace period in days — 20.10.
+  - Rules → Voting: what passes an executive board vote; what a tie means — 20.5b/20.6.
+  - People → Positions: core offices that can be renamed but not deleted;
+    per-office "has a committee" switch; which positions sit on the executive
+    board, plus hand-added members marked voting or non-voting — 20.6.
+  - Calendar (new "Events" section): event categories (preset + added ones),
+    who runs each, "attendance is taken" — 20.8.
+  - Minute-taker — parked with minutes.
+  - Still open from 2026-12-12: fixed owning level for four keys (national:
+    new-member label, bid threshold; chapter: room-draw label, quorum). Today
+    every one of them can still be set at any level with a lock.
+  Checked: sample-data screenshots at 1440 and 390 px, `npm run check`.
+
 - **2026-12-21 — Phase 20.5a: the fix window is a chapter setting** (user
   decision; they first said "keep it fixed", then corrected that). Setting
   `general.requirement_fix_hours` (whole hours, 0–168, default 48, 0 = locked the

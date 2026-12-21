@@ -3,6 +3,7 @@
 import {
   Briefcase,
   Calendar,
+  ClipboardCheck,
   ClipboardList,
   RefreshCw,
   Settings,
@@ -10,8 +11,9 @@ import {
   SlidersHorizontal,
   ToggleLeft,
   Users,
+  Vote,
 } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { Fragment, useMemo, useState } from 'react'
 import type { AdminSettingsData } from '@/dal/admin'
 import type { ChangeRequest } from '@/dal/change-requests'
 import type { PositionRow } from '@/dal/positions'
@@ -31,21 +33,68 @@ import { TermDefinitionsTab } from './tabs/term-definitions-tab'
 import { TerminologyTab } from './tabs/terminology-tab'
 import { TimeZoneCard } from './tabs/time-zone-card'
 
+// Grouped so an admin finds a setting by what it is about. A new setting
+// goes in the section it belongs to, not on General.
 const ALL_TABS = [
-  { id: 'org', label: 'General', icon: <Settings size={16} />, superOnly: false },
-  { id: 'features', label: 'Features', icon: <ToggleLeft size={16} />, superOnly: true },
-  { id: 'terminology', label: 'Wording', icon: <SlidersHorizontal size={16} />, superOnly: false },
-  { id: 'roles', label: 'Roles', icon: <Users size={16} />, superOnly: false },
-  { id: 'statuses', label: 'Statuses', icon: <Shield size={16} />, superOnly: false },
-  { id: 'positions', label: 'Positions', icon: <Briefcase size={16} />, superOnly: false },
-  { id: 'terms', label: 'Terms', icon: <Calendar size={16} />, superOnly: false },
-  { id: 'rollover', label: 'New term rollover', icon: <RefreshCw size={16} />, superOnly: false },
+  { id: 'org', group: 'Chapter', label: 'General', icon: <Settings size={16} />, superOnly: false },
+  {
+    id: 'terminology',
+    group: 'Chapter',
+    label: 'Wording',
+    icon: <SlidersHorizontal size={16} />,
+    superOnly: false,
+  },
+  {
+    id: 'features',
+    group: 'Chapter',
+    label: 'Features',
+    icon: <ToggleLeft size={16} />,
+    superOnly: true,
+  },
+  { id: 'roles', group: 'People', label: 'Roles', icon: <Users size={16} />, superOnly: false },
+  {
+    id: 'statuses',
+    group: 'People',
+    label: 'Statuses',
+    icon: <Shield size={16} />,
+    superOnly: false,
+  },
+  {
+    id: 'positions',
+    group: 'People',
+    label: 'Positions',
+    icon: <Briefcase size={16} />,
+    superOnly: false,
+  },
   {
     id: 'change-requests',
+    group: 'People',
     label: 'Profile changes',
     icon: <ClipboardList size={16} />,
     superOnly: false,
   },
+  {
+    id: 'terms',
+    group: 'Calendar',
+    label: 'Terms',
+    icon: <Calendar size={16} />,
+    superOnly: false,
+  },
+  {
+    id: 'rollover',
+    group: 'Calendar',
+    label: 'New term rollover',
+    icon: <RefreshCw size={16} />,
+    superOnly: false,
+  },
+  {
+    id: 'requirements',
+    group: 'Rules',
+    label: 'Requirements',
+    icon: <ClipboardCheck size={16} />,
+    superOnly: false,
+  },
+  { id: 'voting', group: 'Rules', label: 'Voting', icon: <Vote size={16} />, superOnly: false },
 ] as const
 
 type TabId = (typeof ALL_TABS)[number]['id']
@@ -78,26 +127,34 @@ export function AdminPanel({
         aria-label="Settings sections"
         className="flex shrink-0 gap-1 overflow-x-auto md:w-56 md:flex-col md:overflow-visible"
       >
-        {tabs.map((tab) => (
-          <button
-            type="button"
-            key={tab.id}
-            onClick={() => setActiveTab(tab.id)}
-            aria-current={activeTab === tab.id ? 'page' : undefined}
-            className={`flex items-center gap-2.5 whitespace-nowrap rounded-xl px-3 py-2 text-left text-sm transition-colors md:w-full ${
-              activeTab === tab.id
-                ? 'bg-brand/10 font-semibold text-brand'
-                : 'font-medium text-muted-foreground hover:bg-accent hover:text-foreground'
-            }`}
-          >
-            {tab.icon}
-            {tab.label}
-            {tab.id === 'change-requests' && changeRequests.length > 0 && (
-              <span className="ml-auto rounded-full bg-destructive px-1.5 py-0.5 text-[11px] font-bold leading-none text-destructive-foreground">
-                {changeRequests.length}
-              </span>
+        {tabs.map((tab, i) => (
+          <Fragment key={tab.id}>
+            {tab.group !== tabs[i - 1]?.group && (
+              <p
+                className={`px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground max-md:hidden ${i > 0 ? 'pt-4' : ''}`}
+              >
+                {tab.group}
+              </p>
             )}
-          </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab(tab.id)}
+              aria-current={activeTab === tab.id ? 'page' : undefined}
+              className={`flex items-center gap-2.5 whitespace-nowrap rounded-xl px-3 py-2 text-left text-sm transition-colors md:w-full ${
+                activeTab === tab.id
+                  ? 'bg-brand/10 font-semibold text-brand'
+                  : 'font-medium text-muted-foreground hover:bg-accent hover:text-foreground'
+              }`}
+            >
+              {tab.icon}
+              {tab.label}
+              {tab.id === 'change-requests' && changeRequests.length > 0 && (
+                <span className="ml-auto rounded-full bg-destructive px-1.5 py-0.5 text-[11px] font-bold leading-none text-destructive-foreground">
+                  {changeRequests.length}
+                </span>
+              )}
+            </button>
+          </Fragment>
         ))}
       </nav>
 
@@ -106,14 +163,12 @@ export function AdminPanel({
           <div className="space-y-5">
             <OrgDetailsTab settings={settings} canEditNames={isSuperUser} />
             <TimeZoneCard />
-            <HandoverCard />
-            <CandidatesCard />
-            <FixWindowCard />
           </div>
         )}
         {activeTab === 'features' && isSuperUser && <FeatureFlagsTab settings={settings} />}
         {activeTab === 'terminology' && (
           <TerminologyTab
+            section="terminology"
             effectiveSettings={effectiveSettings}
             nationalName={nationalName}
             overseerName={overseerName}
@@ -128,7 +183,26 @@ export function AdminPanel({
             <RushPeriodCard />
           </div>
         )}
-        {activeTab === 'rollover' && <RolloverTab positions={positions} members={members} />}
+        {activeTab === 'rollover' && (
+          <div className="space-y-5">
+            <RolloverTab positions={positions} members={members} />
+            <HandoverCard />
+          </div>
+        )}
+        {activeTab === 'requirements' && (
+          <div className="space-y-5">
+            <CandidatesCard />
+            <FixWindowCard />
+          </div>
+        )}
+        {activeTab === 'voting' && (
+          <TerminologyTab
+            section="governance"
+            effectiveSettings={effectiveSettings}
+            nationalName={nationalName}
+            overseerName={overseerName}
+          />
+        )}
         {activeTab === 'change-requests' && <ChangeRequestsTab requests={changeRequests} />}
       </div>
     </div>
