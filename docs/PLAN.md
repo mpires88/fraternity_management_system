@@ -6,6 +6,12 @@ this document wins.
 
 ## Progress
 
+- **Requirements manage list: icon-only row actions (2026-12-21, user
+  request).** Open / Edit / Update members / Archive on each row are now
+  small round icon buttons with `aria-label` and a hover `title`
+  (`components/requirements/manage-requirements.tsx`). Checked with sample
+  data at desktop and 390px.
+
 - **Phase 20.1 "Run by" built (2026-12-21) — MIGRATION NOT YET PUSHED.**
   `supabase/migrations/20261221000001_requirement_managers.sql`: table
   `requirement_managers` (position or subgroup per requirement, same-group

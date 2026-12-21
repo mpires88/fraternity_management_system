@@ -1,14 +1,18 @@
 'use client'
 
 import {
+  Archive,
+  ArrowRight,
   CalendarCheck,
   ClipboardCheck,
   Copy,
   DollarSign,
   Download,
   type LucideIcon,
+  Pencil,
   Plus,
   Timer,
+  UserRoundPlus,
 } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
@@ -90,7 +94,8 @@ const ASSIGN_TO_LABELS: Record<string, string> = {
 const CARD = 'rounded-2xl border border-border bg-card'
 const ERROR_BANNER =
   'rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive'
-const ROW_ACTION = `${PILL} px-3 py-1 text-xs disabled:opacity-50`
+const ICON_ACTION =
+  'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-card text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50'
 const HELP = 'mt-1.5 text-[13px] text-muted-foreground'
 
 export function ManageRequirements({
@@ -357,16 +362,23 @@ export function ManageRequirements({
                   </span>
                 </span>
                 <span className="flex basis-full items-center gap-1.5 pl-[54px] md:basis-auto md:gap-2 md:pl-0">
-                  <Link href={`${pathname}/${req.id}`} className={`${ROW_ACTION} ${PILL_QUIET}`}>
-                    Open
+                  <Link
+                    href={`${pathname}/${req.id}`}
+                    aria-label={`Open ${req.title}`}
+                    title="Open"
+                    className={ICON_ACTION}
+                  >
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
                   </Link>
                   {canEdit && (
                     <button
                       type="button"
                       onClick={() => openEdit(req)}
-                      className={`${ROW_ACTION} ${PILL_QUIET} max-md:hidden`}
+                      aria-label={`Edit ${req.title}`}
+                      title="Edit"
+                      className={`${ICON_ACTION} max-md:hidden`}
                     >
-                      Edit
+                      <Pencil className="h-4 w-4" aria-hidden="true" />
                     </button>
                   )}
                   {isAdmin && (
@@ -374,10 +386,11 @@ export function ManageRequirements({
                       type="button"
                       onClick={() => handleSync(req)}
                       disabled={isPending}
-                      title="Give it to members who joined or changed roles since it was created"
-                      className={`${ROW_ACTION} ${PILL_QUIET}`}
+                      aria-label={`Update members for ${req.title}`}
+                      title="Update members: give it to people who joined or changed roles since it was created"
+                      className={ICON_ACTION}
                     >
-                      Update members
+                      <UserRoundPlus className="h-4 w-4" aria-hidden="true" />
                     </button>
                   )}
                   {isAdmin && (
@@ -388,9 +401,11 @@ export function ManageRequirements({
                         setArchiving(req)
                       }}
                       disabled={isPending}
-                      className={`${ROW_ACTION} max-md:px-2 text-muted-foreground hover:bg-accent hover:text-foreground`}
+                      aria-label={`Archive ${req.title}`}
+                      title="Archive"
+                      className={ICON_ACTION}
                     >
-                      Archive
+                      <Archive className="h-4 w-4" aria-hidden="true" />
                     </button>
                   )}
                 </span>
