@@ -28,9 +28,22 @@ this document wins.
   address redirects to the code, `/home` lands on the picker, the
   Reimbursements page renders, and the real chapter's `/sn-et/…` is a 404
   for the test persona. NOT done: `supabase/schema-reference.sql` (Docker
-  Desktop is off); filing a split, sending a request back, and changing a
-  code were not exercised (no writes made). Seen, unchanged: an unknown
-  page under a group (`/tn-tc/chapter/nonsense`) answers 200, not 404.
+  Desktop is off); changing a code was not exercised. Seen, unchanged: an
+  unknown page under a group (`/tn-tc/chapter/nonsense`) answers 200, not 404.
+  **Split exercised against the live database (2026-12-20, user: "yes"),
+  Test Chapter only, as the test personas with the anon key — 25 of 25:**
+  member and outsider cannot file or see a split they should not; nobody
+  writes the split table directly; a split that does not add up, repeats a
+  line, names a line outside the budget area or is not a list is refused and
+  writes nothing; the treasurer files 6 + 4 on a 10.00 request, refiling
+  replaces it; the requester sees it; the Budget spending read returns it;
+  treasurer send-back keeps the split and sets the note, re-approval clears
+  it; the amount stays frozen; the treasurer can refile after payment; a
+  paid request cannot be sent back. One temporary budget line and one
+  temporary request were created and removed. NOT covered: the area
+  officer's path (no test persona holds a position, and the one test
+  proposal has no position), and the screens themselves (direct database
+  calls, not clicks).
 
 - **`main` merged into this branch (2026-12-20, user: "bring it up to date
   with main").** Brings in PRs #3 and #4: office needs an eligible status,
