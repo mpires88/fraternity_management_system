@@ -59,8 +59,23 @@ this document wins.
       budgets (19 "E2E…", plus "Spring 2026 Chapter Budget"), 8 events,
       4 polls, 7 prospects, 3 reimbursements, 5 requirements, 1 document.
       A person row cannot be deleted while those rows point at it, and
-      some may be real work done through `admin@test.com`. Waiting on the
-      owner to say what is fake.
+      some may be real work done through `admin@test.com`.
+    - **That sample data DELETED from the real chapter (2026-12-21, user
+      "yes" to all 48 items with everything attached).** A read-only check
+      first showed real people attached to one item only: the fake poll
+      "Bid Vote: Billie Joel" had 399 real brothers on its voter list and
+      had left each an in-app "Results ready" notification (no real votes).
+      Rehearsed on the local Docker copy, dry run on production, then the
+      delete: 938 rows (the 48 items; 16 proposals, 30 budget lines, 9 poll
+      options, 411 voter-list rows, 2 votes, 7 requirement assignments, 8
+      attendance rows, 6 feedback rows, 401 notifications). No stored files
+      were involved. Afterwards: nothing left; people (404), memberships
+      (405), groups, terms, subgroups and the relationship row unchanged.
+      **Still pointing at the four test people in production:** their 5
+      ended memberships, 2 room assignments, 1 subgroup membership, 3
+      notifications, and the real SNHC-oversees-Chapter relationship, which
+      names `admin@test.com` as its creator (keep the row, change the
+      creator). Not touched — waiting on the owner.
   - **Not checked:** which database the Vercel preview deployments use.
 
 - **Schema reference regenerated (2026-12-20).** `supabase/schema-reference.sql`
