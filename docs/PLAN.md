@@ -75,7 +75,18 @@ this document wins.
       ended memberships, 2 room assignments, 1 subgroup membership, 3
       notifications, and the real SNHC-oversees-Chapter relationship, which
       names `admin@test.com` as its creator (keep the row, change the
-      creator). Not touched — waiting on the owner.
+      creator).
+    - **Those rows DELETED too (2026-12-21, user "yes"):** the 5 ended
+      memberships, 2 room assignments, 1 subgroup membership and 3
+      notifications of the test people, rehearsed locally first. The
+      relationship row was kept and its creator changed to the owner's
+      signed-in person record. Afterwards nothing in production points at
+      the four test people; memberships 400, people 404, groups and terms
+      unchanged. **Left:** the four test person rows and their logins
+      (three sign-in disabled, `admin@test.com` as is) — owner's call.
+      **Noticed:** the owner has TWO person records in production (one
+      SNHC member + platform admin, signed in with; one Chapter member,
+      never signed in). Not merged — needs the owner's decision.
   - **Not checked:** which database the Vercel preview deployments use.
 
 - **Schema reference regenerated (2026-12-20).** `supabase/schema-reference.sql`
