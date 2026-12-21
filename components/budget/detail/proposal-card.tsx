@@ -1,9 +1,18 @@
 'use client'
 
+import { ChevronDown } from 'lucide-react'
 import { useState } from 'react'
 import { deleteProposal, returnProposal, submitProposal } from '@/actions/budgets.action'
+import { PILL, PILL_BRAND, PILL_QUIET } from '@/components/home/pill-styles'
+import { FIELD_INPUT, FIELD_LABEL } from '@/components/ui/form-dialog'
 import type { ProposalWithItems } from '@/dal/budgets'
-import { money, PROPOSAL_COLORS } from '../budget-status'
+import {
+  ERROR_BANNER,
+  money,
+  PROPOSAL_COLORS,
+  PROPOSAL_LABELS,
+  STATUS_PILL,
+} from '../budget-status'
 import { AddLineItemForm } from './add-line-item-form'
 import { LineItemsTable } from './line-items-table'
 
@@ -16,6 +25,7 @@ export function ProposalCard({
   budgetStatus,
   isExpanded,
   onToggle,
+  spending,
   isPending,
   onRefresh,
 }: {
@@ -26,6 +36,8 @@ export function ProposalCard({
   budgetStatus: string
   isExpanded: boolean
   onToggle: () => void
+  /** Spent against this proposal; null when the viewer may not see it. */
+  spending: { spent: number; unassigned: number; byLine: Record<string, number> } | null
   isPending: boolean
   onRefresh: () => void
 }) {
@@ -84,44 +96,53 @@ export function ProposalCard({
     }
   }
 
+  const small = `${PILL} px-3 py-1 text-xs disabled:opacity-50`
+  // Nothing to compare until something has been spent in this area
+  const showSpending = spending !== null && spending.spent > 0
+
   return (
-    <div className="rounded-lg border border-border overflow-hidden">
+    <div className="rounded-2xl border border-border bg-card overflow-hidden">
       <button
         type="button"
         onClick={onToggle}
-        className="w-full flex items-center justify-between px-4 py-3 text-left hover:bg-muted/30 transition-colors"
+        aria-expanded={isExpanded}
+        className="w-full flex items-center justify-between gap-3 px-4 py-3.5 md:px-5 text-left hover:bg-accent/50 transition-colors"
       >
-        <div className="flex items-center gap-3">
-          <span className="font-medium text-sm">{proposalLabel}</span>
-          <span
-            className={`text-xs px-1.5 py-0.5 rounded ${PROPOSAL_COLORS[proposal.status] ?? ''}`}
-          >
-            {proposal.status}
+        <span className="flex min-w-0 items-center gap-2.5">
+          <span className="truncate text-[15px] font-semibold text-foreground">
+            {proposalLabel}
           </span>
-        </div>
-        <div className="flex items-center gap-3">
-          <span className="text-sm font-medium tabular-nums">${money(total)}</span>
-          <span className="text-xs text-muted-foreground">
+          <span className={`${STATUS_PILL} ${PROPOSAL_COLORS[proposal.status] ?? ''}`}>
+            {PROPOSAL_LABELS[proposal.status] ?? proposal.status}
+          </span>
+        </span>
+        <span className="flex shrink-0 items-center gap-3">
+          <span className="hidden text-[13px] text-muted-foreground sm:inline">
             {proposal.line_items.length} item{proposal.line_items.length !== 1 ? 's' : ''}
           </span>
-          <svg
-            className={`w-4 h-4 text-muted-foreground transition-transform ${isExpanded ? 'rotate-180' : ''}`}
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-            strokeWidth={2}
-            aria-hidden="true"
-          >
-            <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-          </svg>
-        </div>
+          <span className="text-[15px] font-semibold tabular-nums text-foreground">
+            {showSpending && (
+              <span
+                className={`font-normal ${spending.spent > total ? 'text-amber-700 dark:text-amber-400' : 'text-muted-foreground'}`}
+              >
+                ${money(spending.spent)} spent of{' '}
+              </span>
+            )}
+            ${money(total)}
+          </span>
+          <ChevronDown
+            size={16}
+            className={`text-muted-foreground transition-transform ${isExpanded ? 'rotate-180' : ''}`}
+          />
+        </span>
       </button>
 
       {isExpanded && (
         <div className="border-t border-border">
           {actionError && (
             <div
-              className="mx-4 mt-2 text-sm text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20 rounded px-3 py-2"
+              role="alert"
+              className={`${ERROR_BANNER} mx-4 mt-3 md:mx-5`}
               data-testid="action-error"
             >
               {actionError}
@@ -130,23 +151,26 @@ export function ProposalCard({
 
           {/* Why it was returned — the holder needs the reason to revise */}
           {proposal.status === 'returned' && proposal.notes && (
-            <div className="mx-4 mt-2 text-sm text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-900/20 rounded px-3 py-2">
-              <span className="font-medium">Returned by the treasurer:</span> {proposal.notes}
+            <div className="mx-4 mt-3 md:mx-5 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:bg-amber-900/20 dark:text-amber-300">
+              <span className="font-semibold">Sent back by the treasurer:</span> {proposal.notes}
             </div>
           )}
 
-          {/* Line items table */}
-          {proposal.line_items.length > 0 && (
+          {proposal.line_items.length > 0 ? (
             <LineItemsTable
               items={proposal.line_items}
               canEdit={canEdit}
+              spending={showSpending ? spending : null}
               isPending={isPending}
               onError={setActionError}
               onRefresh={onRefresh}
             />
+          ) : (
+            <p className="px-4 py-4 md:px-5 text-sm text-muted-foreground">
+              No line items yet.{canEdit && ' Add the first planned expense below.'}
+            </p>
           )}
 
-          {/* Add line item */}
           {canEdit && (
             <AddLineItemForm
               proposalId={proposal.id}
@@ -158,23 +182,23 @@ export function ProposalCard({
 
           {/* Return form (treasurer sends the proposal back with a reason) */}
           {returning && (
-            <div className="px-4 py-3 border-t border-border space-y-2">
-              <label htmlFor={`return-note-${proposal.id}`} className="text-xs font-medium">
-                Why is this being returned? The holder sees this note.
+            <div className="px-4 py-4 md:px-5 border-t border-border space-y-2.5">
+              <label htmlFor={`return-note-${proposal.id}`} className={FIELD_LABEL}>
+                Why are you sending it back? The officer sees this note.
               </label>
               <textarea
                 id={`return-note-${proposal.id}`}
                 value={returnNote}
                 onChange={(e) => setReturnNote(e.target.value)}
                 rows={2}
-                placeholder="e.g. Trim the social line items — we're $400 over target"
-                className="w-full rounded border border-input bg-background px-2 py-1.5 text-sm resize-none"
+                placeholder="For example: trim the social line items, we are $400 over target"
+                className={`${FIELD_INPUT} resize-none`}
               />
               <div className="flex gap-2 justify-end">
                 <button
                   type="button"
                   onClick={() => setReturning(false)}
-                  className="text-xs px-2 py-1 rounded text-muted-foreground hover:bg-muted transition-colors"
+                  className={`${small} ${PILL_QUIET}`}
                 >
                   Cancel
                 </button>
@@ -182,30 +206,29 @@ export function ProposalCard({
                   type="button"
                   onClick={handleReturn}
                   disabled={isPending}
-                  className="text-xs px-2 py-1 rounded bg-amber-600 text-white hover:bg-amber-700 disabled:opacity-50 transition-colors"
+                  className={`${small} ${PILL_BRAND}`}
                 >
-                  Return to Holder
+                  Send back
                 </button>
               </div>
             </div>
           )}
 
-          {/* Proposal actions */}
-          <div className="px-4 py-3 border-t border-border flex items-center justify-between">
-            <div className="text-xs text-muted-foreground">
-              by {proposal.submitted_by_name}
+          <div className="px-4 py-3 md:px-5 border-t border-border bg-muted/40 flex items-center justify-between gap-3 flex-wrap">
+            <div className="text-[13px] text-muted-foreground">
+              Added by {proposal.submitted_by_name}
               {proposal.submitted_at &&
-                ` · submitted ${new Date(proposal.submitted_at).toLocaleDateString()}`}
+                ` · submitted ${new Date(proposal.submitted_at).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })}`}
             </div>
             <div className="flex items-center gap-2">
-              {canSubmit && proposal.line_items.length > 0 && (
+              {canManage && budgetStatus === 'drafting' && (
                 <button
                   type="button"
-                  onClick={handleSubmit}
+                  onClick={handleDeleteProposal}
                   disabled={isPending}
-                  className="text-xs px-2 py-1 rounded bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50 transition-colors"
+                  className={`${small} text-destructive hover:bg-destructive/10`}
                 >
-                  {proposal.status === 'returned' ? 'Resubmit' : 'Submit'}
+                  Delete
                 </button>
               )}
               {canManage &&
@@ -216,19 +239,19 @@ export function ProposalCard({
                     type="button"
                     onClick={() => setReturning(true)}
                     disabled={isPending}
-                    className="text-xs px-2 py-1 rounded text-muted-foreground hover:bg-muted transition-colors"
+                    className={`${small} ${PILL_QUIET}`}
                   >
-                    Return
+                    Send back
                   </button>
                 )}
-              {canManage && budgetStatus === 'drafting' && (
+              {canSubmit && proposal.line_items.length > 0 && (
                 <button
                   type="button"
-                  onClick={handleDeleteProposal}
+                  onClick={handleSubmit}
                   disabled={isPending}
-                  className="text-xs px-2 py-1 rounded text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors"
+                  className={`${small} ${PILL_BRAND}`}
                 >
-                  Delete
+                  {proposal.status === 'returned' ? 'Resubmit' : 'Submit'}
                 </button>
               )}
             </div>

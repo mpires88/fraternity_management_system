@@ -21,6 +21,7 @@ import {
 } from '@/dal/admin'
 import { resolveGroupSettingsDal } from '@/dal/platform-settings'
 import { UserFacingError } from '@/lib/errors'
+import { orgCodeProblem } from '@/lib/utils/hrefs'
 import { withRushPeriod } from '@/lib/utils/navigation'
 import { applyGroupSettingsWrite } from '@/lib/utils/settings'
 import {
@@ -33,11 +34,29 @@ import {
 
 type OrgDetailsInput = {
   name: string
+  /** Omit to leave as is; empty clears it */
+  legalName?: string | null
+  /** Omit to leave the address code as is */
+  code?: string
   features: Record<string, boolean>
 }
 
 export const updateOrgDetails = createOrgAuthenticatedAction<OrgDetailsInput, void>(
-  async (supabase, _actor, groupId, input) => updateOrgDetailsDal(supabase, groupId, input)
+  async (supabase, _actor, groupId, input) => {
+    const name = input.name?.trim() ?? ''
+    if (name.length < 2 || name.length > 120) {
+      throw new UserFacingError('The name needs 2 to 120 characters.')
+    }
+    if ((input.legalName?.trim().length ?? 0) > 200) {
+      throw new UserFacingError('The legal name can be at most 200 characters.')
+    }
+    const code = input.code?.trim().toLowerCase()
+    if (code !== undefined) {
+      const problem = orgCodeProblem(code)
+      if (problem) throw new UserFacingError(problem)
+    }
+    return updateOrgDetailsDal(supabase, groupId, { ...input, name, code })
+  }
 )
 
 // ── Group settings overrides (16.5) ─────────────────────────────────────────

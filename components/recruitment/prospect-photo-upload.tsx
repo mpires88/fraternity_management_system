@@ -19,19 +19,24 @@ export function ProspectPhotoUpload({
   fullName,
   currentPhotoUrl,
   hasPhoto,
+  children,
 }: {
   prospectId: string
   uploaderPersonId: string
   fullName: string
   currentPhotoUrl: string | null
   hasPhoto: boolean
+  /** Shown beside the photo, above the upload links (e.g. the prospect's name). */
+  children?: React.ReactNode
 }) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [uploading, setUploading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const router = useRouter()
 
   async function handleFile(file: File) {
     setUploading(true)
+    setError(null)
     try {
       const resized = await resizeImage(file, 512)
       // Folder keyed by uploader person_id (storage RLS); one file per prospect
@@ -42,10 +47,12 @@ export function ProspectPhotoUpload({
         .upload(path, resized, { upsert: true, contentType: 'image/jpeg' })
       if (error) {
         console.error('Prospect photo upload failed:', error.message)
+        setError('The photo was not uploaded. Try again.')
         return
       }
       const result = await setProspectPhoto({ prospectId, photoPath: path })
       if (result.success) router.refresh()
+      else setError('The photo was not saved. Try again.')
     } finally {
       setUploading(false)
     }
@@ -56,6 +63,7 @@ export function ProspectPhotoUpload({
     try {
       const result = await setProspectPhoto({ prospectId, photoPath: null })
       if (result.success) router.refresh()
+      else setError('The photo was not removed. Try again.')
     } finally {
       setUploading(false)
     }
@@ -81,15 +89,15 @@ export function ProspectPhotoUpload({
         )}
       </button>
       <div className="min-w-0">
-        <p className="text-sm font-medium text-foreground">Photo</p>
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+        {children ?? <p className="text-sm font-semibold text-foreground">Photo</p>}
+        <div className="mt-1 flex items-center gap-3 text-[13px] font-medium text-muted-foreground">
           <button
             type="button"
             onClick={() => inputRef.current?.click()}
             disabled={uploading}
             className="hover:text-foreground transition-colors disabled:opacity-50"
           >
-            {hasPhoto ? 'Replace' : 'Upload'}
+            {hasPhoto ? 'Replace photo' : 'Add a photo'}
           </button>
           {hasPhoto && (
             <button
@@ -98,10 +106,15 @@ export function ProspectPhotoUpload({
               disabled={uploading}
               className="inline-flex items-center gap-1 hover:text-destructive transition-colors disabled:opacity-50"
             >
-              <X size={11} /> Remove
+              <X size={12} /> Remove
             </button>
           )}
         </div>
+        {error && (
+          <p role="alert" className="mt-1 text-[13px] text-destructive">
+            {error}
+          </p>
+        )}
       </div>
       <input
         ref={inputRef}

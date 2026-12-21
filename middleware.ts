@@ -13,6 +13,11 @@ export async function middleware(request: NextRequest) {
     request.headers.set('Content-Security-Policy', csp)
   }
 
+  // The group layout needs the path to redirect old-style addresses
+  // (/parent/org/group/…) to the short ones. Always overwritten here, so a
+  // client cannot supply its own.
+  request.headers.set('x-pathname', request.nextUrl.pathname)
+
   let supabaseResponse = NextResponse.next({ request })
 
   const supabase = createServerClient(

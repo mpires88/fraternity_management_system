@@ -39,7 +39,9 @@ parent_organizations (national, e.g. Sigma Nu)
   to many groups with different roles.
 - Feature tables hang off `group_id`. Keep every feature group-generic — never key
   behavior on `group_type === 'chapter'`.
-- URL shape: `/[parent]/[org]/[group]/[feature]`.
+- URL shape: `/[code]/[group]/[feature]` — `code` is the organization's short
+  address code (`organizations.code`, e.g. `sn-mit`). Old
+  `/[parent]/[org]/[group]/…` addresses redirect.
 - Cross-group links live in `group_relationships` (e.g. housing corp oversees chapter).
 
 ## Key rules

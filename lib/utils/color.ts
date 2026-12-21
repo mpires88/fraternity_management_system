@@ -114,9 +114,11 @@ export type Palette = {
 
 export const STATIC_PALETTES: Palette[] = [
   {
+    // Chapter Portal indigo, the logo's colour. The id stays 'default' so
+    // anyone who had picked the old purple default follows along.
     id: 'default',
-    name: 'Default Purple',
-    colors: ['#7C3AED', '#8B5CF6', '#6D28D9'],
+    name: 'Indigo',
+    colors: ['#3848A6', '#6D7BD6', '#27327A'],
   },
   {
     id: 'ocean',

@@ -4,10 +4,14 @@ import { Save } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useState, useTransition } from 'react'
 import { updatePlatformSettings } from '@/actions/platform-admin.action'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/admin/settings-card'
+import { Button, Input, Label } from '@/components/platform-admin/pa-ui'
 import type { PlatformSettingsRow } from '@/dal/platform-settings'
 import { FEATURE_CATALOG } from '@/lib/constants/features'
 import { SETTINGS_REGISTRY } from '@/lib/utils/settings'
@@ -97,10 +101,9 @@ export function PlatformSettingsForm({ settings }: { settings: PlatformSettingsR
     <div className="space-y-6">
       <Card>
         <CardHeader>
-          <CardTitle>Product identity</CardTitle>
+          <CardTitle>Name and logo</CardTitle>
           <CardDescription>
-            How the platform presents itself — the name and logo tenants see, and where support mail
-            goes.
+            The name and logo everyone sees, and where help requests go.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -113,7 +116,7 @@ export function PlatformSettingsForm({ settings }: { settings: PlatformSettingsR
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="logo-url">Logo URL</Label>
+            <Label htmlFor="logo-url">Logo web address</Label>
             <Input
               id="logo-url"
               value={logoUrl}
@@ -121,7 +124,7 @@ export function PlatformSettingsForm({ settings }: { settings: PlatformSettingsR
               placeholder="https://example.com/logo.png"
             />
             {logoUrl.trim() && (
-              <div className="mt-2 p-3 border border-border rounded-lg bg-muted/30 inline-block">
+              <div className="mt-2 p-3 rounded-xl border border-border bg-muted/40 inline-block">
                 {/* biome-ignore lint/performance/noImgElement: external URL, domain unknown at build time */}
                 <img
                   src={logoUrl.trim()}
@@ -143,7 +146,7 @@ export function PlatformSettingsForm({ settings }: { settings: PlatformSettingsR
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="primary-domain">Primary domain</Label>
+              <Label htmlFor="primary-domain">Main web address</Label>
               <Input
                 id="primary-domain"
                 value={primaryDomain}
@@ -157,10 +160,10 @@ export function PlatformSettingsForm({ settings }: { settings: PlatformSettingsR
 
       <Card>
         <CardHeader>
-          <CardTitle>Default-on features for new groups</CardTitle>
+          <CardTitle>Features a new chapter starts with</CardTitle>
           <CardDescription>
-            Applied when a chapter is provisioned (a national&apos;s own default set overlays this).
-            Existing groups keep their flags — manage those per group.
+            Used when a chapter is set up, unless its national has its own list. Chapters already
+            here keep what they have.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-1">
@@ -191,10 +194,10 @@ export function PlatformSettingsForm({ settings }: { settings: PlatformSettingsR
 
       <Card>
         <CardHeader>
-          <CardTitle>Default terminology &amp; governance</CardTitle>
+          <CardTitle>Default wording and voting rules</CardTitle>
           <CardDescription>
-            The bottom of the settings hierarchy — used when neither the national org nor the group
-            sets a value. Governance values are fractions between 0 and 1 (0.667 = two thirds).
+            Used when neither the national nor the chapter has set a value. Voting rules are
+            fractions between 0 and 1 (0.667 is two thirds).
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -235,13 +238,24 @@ export function PlatformSettingsForm({ settings }: { settings: PlatformSettingsR
         </CardContent>
       </Card>
 
-      {error && <p className="text-sm text-destructive">{error}</p>}
+      {error && (
+        <p
+          role="alert"
+          className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive"
+        >
+          {error}
+        </p>
+      )}
       <div className="flex items-center gap-3">
         <Button onClick={handleSave} disabled={isPending || !productName.trim()}>
-          <Save size={14} className="mr-1.5" />
-          {isPending ? 'Saving...' : 'Save Settings'}
+          <Save size={14} aria-hidden="true" />
+          {isPending ? 'Saving...' : 'Save changes'}
         </Button>
-        {saved && <span className="text-sm text-success">Saved</span>}
+        {saved && (
+          <span role="status" className="text-sm font-semibold text-success">
+            Saved
+          </span>
+        )}
       </div>
     </div>
   )

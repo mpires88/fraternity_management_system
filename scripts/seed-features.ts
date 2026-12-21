@@ -982,7 +982,7 @@ async function main() {
   console.log('  Housing: 1 facility, 6 rooms, 2 assignments')
   console.log('  Budgets: 1 budget, 1 proposal, 10 line items')
   console.log('  Reimbursements: 3 (pending, approved, paid)')
-  console.log('\nTest at: /test-national/test-chapter/chapter/*')
+  console.log('\nTest at: /tn-tc/chapter/*')
 }
 
 main().catch((err) => {

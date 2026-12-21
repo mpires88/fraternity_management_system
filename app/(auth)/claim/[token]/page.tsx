@@ -1,5 +1,7 @@
 'use client'
 
+import { ArrowLeft, Eye, EyeOff, MailWarning, UserRound } from 'lucide-react'
+import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import {
@@ -7,6 +9,14 @@ import {
   claimRecord,
   getClaimTokenInfo,
 } from '@/actions/auth/claim-record.action'
+import {
+  AUTH_BACK,
+  AUTH_BUTTON,
+  AUTH_ERROR,
+  AUTH_INPUT,
+  AUTH_LABEL,
+  AuthShell,
+} from '@/components/shared/auth-shell'
 import { createClient } from '@/lib/supabase/client'
 
 type TokenInfo = ClaimTokenInfo
@@ -23,6 +33,7 @@ export default function ClaimPage() {
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [show, setShow] = useState(false)
   const [formError, setFormError] = useState('')
   const [formLoading, setFormLoading] = useState(false)
 
@@ -30,7 +41,9 @@ export default function ClaimPage() {
     async function loadToken() {
       const infoResult = await getClaimTokenInfo({ token })
       if (!infoResult.success || !infoResult.data) {
-        setError('Invalid invite link')
+        setError(
+          'This link is not a valid invitation. Ask one of your officers to send you a new one.'
+        )
         setLoading(false)
         return
       }
@@ -53,7 +66,7 @@ export default function ClaimPage() {
             router.push('/')
           }
         } else if (!result.success) {
-          setError(result.error ?? 'Failed to claim record')
+          setError(result.error ?? 'We could not add you to the group. Please try again.')
           setMode('info')
         }
       }
@@ -64,6 +77,10 @@ export default function ClaimPage() {
   async function handleSignup(e: React.FormEvent) {
     e.preventDefault()
     setFormError('')
+    if (password.length < 8) {
+      setFormError('Your password needs at least 8 characters.')
+      return
+    }
     setFormLoading(true)
 
     const { error: signupError } = await supabase.auth.signUp({ email, password })
@@ -83,7 +100,7 @@ export default function ClaimPage() {
       }
       router.push('/')
     } else {
-      setFormError(result.error ?? 'Failed to claim record')
+      setFormError(result.error ?? 'We could not add you to the group. Please try again.')
       setFormLoading(false)
     }
   }
@@ -109,158 +126,182 @@ export default function ClaimPage() {
       }
       router.push('/')
     } else {
-      setFormError(result.error ?? 'Failed to claim record')
+      setFormError(result.error ?? 'We could not add you to the group. Please try again.')
       setFormLoading(false)
     }
   }
 
-  if (loading) {
+  function open(next: 'info' | 'signup' | 'login') {
+    setFormError('')
+    setPassword('')
+    setShow(false)
+    setMode(next)
+  }
+
+  if (loading || mode === 'claiming') {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <p className="text-sm text-muted-foreground">Loading invite...</p>
-      </div>
+      <AuthShell>
+        <p role="status" className="text-sm text-muted-foreground">
+          {loading ? 'Opening your invitation\u2026' : 'Adding you to the group\u2026'}
+        </p>
+      </AuthShell>
     )
   }
 
   if (error || tokenInfo?.expired || tokenInfo?.claimed) {
+    const used = !error && tokenInfo?.claimed
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <div className="bg-card px-8 py-10 rounded-xl shadow-sm ring-1 ring-foreground/10 w-full max-w-sm text-center">
-          <h1 className="text-xl font-semibold text-foreground mb-2">
-            {tokenInfo?.claimed
-              ? 'Already Claimed'
-              : tokenInfo?.expired
-                ? 'Invite Expired'
-                : 'Invalid Invite'}
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            {error ||
-              (tokenInfo?.claimed
-                ? 'This invite has already been used.'
-                : 'This invite link has expired. Ask your chapter admin for a new one.')}
-          </p>
-        </div>
-      </div>
+      <AuthShell>
+        <span
+          aria-hidden="true"
+          className="flex h-12 w-12 items-center justify-center rounded-2xl bg-warning/15 text-warning"
+        >
+          <MailWarning size={22} />
+        </span>
+        <h1 className="mt-5 text-3xl font-semibold tracking-tight text-foreground">
+          {error
+            ? 'This invitation didn\u2019t work'
+            : used
+              ? 'This invitation was already used'
+              : 'This invitation has expired'}
+        </h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          {error ||
+            (used
+              ? 'If you were the one who used it, sign in with the account you made.'
+              : 'Ask one of your officers to send you a new one.')}
+        </p>
+        <Link href="/login" className={`${AUTH_BUTTON} mt-8`}>
+          Go to sign in
+        </Link>
+      </AuthShell>
     )
   }
 
-  if (mode === 'claiming') {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <p className="text-sm text-muted-foreground">Linking your account...</p>
-      </div>
-    )
-  }
+  const isSignup = mode === 'signup'
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background">
-      <div className="bg-card px-8 py-10 rounded-xl shadow-sm ring-1 ring-foreground/10 w-full max-w-sm">
-        <h1 className="text-xl font-semibold text-foreground mb-1">You&apos;ve been invited</h1>
-        <p className="text-sm text-muted-foreground mb-6">
-          Join <span className="font-medium text-foreground">{tokenInfo?.groupName}</span> as{' '}
-          <span className="font-medium text-foreground">{tokenInfo?.personName}</span>
-        </p>
+    <AuthShell>
+      <h1 className="text-3xl font-semibold tracking-tight text-foreground">You&apos;re invited</h1>
+      <p className="mt-2 text-sm text-muted-foreground">
+        {mode === 'info'
+          ? 'Check this is you, then choose how to join.'
+          : isSignup
+            ? 'Make the account you will sign in with from now on.'
+            : 'Sign in and we\u2019ll add this group to your account.'}
+      </p>
 
-        {mode === 'info' && (
-          <div className="space-y-3">
-            <button
-              type="button"
-              onClick={() => setMode('signup')}
-              className="w-full py-2.5 bg-brand hover:bg-brand-hover text-brand-foreground rounded-lg text-sm font-medium transition-colors"
-            >
-              Create account
-            </button>
-            <button
-              type="button"
-              onClick={() => setMode('login')}
-              className="w-full py-2.5 bg-secondary hover:bg-secondary/80 text-secondary-foreground rounded-lg text-sm font-medium transition-colors"
-            >
-              I already have an account
-            </button>
-          </div>
-        )}
-
-        {mode === 'signup' && (
-          <form onSubmit={handleSignup} className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-foreground mb-1">Email</label>
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-                className="w-full px-3 py-2 border border-input rounded-lg text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-foreground mb-1">Password</label>
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                minLength={6}
-                className="w-full px-3 py-2 border border-input rounded-lg text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent"
-              />
-            </div>
-            {formError && <p className="text-sm text-destructive">{formError}</p>}
-            <button
-              type="submit"
-              disabled={formLoading}
-              className="w-full py-2.5 bg-brand hover:bg-brand-hover disabled:opacity-50 text-brand-foreground rounded-lg text-sm font-medium transition-colors"
-            >
-              {formLoading ? 'Creating account…' : 'Create account & join'}
-            </button>
-            <button
-              type="button"
-              onClick={() => setMode('info')}
-              className="w-full text-sm text-muted-foreground hover:text-foreground transition-colors"
-            >
-              Back
-            </button>
-          </form>
-        )}
-
-        {mode === 'login' && (
-          <form onSubmit={handleLogin} className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-foreground mb-1">Email</label>
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-                className="w-full px-3 py-2 border border-input rounded-lg text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-foreground mb-1">Password</label>
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                className="w-full px-3 py-2 border border-input rounded-lg text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent"
-              />
-            </div>
-            {formError && <p className="text-sm text-destructive">{formError}</p>}
-            <button
-              type="submit"
-              disabled={formLoading}
-              className="w-full py-2.5 bg-brand hover:bg-brand-hover disabled:opacity-50 text-brand-foreground rounded-lg text-sm font-medium transition-colors"
-            >
-              {formLoading ? 'Signing in…' : 'Sign in & join'}
-            </button>
-            <button
-              type="button"
-              onClick={() => setMode('info')}
-              className="w-full text-sm text-muted-foreground hover:text-foreground transition-colors"
-            >
-              Back
-            </button>
-          </form>
-        )}
+      <div className="mt-6 flex items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3.5 shadow-(--surface-shadow)">
+        <span
+          aria-hidden="true"
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand/10 text-brand"
+        >
+          <UserRound size={18} />
+        </span>
+        <span className="min-w-0">
+          <span className="block truncate text-sm font-semibold text-foreground">
+            {tokenInfo?.personName}
+          </span>
+          <span className="block text-sm text-muted-foreground">
+            Joining {tokenInfo?.groupName}
+          </span>
+          {tokenInfo?.groupContext && (
+            <span className="block text-xs text-muted-foreground">{tokenInfo.groupContext}</span>
+          )}
+        </span>
       </div>
-    </div>
+
+      {mode === 'info' ? (
+        <div className="mt-6 space-y-3">
+          <button type="button" onClick={() => open('signup')} className={AUTH_BUTTON}>
+            Create my account
+          </button>
+          <button
+            type="button"
+            onClick={() => open('login')}
+            className="flex h-11 w-full items-center justify-center rounded-xl border border-border bg-card text-sm font-medium text-foreground shadow-(--surface-shadow) transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+          >
+            I already have an account
+          </button>
+          <p className="pt-2 text-xs text-muted-foreground">
+            Not {tokenInfo?.personName}? Don&apos;t use this link. Ask your officers for your own
+            invitation.
+          </p>
+        </div>
+      ) : (
+        <>
+          <form onSubmit={isSignup ? handleSignup : handleLogin} className="mt-6 space-y-5">
+            <div className="space-y-2">
+              <label htmlFor="claim-email" className={AUTH_LABEL}>
+                Email
+              </label>
+              <input
+                id="claim-email"
+                type="email"
+                autoComplete="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+                className={AUTH_INPUT}
+              />
+            </div>
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <label htmlFor="claim-password" className={AUTH_LABEL}>
+                  {isSignup ? 'Choose a password' : 'Password'}
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setShow((v) => !v)}
+                  aria-pressed={show}
+                  className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-brand"
+                >
+                  {show ? (
+                    <EyeOff size={14} aria-hidden="true" />
+                  ) : (
+                    <Eye size={14} aria-hidden="true" />
+                  )}
+                  {show ? 'Hide' : 'Show'}
+                </button>
+              </div>
+              <input
+                id="claim-password"
+                type={show ? 'text' : 'password'}
+                autoComplete={isSignup ? 'new-password' : 'current-password'}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                minLength={isSignup ? 8 : undefined}
+                className={AUTH_INPUT}
+              />
+              {isSignup && <p className="text-xs text-muted-foreground">At least 8 characters</p>}
+            </div>
+
+            {formError && (
+              <p role="alert" className={AUTH_ERROR}>
+                {formError}
+              </p>
+            )}
+
+            <button type="submit" disabled={formLoading} className={AUTH_BUTTON}>
+              {isSignup
+                ? formLoading
+                  ? 'Creating your account\u2026'
+                  : 'Create account and join'
+                : formLoading
+                  ? 'Signing in\u2026'
+                  : 'Sign in and join'}
+            </button>
+          </form>
+
+          <p className="mt-6 text-center">
+            <button type="button" onClick={() => open('info')} className={AUTH_BACK}>
+              <ArrowLeft size={14} aria-hidden="true" />
+              Back
+            </button>
+          </p>
+        </>
+      )}
+    </AuthShell>
   )
 }

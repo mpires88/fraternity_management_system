@@ -2,6 +2,7 @@
 
 import { Pencil } from 'lucide-react'
 import { useState } from 'react'
+import { PILL, PILL_QUIET } from '@/components/home/pill-styles'
 import type { PersonProfile } from '@/dal/person-profile'
 import { EditMemberDialog } from './edit-member-dialog'
 
@@ -19,10 +20,11 @@ export function EditMemberButton({
   return (
     <>
       <button
+        type="button"
         onClick={() => setOpen(true)}
-        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm text-muted-foreground hover:text-foreground bg-card border border-border hover:border-ring rounded-lg transition-colors"
+        className={`${PILL} ${PILL_QUIET} gap-1.5`}
       >
-        <Pencil size={13} />
+        <Pencil size={13} aria-hidden="true" />
         Edit
       </button>
       {open && (

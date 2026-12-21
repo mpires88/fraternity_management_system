@@ -1,29 +1,34 @@
 'use client'
 
-import { ArrowDown, ArrowUp, ArrowUpDown, Search } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpDown, GitBranch, Search } from 'lucide-react'
 import Link from 'next/link'
 import { useMemo, useState } from 'react'
+import { PILL, PILL_QUIET } from '@/components/home/pill-styles'
 import { MemberAvatar } from '@/components/shared/member-avatar'
-import { Badge } from '@/components/ui/badge'
-import { Card } from '@/components/ui/card'
 import type { MemberRow } from '@/dal/members'
-import { buildGroupHref } from '@/lib/utils/hrefs'
+import { InviteMemberButton, type RoleOption } from './invite-member-dialog'
+import { membersText, RolePill, StatusPill } from './member-styles'
 
 type SortKey = 'name' | 'number' | 'role' | 'status' | 'email'
 type SortDir = 'asc' | 'desc'
 
+const FILTER =
+  'rounded-full px-3 py-1 text-[13px] font-semibold whitespace-nowrap transition-colors'
+
+/** The group's roster: search, filter by role, sort, open a profile. */
 export function MembersTable({
   members,
-  parentSlug,
-  orgSlug,
-  groupSlug,
+  base,
+  canInvite,
+  roleTypes,
 }: {
   members: MemberRow[]
-  parentSlug: string
-  orgSlug: string
-  groupSlug: string
+  base: string
+  canInvite: boolean
+  roleTypes: RoleOption[]
 }) {
   const [search, setSearch] = useState('')
+  const [roleId, setRoleId] = useState<string | null>(null)
   const [sortKey, setSortKey] = useState<SortKey>('name')
   const [sortDir, setSortDir] = useState<SortDir>('asc')
 
@@ -36,19 +41,32 @@ export function MembersTable({
     }
   }
 
+  // Roles that someone actually holds, in the order they first appear
+  const roles = useMemo(() => {
+    const seen = new Map<string, { id: string; name: string; count: number }>()
+    for (const m of members) {
+      const r = seen.get(m.role_type.id)
+      if (r) r.count += 1
+      else seen.set(m.role_type.id, { id: m.role_type.id, name: m.role_type.name, count: 1 })
+    }
+    return [...seen.values()].sort((a, b) => b.count - a.count)
+  }, [members])
+
   const filtered = useMemo(() => {
-    const q = search.toLowerCase()
-    if (!q) return members
-    return members.filter(
-      (m) =>
+    const q = search.trim().toLowerCase()
+    return members.filter((m) => {
+      if (roleId && m.role_type.id !== roleId) return false
+      if (!q) return true
+      return (
         m.person.full_name.toLowerCase().includes(q) ||
         m.person.nickname?.toLowerCase().includes(q) ||
         m.person.member_number?.toLowerCase().includes(q) ||
         m.person.school_email.toLowerCase().includes(q) ||
         m.role_type.name.toLowerCase().includes(q) ||
         m.status_definition.name.toLowerCase().includes(q)
-    )
-  }, [members, search])
+      )
+    })
+  }, [members, search, roleId])
 
   const sorted = useMemo(() => {
     const dir = sortDir === 'asc' ? 1 : -1
@@ -83,85 +101,106 @@ export function MembersTable({
     })
   }, [filtered, sortKey, sortDir])
 
+  const narrowed = search.trim() !== '' || roleId !== null
+  const sortProps = { current: sortKey, dir: sortDir, onSort: toggleSort }
+
   return (
     <div>
-      <div className="relative mb-4">
-        <Search
-          size={15}
-          className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
-        />
-        <input
-          type="text"
-          placeholder="Search by name, nickname, badge #, email..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="w-full pl-9 pr-4 py-2 border border-input rounded-lg text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent"
-        />
-        {search && (
-          <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">
-            {sorted.length} result{sorted.length !== 1 ? 's' : ''}
+      <div className="flex items-start justify-between gap-4 flex-wrap mb-6">
+        <div>
+          <h1 className="text-[28px] leading-tight font-semibold tracking-tight text-foreground">
+            Members
+          </h1>
+          <p className="text-sm text-muted-foreground mt-1">
+            {membersText(members.length)} · Select someone to see their profile.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Link href={`${base}/members/family-lines`} className={`${PILL} ${PILL_QUIET} gap-1.5`}>
+            <GitBranch size={14} aria-hidden="true" />
+            Family lines
+          </Link>
+          {canInvite && <InviteMemberButton roleTypes={roleTypes} />}
+        </div>
+      </div>
+
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <div className="relative w-full sm:w-80">
+          <Search
+            size={15}
+            aria-hidden="true"
+            className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground"
+          />
+          <input
+            type="search"
+            aria-label="Search members"
+            placeholder="Search name, number or email"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="w-full rounded-full border border-border bg-card py-2 pl-10 pr-4 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-brand/40"
+          />
+        </div>
+        {roles.length > 1 && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              aria-pressed={roleId === null}
+              onClick={() => setRoleId(null)}
+              className={`${FILTER} ${roleId === null ? 'bg-brand/10 text-brand' : 'text-muted-foreground hover:bg-accent'}`}
+            >
+              Everyone
+            </button>
+            {roles.map((r) => (
+              <button
+                key={r.id}
+                type="button"
+                aria-pressed={roleId === r.id}
+                onClick={() => setRoleId(roleId === r.id ? null : r.id)}
+                className={`${FILTER} ${roleId === r.id ? 'bg-brand/10 text-brand' : 'text-muted-foreground hover:bg-accent'}`}
+              >
+                {r.name} <span className="font-normal opacity-70">{r.count}</span>
+              </button>
+            ))}
+          </div>
+        )}
+        {narrowed && (
+          <span className="ml-auto text-xs text-muted-foreground" aria-live="polite">
+            Showing {sorted.length} of {members.length}
           </span>
         )}
       </div>
 
       {sorted.length === 0 ? (
-        <Card className="py-16 text-center">
-          <p className="text-sm text-muted-foreground">
-            {search ? 'No members match your search.' : 'No members yet.'}
+        <div className="rounded-2xl border border-border bg-card px-6 py-12 text-center">
+          <p className="font-semibold text-foreground">
+            {narrowed ? 'Nobody matches' : 'No members yet'}
           </p>
-        </Card>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {narrowed
+              ? 'Try a different search or pick another role.'
+              : canInvite
+                ? 'Invite the first member to get started.'
+                : 'Members will show here once they are added.'}
+          </p>
+        </div>
       ) : (
-        <Card className="overflow-hidden py-0">
+        <div className="overflow-x-auto rounded-2xl border border-border bg-card">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-border">
-                <SortHeader
-                  label="Name"
-                  sortKey="name"
-                  current={sortKey}
-                  dir={sortDir}
-                  onSort={toggleSort}
-                />
-                <SortHeader
-                  label="#"
-                  sortKey="number"
-                  current={sortKey}
-                  dir={sortDir}
-                  onSort={toggleSort}
-                  className="w-20"
-                />
-                <SortHeader
-                  label="Role"
-                  sortKey="role"
-                  current={sortKey}
-                  dir={sortDir}
-                  onSort={toggleSort}
-                />
-                <SortHeader
-                  label="Status"
-                  sortKey="status"
-                  current={sortKey}
-                  dir={sortDir}
-                  onSort={toggleSort}
-                />
-                <SortHeader
-                  label="Email"
-                  sortKey="email"
-                  current={sortKey}
-                  dir={sortDir}
-                  onSort={toggleSort}
-                />
+              <tr className="border-b border-border bg-muted/40">
+                <SortHeader label="Name" sortKey="name" {...sortProps} />
+                <SortHeader label="Number" sortKey="number" className="w-28" {...sortProps} />
+                <SortHeader label="Role" sortKey="role" {...sortProps} />
+                <SortHeader label="Status" sortKey="status" {...sortProps} />
+                <SortHeader label="Email" sortKey="email" {...sortProps} />
               </tr>
             </thead>
-            <tbody className="divide-y divide-border/50">
+            <tbody className="divide-y divide-border">
               {sorted.map((m) => (
-                <tr key={m.id} className="hover:bg-accent/50 transition-colors group">
-                  <td className="px-4 py-3">
+                <tr key={m.id} className="group transition-colors hover:bg-accent/50">
+                  <td className="px-5 py-3">
                     <Link
-                      href={buildGroupHref(
-                        { parentSlug, orgSlug, groupSlug },
-                        `/members/${m.person_id}`
-                      )}
+                      href={`${base}/members/${m.person_id}`}
                       className="flex items-center gap-3"
                     >
                       <MemberAvatar
@@ -169,56 +208,37 @@ export function MembersTable({
                         fullName={m.person.full_name}
                         firstName={m.person.first_name}
                         lastName={m.person.last_name}
-                        size="sm"
+                        size="md"
                       />
-                      <div>
-                        <p className="font-medium text-foreground group-hover:text-brand transition-colors">
+                      <span className="min-w-0">
+                        <span className="block font-semibold text-foreground transition-colors group-hover:text-brand">
                           {m.person.full_name}
-                        </p>
+                        </span>
                         {m.person.nickname && (
-                          <p className="text-xs text-muted-foreground">
+                          <span className="block text-xs text-muted-foreground">
                             &ldquo;{m.person.nickname}&rdquo;
-                          </p>
+                          </span>
                         )}
-                      </div>
+                      </span>
                     </Link>
                   </td>
-                  <td className="px-4 py-3 text-muted-foreground tabular-nums">
+                  <td className="px-5 py-3 text-muted-foreground tabular-nums">
                     {m.person.member_number ? `#${m.person.member_number}` : ''}
                   </td>
-                  <td className="px-4 py-3">
-                    <Badge variant="secondary" className="text-xs">
-                      <span
-                        className="w-1.5 h-1.5 rounded-full shrink-0"
-                        style={{ backgroundColor: m.role_type.color ?? 'var(--brand)' }}
-                      />
-                      {m.role_type.name}
-                    </Badge>
+                  <td className="px-5 py-3">
+                    <RolePill name={m.role_type.name} color={m.role_type.color} />
                   </td>
-                  <td className="px-4 py-3">
-                    <Badge
-                      variant="outline"
-                      className="text-xs"
-                      style={
-                        m.status_definition.color
-                          ? {
-                              borderColor: m.status_definition.color,
-                              color: m.status_definition.color,
-                            }
-                          : undefined
-                      }
-                    >
-                      {m.status_definition.name}
-                    </Badge>
+                  <td className="px-5 py-3">
+                    <StatusPill name={m.status_definition.name} color={m.status_definition.color} />
                   </td>
-                  <td className="px-4 py-3 text-muted-foreground text-xs">
+                  <td className="px-5 py-3 text-[13px] text-muted-foreground">
                     {m.chapter_email ?? m.person.school_email}
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
-        </Card>
+        </div>
       )}
     </div>
   )
@@ -241,20 +261,24 @@ function SortHeader({
 }) {
   const isActive = current === sortKey
   return (
-    <th className={`text-left px-4 py-3 ${className}`}>
+    <th
+      className={`text-left px-5 py-2.5 ${className}`}
+      aria-sort={isActive ? (dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+    >
       <button
+        type="button"
         onClick={() => onSort(sortKey)}
-        className="flex items-center gap-1 text-xs font-medium text-muted-foreground uppercase tracking-wide hover:text-foreground transition-colors"
+        className={`flex items-center gap-1 text-xs font-semibold transition-colors hover:text-foreground ${isActive ? 'text-foreground' : 'text-muted-foreground'}`}
       >
         {label}
         {isActive ? (
           dir === 'asc' ? (
-            <ArrowUp size={12} />
+            <ArrowUp size={12} aria-hidden="true" />
           ) : (
-            <ArrowDown size={12} />
+            <ArrowDown size={12} aria-hidden="true" />
           )
         ) : (
-          <ArrowUpDown size={12} className="opacity-30" />
+          <ArrowUpDown size={12} className="opacity-30" aria-hidden="true" />
         )}
       </button>
     </th>

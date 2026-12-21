@@ -1,8 +1,10 @@
 'use client'
 
+import { CalendarDays, Plus } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useState, useTransition } from 'react'
 import { checkInProspect } from '@/actions/recruitment.action'
+import { PILL, PILL_BRAND } from '@/components/home/pill-styles'
 import type { EventRow } from '@/dal/events'
 import type { ProspectWithCounts, RecruitmentCalendarHours } from '@/dal/recruitment'
 import { type CalView, stepAnchor } from '@/lib/utils/calendar-layout'
@@ -35,17 +37,21 @@ export function EventsPanel({
   const [showAddEvent, setShowAddEvent] = useState(false)
   const [expandedEvent, setExpandedEvent] = useState<string | null>(null)
   const [checkInSearch, setCheckInSearch] = useState('')
+  const [checkInError, setCheckInError] = useState<string | null>(null)
   const [viewMode, setViewMode] = useState<ViewMode>('list')
   const [calView, setCalView] = useState<CalView>('month')
-  // Anchor date for the calendar — the focused day/week/month depending on calView
+  // Anchor date for the calendar — the focused day/week/month depending on calView.
+  // Starts on today so switching to Week or Day lands on the current week
   const [calRef, setCalRef] = useState(() => {
     const now = new Date()
-    return new Date(now.getFullYear(), now.getMonth(), 1)
+    return new Date(now.getFullYear(), now.getMonth(), now.getDate())
   })
 
   async function handleCheckIn(eventId: string, prospectId: string) {
+    setCheckInError(null)
     const result = await checkInProspect({ eventId, prospectId })
     if (result.success) startTransition(() => router.refresh())
+    else setCheckInError('The check-in was not saved. Try again.')
   }
 
   const eventDetail = (event: EventRow) => (
@@ -56,59 +62,59 @@ export function EventsPanel({
       onSearch={setCheckInSearch}
       onCheckIn={handleCheckIn}
       isPending={isPending}
+      error={checkInError}
     />
   )
 
+  const empty = (text: string) => (
+    <div className="rounded-2xl border border-border bg-card px-6 py-12 text-center">
+      <span className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-muted text-muted-foreground">
+        <CalendarDays size={20} />
+      </span>
+      <p className="text-[15px] font-semibold text-foreground">No recruitment events yet</p>
+      <p className="text-sm text-muted-foreground mt-0.5">{text}</p>
+    </div>
+  )
+
   if (events.length === 0 && !canManage) {
-    return (
-      <div className="text-center py-12 text-muted-foreground text-sm">
-        No recruitment events yet. Once officers schedule rush events, you&apos;ll be able to check
-        prospects in here as they arrive.
-      </div>
-    )
+    return empty('Once officers schedule events, you can check prospects in here as they arrive.')
   }
+
+  const viewButton = (id: ViewMode, label: string) => (
+    <button
+      type="button"
+      onClick={() => setViewMode(id)}
+      aria-pressed={viewMode === id}
+      className={`rounded-full px-3.5 py-1 text-[13px] font-semibold transition-colors ${
+        viewMode === id
+          ? 'bg-card text-foreground shadow-sm'
+          : 'text-muted-foreground hover:text-foreground'
+      }`}
+    >
+      {label}
+    </button>
+  )
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <p className="text-sm text-muted-foreground max-w-prose">
-          Rush week schedule. Open an event to check prospects in as they show up — any member can,
-          straight from their phone. Check-in counts feed the pipeline so bid discussions have real
-          attendance behind them.
+          Open an event to check prospects in as they arrive. Any member can do it, and the counts
+          show up on each prospect.
         </p>
         <div className="flex shrink-0 items-center gap-2">
-          {/* View toggle */}
-          <div className="flex gap-1 rounded-lg bg-muted p-1">
-            <button
-              type="button"
-              onClick={() => setViewMode('list')}
-              className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors ${
-                viewMode === 'list'
-                  ? 'bg-background text-foreground shadow-sm'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              List
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('calendar')}
-              className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors ${
-                viewMode === 'calendar'
-                  ? 'bg-background text-foreground shadow-sm'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              Calendar
-            </button>
+          <div className="inline-flex gap-1 rounded-full bg-muted p-1">
+            {viewButton('list', 'List')}
+            {viewButton('calendar', 'Calendar')}
           </div>
           {canManage && (
             <button
               type="button"
-              onClick={() => setShowAddEvent(!showAddEvent)}
-              className="px-3 py-1.5 text-sm font-medium rounded-md bg-primary text-primary-foreground hover:bg-primary/90 transition-colors"
+              onClick={() => setShowAddEvent(true)}
+              className={`${PILL} ${PILL_BRAND} gap-1.5`}
             >
-              Add Event
+              <Plus size={15} />
+              Add event
             </button>
           )}
         </div>
@@ -125,9 +131,7 @@ export function EventsPanel({
       )}
 
       {events.length === 0 ? (
-        <div className="text-center py-12 text-muted-foreground text-sm">
-          No recruitment events yet. Click &quot;Add Event&quot; to get started.
-        </div>
+        empty('Schedule the first one with Add event.')
       ) : viewMode === 'list' ? (
         <EventList
           events={events}

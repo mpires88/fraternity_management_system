@@ -1,7 +1,8 @@
+import { ChevronRight } from 'lucide-react'
 import Link from 'next/link'
 import { MemberAvatar } from '@/components/shared/member-avatar'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import type { FamilyLines, LineageNode, LineagePerson, LineStart } from '@/lib/utils/family-lines'
+import { membersText, Panel, TAG } from './member-styles'
 
 export type LinePerson = LineagePerson & {
   full_name: string
@@ -115,10 +116,12 @@ export function FamilyLinesView({
   const gaps = data.unlinked.filter((u) => u.start !== 'founder')
   if (data.lines.length === 0) {
     return (
-      <p className="text-sm text-muted-foreground">
-        No big brothers have been recorded yet. Set one on a member&apos;s profile to start a family
-        line.
-      </p>
+      <div className="rounded-2xl border border-border bg-card px-6 py-12 text-center">
+        <p className="font-semibold text-foreground">No family lines yet</p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          A line starts when a member has a big brother on his profile.
+        </p>
+      </div>
     )
   }
   return (
@@ -127,27 +130,26 @@ export function FamilyLinesView({
         <details
           key={line.person.id}
           open={i === 0}
-          className="group/line rounded-xl border border-border bg-card"
+          className="group/line rounded-2xl border border-border bg-card"
         >
           {/* A line has no name of its own yet; it is labelled by who starts it. */}
-          <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
-            <span
+          <summary className="flex cursor-pointer list-none items-center gap-3 rounded-2xl px-5 py-3.5 hover:bg-accent/50 [&::-webkit-details-marker]:hidden">
+            <ChevronRight
+              size={16}
               aria-hidden="true"
               className="text-muted-foreground transition-transform group-open/line:rotate-90"
-            >
-              ›
-            </span>
+            />
             <MemberAvatar
               src={line.person.profile_photo}
               fullName={line.person.full_name}
               size="sm"
             />
-            <span className="font-medium text-foreground">
+            <span className="font-semibold text-foreground">
               Starts with {shownName(line.person)}
             </span>
-            <span className="ml-auto text-xs text-muted-foreground">{line.size} members</span>
+            <span className={`ml-auto ${TAG}`}>{membersText(line.size)}</span>
           </summary>
-          <div className="ftree overflow-x-auto border-t border-border px-4 py-5">
+          <div className="ftree overflow-x-auto border-t border-border px-5 py-5">
             <ul>
               <Branch
                 node={line}
@@ -160,28 +162,23 @@ export function FamilyLinesView({
       ))}
 
       {showGaps && gaps.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Not in a family line ({gaps.length})</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="mb-3 text-sm text-muted-foreground">
-              A candidate gets a nickname and a big brother when he becomes a brother. Every brother
-              has a big brother unless he is a founder. Open a profile to set one.
-            </p>
-            <ul className="grid gap-1 sm:grid-cols-2 lg:grid-cols-3">
-              {gaps.map((u) => (
-                <li key={u.person.id}>
-                  <ListPerson
-                    person={u.person}
-                    base={base}
-                    note={u.person.initiated ? undefined : 'Not a brother yet'}
-                  />
-                </li>
-              ))}
-            </ul>
-          </CardContent>
-        </Card>
+        <Panel title="Not in a family line" aside={<span className={TAG}>{gaps.length}</span>}>
+          <p className="mb-3 text-sm text-muted-foreground">
+            A candidate gets a nickname and a big brother when he becomes a brother. Every brother
+            has a big brother unless he is a founder. Open a profile to set one.
+          </p>
+          <ul className="grid gap-1 sm:grid-cols-2 lg:grid-cols-3">
+            {gaps.map((u) => (
+              <li key={u.person.id}>
+                <ListPerson
+                  person={u.person}
+                  base={base}
+                  note={u.person.initiated ? undefined : 'Not a brother yet'}
+                />
+              </li>
+            ))}
+          </ul>
+        </Panel>
       )}
     </div>
   )

@@ -1,5 +1,6 @@
 'use client'
 
+import { Paperclip } from 'lucide-react'
 import { useState } from 'react'
 import { getReceiptUrls } from '@/actions/reimbursements.action'
 import type { ReimbursementWithDetails } from '@/dal/reimbursements'
@@ -34,9 +35,9 @@ export function ReceiptLinks({
   const receiptPaths = item.receipt_paths
 
   return (
-    <div className="text-xs mt-1">
+    <div className="text-[13px] mt-1.5">
       {receiptUrls ? (
-        <span className="flex gap-2 flex-wrap">
+        <span className="flex gap-3 flex-wrap">
           {receiptPaths.map((path, i) =>
             receiptUrls[path] ? (
               <a
@@ -44,7 +45,7 @@ export function ReceiptLinks({
                 href={receiptUrls[path]}
                 target="_blank"
                 rel="noreferrer"
-                className="text-blue-600 dark:text-blue-400 hover:underline"
+                className="font-semibold text-brand hover:underline"
               >
                 Receipt {i + 1}
               </a>
@@ -60,8 +61,9 @@ export function ReceiptLinks({
           type="button"
           onClick={handleShowReceipts}
           disabled={loadingReceipts}
-          className="text-blue-600 dark:text-blue-400 hover:underline disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 font-semibold text-brand hover:underline disabled:opacity-50"
         >
+          <Paperclip size={13} />
           {loadingReceipts
             ? 'Loading receipts…'
             : `View ${receiptPaths.length} receipt${receiptPaths.length !== 1 ? 's' : ''}`}

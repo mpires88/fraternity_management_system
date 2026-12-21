@@ -1,4 +1,5 @@
 import type { DbClient, MutationResult } from '@/dal/types'
+import { groupRowName } from '@/lib/utils/group-names'
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -52,7 +53,7 @@ export async function getIssuesForGroupDal(
        assignee:persons!issues_assigned_to_fkey(full_name),
        facility:facilities(name),
        room:rooms(name),
-       escalated_group:groups!issues_escalated_to_group_id_fkey(name)`
+       escalated_group:groups!issues_escalated_to_group_id_fkey(name, is_primary, organizations(name, legal_name))`
     )
     .or(`group_id.eq.${groupId},escalated_to_group_id.eq.${groupId}`)
     .order('created_at', { ascending: false })
@@ -79,7 +80,7 @@ export async function getIssueByIdDal(
        assignee:persons!issues_assigned_to_fkey(full_name),
        facility:facilities(name),
        room:rooms(name),
-       escalated_group:groups!issues_escalated_to_group_id_fkey(name)`
+       escalated_group:groups!issues_escalated_to_group_id_fkey(name, is_primary, organizations(name, legal_name))`
     )
     .eq('id', issueId)
     .maybeSingle()
@@ -93,7 +94,11 @@ function mapIssueRow(row: Record<string, unknown>): IssueWithDetails {
   const assignee = row.assignee as { full_name: string } | null
   const facility = row.facility as { name: string } | null
   const room = row.room as { name: string } | null
-  const escalatedGroup = row.escalated_group as { name: string } | null
+  const escalatedGroup = row.escalated_group as {
+    name: string
+    is_primary: boolean | null
+    organizations: unknown
+  } | null
 
   return {
     ...(row as unknown as IssueRow),
@@ -101,7 +106,7 @@ function mapIssueRow(row: Record<string, unknown>): IssueWithDetails {
     assignee_name: assignee?.full_name ?? null,
     facility_name: facility?.name ?? null,
     room_name: room?.name ?? null,
-    escalated_group_name: escalatedGroup?.name ?? null,
+    escalated_group_name: escalatedGroup ? groupRowName(escalatedGroup) : null,
   }
 }
 
@@ -326,6 +331,28 @@ export async function findMemberGroupAmongDal(
 }
 
 export async function getGroupNameDal(supabase: DbClient, groupId: string): Promise<string | null> {
-  const { data } = await supabase.from('groups').select('name').eq('id', groupId).maybeSingle()
-  return data?.name ?? null
+  const { data } = await supabase
+    .from('groups')
+    .select('name, is_primary, organizations(name, legal_name)')
+    .eq('id', groupId)
+    .maybeSingle()
+  return data ? groupRowName(data) : null
+}
+
+/** Name and phone of the given people, sorted by name (for "who to call"). */
+export async function getPersonContactsDal(
+  supabase: DbClient,
+  personIds: string[]
+): Promise<Array<{ id: string; name: string; phone: string | null }>> {
+  if (personIds.length === 0) return []
+  const { data } = await supabase
+    .from('persons')
+    .select('id, full_name, phone')
+    .in('id', personIds)
+    .order('full_name')
+  return (data ?? []).map((p) => ({
+    id: p.id,
+    name: p.full_name,
+    phone: p.phone?.trim() || null,
+  }))
 }

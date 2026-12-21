@@ -1,17 +1,16 @@
 'use client'
 
-import { ChevronDown, CircleUser, LogOut, Menu } from 'lucide-react'
+import { ChevronDown, CircleUser, LogOut, Menu, SlidersHorizontal } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { AdminSwitcher } from '@/components/layout/admin-switcher'
 import { NavIcon } from '@/components/layout/nav-icons'
 import { NotificationBell } from '@/components/layout/notification-bell'
-import { ThemeSelector } from '@/components/layout/theme-selector'
-import { ThemeToggle } from '@/components/layout/theme-toggle'
 import { useNavigation } from '@/components/layout/use-navigation'
 import { useOrg } from '@/lib/context/org-context'
 import { createClient } from '@/lib/supabase/client'
+import { chapterName, groupNamesFromContext } from '@/lib/utils/group-names'
 import { isNavActive, type NavItem, navHref } from '@/lib/utils/navigation'
 
 const STORAGE_KEY = 'sidebar-collapsed'
@@ -20,6 +19,10 @@ export function AppSidebar() {
   const { parentOrg, org, group, person, allGroups, switchGroup, isPlatformAdmin } = useOrg()
   const { nav, base } = useNavigation()
   const pathname = usePathname()
+  const names = groupNamesFromContext({ group, org, parentOrg, allGroups })
+  const primaryGroupName = allGroups.find(
+    (m) => m.group.organization_id === org.id && m.group.is_primary
+  )?.group.name
   const router = useRouter()
   const [switcherOpen, setSwitcherOpen] = useState(false)
   const [collapsed, setCollapsed] = useState(false)
@@ -32,6 +35,11 @@ export function AppSidebar() {
     const next = !collapsed
     setCollapsed(next)
     localStorage.setItem(STORAGE_KEY, next ? '1' : '0')
+  }
+
+  /** Same-organization groups get the chapter wording; others keep their own name. */
+  function switcherName(g: typeof group) {
+    return g.organization_id === org.id && g.is_primary ? chapterName(org.name, g.name) : g.name
   }
 
   async function handleSignOut() {
@@ -54,12 +62,12 @@ export function AppSidebar() {
               // biome-ignore lint/performance/noImgElement: external URL, domain unknown at build time
               <img
                 src={parentOrg.logo_url}
-                alt={group.name}
+                alt={names.full}
                 className="w-7 h-7 rounded object-contain"
               />
             ) : (
               <div className="w-7 h-7 rounded bg-brand flex items-center justify-center text-brand-foreground text-xs font-bold">
-                {group.name.charAt(0)}
+                {names.short.charAt(0)}
               </div>
             )
           ) : (
@@ -72,19 +80,21 @@ export function AppSidebar() {
                   // biome-ignore lint/performance/noImgElement: external URL, domain unknown at build time
                   <img
                     src={parentOrg.logo_url}
-                    alt={group.name}
+                    alt={names.full}
                     className="w-7 h-7 rounded object-contain shrink-0"
                   />
                 ) : (
                   <div className="w-7 h-7 rounded bg-brand flex items-center justify-center text-brand-foreground text-xs font-bold shrink-0">
-                    {group.name.charAt(0)}
+                    {names.short.charAt(0)}
                   </div>
                 )}
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold text-sidebar-foreground truncate">
-                    {group.name}
+                  <p className="text-sm font-semibold leading-tight text-sidebar-foreground line-clamp-2">
+                    {names.short}
                   </p>
-                  <p className="text-xs text-muted-foreground truncate">{parentOrg?.name}</p>
+                  {names.context && (
+                    <p className="text-xs text-muted-foreground truncate">{names.context}</p>
+                  )}
                 </div>
                 {allGroups.length > 1 && (
                   <ChevronDown
@@ -107,24 +117,26 @@ export function AppSidebar() {
         {switcherOpen && !collapsed && (
           <div className="absolute left-2 right-2 top-full mt-1 bg-popover border border-border rounded-lg shadow-lg z-50 py-1">
             {allGroups
-              .filter((m) => m.group.id !== org.id)
+              .filter((m) => m.group.id !== group.id)
               .map((m) => (
                 <button
                   key={m.group.id}
                   onClick={() => {
                     setSwitcherOpen(false)
-                    switchGroup(m.group.slug, m.orgSlug, m.parentSlug ?? undefined)
+                    switchGroup(m.group.slug, m.orgCode)
                   }}
                   className="flex items-center gap-2 w-full px-3 py-2 text-left hover:bg-accent transition-colors"
                 >
                   <div className="w-6 h-6 rounded bg-muted flex items-center justify-center text-muted-foreground text-xs font-bold shrink-0">
-                    {m.group.name.charAt(0)}
+                    {switcherName(m.group).charAt(0)}
                   </div>
                   <div className="min-w-0">
-                    <p className="text-sm text-foreground truncate">{m.group.name}</p>
-                    <p className="text-xs text-muted-foreground truncate">
-                      {m.group.group_type ?? 'group'}
-                    </p>
+                    <p className="text-sm text-foreground truncate">{switcherName(m.group)}</p>
+                    {m.group.organization_id === org.id && !m.group.is_primary && (
+                      <p className="text-xs text-muted-foreground truncate">
+                        {chapterName(org.name, primaryGroupName)}
+                      </p>
+                    )}
                   </div>
                 </button>
               ))}
@@ -174,7 +186,7 @@ export function AppSidebar() {
 
       {/* User footer */}
       <div className={`py-3 border-t border-sidebar-border ${collapsed ? 'px-2' : 'px-4'}`}>
-        <div className={`flex items-center gap-2 mb-2 ${collapsed ? 'justify-center' : ''}`}>
+        <div className={`flex items-center gap-2 mb-2 ${collapsed ? 'flex-col' : ''}`}>
           <Link
             href={`${base}/profile`}
             title={collapsed ? person.full_name : undefined}
@@ -183,18 +195,18 @@ export function AppSidebar() {
             {person.full_name.charAt(0)}
           </Link>
           {!collapsed && (
-            <>
-              <div className="flex-1 min-w-0">
-                <Link
-                  href={`${base}/profile`}
-                  className="text-sm font-medium text-sidebar-foreground truncate hover:text-brand transition-colors block"
-                >
-                  {person.full_name}
-                </Link>
-              </div>
-              <NotificationBell />
-            </>
+            <div className="flex-1 min-w-0">
+              <Link
+                href={`${base}/profile`}
+                className="text-sm font-medium text-sidebar-foreground truncate hover:text-brand transition-colors block"
+              >
+                {person.full_name}
+              </Link>
+            </div>
           )}
+          {/* Always rendered, in the same slot, so collapsing neither hides
+              unread notifications nor refetches them. */}
+          <NotificationBell />
         </div>
         {!collapsed && (
           <>
@@ -205,13 +217,13 @@ export function AppSidebar() {
               <CircleUser size={13} />
               My Profile
             </Link>
-            <div className="flex items-center gap-2">
-              <ThemeToggle />
-              <ThemeSelector
-                orgPrimaryColor={parentOrg?.primary_color ?? null}
-                orgSecondaryColor={parentOrg?.secondary_color ?? null}
-              />
-            </div>
+            <Link
+              href={`${base}/my-settings`}
+              className="flex items-center gap-2 w-full px-2 py-1.5 text-xs text-muted-foreground hover:text-foreground hover:bg-accent rounded-md transition-colors mb-1"
+            >
+              <SlidersHorizontal size={13} />
+              My settings
+            </Link>
           </>
         )}
         <button

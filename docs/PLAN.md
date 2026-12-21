@@ -6,6 +6,604 @@ this document wins.
 
 ## Progress
 
+- **Sign-up password minimum is 8 (2026-12-21, USER DECISION).** The
+  invitation page now asks for at least 8 characters, matching the reset
+  page; `supabase/config.toml` `minimum_password_length` is 8 too. The hosted
+  project's own minimum is set in the Supabase dashboard (Authentication →
+  Sign In / Providers → Email) and is NOT changed by this commit.
+
+- **This branch's two migrations are LIVE (2026-12-20, user: "yes").**
+  `20261220000003_reimbursement_line_split` and
+  `20261220000004_organization_code` pushed to the hosted database (dry run
+  first: exactly these two). `lib/supabase/types.ts` regenerated; the
+  `untypedClient` / `untyped` workarounds are removed (dal/admin,
+  group-context, home, orgs, platform-admin, reimbursements, types) — the
+  notes below that say "not pushed" / "app does not load" are superseded.
+  Read back from the database: codes are `sn-et` (Epsilon Theta — no school
+  abbreviation is set, so it fell back to the chapter's initials, not
+  `sn-mit`) and `tn-tc` (Test Chapter); 5 reimbursements, none had a budget
+  line, so the split table starts empty. Check green, 400 tests.
+  Signed in as `officer@test.com` on a production build: every chapter page
+  answers on `/tn-tc/chapter/…`, the old `/test-national/test-chapter/…`
+  address redirects to the code, `/home` lands on the picker, the
+  Reimbursements page renders, and the real chapter's `/sn-et/…` is a 404
+  for the test persona. NOT done: `supabase/schema-reference.sql` (Docker
+  Desktop is off); changing a code was not exercised. Seen, unchanged: an
+  unknown page under a group (`/tn-tc/chapter/nonsense`) answers 200, not 404.
+  **Split exercised against the live database (2026-12-20, user: "yes"),
+  Test Chapter only, as the test personas with the anon key — 25 of 25:**
+  member and outsider cannot file or see a split they should not; nobody
+  writes the split table directly; a split that does not add up, repeats a
+  line, names a line outside the budget area or is not a list is refused and
+  writes nothing; the treasurer files 6 + 4 on a 10.00 request, refiling
+  replaces it; the requester sees it; the Budget spending read returns it;
+  treasurer send-back keeps the split and sets the note, re-approval clears
+  it; the amount stays frozen; the treasurer can refile after payment; a
+  paid request cannot be sent back. One temporary budget line and one
+  temporary request were created and removed. NOT covered: the area
+  officer's path (no test persona holds a position, and the one test
+  proposal has no position), and the screens themselves (direct database
+  calls, not clicks).
+
+- **`main` merged into this branch (2026-12-20, user: "bring it up to date
+  with main").** Brings in PRs #3 and #4: office needs an eligible status,
+  relationships and group create/delete are platform-admin only, officer
+  access ends at the group's own midnight, the advisory-group "who does this
+  email match" step, the Relationships screen. Nine conflicts resolved:
+  - `updateOrgDetailsDal`: this branch's name / legal name / address code
+    write, plus main's rule that module switches are written only when
+    changed and verified (`sameFlags`) and an empty name is refused.
+    `dal/admin.test.ts` rewritten for the merged behaviour (8 tests).
+  - Org details tab: this branch's version (it already made the names
+    platform-admin only, which is what main's change did).
+  - Overseer settings form: this branch's look, without the time zone
+    select (decision: time zone is the chapter's own setting).
+  - Advisory group form: main's check-then-confirm step, in this branch's
+    look. Platform admin layout: this branch's; "Relationships" added to
+    `platform-nav.tsx` and the page moved onto `pa-ui` parts.
+  - `dal/reimbursements.ts`: both imports. PLAN ledger: both sides kept.
+  **Migrations renumbered — two numbers were already taken and LIVE:**
+  `20261220000001_reimbursement_line_split.sql` → `20261220000003_…`,
+  `20261220000002_organization_code.sql` → `20261220000004_…` (neither had
+  been pushed: checked read-only, the live database has no
+  `reimbursement_line_allocations`, `reimbursements.return_note` or
+  `organizations.code`). Both still NOT PUSHED; everything this branch says
+  about the app not loading until they are still holds. The reimbursement
+  function authorizes through `get_my_module_admin_group_ids` /
+  `get_my_position_ids`, so it inherits the eligible-status and midnight
+  rules. Check green, 400 tests. Nothing was run signed in.
+
+- **Platform admin restyle (2026-12-20, UI only).** The platform admin area
+  now matches the app: side panel with icons, sections and a current-page
+  highlight (`components/platform-admin/platform-nav.tsx`, link row on narrow
+  screens), shared page parts in `components/platform-admin/pa-ui.tsx`, cards
+  from `components/admin/settings-card`. Plain labels (Nationals, Houses,
+  Administrators, "Set up a chapter", Connected / Not connected). The set-up
+  form has visible labels on every field. Fix: the national branding form now
+  shows an error when a save fails (it used to say "Saved" regardless). No
+  schema, action or DAL changes. Checked with sample data only — nothing
+  signed in, no real save.
+
+- **Short address codes: `/sn-mit/chapter/…` (2026-12-20, USER DECISION —
+  overrides the frozen `/[parent]/[org]/[group]` URL shape).** Migration
+  `20261220000004_organization_code.sql` (renumbered, see the merge entry) adds `organizations.code` (unique,
+  format-checked), generated once from the national's initials + the school's
+  abbreviation (fallback: the organization's initials), with a BEFORE INSERT
+  trigger so provisioning needs no change. Tested on a scratch Postgres 16
+  (backfill, clashes, trigger, constraints) — NOT pushed to the hosted DB.
+  Routes moved: `app/(app)/[code]/[group]/…`, picker at `/[code]`, the old
+  national page to `/national/[parent]`; `[parent]/layout.tsx` removed.
+  `getGroupContext` takes `{ orgCode, groupSlug }`; `allGroups` carry
+  `orgCode`; `lib/utils/hrefs.ts` builds every group link (`groupBasePath`,
+  `buildGroupHref`, `orgCodeProblem`). Old addresses: middleware passes
+  `x-pathname`, the group layout redirects `/parent/org/group/…` to the
+  code via `getOrgCodeByLegacySlugsDal`, with a `[...legacy]` catch-all to
+  give them a route. Settings > General shows the code; platform admins can
+  change it (validated, unique). `untypedClient` (dal/types.ts) is used for
+  the new column until types are regenerated. e2e `BASE` now
+  `/${E2E_ORG_CODE ?? 'tn-tc'}/chapter`.
+  **The app does not load until the migration is pushed.** User steps:
+  `supabase db push`, `npm run types:db`, regenerate schema-reference.sql,
+  then drop the `untypedClient` uses. Nothing here was run signed in.
+
+- **Legal name field in Settings > General (2026-12-20, user asked).**
+  The "Names" card now has "Chapter designation" (`organizations.name`) and
+  "Legal name" (`organizations.legal_name`, empty = not set). No schema
+  change. FOUND: `organizations` has no UPDATE policy for group admins —
+  only platform admins can write it — so the old name field silently did
+  nothing for a chapter admin (recurring finding #1). Now: the fields are
+  editable only when `isSuperUser`, read-only with a note otherwise;
+  `updateOrgDetailsDal` writes the organization only when a name changed
+  and verifies a row changed; the action validates lengths. Letting chapter
+  admins edit these needs an RLS change — NOT done, needs the user's
+  approval. Checked in the preview only; the save was not run.
+
+- **Two names per chapter: designation inside, legal name outside
+  (2026-12-20, user correction).** To national and inside the app the
+  chapter is "Epsilon Theta Chapter of Sigma Nu"; to the world it is "MIT
+  Chapter of Sigma Nu", which the user confirmed is
+  `organizations.legal_name`. `publicGroupName` / `publicGroupNameFromContext`
+  in `lib/utils/group-names.ts` (tested) return the legal name for the
+  primary group (fallback: the full designation); `groupRowName` now prefers
+  it too. Public name used on: the invitation page, the Documents and Polls
+  header sentences, and wherever one group is named to another (Oversight,
+  passed-up issue notification and card, Budget approver). Sidebar, pickers,
+  Home, Settings and Events keep the designation (user's choice).
+  Recruitment has no prospect-facing text that names the chapter. There is
+  no screen to edit `legal_name` yet. Selects not run against the DB.
+
+- **Group naming carried into notifications and cross-group labels
+  (2026-12-20, user asked).** New `groupRowName` in
+  `lib/utils/group-names.ts` (tested) names a group row read as
+  `name, is_primary, organizations(name)`. Used for: the "issue passed up
+  from ..." notification (`getGroupNameDal`), "Passed up to ..." on issue
+  cards, the approver group names on Budget (`getParentGroupsDal`), and
+  Oversight (replaces its local copy). Findings, nothing changed: the app
+  sends no emails of its own (password-reset emails are Supabase templates,
+  edited in the Supabase dashboard); housing contracts fill
+  `{{chapter_legal_name}}` from `organizations.legal_name` (falls back to
+  the org name) and that stays the legal name. The changed selects were not
+  run against the DB.
+
+- **Group naming: "Epsilon Theta Chapter of Sigma Nu" (2026-12-20, user
+  asked).** New pure helper `lib/utils/group-names.ts` (unit-tested) builds
+  the on-screen name from the three stored names: the organization's
+  primary group reads "{org} {primary group name}" with the national
+  underneath; any other group keeps its own name with "{chapter} of
+  {national}" underneath. The national's everyday name is the stored name
+  with legal endings trimmed ("Fraternity, Inc." etc. — user chose trimming
+  over a new column). Keys on `is_primary`, never group type. Applied to:
+  sidebar + group switcher (also fixed the switcher listing the current
+  group), phone top bar, both pickers, Home card, invitation page, Oversight,
+  and the header sentences on Settings / Events / Polls / Documents.
+  `dal/claims.ts`, `dal/orgs.ts`, `dal/oversight.ts` select the extra name
+  fields. A person outside the primary group cannot read its row, so its
+  name falls back to "Chapter". NOT changed: emails, notifications,
+  contracts, platform-admin, the national home page. Checked with sample
+  data in the preview only — the new selects were not run against the DB.
+
+- **Invitation page restyled (2026-12-20, user asked; UI only).**
+  `/claim/[token]` now uses `AuthShell` and the shared `AUTH_*` styles:
+  "You're invited" with a card naming the person and group, then "Create my
+  account" / "I already have an account" (one shared form, show/hide
+  password). Expired / already used / invalid links get their own screen
+  with a "Go to sign in" button. Same actions and Supabase calls; sign-up
+  still requires 6 characters (password reset requires 8 — not aligned).
+  Checked in the preview with a faked invitation only — no account made.
+
+- **Password pages restyled (2026-12-20, user asked; UI only).**
+  `/reset-password` and `/update-password` now use `AuthShell` like sign-in
+  (shared `AUTH_*` styles exported from `components/shared/auth-shell.tsx`;
+  login imports the input style from there). Reset: "Forgot your password?"
+  then a "Check your email" screen. Update: show/hide toggle, live
+  "At least 8 characters" hint, friendly expired-link message with a link
+  back to reset. Same Supabase calls as before. Checked in the preview
+  with faked replies only — no real email sent, no real password changed.
+
+- **Oversight page restyled (2026-12-20, user asked; UI only).**
+  `oversight/page.tsx` keeps its data loading and permission checks; the
+  read-only pieces moved to `components/oversight/oversight-views.tsx`
+  (header, pill tabs, roster table, contract list with "N of M signed by
+  everyone", empty states). `audience-control.tsx` and
+  `overseer-settings-form.tsx` restyled (brand colors, "Lock"/"Locked"
+  toggle). "vacant" is now "open". Checked with sample data in the preview
+  only — not signed in, no action run.
+
+- **Officers page restyled (2026-12-20, user asked; UI only).**
+  `components/members/officer-list.tsx` (also used read-only on Oversight)
+  is now a grid of position cards: title, holder with photo and email,
+  "Acting" / "Outgoing · helping until" tags, and a dashed "Open" card for
+  an empty position ("Vacant" is now "Open"). Header moved into the page,
+  PageHeader removed; admins get a "Change officers in Settings" link.
+  Checked with sample data in the preview only — not signed in, not at
+  phone width, not in dark mode.
+- **e2e specs brought in line with the restyled labels (2026-12-20).**
+  `signing.spec.ts` (Housing contracts panel; the house and term pickers are
+  labelled "Contract house" / "Contract term") and `rollover.spec.ts`
+  (missed in the Settings restyle: the counter now reads "N of 7 done", the
+  button is "Choose the new officers"). Neither spec was run here — they
+  need the dev database.
+- **Housing page restyled (2026-12-20, user asked; UI only).**
+  `occupancy-view` (also used read-only on Oversight) and `contracts-panel`;
+  header moved into the page, PageHeader removed. New: three figures at the
+  top (residents, rooms, open beds — rooms with no capacity add no open
+  beds). Room cards show "2 of 3" / "Full"; "End" is now "Move out", "Swap
+  here" is "Swap with", "+ Assign" is "Add a resident" and opens a
+  `FormDialog` (its error shows in the window). Contracts panel is no longer
+  collapsible, shows a
+  progress bar and plain status words (Signed / Opened, not signed / Not
+  opened yet / Declined / Expired / Cancelled; Manager signed / not signed
+  yet). The contract form is still inline, in four numbered parts; all
+  action calls and confirmations are unchanged apart from wording. Checked
+  with sample data in the preview only — not signed in, not at phone width,
+  not in dark mode.
+- **Light/dark and color theme removed from the side menu (2026-12-20,
+  user asked: "if light/dark mode is in settings it doesn't need to be in
+  the side panel").** `theme-toggle.tsx` and `theme-selector.tsx` deleted;
+  the side menu footer and the phone "More" sheet no longer show them. The
+  colour-theme picker (same palettes, same `brand-palette` local storage)
+  moved into the Appearance card on My settings as radio cards. Checked in
+  the preview only.
+- **Time zone moved to a new "My settings" page (2026-12-20, user asked:
+  "time zone should be in the users settings not their profile").** New
+  route `[group]/my-settings` (no data loading; the group layout already
+  checks sign-in) with the time zone card (moved to
+  `components/my-settings/`, unchanged behaviour) and a new Appearance card
+  (light/dark, the same next-themes switch as the side menu). Linked from
+  the side menu footer under My Profile and from the phone "More" sheet.
+  The card is gone from My Profile. Checked in the preview only.
+- **My Profile restyled (2026-12-20, user asked; UI only).** `profile-page`,
+  `address-card` (also shown on a member's profile), `change-request-dialog`
+  (now `FormDialog`), `personal-time-zone-card`, `profile-photo-upload`.
+  Sections renamed: About you / Addresses / Time zone / Records your
+  officers keep. Behaviour changes: "Change", "Add" and "Ask to change" are
+  always visible (they only appeared on hover, so never on a touch screen);
+  a failed save or photo upload now shows an error (both failed silently);
+  the duplicate read-only "About" card is gone; dates use `formatDay`;
+  the page refreshes after a change request so "Waiting for an officer"
+  shows at once. Address buttons reworded: Fix a mistake / I moved here /
+  Remove. Checked with sample data in the preview only — not signed in,
+  not at phone width, not in dark mode; photo upload not exercised.
+- **Members pages restyled (2026-12-20, user asked; UI only).** Roster,
+  member profile and family lines. New `components/members/member-styles.tsx`
+  (Panel, RolePill, StatusPill, NoRosterAccess) and
+  `member-profile-view.tsx` (the profile page is now data loading only).
+  Roster gained role filter pills beside the search. Invite and edit windows
+  are on `FormDialog`; the invite window says no email is sent and shows the
+  link to copy. Behaviour changes: the profile Edit button is now admins-only
+  (the action already refused everyone else) and a member looking at
+  themselves gets a link to My Profile; timeline dates use `formatDay`
+  (bare dates were parsed with `new Date` and could show a day early);
+  email and phone are mailto/tel links. Not done: `AddressCard` still has
+  the old card style (belongs to the My Profile restyle); `OfficerList`
+  untouched. Checked with sample data in the preview only — not signed in,
+  not at phone width, not in dark mode.
+- **Settings page restyled (2026-12-20, user asked; UI only).** New
+  `components/admin/settings-card.tsx` (Card parts with the same names as
+  `ui/card`, plus shared input/button styles); every tab imports from it.
+  Header moved into the page, PageHeader removed. Side menu renamed in plain
+  words: General, Features, Wording, Roles, Statuses, Positions, Terms, New
+  term rollover, Profile changes. Wording changes throughout (access levels,
+  status overrides "Same as their role / Never allowed / Always allowed",
+  terms "Make current", rollover "Finish the handover"). Rollover is now a
+  card with a progress bar. Behaviour changes, all small: deleting a role,
+  status, position or term type now asks for confirmation; Features and
+  Profile changes now show an error when a save fails (they failed
+  silently); the General Save button is disabled until the name changes;
+  term dates read "Aug 20, 2026". No action, DAL or schema change. Edit
+  forms still open inline under each list (not converted to dialogs).
+  Sample data only; `npm run check` passes. Not looked at on a phone width.
+
+- **Subgroups pages restyled (2026-12-20, user asked; UI only).** The list
+  and detail markup moved out of the two pages into
+  `components/subgroups/subgroup-list.tsx` and `subgroup-detail.tsx` (server
+  components; the pages only load data). List: header inside, sections by
+  type, cards with icon, member count and "Led by". Detail: back link,
+  members card, "Who leads it" and "About" cards in plain words. Create and
+  add-member windows now use `FormDialog`; membership type is four cards with
+  a one-line explanation. Removing a member now asks for confirmation and
+  shows an error if it fails (it used to fail silently). The "Locked" badge
+  is no longer shown (it only blocks deletion, which has no UI). No action,
+  DAL or schema change. Sample data only; `npm run check` passes.
+
+- **NOTE FOR THE PHONE VERSION — Issues (2026-12-20, user asked to record
+  this).** There is no phone mockup of Issues yet (`docs/mockups/` has none).
+  When one is designed or the page is tuned for phones, it must carry these
+  decisions, all made by the user on the desktop page today:
+  1. **Urgency has a fix-by timeframe**: Emergency = right away (same day),
+     High = within 3 days, Medium = within 2 weeks, Low = within 2 months
+     (`lib/utils/issue-urgency.ts` is the single source). The report form
+     shows the timeframe next to each choice; open issues show "Fix by
+     <date>" or "N days overdue".
+  2. **No building choice.** Members report problems in their own house. One
+     "Which room?" list of the house's rooms ending in "Other / not listed";
+     Other reveals a free-text "Where is it?".
+  3. **Emergency: who to call appears only AFTER the report is sent.** The
+     house manager(s)' names and tap-to-call numbers are shown on the "Report
+     sent. Now call." screen. Never show the numbers in the form before
+     sending — the user's reason: if the number is visible first, people call
+     and the issue never gets filed and tracked. Before sending, the form says
+     only "Send this report first. You will then see who to call."
+  4. Wording: statuses are New / Seen / Being worked on / Fixed / Won't be
+     fixed; "escalate" reads "Pass it up".
+  The components are shared with the phone width already (same
+  `components/issues/*`), so the behaviour is in place; what is NOT done is
+  looking at these screens at phone width (urgency cards stack to one column,
+  dialog height, tap targets).
+
+- **Issues: who to call in an emergency (2026-12-20, user asked).** The
+  issues page loads the house manager(s)' name and phone
+  (`getHouseManagerPersonIdsDal` → new `getPersonContactsDal` in
+  `dal/issues.ts`; falls back to full-access admins when nobody holds the
+  position) with the member's own client — `persons` is already readable by
+  fellow group members, no RLS change. The report form shows them when
+  Emergency is picked, and after an emergency report is sent the dialog
+  stays open on a "Report sent. Now call." screen with tap-to-call numbers.
+  Follow-up (user asked): the numbers are NOT shown in the form before
+  sending, only a line saying they appear after, so the report still gets
+  filed and tracked.
+  Sample data only; the contact query has not been run against the database.
+
+- **Issues: fix-by timeframes and a room picker (2026-12-20, user asked).**
+  New pure helper `lib/utils/issue-urgency.ts` (+ tests): emergency = same
+  day, high = 3 days, medium = 14, low = 60, counted in local calendar days
+  from `created_at`. The report form shows urgency as four cards with the
+  timeframe; open issue cards show "Fix by <date>" or "N days overdue".
+  The Building dropdown is gone: the page loads every room of the org's
+  facilities (`getRoomsForFacilityDal` per facility) and the form has one
+  "Which room?" list (grouped by building only when there is more than one)
+  ending in "Other / not listed", which reveals a free-text "Where is it?".
+  `facility_id` is taken from the chosen room, or the only facility. The room
+  list now shows for every issue type. No schema or action change; the
+  `getFacilityRooms` action is no longer used by the form. Sample data only.
+
+- **Issues page restyled (2026-12-20, user asked; UI only).** Header moved
+  into `IssueList` (PageHeader removed), Open/Closed pill switch, issue cards
+  with a kind icon, plain-language status pills (New / Seen / Being worked on /
+  Fixed / Won't be fixed), priority pill (medium is not shown), red outline
+  for open emergencies, resolution note box. Manage panel is now sections
+  (Where it stands / Who is handling it / Pass it up / Close it). Report form
+  is a `FormDialog` with its own error banner (`onError` prop removed).
+  No action, DAL or schema change. Checked with sample data only (not signed
+  in); `npm run check` passes.
+
+- **Reimbursements split across budget lines, with treasurer send-back
+  (2026-12-20, user asked; schema change approved).** Supersedes the two
+  entries below about `line_item_id` (and deletes the never-pushed migration
+  `…_reimbursement_line_item_after_payout.sql`). New migration
+  `20261220000003_reimbursement_line_split.sql` (renumbered, see the merge entry): table
+  `reimbursement_line_allocations` (SELECT policy mirrors the request's RLS; no
+  write policies), SECURITY DEFINER `set_reimbursement_allocations()` (atomic
+  replace; checks treasurer / area officer, lines belong to the area, amounts
+  add up exactly, treasurer-only once paid), `reimbursements.return_note`, and
+  an approved → submitted step (treasurer only) in
+  `enforce_reimbursement_transition`. `reimbursements.line_item_id` is now dead
+  (values copied into the new table). App: `validateSplit` + reworked
+  `rollupSpending` (lib, tested), allocations in the list/detail queries,
+  `setReimbursementAllocations` + `sendBackReimbursement` actions, split editor
+  in Approve and on the card, "Send back to the officer" in the treasurer panel.
+  Paying out = the treasurer accepting the split.
+  **NOT PUSHED / NOT RUN.** Until `supabase db push` runs, the Reimbursements
+  page and the budget spending figures load EMPTY (their queries embed the new
+  table). After the push run `npm run types:db`, regenerate
+  `schema-reference.sql`, then remove the `untyped()` cast in
+  `dal/reimbursements.ts`. Seen with sample data only.
+- **Budget line changeable after payout (2026-12-20, user approved the schema
+  change).** New migration `20261220000001_reimbursement_line_item_after_payout.sql`
+  adds one allowed same-status edit to `enforce_reimbursement_transition`:
+  `line_item_id` on reimbursed/credited rows when no other column moves
+  (rejected rows stay frozen). App side: `setReimbursementLineItemDal` and the
+  action now accept approved/reimbursed/credited; the card shows the link on
+  paid requests too. **NOT PUSHED: `supabase db push` still has to be run** —
+  until then, changing the line on a paid request fails with the trigger's
+  "resolved and read-only" error. `schema-reference.sql` was hand-patched with
+  the same function body instead of regenerated; `types.ts` is unaffected.
+- **Spent against budget + change budget line (2026-12-20, user asked).** Budget
+  detail now shows, per line, what has been spent (approved / paid out /
+  credited reimbursements assigned to it) next to the budgeted amount, amber
+  when over; proposal header shows "$X spent of $Y"; unassigned spending gets
+  its own row; treasurer also gets a grand total. Shown only to the treasurer
+  (all proposals) and an area's own officer (their proposal), matching
+  `reimbursements_select`. New `rollupSpending` (lib, unit-tested, integer
+  cents), `getSpendingForProposalsDal`, and `setReimbursementLineItem` action +
+  DAL so the officer/treasurer can assign or change the line while a request is
+  approved and unpaid. NO schema change: `enforce_reimbursement_transition`
+  freezes paid/credited/rejected rows, so the line cannot be changed after
+  payout (would need a trigger migration). Seen with sample data only — the new
+  query and action have NOT been run against the database.
+- **Reimbursements restyled (2026-12-20, user).** Header + "Request reimbursement"
+  in a `FormDialog` (errors shown inside it), three totals tiles (needs approval /
+  approved, not paid yet / paid out or credited — summed in integer cents),
+  Open/Closed pill switch, request cards with amount + status, and the action
+  panel split into Approve / Pay out or credit / Reject sections. An owner with
+  no other rights gets a direct Withdraw button. Labels only, no logic change:
+  Pending → "Needs approval", Approved → "Approved, not paid yet",
+  Active/Resolved → Open/Closed, Pay Out → "Mark as paid out".
+  Seen with sample data only — no signed-in run, no action or upload executed.
+- **Budget list and budget detail restyled (2026-12-20, user).** List: rows with
+  status pills, "New budget" in a `FormDialog` with the three approval modes
+  explained. Detail: back link + title + workflow buttons, a steps strip with one
+  sentence on what happens next (replaces the info tooltip), total + by-category
+  bars, proposal cards, add-proposal dialog. Wording only, no logic change:
+  Ratified → "Final", Compile → "Send for review", Approve → "Sign off",
+  Ratify → "Make final", Return → "Send back", ratification vote → "member vote".
+  `e2e/budget.spec.ts` selectors updated to the new labels but NOT run (needs the DB).
+  Seen with sample data only — no signed-in run, no action executed.
+- **Recruitment Events tab and prospect profile restyled (2026-12-20, user).**
+  Events tab: date-block list with check-in, pill Day/Week/Month calendar, add-event
+  form moved into `FormDialog` (rejects end before start), check-in errors shown.
+  Calendar now opens on today's week (was the 1st of the month) and the week label
+  is fixed ("Dec 20 – 26, 2026"). Prospect profile: header with photo/status/actions,
+  feedback, details, events attended; breadcrumb replaced by a back link. Seen with
+  sample data only — no signed-in run, no action executed.
+- **Recruitment main screen restyled (2026-12-20, user).** `/recruitment`
+  has the shared header, a Prospects / Events pill switch, status filter
+  chips, and the prospect table as a row list (avatar, school year, event
+  and feedback counts, status pill, expand for detail). Add prospect and
+  the convert window ("Add as member") use `FormDialog`. Failed actions
+  now show a message. Button names changed: Create vote → Start bid vote,
+  View ballot → See bid vote, Convert → Add as member, Decline → Mark
+  declined. No action, DAL or RLS change. **Not restyled yet:** the Events
+  tab (`components/recruitment/events/*`) and the prospect profile page.
+  Seen with sample data only.
+
+- **Signing panel and comments restyled (2026-12-20, user).**
+  `SigningPanel` (status pill, deadline in chapter time, signer rows,
+  pill-button dialogs) and the shared `CommentsSection` (also used on the
+  budget page) now match the new look. Handlers and the consent wording
+  are unchanged; comment actions now show a message when they fail.
+  Seen with sample data only — nothing was signed, declined or posted
+  against the database.
+
+- **Documents pages restyled (2026-12-20, user).** `/documents` groups
+  documents into In review / Drafts / Approved with archived ones folded
+  away, and adds a "Waiting for your signature" section from the existing
+  `getMyPendingSignaturesDal`. The document page has a back link, status
+  pill and pill actions; failed actions show a message. In review, the old
+  "Edit & Return to Draft" button opened an editor with no Save; it is now
+  "Edit" with Save/Cancel (the status is not changed — there is no
+  return-to-draft action). `PollDialog` moved to
+  `components/ui/form-dialog.tsx` (`FormDialog`) so documents can share
+  it. `SigningPanel` and `CommentsSection` are untouched. No action, DAL
+  or RLS change. Seen with sample data only.
+
+- **Closed-poll results are tallied with the service role (2026-12-19,
+  user).** Found by reading RLS, not by running it: `votes_select` shows a
+  member only their own vote on a secret ballot, and
+  `poll_participants_select` only their own row, so a member's results
+  window (and the budget page's ratification summary — budget and bid
+  votes are always secret) tallied one vote of one eligible. `getPollDetail`
+  and the budget page now gate on the caller's own read of a closed poll,
+  then tally through `getBallotsForPoll` (vote data only, no voter ids)
+  with the service-role client. No RLS change. **Not verified against the
+  database** — needs a signed-in member looking at a closed secret ballot.
+
+- **New poll is a five-step wizard (2026-12-19, user).** Question → How
+  people vote → Choices → Rules → Review
+  (`components/polls/create-poll-wizard.tsx`), each option with a short
+  explanation written from what the calculator and RLS actually do (a
+  motion's first choice is the Yes side; quorum counts abstentions). A
+  motion pre-fills Yes / No; the wizard also sets `allow_abstain`, which
+  the old form never exposed. No action, DAL or schema change. Seen with
+  sample data; Save draft was not pressed against the database.
+
+- **Polls page restyled (2026-12-19, user).** `/polls` now groups polls
+  into Open for voting / Drafts / Closed in the shared list style, with
+  plain-word voting methods and the closing time. The vote, results and
+  new-poll windows use the shared `Dialog` (Esc and focus handling) through
+  `components/polls/poll-dialog.tsx`; `BallotForm` and `ResultsBody` are
+  split from their loaders. A failed load, vote, create, open or close now
+  shows a message instead of closing silently. No action, DAL or RLS
+  change. Seen with sample data only; no button was pressed against the
+  database. Not addressed: poll actions rely on RLS alone (recurring
+  finding 5), and "Close voting" has no confirmation step.
+
+- **Week view density is the viewer's choice (2026-12-19, user).** A
+  Roomy / Medium / Compact picker (60 / 44 / 32 px per hour) shows in the
+  Events week view; the choice is kept in `localStorage`
+  (`events-week-density`), so it is per browser, not per account. Default
+  is Medium. Seen with sample data: default, switching, and the choice
+  surviving a reload. The picker has a small "Density" label above it, and the
+  category filter a matching "Filter" label.
+
+- **Event times also show chapter time (2026-12-19, user).** In the
+  Upcoming list and the event dialog, a viewer off the chapter's clock sees
+  "11:00 AM – 1:00 PM your time (2:00 PM – 4:00 PM ET)"; on the chapter's
+  clock nothing changes. New pure helper `chapterTimeRangeSuffix`
+  (`lib/utils/dates.ts`, unit-tested). "Your time" here is the DEVICE's
+  zone, because the calendar grids are laid out in it; a profile
+  `time_zone` that differs from the device is not applied on this page
+  (it is for requirement deadlines). Week/Month grids are unchanged. Seen
+  with sample data in a browser set to Pacific and to Eastern.
+
+- **Events page restyled (2026-12-19, user: continue the redesign).**
+  `components/events/events-calendar.tsx`: opens on an "Upcoming" list
+  (Next 7 days / Later, past events folded away) instead of a mostly empty
+  week grid; Week and Month remain. Fixed along the way: Month view's
+  arrows moved a week at a time (now a month); the week grid opened at 7 AM
+  with evening events out of sight (now scrolls to the week's first event);
+  the date arrows showed but did nothing in list view (hidden there); the
+  empty state said "Create one to get started" though this page has no
+  create button; the calendar rendered on the server in the server's time
+  zone and re-rendered in the browser (hydration error) — it now draws
+  after mount. Read-only page, no DAL or action changes. Seen at 1440px
+  with sample data only.
+  (Chapter time was added in the entry above.)
+
+- **Members can open a requirement's page (2026-12-19, user: "admins are
+  the only ones that can create requirements but members should be able to
+  see their requirements").** `requirements/[id]` used to answer every
+  non-admin with "You don't have permission", yet the home page links
+  members there. Non-admins now get `MyRequirementDetail`: the title, kind,
+  due date and description, their own standing with the same one action as
+  the list, and (quota) their own logged entries. They do NOT see other
+  members' assignments. Admins keep the existing everyone-at-once view;
+  creating/editing stays admin-only (Manage view). The page now also
+  answers "not found" when the requirement belongs to a different group
+  than the URL. New DAL read `getMyAssignmentForRequirement`. NO RLS or
+  action changes: the existing policies already let a member read their
+  group's requirements, their own assignment and its entries
+  (`requirements_select`, `requirement_assignments_select`,
+  `requirement_progress_entries_select` in schema-reference.sql). Rows in
+  the Mine list now link to this page. Seen with sample data only; the
+  member path has NOT been run against the database.
+
+- **Requirements page restyled to match the new home (2026-12-19, user).**
+  One "Requirements" header; admins get a Mine / Manage switch
+  (`?view=manage`) instead of both stacked on one long page, and only the
+  shown view's data is loaded. Mine: progress card, then Overdue / To do /
+  Waiting for an officer / Done as grouped lists (sorted with
+  `bucketChecklist`, chapter time), same two actions as before (mark
+  done/submit, log quota progress) which now show the action's error
+  instead of failing silently. Manage: unchanged apart from its heading.
+  New `components/ui/segmented-links.tsx` (the home switch uses it too).
+  Presentation only: no DAL or action changes. Seen at 1440px with sample
+  data only; NOT seen signed in, buttons not exercised (no database), not
+  looked at on a phone width or in dark mode.
+  (The admin-only `requirements/[id]` dead end found here is fixed in the
+  entry above.)
+
+- **Notification bell stays visible in the collapsed sidebar (2026-12-19,
+  user).** `components/layout/app-sidebar.tsx`: the bell used to render only
+  when the sidebar was expanded; it now sits under the avatar when
+  collapsed. Seen with sample data only: the bell shows and its panel opens
+  over the page; unread counts were not seen (no database here).
+
+- **Default in-app accent is now the logo's indigo (2026-12-19, user).** The
+  `default` entry in `STATIC_PALETTES` (`lib/utils/color.ts`) changed from
+  purple `#7C3AED` to indigo `#3848A6` and is named "Indigo"; the id is
+  unchanged so stored choices carry over. A national organization with its
+  own `primary_color` still opens in that colour, as before. Seen on the
+  home page with sample data only (light mode).
+
+- **Home (group dashboard) redesigned (2026-12-19, user picked layout "B").**
+  Title bar ("Home", name · role · term) with the Mine/Chapter switch and
+  "Add receipt"; the Mine view opens with summary cards (progress ring, next
+  deadline with its one action, and for admins the review queue count), then
+  "Needs attention" (overdue + signatures), a dated "Coming up" timeline
+  that now also holds open polls (the separate "Votes open" list is gone),
+  and "Waiting for an officer". Right column: one card for the group
+  (member counts + up to 5 officers) and recent documents. Chapter view
+  keeps its content, restyled to match. New pure helpers `comingUp` /
+  `nextDeadline` in `lib/utils/home.ts` (unit-tested); components in
+  `components/home/home-sections.tsx` (`ProgressCard`, `WaitingBanner`,
+  `MyChecklist` removed). Presentation only: same DAL calls, same hrefs, no
+  action changes. Seen in a browser at 1440px with sample data only; NOT
+  seen signed in, and NOT looked at on a phone width or in dark mode.
+
+- **Renamed to "Chapter Portal"; landing page and the two pickers restyled
+  (2026-12-19, user).** `PRODUCT_NAME` is now `Chapter Portal` (README,
+  CLAUDE.md and the legal drafts follow). STILL TO DO BY HAND: the
+  `platform_settings.product_name` row still says the old name — change it at
+  `/platform-admin/settings`. The landing page no longer lists features (not
+  all ship at launch): one headline, a sign-in button and three general
+  points. The organization picker (`/home`) and the group picker
+  (`/[parent]/[org]`) are now card grids from
+  `components/home/group-picker.tsx` inside a shared `PickerShell` (top bar
+  with the product name and a Sign out button — these screens had no way to
+  sign out). Presentation only: no DAL, redirect or href changes.
+  `/[parent]/home` was left as it was. Seen in a browser with sample data
+  only (temporary preview pages, not committed) — this session had no
+  database keys, so NOT seen signed in, and Sign out was not exercised.
+  Temporary logo chosen (user, same day): the doorway mark, option A of six
+  drawn in a design canvas. It is `components/shared/brand-logo.tsx`
+  (`BrandMark`, `BrandLogo`), shown on the landing page, the sign-in card
+  and the picker top bar; `app/favicon.ico` is rendered from the same
+  drawing. Not yet in the app sidebar or in emails.
+  Sign-in page restyled (user, same day): form on the left, brand panel on
+  the right on wide screens, via `components/shared/auth-shell.tsx`. The
+  submit logic is unchanged; inputs gained ids, labels and autocomplete.
+  Reset-password, update-password and claim still have the old card. Seen in
+  a browser without a database, so an actual sign-in was NOT exercised.
+  Home screen bug fixed (same day): the pill button classes (`PILL`, …)
+  lived in the `'use client'` file `quick-status-button.tsx`, and the server
+  component `home-sections.tsx` imported them — a server component gets a
+  reference, not the string, so Receipt, Sign, Details, Log, Review and
+  Verify rendered unstyled. They are now in `components/home/pill-styles.ts`.
+  Seen in the dev server with sample data; not checked in a production build.
+  Launch is invitation-only (user, same day): chapters cannot add
+  themselves; once a chapter is in the system its members are invited by
+  email. The landing page says so and offers no sign-up.
 - **Officer cutoff and group rules PUSHED (2026-12-19 evening, user:
   "yes").** `20261220000001_officer_cutoff_group_time.sql` and
   `20261220000002_groups_platform_admin_only.sql` are live (dry run listed

@@ -1,6 +1,7 @@
 import { SETTINGS_OVERSEER_TYPES } from '@/dal/platform-settings'
 import { holdsCurrentPositionDal } from '@/dal/positions'
 import type { DbClient, MutationResult } from '@/dal/types'
+import { groupRowName } from '@/lib/utils/group-names'
 import {
   canViewOversight,
   effectiveOversightPermissions,
@@ -49,7 +50,7 @@ export async function getOverseenGroupsDal(
       .in('id', [...new Set(rels.map((r) => r.relationship_type_id))]),
     supabase
       .from('groups')
-      .select('id, name, organization_id')
+      .select('id, name, organization_id, is_primary, organizations(name, legal_name)')
       .in(
         'id',
         rels.map((r) => r.child_group_id)
@@ -67,7 +68,7 @@ export async function getOverseenGroupsDal(
     out.push({
       relationshipId: r.id,
       groupId: group.id,
-      name: group.name,
+      name: groupRowName(group),
       organizationId: group.organization_id,
       relationshipName: type.name,
       audience: oversightAudience(r.settings),

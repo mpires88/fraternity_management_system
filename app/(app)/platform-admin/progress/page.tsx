@@ -1,3 +1,5 @@
+import { PA_PANEL, PA_PILL, PageHeader } from '@/components/platform-admin/pa-ui'
+
 const PHASES: {
   phase: number
   name: string
@@ -143,19 +145,19 @@ const STATUS_STYLES: Record<
   'in-progress': {
     bg: 'bg-amber-500/10',
     text: 'text-amber-600 dark:text-amber-400',
-    label: 'In Progress',
+    label: 'In progress',
     ringColor: 'ring-amber-500/30',
   },
   'schema-done': {
     bg: 'bg-blue-500/10',
     text: 'text-blue-600 dark:text-blue-400',
-    label: 'Schema Done',
+    label: 'Database ready',
     ringColor: 'ring-blue-500/30',
   },
   'not-started': {
     bg: 'bg-zinc-500/10',
     text: 'text-zinc-500',
-    label: 'Not Started',
+    label: 'Not started',
     ringColor: 'ring-zinc-500/30',
   },
 }
@@ -366,12 +368,10 @@ export default function ProgressPage() {
 
   return (
     <div className="max-w-4xl space-y-8">
-      <div>
-        <h1 className="text-2xl font-semibold text-foreground">Project Progress</h1>
-        <p className="text-sm text-muted-foreground mt-1">
-          Implementation phases from the active plan (docs/PLAN.md)
-        </p>
-      </div>
+      <PageHeader
+        title="Build progress"
+        description="Where each phase of the build plan stands (docs/PLAN.md)."
+      />
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         <SummaryCard
@@ -381,26 +381,26 @@ export default function ProgressPage() {
         />
         <SummaryCard
           value={inProgress}
-          label="In Progress"
+          label="In progress"
           accent="text-amber-600 dark:text-amber-400"
         />
         <SummaryCard
           value={schemaDone}
-          label="Schema Done"
+          label="Database ready"
           accent="text-blue-600 dark:text-blue-400"
         />
-        <SummaryCard value={notStarted} label="Not Started" accent="text-zinc-500" />
+        <SummaryCard value={notStarted} label="Not started" accent="text-zinc-500" />
       </div>
 
-      <div className="rounded-lg border border-border overflow-hidden">
-        <div className="px-5 py-3 bg-muted/40 flex items-center justify-between">
-          <span className="text-sm font-medium text-foreground">Overall</span>
+      <div className={`${PA_PANEL} overflow-hidden`}>
+        <div className="flex items-center justify-between px-5 py-3.5">
+          <span className="text-sm font-semibold text-foreground">Overall</span>
           <span className="text-sm tabular-nums text-muted-foreground">
             {completed}/{PHASES.length} phases ({pct}%)
           </span>
         </div>
-        <div className="h-1.5 bg-muted">
-          <div className="h-full bg-emerald-500 transition-all" style={{ width: `${pct}%` }} />
+        <div className="h-2 bg-muted">
+          <div className="h-full bg-success transition-all" style={{ width: `${pct}%` }} />
         </div>
       </div>
 
@@ -408,17 +408,18 @@ export default function ProgressPage() {
         {PHASES.map((phase) => {
           const style = STATUS_STYLES[phase.status]
           return (
-            <div key={phase.phase} className="rounded-lg border border-border px-5 py-4 space-y-2">
+            <div key={phase.phase} className={`${PA_PANEL} space-y-2 px-5 py-4`}>
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
-                  <span className="text-sm font-mono tabular-nums text-muted-foreground shrink-0">
+                  <span
+                    aria-hidden="true"
+                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-muted text-xs font-semibold text-muted-foreground tabular-nums"
+                  >
                     {phase.phase}
                   </span>
                   <h3 className="text-sm font-semibold text-foreground">{phase.name}</h3>
                 </div>
-                <span
-                  className={`shrink-0 text-xs font-medium px-2 py-0.5 rounded-full ring-1 ${style.bg} ${style.text} ${style.ringColor}`}
-                >
+                <span className={`shrink-0 ${PA_PILL} ${style.bg} ${style.text}`}>
                   {style.label}
                 </span>
               </div>
@@ -434,7 +435,7 @@ export default function ProgressPage() {
       {/* Additional ideas — future considerations beyond the roadmap (docs/PLAN.md §15) */}
       <div className="space-y-4">
         <div>
-          <h2 className="text-lg font-semibold text-foreground">Additional Ideas</h2>
+          <h2 className="text-lg font-semibold tracking-tight text-foreground">More ideas</h2>
           <p className="text-sm text-muted-foreground mt-1">
             Future considerations beyond the roadmap (docs/PLAN.md §15). Priority-ordered by
             centrality, not a build sequence. Most compose on the existing requirements engine; the
@@ -443,11 +444,9 @@ export default function ProgressPage() {
         </div>
 
         {IDEA_TRACKS.map((track) => (
-          <div key={track.track} className="rounded-lg border border-border overflow-hidden">
-            <div className="px-5 py-2.5 bg-muted/40">
-              <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                {track.track}
-              </span>
+          <div key={track.track} className={`${PA_PANEL} overflow-hidden`}>
+            <div className="border-b border-border px-5 py-3">
+              <span className="text-sm font-semibold text-foreground">{track.track}</span>
             </div>
             <div className="divide-y divide-border">
               {track.items.map((idea) => {
@@ -456,9 +455,7 @@ export default function ProgressPage() {
                   <div key={idea.name} className="px-5 py-3 space-y-1">
                     <div className="flex items-start justify-between gap-3">
                       <h3 className="text-sm font-semibold text-foreground">{idea.name}</h3>
-                      <span
-                        className={`shrink-0 text-xs font-medium px-2 py-0.5 rounded-full ring-1 ${style.bg} ${style.text} ${style.ring}`}
-                      >
+                      <span className={`shrink-0 ${PA_PILL} ${style.bg} ${style.text}`}>
                         {style.label}
                       </span>
                     </div>
@@ -483,7 +480,7 @@ export default function ProgressPage() {
 
 function SummaryCard({ value, label, accent }: { value: number; label: string; accent: string }) {
   return (
-    <div className="rounded-lg border border-border px-4 py-3">
+    <div className={`${PA_PANEL} px-4 py-3.5`}>
       <p className={`text-2xl font-semibold tabular-nums ${accent}`}>{value}</p>
       <p className="text-xs text-muted-foreground mt-0.5">{label}</p>
     </div>

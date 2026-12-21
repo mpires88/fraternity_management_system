@@ -1,161 +1,184 @@
 'use client'
 
-import {
-  Calendar,
-  CheckCircle2,
-  Circle,
-  Clock,
-  DollarSign,
-  Hash,
-  Plus,
-  ShieldCheck,
-} from 'lucide-react'
-import { useRouter } from 'next/navigation'
+import { Calendar, CheckCircle2, CircleCheck, DollarSign, Hash, Hourglass } from 'lucide-react'
+import Link from 'next/link'
+import { usePathname, useRouter } from 'next/navigation'
 import { useState, useTransition } from 'react'
 import {
   logQuotaProgress,
   updateAssignmentStatus,
 } from '@/actions/requirements/manage-requirement.action'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
-import { PageHeader } from '@/components/ui/page-header'
-import { ChapterDayText, DeadlineText } from '@/components/ui/zoned-time'
+import { PILL, PILL_BRAND, PILL_DESTRUCTIVE, PILL_QUIET } from '@/components/home/pill-styles'
+import { DeadlineText } from '@/components/ui/zoned-time'
 import type { AssignmentRow } from '@/dal/requirements'
 import { todayLocal } from '@/lib/utils/dates'
+import { bucketChecklist, rowAction, rowDetail } from '@/lib/utils/home'
 
 type Props = {
   assignments: AssignmentRow[]
-  termName: string
+  /** today's calendar date in the chapter's time zone (YYYY-MM-DD) */
+  today: string
+  timeZone: string
 }
 
-const STATUS_ORDER = ['pending', 'in_progress', 'submitted', 'complete', 'waived'] as const
+export type Tone = 'overdue' | 'open' | 'waiting' | 'done'
 
-function statusLabel(s: string) {
-  switch (s) {
-    case 'pending':
-      return 'To Do'
-    case 'in_progress':
-      return 'In Progress'
-    case 'submitted':
-      return 'Submitted'
-    case 'complete':
-      return 'Complete'
-    case 'waived':
-      return 'Waived'
-    default:
-      return s
+const HEADING = 'text-base font-semibold tracking-tight mb-2.5'
+const CARD = 'rounded-2xl border border-border bg-card'
+const LIST = `${CARD} divide-y divide-border overflow-hidden`
+const INPUT =
+  'h-9 px-3 border border-input rounded-lg text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-brand'
+
+function KindIcon({ kind, tone }: { kind: string; tone: Tone }) {
+  const Icon =
+    tone === 'done'
+      ? CircleCheck
+      : tone === 'waiting'
+        ? Hourglass
+        : kind === 'payment'
+          ? DollarSign
+          : kind === 'attendance'
+            ? Calendar
+            : kind === 'quota'
+              ? Hash
+              : CheckCircle2
+  const color =
+    tone === 'overdue'
+      ? 'bg-destructive/10 text-destructive'
+      : tone === 'done'
+        ? 'bg-success/10 text-success'
+        : tone === 'open'
+          ? 'bg-brand/10 text-brand'
+          : 'bg-muted text-muted-foreground'
+  return (
+    <span className={`w-10 h-10 rounded-xl grid place-items-center shrink-0 ${color}`}>
+      <Icon size={18} aria-hidden="true" />
+    </span>
+  )
+}
+
+export function MyRequirements({ assignments, today, timeZone }: Props) {
+  const pathname = usePathname()
+  const buckets = bucketChecklist(assignments, today, timeZone)
+  const done = assignments.filter((a) => a.status === 'complete' || a.status === 'waived')
+  const total = assignments.length
+  const left = total - done.length
+  const pct = total > 0 ? Math.round((done.length / total) * 100) : 0
+
+  const sections: { label: string; tone: Tone; rows: AssignmentRow[] }[] = [
+    { label: 'Overdue', tone: 'overdue', rows: buckets.overdue },
+    { label: 'To do', tone: 'open', rows: [...buckets.thisWeek, ...buckets.later] },
+    { label: 'Waiting for an officer', tone: 'waiting', rows: buckets.waiting },
+    { label: 'Done', tone: 'done', rows: done },
+  ]
+
+  if (total === 0) {
+    return (
+      <div className={`${CARD} px-5 py-4 text-sm text-muted-foreground`}>
+        Nothing has been assigned to you this term.
+      </div>
+    )
   }
-}
-
-function statusVariant(s: string): 'default' | 'secondary' | 'outline' | 'destructive' {
-  switch (s) {
-    case 'complete':
-    case 'waived':
-      return 'secondary'
-    case 'submitted':
-      return 'default'
-    case 'in_progress':
-      return 'outline'
-    default:
-      return 'outline'
-  }
-}
-
-function kindIcon(kind: string) {
-  switch (kind) {
-    case 'payment':
-      return <DollarSign size={14} />
-    case 'attendance':
-      return <Calendar size={14} />
-    case 'quota':
-      return <Hash size={14} />
-    default:
-      return <Circle size={14} />
-  }
-}
-
-function formatCents(cents: number) {
-  return `$${(cents / 100).toFixed(2)}`
-}
-
-export function MyRequirements({ assignments, termName }: Props) {
-  const grouped = new Map<string, AssignmentRow[]>()
-  for (const s of STATUS_ORDER) grouped.set(s, [])
-  const pendingBucket = grouped.get('pending') as AssignmentRow[]
-  for (const a of assignments) {
-    const bucket = grouped.get(a.status) ?? pendingBucket
-    bucket.push(a)
-  }
-
-  const completed = assignments.filter((a) => a.status === 'complete' || a.status === 'waived')
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title="My Requirements"
-        description={`${termName} · ${completed.length} of ${assignments.length} complete`}
-        info="Track your semester requirements here. Mark items complete as you finish them, or submit evidence for officer review."
-      />
-      <div>
-        {assignments.length > 0 && (
-          <div className="h-2 bg-muted rounded-full overflow-hidden">
-            <div
-              className="h-full bg-brand rounded-full transition-all"
-              style={{ width: `${(completed.length / assignments.length) * 100}%` }}
-            />
-          </div>
-        )}
+    <div className="space-y-7">
+      <div className={`${CARD} px-5 py-5`}>
+        <div className="flex items-baseline justify-between gap-4">
+          <p className="text-xl font-semibold tracking-tight text-foreground">
+            {left === 0 ? 'All done this term' : `${left} left this term`}
+          </p>
+          <p className="text-sm text-muted-foreground tabular-nums">
+            {done.length} of {total} done
+          </p>
+        </div>
+        <div
+          className="mt-3 h-2.5 rounded-full bg-muted overflow-hidden"
+          role="img"
+          aria-label={`${pct}% of your requirements done`}
+        >
+          <div className="h-full rounded-full bg-brand" style={{ width: `${pct}%` }} />
+        </div>
       </div>
 
-      {assignments.length === 0 && (
-        <p className="text-muted-foreground">No requirements assigned to you this term.</p>
-      )}
-
-      {STATUS_ORDER.filter((s) => (grouped.get(s)?.length ?? 0) > 0).map((status) => (
-        <div key={status}>
-          <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-3">
-            {statusLabel(status)} ({grouped.get(status)?.length})
-          </h2>
-          <div className="space-y-2">
-            {grouped.get(status)?.map((a) => (
-              <AssignmentCard key={a.id} assignment={a} />
-            ))}
-          </div>
-        </div>
-      ))}
+      {sections
+        .filter((s) => s.rows.length > 0)
+        .map((s) => (
+          <section key={s.label}>
+            <h2 className={HEADING}>
+              {s.label}{' '}
+              <span
+                className={`text-[13px] font-medium tabular-nums ${s.tone === 'overdue' ? 'text-destructive' : 'text-muted-foreground'}`}
+              >
+                {s.rows.length}
+              </span>
+            </h2>
+            <ul className={LIST}>
+              {s.rows.map((a) => (
+                <AssignmentItem
+                  key={a.id}
+                  assignment={a}
+                  tone={s.tone}
+                  href={`${pathname}/${a.requirement.id}`}
+                />
+              ))}
+            </ul>
+          </section>
+        ))}
     </div>
   )
 }
 
-function AssignmentCard({ assignment: a }: { assignment: AssignmentRow }) {
+export function AssignmentItem({
+  assignment: a,
+  tone,
+  href,
+}: {
+  assignment: AssignmentRow
+  tone: Tone
+  /** the requirement's own page; omitted when the row is already on it */
+  href?: string
+}) {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
   const [logOpen, setLogOpen] = useState(false)
   const [logAmount, setLogAmount] = useState('')
   const [logNote, setLogNote] = useState('')
+  const [error, setError] = useState('')
   const req = a.requirement
-  const isDone = a.status === 'complete' || a.status === 'waived'
-  const isSubmitted = a.status === 'submitted'
+  const action = rowAction(a)
+  const canLog = tone !== 'done' && tone !== 'waiting' && req.kind === 'quota'
+  const pill = tone === 'overdue' ? PILL_DESTRUCTIVE : PILL_BRAND
 
-  function handleSelfAction() {
-    const nextStatus = req.requires_verification ? 'submitted' : 'complete'
+  function handleStatus(nextStatus: 'complete' | 'submitted') {
+    setError('')
     startTransition(async () => {
-      await updateAssignmentStatus({ assignmentId: a.id, status: nextStatus })
+      const result = await updateAssignmentStatus({ assignmentId: a.id, status: nextStatus })
+      if (!result.success) {
+        setError(result.error ?? 'Could not save')
+        return
+      }
       router.refresh()
     })
   }
 
   function handleLogProgress() {
     const amount = Number.parseFloat(logAmount)
-    if (Number.isNaN(amount) || amount <= 0) return
+    if (Number.isNaN(amount) || amount <= 0) {
+      setError('Enter an amount above zero')
+      return
+    }
+    setError('')
     startTransition(async () => {
-      await logQuotaProgress({
+      const result = await logQuotaProgress({
         assignmentId: a.id,
         amount,
         occurredOn: todayLocal(),
         note: logNote || null,
       })
+      if (!result.success) {
+        setError(result.error ?? 'Could not save')
+        return
+      }
       setLogOpen(false)
       setLogAmount('')
       setLogNote('')
@@ -163,111 +186,118 @@ function AssignmentCard({ assignment: a }: { assignment: AssignmentRow }) {
     })
   }
 
-  return (
-    <Card className={isDone ? 'opacity-60' : ''}>
-      <CardContent className="flex items-center gap-4 py-3 px-4">
-        <div className="shrink-0 text-muted-foreground">{kindIcon(req.kind)}</div>
+  const detail =
+    tone === 'done'
+      ? a.status === 'waived'
+        ? 'Waived'
+        : 'Done'
+      : req.kind === 'payment' && req.amount_cents
+        ? `${rowDetail(a)} · an officer records payments`
+        : rowDetail(a)
 
+  return (
+    <li className="px-4 py-3.5 md:px-5">
+      <div className="flex items-center gap-3.5">
+        <KindIcon kind={req.kind} tone={tone} />
         <div className="flex-1 min-w-0">
           <p
-            className={`text-sm font-medium ${isDone ? 'line-through text-muted-foreground' : 'text-foreground'}`}
+            className={`text-[15px] font-semibold truncate ${tone === 'done' ? 'text-muted-foreground' : 'text-foreground'}`}
           >
-            {req.title}
+            {href ? (
+              <Link href={href} className="hover:text-brand transition-colors">
+                {req.title}
+              </Link>
+            ) : (
+              req.title
+            )}
           </p>
-          <div className="flex items-center gap-3 mt-1 text-xs text-muted-foreground">
-            {req.due_at && (
-              <span className="flex items-center gap-1">
-                <Clock size={11} />
-                Due <DeadlineText iso={req.due_at} />
+          <p className="text-[13px] text-muted-foreground truncate">
+            {detail}
+            {req.due_at && tone !== 'done' && (
+              <span className={tone === 'overdue' ? 'text-destructive' : undefined}>
+                {' · '}
+                {tone === 'overdue' ? 'Was due ' : 'Due '}
+                <DeadlineText iso={req.due_at} />
               </span>
             )}
-            {req.occurs_at && (
-              <span className="flex items-center gap-1">
-                <Calendar size={11} />
-                <ChapterDayText iso={req.occurs_at} />
-              </span>
-            )}
-            {req.kind === 'payment' && req.amount_cents && (
-              <span>{formatCents(req.amount_cents)}</span>
-            )}
-            {req.kind === 'quota' && req.quota_target && (
-              <span>
-                {a.progress} / {req.quota_target} {req.quota_unit ?? ''}
-              </span>
-            )}
-            {req.requires_verification && (
-              <span className="flex items-center gap-1">
-                <ShieldCheck size={11} />
-                Needs verification
-              </span>
-            )}
-          </div>
-
-          {req.kind === 'quota' && req.quota_target && !isDone && (
-            <div className="mt-2 h-1.5 bg-muted rounded-full overflow-hidden">
+          </p>
+          {canLog && req.quota_target ? (
+            <div className="mt-2 h-1.5 max-w-xs bg-muted rounded-full overflow-hidden">
               <div
-                className="h-full bg-brand rounded-full transition-all"
+                className="h-full bg-brand rounded-full"
                 style={{ width: `${Math.min((a.progress / req.quota_target) * 100, 100)}%` }}
               />
             </div>
-          )}
-
-          {logOpen && (
-            <div className="mt-3 flex items-end gap-2">
-              <div>
-                <label className="block text-xs text-muted-foreground mb-0.5">
-                  {req.quota_unit ?? 'Amount'}
-                </label>
-                <input
-                  type="number"
-                  step="any"
-                  min="0.01"
-                  value={logAmount}
-                  onChange={(e) => setLogAmount(e.target.value)}
-                  className="w-20 px-2 py-1 border border-input rounded text-sm bg-background text-foreground"
-                />
-              </div>
-              <div className="flex-1">
-                <label className="block text-xs text-muted-foreground mb-0.5">Note</label>
-                <input
-                  type="text"
-                  value={logNote}
-                  onChange={(e) => setLogNote(e.target.value)}
-                  className="w-full px-2 py-1 border border-input rounded text-sm bg-background text-foreground"
-                  placeholder="optional"
-                />
-              </div>
-              <Button size="xs" onClick={handleLogProgress} disabled={isPending}>
-                Log
-              </Button>
-              <Button size="xs" variant="ghost" onClick={() => setLogOpen(false)}>
-                Cancel
-              </Button>
-            </div>
-          )}
+          ) : null}
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
-          <Badge variant={statusVariant(a.status)}>{statusLabel(a.status)}</Badge>
-          {!isDone && !isSubmitted && req.kind === 'task' && (
-            <Button size="xs" variant="outline" onClick={handleSelfAction} disabled={isPending}>
-              <CheckCircle2 size={13} />
-              {req.requires_verification ? 'Submit' : 'Done'}
-            </Button>
-          )}
-          {!isDone && req.kind === 'quota' && !logOpen && (
-            <Button
-              size="xs"
-              variant="outline"
-              onClick={() => setLogOpen(true)}
-              disabled={isPending}
-            >
-              <Plus size={13} />
-              Log
-            </Button>
-          )}
+        {action?.type === 'status' && (
+          <button
+            type="button"
+            onClick={() => handleStatus(action.nextStatus)}
+            disabled={isPending}
+            className={`${PILL} ${pill} shrink-0 disabled:opacity-60`}
+          >
+            {isPending ? 'Saving…' : action.label}
+          </button>
+        )}
+        {canLog && !logOpen && (
+          <button
+            type="button"
+            onClick={() => setLogOpen(true)}
+            className={`${PILL} ${tone === 'overdue' ? PILL_DESTRUCTIVE : PILL_QUIET} shrink-0`}
+          >
+            Log {req.quota_unit ?? 'progress'}
+          </button>
+        )}
+      </div>
+
+      {logOpen && (
+        <div className="mt-3 ml-[54px] flex flex-wrap items-end gap-2">
+          <label className="block">
+            <span className="block text-xs text-muted-foreground mb-1 capitalize">
+              {req.quota_unit ?? 'Amount'}
+            </span>
+            <input
+              type="number"
+              step="any"
+              min="0.01"
+              value={logAmount}
+              onChange={(e) => setLogAmount(e.target.value)}
+              className={`${INPUT} w-24`}
+            />
+          </label>
+          <label className="block flex-1 min-w-40 max-w-sm">
+            <span className="block text-xs text-muted-foreground mb-1">Note (optional)</span>
+            <input
+              type="text"
+              value={logNote}
+              onChange={(e) => setLogNote(e.target.value)}
+              className={`${INPUT} w-full`}
+            />
+          </label>
+          <button
+            type="button"
+            onClick={handleLogProgress}
+            disabled={isPending}
+            className={`${PILL} ${PILL_BRAND} disabled:opacity-60`}
+          >
+            {isPending ? 'Saving…' : 'Save'}
+          </button>
+          <button
+            type="button"
+            onClick={() => setLogOpen(false)}
+            className={`${PILL} ${PILL_QUIET}`}
+          >
+            Cancel
+          </button>
         </div>
-      </CardContent>
-    </Card>
+      )}
+      {error && (
+        <p role="alert" className="mt-2 ml-[54px] text-[13px] text-destructive">
+          {error}
+        </p>
+      )}
+    </li>
   )
 }

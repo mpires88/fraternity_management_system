@@ -13,9 +13,24 @@ export const submitReimbursementSchema = z.object({
   term_id: z.string().uuid().nullable().optional(),
 })
 
+// How a request is filed across budget lines; an empty list clears the split
+const allocationsSchema = z
+  .array(z.object({ line_item_id: z.string().uuid(), amount: moneyAmount }))
+  .max(25)
+
 export const approveReimbursementSchema = z.object({
   id: z.string().uuid(),
-  line_item_id: z.string().uuid().nullable().optional(),
+  allocations: allocationsSchema.optional(),
+})
+
+export const setReimbursementAllocationsSchema = z.object({
+  id: z.string().uuid(),
+  allocations: allocationsSchema,
+})
+
+export const sendBackReimbursementSchema = z.object({
+  id: z.string().uuid(),
+  note: z.string().trim().min(1, 'Say what should change').max(2000),
 })
 
 export const rejectReimbursementSchema = z.object({

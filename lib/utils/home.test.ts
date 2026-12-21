@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
   bucketChecklist,
+  comingUp,
   dueLabel,
   type HomeAssignment,
+  nextDeadline,
   rowAction,
   rowDetail,
   sumDollarsToCents,
@@ -186,5 +188,76 @@ describe('sumDollarsToCents', () => {
     expect(sumDollarsToCents([0.1, 0.2])).toBe(30)
     expect(sumDollarsToCents([118.4, 36.02])).toBe(15442)
     expect(sumDollarsToCents([])).toBe(0)
+  })
+})
+
+describe('comingUp', () => {
+  const buckets = bucketChecklist(
+    [
+      a('undated'),
+      a('later', { due_at: '2027-02-20T17:00:00Z' }),
+      a('friday', { due_at: '2027-02-05T17:00:00Z' }),
+      a('overdue', { due_at: '2027-02-01T17:00:00Z' }),
+      a('submitted', { due_at: '2027-02-04T17:00:00Z', status: 'submitted' }),
+    ],
+    TODAY,
+    TZ
+  )
+  const polls = [
+    { id: 'p-open', title: 'No close date', closes_at: null },
+    { id: 'p-thu', title: 'Venue', closes_at: '2027-02-04T17:00:00Z' },
+  ]
+  const items = comingUp(buckets, polls, TZ)
+
+  it('merges requirements and polls soonest first, undated last', () => {
+    expect(items.map((i) => (i.type === 'poll' ? i.poll.id : i.assignment.id))).toEqual([
+      'p-thu',
+      'friday',
+      'later',
+      'undated',
+      'p-open',
+    ])
+    expect(items[0].date).toBe('2027-02-04')
+    expect(items[3].date).toBeNull()
+  })
+
+  it('leaves out overdue and submitted items', () => {
+    const idsSeen = items.flatMap((i) => (i.type === 'assignment' ? [i.assignment.id] : []))
+    expect(idsSeen).not.toContain('overdue')
+    expect(idsSeen).not.toContain('submitted')
+  })
+
+  it('uses the local date for a poll closing late at night', () => {
+    // 2027-02-05T04:00Z is 11pm on 4 Feb in New York
+    const [poll] = comingUp(
+      { thisWeek: [], later: [] },
+      [{ id: 'p', title: 'p', closes_at: '2027-02-05T04:00:00Z' }],
+      TZ
+    )
+    expect(poll.date).toBe('2027-02-04')
+  })
+})
+
+describe('nextDeadline', () => {
+  it('is the soonest dated requirement, skipping polls', () => {
+    const buckets = bucketChecklist(
+      [
+        a('later', { due_at: '2027-02-20T17:00:00Z' }),
+        a('friday', { due_at: '2027-02-05T17:00:00Z' }),
+      ],
+      TODAY,
+      TZ
+    )
+    const items = comingUp(
+      buckets,
+      [{ id: 'p', title: 'p', closes_at: '2027-02-04T17:00:00Z' }],
+      TZ
+    )
+    expect(nextDeadline(items)).toMatchObject({ date: '2027-02-05', assignment: { id: 'friday' } })
+  })
+
+  it('is null when nothing open has a date', () => {
+    const buckets = bucketChecklist([a('undated')], TODAY, TZ)
+    expect(nextDeadline(comingUp(buckets, [], TZ))).toBeNull()
   })
 })

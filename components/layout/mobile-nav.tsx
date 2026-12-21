@@ -1,26 +1,27 @@
 'use client'
 
-import { CircleUser, LogOut, MoreHorizontal, X } from 'lucide-react'
+import { CircleUser, LogOut, MoreHorizontal, SlidersHorizontal, X } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { NavIcon } from '@/components/layout/nav-icons'
 import { NotificationBell } from '@/components/layout/notification-bell'
-import { ThemeToggle } from '@/components/layout/theme-toggle'
 import { useNavigation } from '@/components/layout/use-navigation'
 import { useOrg } from '@/lib/context/org-context'
 import { createClient } from '@/lib/supabase/client'
+import { groupNamesFromContext } from '@/lib/utils/group-names'
 import { isNavActive, navHref } from '@/lib/utils/navigation'
 
 /** Phone-only header: which group you are in, and notifications. */
 export function MobileTopBar() {
-  const { group, parentOrg } = useOrg()
+  const { group, org, parentOrg, allGroups } = useOrg()
+  const names = groupNamesFromContext({ group, org, parentOrg, allGroups })
   return (
     <header className="md:hidden flex items-center justify-between gap-3 px-4 py-2.5 border-b border-border bg-background shrink-0">
       <div className="min-w-0">
-        <p className="text-sm font-semibold text-foreground truncate">{group.name}</p>
-        {parentOrg?.name && (
-          <p className="text-[11px] text-muted-foreground truncate">{parentOrg.name}</p>
+        <p className="text-sm font-semibold text-foreground truncate">{names.short}</p>
+        {names.context && (
+          <p className="text-[11px] text-muted-foreground truncate">{names.context}</p>
         )}
       </div>
       <NotificationBell placement="below" />
@@ -104,7 +105,7 @@ export function MobileBottomBar() {
                   <button
                     type="button"
                     key={m.group.id}
-                    onClick={() => switchGroup(m.group.slug, m.orgSlug, m.parentSlug ?? undefined)}
+                    onClick={() => switchGroup(m.group.slug, m.orgCode)}
                     className="flex items-center gap-2.5 w-full py-2 text-left text-sm text-foreground"
                   >
                     <span className="w-7 h-7 rounded bg-muted grid place-items-center text-xs font-bold text-muted-foreground">
@@ -125,7 +126,13 @@ export function MobileBottomBar() {
                 <span className="truncate">{person.full_name}</span>
               </Link>
               <div className="flex items-center gap-2 shrink-0">
-                <ThemeToggle />
+                <Link
+                  href={`${base}/my-settings`}
+                  aria-label="My settings"
+                  className="p-1.5 text-muted-foreground"
+                >
+                  <SlidersHorizontal size={16} />
+                </Link>
                 <button
                   type="button"
                   onClick={handleSignOut}

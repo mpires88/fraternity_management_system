@@ -1,10 +1,14 @@
 'use client'
 
+import { ArrowLeftRight, BedDouble, DoorOpen, Plus, Users } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useState, useTransition } from 'react'
 import { assignRoom, endAssignment, swapResidents } from '@/actions/housing.action'
+import { PILL, PILL_BRAND, PILL_QUIET } from '@/components/home/pill-styles'
+import { MemberAvatar } from '@/components/shared/member-avatar'
+import { FIELD_INPUT, FIELD_LABEL, FormDialog } from '@/components/ui/form-dialog'
 import type { FacilityWithRooms, RoomAssignment, RoomWithOccupants } from '@/dal/housing'
-import { todayLocal } from '@/lib/utils/dates'
+import { formatDay, todayLocal } from '@/lib/utils/dates'
 
 type Member = { id: string; name: string }
 type Term = { id: string; name: string }
@@ -18,14 +22,17 @@ type Props = {
   activeTermId: string | null
 }
 
-/** Today in the user's local timezone (toISOString shifts evening US dates
- * to tomorrow). */
+const ERROR_BANNER =
+  'rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive'
+const SMALL = 'rounded-full px-2.5 py-1 text-xs font-semibold transition-colors disabled:opacity-50'
 
 /** The DB's capacity rule (see enforce_lottery_pick): ideal_capacity wins,
  * plain capacity is the fallback, both NULL means unlimited. */
 const effectiveCapacity = (room: RoomWithOccupants) => room.ideal_capacity ?? room.capacity
 
 const isCurrent = (a: RoomAssignment) => a.ends_on === null || a.ends_on >= todayLocal()
+
+const plural = (n: number, word: string) => `${n} ${word}${n !== 1 ? 's' : ''}`
 
 export function OccupancyView({
   facilities,
@@ -53,85 +60,91 @@ export function OccupancyView({
     router.push(url.pathname + url.search)
   }
 
-  const totalRooms = facilities.reduce((s, f) => s + f.rooms.filter((r) => r.is_active).length, 0)
-  const occupiedBeds = facilities.reduce(
-    (s, f) =>
-      s +
-      f.rooms
-        .filter((r) => r.is_active)
-        .reduce((rs, r) => rs + r.occupants.filter(isCurrent).length, 0),
-    0
-  )
-  const viewingPastTerm = activeTermId !== null && termId !== activeTermId
+  const rooms = facilities.flatMap((f) => f.rooms.filter((r) => r.is_active))
+  const residents = rooms.reduce((s, r) => s + r.occupants.filter(isCurrent).length, 0)
+  // Rooms with no capacity set hold any number, so they add no open beds
+  const openBeds = rooms.reduce((s, r) => {
+    const cap = effectiveCapacity(r)
+    return cap === null ? s : s + Math.max(cap - r.occupants.filter(isCurrent).length, 0)
+  }, 0)
+  const viewingOtherTerm = activeTermId !== null && termId !== activeTermId
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between gap-4 flex-wrap">
-        <div className="flex items-center gap-3 flex-wrap">
-          {terms.length > 1 && (
-            <div className="flex items-center gap-2">
-              <label htmlFor="occupancy-term" className="text-sm text-muted-foreground">
-                Term
-              </label>
-              <select
-                id="occupancy-term"
-                value={termId}
-                onChange={(e) => handleTermChange(e.target.value)}
-                className="rounded-md border border-input bg-background px-3 py-1.5 text-sm"
-              >
-                {terms.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-          <span className="text-sm text-muted-foreground">
-            {occupiedBeds} resident{occupiedBeds !== 1 ? 's' : ''} across {totalRooms} room
-            {totalRooms !== 1 ? 's' : ''}
-          </span>
-          {viewingPastTerm && (
-            <span className="text-xs px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300">
-              Viewing a non-active term — assignments you make here land in this term
-            </span>
-          )}
-        </div>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <dl className="grid grid-cols-3 gap-3">
+          <Stat icon={<Users size={16} />} label="Residents" value={residents} />
+          <Stat icon={<DoorOpen size={16} />} label="Rooms" value={rooms.length} />
+          <Stat icon={<BedDouble size={16} />} label="Open beds" value={openBeds} />
+        </dl>
+        {terms.length > 1 && (
+          <div>
+            <label htmlFor="occupancy-term" className={FIELD_LABEL}>
+              Term
+            </label>
+            <select
+              id="occupancy-term"
+              value={termId}
+              onChange={(e) => handleTermChange(e.target.value)}
+              className="rounded-full border border-border bg-card px-4 py-2 text-sm font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-brand/40"
+            >
+              {terms.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                  {t.id === activeTermId ? ' (current)' : ''}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+      </div>
 
-        {swapSource ? (
-          <div className="flex items-center gap-2 text-sm bg-amber-50 dark:bg-amber-900/20 text-amber-800 dark:text-amber-300 px-3 py-1.5 rounded-md">
+      {viewingOtherTerm && (
+        <p className="rounded-xl border border-warning/30 bg-warning/10 px-4 py-3 text-sm text-foreground">
+          <span className="font-semibold">This is not the current term.</span>
+          {canManage && ' Anyone you add here is added to this term, not the current one.'}
+        </p>
+      )}
+
+      {canManage &&
+        rooms.length > 0 &&
+        (swapSource ? (
+          <div
+            role="status"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand/30 bg-brand/5 px-4 py-3 text-sm text-foreground"
+          >
             <span>
-              Swapping {swapSource.member_name} — now click &quot;Swap here&quot; on the resident to
-              trade rooms with
+              <span className="font-semibold">Swapping {swapSource.member_name}.</span> Now choose
+              &ldquo;Swap with&rdquo; next to the person to trade rooms with.
             </span>
             <button
               type="button"
               onClick={() => setSwapSource(null)}
-              className="text-amber-600 hover:text-amber-800 dark:hover:text-amber-200"
+              className={`${PILL} ${PILL_QUIET}`}
             >
-              Cancel
+              Cancel swap
             </button>
           </div>
         ) : (
-          canManage && (
-            <span className="text-xs text-muted-foreground">
-              To trade two residents&apos; rooms: click Swap on one, then &quot;Swap here&quot; on
-              the other.
-            </span>
-          )
-        )}
-      </div>
+          <p className="text-sm text-muted-foreground">
+            To trade two people&apos;s rooms, choose Swap next to one of them, then &ldquo;Swap
+            with&rdquo; next to the other.
+          </p>
+        ))}
 
       {actionError && (
-        <div className="text-sm text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20 rounded px-3 py-2">
+        <p role="alert" className={ERROR_BANNER}>
           {actionError}
-        </div>
+        </p>
       )}
 
-      {facilities.length === 0 ? (
-        <div className="text-center py-12 text-muted-foreground text-sm">
-          No facilities configured for this organization yet. An organization admin adds the house
-          and its rooms under Admin → Housing before occupancy can be tracked here.
+      {rooms.length === 0 ? (
+        <div className="rounded-2xl border border-border bg-card px-6 py-12 text-center">
+          <p className="font-semibold text-foreground">No rooms set up yet</p>
+          <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
+            An organization admin adds the house and its rooms under Admin → Housing. After that you
+            can track who lives where.
+          </p>
         </div>
       ) : (
         facilities.map((facility) => (
@@ -153,58 +166,60 @@ export function OccupancyView({
   )
 }
 
+function Stat({ icon, label, value }: { icon: React.ReactNode; label: string; value: number }) {
+  return (
+    <div className="flex items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3">
+      <span
+        aria-hidden="true"
+        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand/10 text-brand"
+      >
+        {icon}
+      </span>
+      <div>
+        <dt className="text-xs text-muted-foreground">{label}</dt>
+        <dd className="text-xl leading-tight font-semibold tabular-nums text-foreground">
+          {value}
+        </dd>
+      </div>
+    </div>
+  )
+}
+
 // ── Facility Section ───────────────────────────────────────────────────────
 
-function FacilitySection({
-  facility,
-  canManage,
-  members,
-  termId,
-  swapSource,
-  onSwapStart,
-  onAction,
-  onError,
-  isPending,
-}: {
-  facility: FacilityWithRooms
+type RoomActions = {
   canManage: boolean
   members: Member[]
   termId: string
   swapSource: RoomAssignment | null
   onSwapStart: (a: RoomAssignment | null) => void
   onAction: () => void
-  onError: (msg: string) => void
+  onError: (msg: string | null) => void
   isPending: boolean
-}) {
+}
+
+function FacilitySection({ facility, ...actions }: { facility: FacilityWithRooms } & RoomActions) {
   const activeRooms = facility.rooms.filter((r) => r.is_active)
 
   if (activeRooms.length === 0) return null
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-baseline gap-2">
-        <h3 className="text-lg font-semibold">{facility.name}</h3>
+    <section className="space-y-3">
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+        <h2 className="text-lg font-semibold tracking-tight text-foreground">{facility.name}</h2>
         {facility.street_address && (
           <span className="text-sm text-muted-foreground">{facility.street_address}</span>
         )}
+        <span className="ml-auto text-xs text-muted-foreground">
+          {plural(activeRooms.length, 'room')}
+        </span>
       </div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {activeRooms.map((room) => (
-          <RoomCard
-            key={room.id}
-            room={room}
-            canManage={canManage}
-            members={members}
-            termId={termId}
-            swapSource={swapSource}
-            onSwapStart={onSwapStart}
-            onAction={onAction}
-            onError={onError}
-            isPending={isPending}
-          />
+          <RoomCard key={room.id} room={room} {...actions} />
         ))}
       </div>
-    </div>
+    </section>
   )
 }
 
@@ -220,17 +235,7 @@ function RoomCard({
   onAction,
   onError,
   isPending,
-}: {
-  room: RoomWithOccupants
-  canManage: boolean
-  members: Member[]
-  termId: string
-  swapSource: RoomAssignment | null
-  onSwapStart: (a: RoomAssignment | null) => void
-  onAction: () => void
-  onError: (msg: string) => void
-  isPending: boolean
-}) {
+}: { room: RoomWithOccupants } & RoomActions) {
   const [showAssign, setShowAssign] = useState(false)
   const [acting, setActing] = useState(false)
 
@@ -238,58 +243,65 @@ function RoomCard({
   const past = room.occupants.filter((o) => !isCurrent(o))
   const capacity = effectiveCapacity(room)
   const isFull = capacity !== null && current.length >= capacity
+  const busy = acting || isPending
 
   const assignedMemberIds = new Set(current.map((o) => o.member_id))
   const availableMembers = members.filter((m) => !assignedMemberIds.has(m.id))
 
   async function act(fn: () => Promise<{ success: boolean; error?: string }>) {
     setActing(true)
+    onError(null)
     try {
       const result = await fn()
       if (result.success) {
         onAction()
       } else {
-        onError(result.error ?? 'Operation failed')
+        onError(result.error ?? 'That did not work. Please try again.')
       }
     } finally {
       setActing(false)
     }
   }
 
+  const where = [room.room_number && `#${room.room_number}`, room.floor].filter(Boolean).join(' · ')
+
   return (
-    <div className="rounded-lg border border-border p-3 space-y-2">
-      <div className="flex items-center justify-between">
-        <div>
-          <span className="font-medium text-sm">{room.name}</span>
-          {room.room_number && (
-            <span className="text-xs text-muted-foreground ml-1.5">#{room.room_number}</span>
-          )}
+    <div className="flex flex-col rounded-2xl border border-border bg-card p-4">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h3 className="truncate text-[15px] font-semibold text-foreground">{room.name}</h3>
+          {where && <p className="text-xs text-muted-foreground">{where}</p>}
         </div>
-        <div className="flex items-center gap-1.5">
-          {room.floor && <span className="text-xs text-muted-foreground">{room.floor}</span>}
-          <span
-            className={`text-xs px-1.5 py-0.5 rounded-full ${
-              isFull
-                ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300'
-                : 'bg-zinc-100 text-zinc-500 dark:bg-zinc-800/30 dark:text-zinc-400'
-            }`}
-          >
-            {current.length}/{capacity ?? '—'}
-          </span>
-        </div>
+        <span
+          className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+            isFull ? 'bg-success/15 text-success' : 'bg-muted text-muted-foreground'
+          }`}
+        >
+          {capacity === null
+            ? plural(current.length, 'resident')
+            : isFull
+              ? `Full · ${current.length} of ${capacity}`
+              : `${current.length} of ${capacity}`}
+        </span>
       </div>
 
       {current.length > 0 ? (
-        <div className="space-y-1">
-          {current.map((occ) => (
-            <div key={occ.id} className="flex items-center justify-between text-sm">
-              <span>{occ.member_name}</span>
-              {canManage && (
-                <div className="flex items-center gap-1">
-                  {swapSource && swapSource.id !== occ.id ? (
+        <ul className="mt-3 space-y-2">
+          {current.map((occ) => {
+            const isSource = swapSource?.id === occ.id
+            return (
+              <li key={occ.id} className="flex items-center gap-2.5">
+                <MemberAvatar fullName={occ.member_name} size="sm" />
+                <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
+                  {occ.member_name}
+                </span>
+                {canManage &&
+                  (isSource ? (
+                    <span className="text-xs font-semibold text-brand">Swapping</span>
+                  ) : swapSource ? (
                     <button
                       type="button"
-                      disabled={acting || isPending}
+                      disabled={busy}
                       onClick={() =>
                         act(async () => {
                           const result = await swapResidents({
@@ -300,116 +312,120 @@ function RoomCard({
                           return result
                         })
                       }
-                      className="text-xs px-1.5 py-0.5 rounded bg-amber-600 text-white hover:bg-amber-700 disabled:opacity-50 transition-colors"
+                      className={`${SMALL} bg-brand text-brand-foreground hover:bg-brand-hover`}
                     >
-                      Swap here
+                      Swap with
                     </button>
                   ) : (
-                    <button
-                      type="button"
-                      disabled={acting || isPending}
-                      onClick={() => onSwapStart(occ)}
-                      className="text-xs px-1.5 py-0.5 rounded border border-border text-muted-foreground hover:bg-muted disabled:opacity-50 transition-colors"
-                    >
-                      Swap
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    disabled={acting || isPending}
-                    onClick={() => {
-                      if (
-                        !confirm(
-                          `End ${occ.member_name}'s assignment to ${room.name} as of today? They stay in this term's history as a past resident; re-assign them if this was a mistake.`
-                        )
-                      )
-                        return
-                      act(() =>
-                        endAssignment({
-                          assignment_id: occ.id,
-                          ends_on: todayLocal(),
-                        })
-                      )
-                    }}
-                    className="text-xs text-red-500 hover:text-red-700 disabled:opacity-50 transition-colors"
-                  >
-                    End
-                  </button>
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
+                    <>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        aria-label={`Swap ${occ.member_name} with someone`}
+                        onClick={() => onSwapStart(occ)}
+                        className={`${SMALL} inline-flex items-center gap-1 border border-border text-foreground hover:bg-accent`}
+                      >
+                        <ArrowLeftRight size={12} aria-hidden="true" />
+                        Swap
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        aria-label={`Move ${occ.member_name} out`}
+                        onClick={() => {
+                          if (
+                            !confirm(
+                              `Move ${occ.member_name} out of ${room.name} as of today?\n\nThey stay in this term's history as a past resident. If this is a mistake, add them to the room again.`
+                            )
+                          )
+                            return
+                          act(() =>
+                            endAssignment({
+                              assignment_id: occ.id,
+                              ends_on: todayLocal(),
+                            })
+                          )
+                        }}
+                        className={`${SMALL} text-destructive hover:bg-destructive/10`}
+                      >
+                        Move out
+                      </button>
+                    </>
+                  ))}
+              </li>
+            )
+          })}
+        </ul>
       ) : (
-        <div className="text-xs text-muted-foreground">Vacant</div>
+        <p className="mt-3 text-sm text-muted-foreground">Nobody lives here yet.</p>
       )}
 
       {past.length > 0 && (
-        <div className="space-y-0.5 pt-1 border-t border-border/60">
+        <ul className="mt-3 space-y-0.5 border-t border-border pt-3">
           {past.map((occ) => (
-            <div key={occ.id} className="text-xs text-muted-foreground line-through">
-              {occ.member_name} <span className="no-underline">— ended {occ.ends_on}</span>
-            </div>
+            <li key={occ.id} className="text-xs text-muted-foreground">
+              {occ.member_name} · moved out {occ.ends_on ? formatDay(occ.ends_on) : ''}
+            </li>
           ))}
-        </div>
+        </ul>
       )}
 
-      {canManage && !isFull && !showAssign && (
+      {canManage && !isFull && !swapSource && (
         <button
           type="button"
           onClick={() => setShowAssign(true)}
-          className="text-xs text-primary hover:underline"
+          className="mt-3 inline-flex items-center gap-1 self-start text-[13px] font-semibold text-brand hover:underline"
         >
-          + Assign
+          <Plus size={14} aria-hidden="true" />
+          Add a resident
         </button>
       )}
 
-      {canManage && showAssign && (
-        <AssignForm
-          roomId={room.id}
+      {showAssign && (
+        <AssignDialog
+          room={room}
           termId={termId}
           members={availableMembers}
           onAssigned={() => {
             setShowAssign(false)
             onAction()
           }}
-          onCancel={() => setShowAssign(false)}
-          onError={onError}
+          onClose={() => setShowAssign(false)}
         />
       )}
     </div>
   )
 }
 
-// ── Assign Form ────────────────────────────────────────────────────────────
+// ── Add a resident ─────────────────────────────────────────────────────────
 
-function AssignForm({
-  roomId,
+function AssignDialog({
+  room,
   termId,
   members,
   onAssigned,
-  onCancel,
-  onError,
+  onClose,
 }: {
-  roomId: string
+  room: RoomWithOccupants
   termId: string
   members: Member[]
   onAssigned: () => void
-  onCancel: () => void
-  onError: (msg: string) => void
+  onClose: () => void
 }) {
   const [memberId, setMemberId] = useState('')
   const [startsOn, setStartsOn] = useState(todayLocal())
   const [notes, setNotes] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState('')
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     if (!memberId) return
     setSubmitting(true)
+    setError('')
     try {
       const result = await assignRoom({
-        room_id: roomId,
+        room_id: room.id,
         member_id: memberId,
         term_id: termId,
         starts_on: startsOn,
@@ -418,7 +434,7 @@ function AssignForm({
       if (result.success) {
         onAssigned()
       } else {
-        onError(result.error ?? 'Assignment failed')
+        setError(result.error ?? 'Could not add them to the room. Please try again.')
       }
     } finally {
       setSubmitting(false)
@@ -426,67 +442,80 @@ function AssignForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-2 pt-1 border-t border-border">
-      <div>
-        <label htmlFor={`assign-member-${roomId}`} className="text-xs text-muted-foreground">
-          Resident
-        </label>
-        <select
-          id={`assign-member-${roomId}`}
-          value={memberId}
-          onChange={(e) => setMemberId(e.target.value)}
-          className="mt-0.5 w-full rounded-md border border-input bg-background px-2 py-1 text-xs"
-        >
-          <option value="">Select member...</option>
-          {members.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.name}
-            </option>
-          ))}
-        </select>
-      </div>
-      <div>
-        <label htmlFor={`assign-starts-${roomId}`} className="text-xs text-muted-foreground">
-          Move-in date
-        </label>
-        <input
-          id={`assign-starts-${roomId}`}
-          type="date"
-          value={startsOn}
-          onChange={(e) => setStartsOn(e.target.value)}
-          className="mt-0.5 w-full rounded-md border border-input bg-background px-2 py-1 text-xs"
-        />
-      </div>
-      <div>
-        <label htmlFor={`assign-notes-${roomId}`} className="text-xs text-muted-foreground">
-          Note (optional — e.g. summer boarder rate tier)
-        </label>
-        <input
-          id={`assign-notes-${roomId}`}
-          type="text"
-          value={notes}
-          onChange={(e) => setNotes(e.target.value)}
-          placeholder="Note"
-          maxLength={1000}
-          className="mt-0.5 w-full rounded-md border border-input bg-background px-2 py-1 text-xs"
-        />
-      </div>
-      <div className="flex justify-end gap-1.5">
-        <button
-          type="button"
-          onClick={onCancel}
-          className="text-xs px-2 py-1 text-muted-foreground hover:bg-muted rounded transition-colors"
-        >
-          Cancel
-        </button>
-        <button
-          type="submit"
-          disabled={submitting || !memberId}
-          className="text-xs px-2 py-1 rounded bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 transition-colors"
-        >
-          {submitting ? 'Assigning...' : 'Assign'}
-        </button>
-      </div>
-    </form>
+    <FormDialog
+      title={`Add a resident to ${room.name}`}
+      onClose={onClose}
+      footer={
+        <>
+          <button type="button" onClick={onClose} className={`${PILL} ${PILL_QUIET}`}>
+            Cancel
+          </button>
+          <button
+            type="submit"
+            form="assign-room-form"
+            disabled={submitting || !memberId}
+            className={`${PILL} ${PILL_BRAND} disabled:opacity-50`}
+          >
+            {submitting ? 'Adding…' : 'Add to room'}
+          </button>
+        </>
+      }
+    >
+      <form id="assign-room-form" onSubmit={handleSubmit} className="space-y-4">
+        <div>
+          <label htmlFor="assign-member" className={FIELD_LABEL}>
+            Who is moving in?
+          </label>
+          <select
+            id="assign-member"
+            value={memberId}
+            onChange={(e) => setMemberId(e.target.value)}
+            required
+            className={FIELD_INPUT}
+          >
+            <option value="">Choose a member</option>
+            {members.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.name}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="assign-starts" className={FIELD_LABEL}>
+            Move-in date
+          </label>
+          <input
+            id="assign-starts"
+            type="date"
+            value={startsOn}
+            onChange={(e) => setStartsOn(e.target.value)}
+            required
+            className={FIELD_INPUT}
+          />
+        </div>
+        <div>
+          <label htmlFor="assign-notes" className={FIELD_LABEL}>
+            Note <span className="font-normal text-muted-foreground">(optional)</span>
+          </label>
+          <input
+            id="assign-notes"
+            type="text"
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            maxLength={1000}
+            className={FIELD_INPUT}
+          />
+          <p className="mt-1.5 text-xs text-muted-foreground">
+            For example, a summer boarder on a different rate.
+          </p>
+        </div>
+        {error && (
+          <p role="alert" className={ERROR_BANNER}>
+            {error}
+          </p>
+        )}
+      </form>
+    </FormDialog>
   )
 }

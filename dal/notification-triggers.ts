@@ -27,7 +27,7 @@ async function insertNotifications(
 }
 
 /**
- * All notification hrefs must be group-prefixed (/[parent]/[org]/[group]/…) —
+ * All notification hrefs must be group-prefixed (/[code]/[group]/…) —
  * the trigger resolves the group's slug path itself so call sites only pass a
  * feature path like '/requirements'.
  */
@@ -227,6 +227,27 @@ export async function notifyReimbursementSubmitted(
     type: NOTIFICATION_TYPES.REIMBURSEMENT_SUBMITTED,
     group_key: `${NOTIFICATION_TYPES.REIMBURSEMENT_SUBMITTED}:${groupId}`,
     title: `${submitterName} submitted a reimbursement request`,
+    href,
+  }))
+
+  await insertNotifications(supabase, rows)
+}
+
+/** The treasurer returned an approved request for the officer to re-file. */
+export async function notifyReimbursementSentBack(
+  supabase: DbClient,
+  groupId: string,
+  featurePath: string,
+  officerPersonIds: string[]
+) {
+  if (officerPersonIds.length === 0) return
+
+  const href = await resolveHref(supabase, groupId, featurePath)
+  const rows = officerPersonIds.map((pid) => ({
+    person_id: pid,
+    group_id: groupId,
+    type: NOTIFICATION_TYPES.REIMBURSEMENT_SUBMITTED,
+    title: 'The treasurer sent a reimbursement back for you to re-check its budget lines',
     href,
   }))
 
@@ -446,7 +467,7 @@ export async function notifyIssueEscalated(
     group_id: escalatedToGroupId,
     type: NOTIFICATION_TYPES.ISSUE_ESCALATED,
     group_key: `${NOTIFICATION_TYPES.ISSUE_ESCALATED}:${escalatedToGroupId}`,
-    title: `Issue escalated from ${fromGroupName}: ${issueTitle}`,
+    title: `Issue passed up from ${fromGroupName}: ${issueTitle}`,
     href,
   }))
 

@@ -75,6 +75,21 @@ export async function getVotesForPoll(supabase: DbClient, pollId: string): Promi
   return (data ?? []) as VoteRow[]
 }
 
+/**
+ * Just the ballots, with no voter ids — the narrowest read a tally needs.
+ * RLS shows a member only their own vote on a secret ballot, and only their
+ * own row in poll_participants, so a closed poll's results must be tallied
+ * with the service-role client. Gate first: the caller must already be able
+ * to read the poll with their own client, and the poll must be closed.
+ */
+export async function getBallotsForPoll(
+  supabase: DbClient,
+  pollId: string
+): Promise<Record<string, unknown>[]> {
+  const { data } = await supabase.from('votes').select('vote_data').eq('poll_id', pollId)
+  return (data ?? []).map((row) => row.vote_data as Record<string, unknown>)
+}
+
 export async function getParticipantCount(supabase: DbClient, pollId: string): Promise<number> {
   const { count } = await supabase
     .from('poll_participants')

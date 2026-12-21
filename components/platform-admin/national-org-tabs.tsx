@@ -28,15 +28,21 @@ export function NationalOrgTabs({
 
   return (
     <div className="space-y-6">
-      <div className="flex gap-1 border-b border-border">
+      <div
+        role="tablist"
+        className="inline-flex gap-1 rounded-full border border-border bg-muted/50 p-1"
+      >
         {TABS.map((tab) => (
           <button
             key={tab.id}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === tab.id}
             onClick={() => setActiveTab(tab.id)}
-            className={`flex items-center gap-2 px-3 py-2 text-sm border-b-2 -mb-px transition-colors ${
+            className={`flex items-center gap-2 rounded-full px-4 py-1.5 text-[13px] font-semibold transition-colors ${
               activeTab === tab.id
-                ? 'border-brand text-brand font-medium'
-                : 'border-transparent text-muted-foreground hover:text-foreground'
+                ? 'bg-card text-foreground shadow-sm'
+                : 'text-muted-foreground hover:text-foreground'
             }`}
           >
             {tab.icon}

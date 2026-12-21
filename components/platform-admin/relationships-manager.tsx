@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { changeGroupRelationship } from '@/actions/group-relationships.action'
+import { PA_PANEL, PA_PILL, PA_SUCCESS } from '@/components/platform-admin/pa-ui'
 import type { GroupRelationshipRow } from '@/dal/platform-admin'
 import {
   describeRelationshipChange,
@@ -14,7 +15,7 @@ import {
 } from '@/lib/utils/relationship-admin'
 
 const STATUS_STYLE = {
-  active: 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300',
+  active: 'bg-success/10 text-success',
   pending: 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300',
   rejected: 'bg-muted text-muted-foreground',
 } as const
@@ -53,28 +54,47 @@ export function RelationshipsManager({ relationships }: { relationships: GroupRe
   return (
     <div className="space-y-4">
       {error && (
-        <div className="text-sm text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20 rounded px-3 py-2">
+        <div
+          role="alert"
+          className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive"
+        >
           {error}
         </div>
       )}
       {notice && (
-        <div className="text-sm text-green-700 dark:text-green-400 bg-green-50 dark:bg-green-900/20 rounded px-3 py-2">
+        <div role="status" className={PA_SUCCESS}>
           {notice}
         </div>
       )}
 
-      <div className="rounded-lg border border-border overflow-hidden">
+      <div className={`${PA_PANEL} overflow-hidden`}>
         <table className="w-full text-sm">
-          <thead className="bg-muted/50">
+          <thead className="border-b border-border">
             <tr>
-              <th className="text-left px-4 py-2 font-medium text-muted-foreground">
+              <th
+                scope="col"
+                className="px-5 py-3 text-left text-xs font-semibold text-muted-foreground"
+              >
                 Organization
               </th>
-              <th className="text-left px-4 py-2 font-medium text-muted-foreground">
+              <th
+                scope="col"
+                className="px-5 py-3 text-left text-xs font-semibold text-muted-foreground"
+              >
                 Relationship
               </th>
-              <th className="text-left px-4 py-2 font-medium text-muted-foreground">Status</th>
-              <th className="text-right px-4 py-2 font-medium text-muted-foreground">Change</th>
+              <th
+                scope="col"
+                className="px-5 py-3 text-left text-xs font-semibold text-muted-foreground"
+              >
+                Status
+              </th>
+              <th
+                scope="col"
+                className="px-5 py-3 text-right text-xs font-semibold text-muted-foreground"
+              >
+                Change
+              </th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
@@ -83,8 +103,8 @@ export function RelationshipsManager({ relationships }: { relationships: GroupRe
               const isAsking = asking?.id === row.id
               return (
                 <tr key={row.id} className="align-top">
-                  <td className="px-4 py-2.5 text-muted-foreground">{row.organizationName}</td>
-                  <td className="px-4 py-2.5">
+                  <td className="px-5 py-3 text-muted-foreground">{row.organizationName}</td>
+                  <td className="px-5 py-3">
                     <p className="text-foreground">
                       <span className="font-medium">{row.parentName}</span>{' '}
                       <span className="text-muted-foreground">{row.typeName.toLowerCase()}</span>{' '}
@@ -104,10 +124,10 @@ export function RelationshipsManager({ relationships }: { relationships: GroupRe
                             type="button"
                             disabled={busy}
                             onClick={() => confirm(row, asking.change)}
-                            className={`px-3 py-1.5 text-xs font-medium rounded-md disabled:opacity-50 transition-colors ${
+                            className={`px-3 py-1.5 text-xs font-semibold rounded-full disabled:opacity-50 transition-colors ${
                               asking.change === 'activate'
-                                ? 'bg-primary text-primary-foreground hover:bg-primary/90'
-                                : 'bg-red-600 text-white hover:bg-red-700'
+                                ? 'bg-brand text-brand-foreground hover:bg-brand-hover'
+                                : 'bg-destructive text-white hover:bg-destructive/90'
                             }`}
                           >
                             {busy
@@ -118,7 +138,7 @@ export function RelationshipsManager({ relationships }: { relationships: GroupRe
                             type="button"
                             disabled={busy}
                             onClick={() => setAsking(null)}
-                            className="px-3 py-1.5 text-xs font-medium rounded-md border border-border hover:bg-muted disabled:opacity-50 transition-colors"
+                            className="px-3 py-1.5 text-xs font-semibold rounded-full border border-border hover:bg-muted disabled:opacity-50 transition-colors"
                           >
                             Cancel
                           </button>
@@ -126,14 +146,12 @@ export function RelationshipsManager({ relationships }: { relationships: GroupRe
                       </div>
                     )}
                   </td>
-                  <td className="px-4 py-2.5">
-                    <span
-                      className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${STATUS_STYLE[status]}`}
-                    >
+                  <td className="px-5 py-3">
+                    <span className={`inline-block ${PA_PILL} ${STATUS_STYLE[status]}`}>
                       {RELATIONSHIP_STATUS_LABELS[status]}
                     </span>
                   </td>
-                  <td className="px-4 py-2.5">
+                  <td className="px-5 py-3">
                     <div className="flex justify-end gap-2">
                       {relationshipChanges(status).map((change) => (
                         <button
@@ -145,7 +163,7 @@ export function RelationshipsManager({ relationships }: { relationships: GroupRe
                             setNotice(null)
                             setAsking({ id: row.id, change })
                           }}
-                          className="px-2.5 py-1 text-xs font-medium rounded-md border border-border hover:bg-muted disabled:opacity-50 transition-colors"
+                          className="px-3 py-1 text-xs font-semibold rounded-full border border-border hover:bg-muted disabled:opacity-50 transition-colors"
                         >
                           {relationshipChangeLabel(change, status)}
                         </button>

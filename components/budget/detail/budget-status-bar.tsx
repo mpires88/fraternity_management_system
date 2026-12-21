@@ -1,5 +1,7 @@
 'use client'
 
+import { ArrowLeft, Check } from 'lucide-react'
+import Link from 'next/link'
 import {
   approveBudget,
   compileBudget,
@@ -7,12 +9,63 @@ import {
   ratifyBudget,
   returnBudgetToDraft,
 } from '@/actions/budgets.action'
+import { PILL, PILL_BRAND, PILL_QUIET } from '@/components/home/pill-styles'
 import type { BudgetWithProposals } from '@/dal/budgets'
-import { type PollSummary, STATUS_COLORS, STATUS_LABELS } from '../budget-status'
+import {
+  APPROVAL_LABELS,
+  type PollSummary,
+  STATUS_COLORS,
+  STATUS_LABELS,
+  STATUS_PILL,
+} from '../budget-status'
 
 type RunAction = (action: () => Promise<{ success: boolean; error?: string }>) => void
 
-/** Status badge, ratification-vote state, and the treasurer's workflow buttons. */
+/** The steps a budget goes through, which depend on how it gets approved. */
+function stepsFor(mode: string): Array<{ status: string; label: string }> {
+  if (mode === 'vote')
+    return [
+      { status: 'drafting', label: 'Drafting' },
+      { status: 'in_review', label: 'Member vote' },
+      { status: 'ratified', label: 'Final' },
+    ]
+  if (mode === 'approver_then_vote')
+    return [
+      { status: 'drafting', label: 'Drafting' },
+      { status: 'in_review', label: 'Sign-off' },
+      { status: 'approved', label: 'Member vote' },
+      { status: 'ratified', label: 'Final' },
+    ]
+  return [
+    { status: 'drafting', label: 'Drafting' },
+    { status: 'in_review', label: 'Sign-off' },
+    { status: 'approved', label: 'Signed off' },
+    { status: 'ratified', label: 'Final' },
+  ]
+}
+
+/** One plain sentence on where the budget stands and what happens next. */
+function nextStepText(budget: BudgetWithProposals, poll: PollSummary | null): string {
+  const mode = budget.approval_mode
+  const voting = budget.poll_id && poll && poll.status !== 'closed'
+  const failed = budget.poll_id && poll?.status === 'closed' && poll.passed === false
+  if (budget.status === 'archived') return 'This budget is archived and can no longer be changed.'
+  if (budget.status === 'ratified')
+    return 'This budget is final. Proposals and line items can no longer be changed.'
+  if (budget.status === 'drafting')
+    return 'Each officer lists their planned spending and submits it. Once every proposal is submitted, the treasurer sends the budget for review.'
+  if (failed) return 'The member vote did not pass, so the budget is not final.'
+  if (voting) return 'Members are voting. The budget becomes final if the vote passes.'
+  if (budget.status === 'in_review')
+    return mode === 'vote'
+      ? 'The numbers are locked. Next, the treasurer starts the member vote.'
+      : "The numbers are locked and waiting for the approving group's treasurer to sign off."
+  return mode === 'approver'
+    ? 'Signed off. The treasurer can now make it final.'
+    : 'Signed off. Next, the treasurer starts the member vote.'
+}
+
+/** Back link, title, status, where-it-stands steps and the treasurer's workflow buttons. */
 export function BudgetStatusBar({
   budget,
   pollSummary,
@@ -48,128 +101,167 @@ export function BudgetStatusBar({
   // are ratified automatically when their vote closes with a passing result
   const canRatifyManually = mode === 'approver' && isApproved
 
+  const steps = stepsFor(mode)
+  const currentStep = steps.findIndex((s) => s.status === budget.status)
+  const primary = `${PILL} ${PILL_BRAND} px-4 py-2 disabled:opacity-50`
+  const quiet = `${PILL} ${PILL_QUIET} px-4 py-2 disabled:opacity-50`
+
   return (
-    <div className="flex items-center justify-between gap-4 flex-wrap">
-      <div className="flex items-center gap-3">
-        <span
-          className={`text-xs font-medium px-2.5 py-1 rounded-full ${STATUS_COLORS[budget.status] ?? ''}`}
-        >
-          {STATUS_LABELS[budget.status] ?? budget.status}
-        </span>
+    <div>
+      <Link
+        href={`${basePath}/budget`}
+        className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground mb-3"
+      >
+        <ArrowLeft size={15} />
+        Budget
+      </Link>
+      <div className="flex items-start justify-between gap-4 flex-wrap">
+        <div className="min-w-0 flex-1">
+          <h1 className="text-[28px] leading-tight font-semibold tracking-tight text-foreground">
+            {budget.title}
+          </h1>
+          <div className="mt-1.5 flex items-center gap-2 flex-wrap text-sm text-muted-foreground">
+            <span className={`${STATUS_PILL} ${STATUS_COLORS[budget.status] ?? ''}`}>
+              {STATUS_LABELS[budget.status] ?? budget.status}
+            </span>
+            <span>{APPROVAL_LABELS[mode] ?? mode}</span>
+          </div>
+        </div>
+
+        {canManage && !isReadOnly && (
+          <div className="flex items-center gap-2 flex-wrap">
+            {isInReview && (
+              <button
+                type="button"
+                onClick={() => run(() => returnBudgetToDraft({ id: budget.id }))}
+                disabled={isPending}
+                className={quiet}
+              >
+                Back to drafting
+              </button>
+            )}
+            {isDrafting && compilable && (
+              <button
+                type="button"
+                onClick={() => run(() => compileBudget({ id: budget.id }))}
+                disabled={isPending}
+                className={primary}
+              >
+                Send for review
+              </button>
+            )}
+            {isInReview && mode !== 'vote' && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (
+                    confirm(
+                      'Approve this budget? This is the approving group signing off on the compiled numbers.'
+                    )
+                  )
+                    run(() => approveBudget({ id: budget.id }))
+                }}
+                disabled={isPending}
+                className={primary}
+              >
+                Sign off
+              </button>
+            )}
+            {canStartVote && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (
+                    confirm(
+                      'Start the member vote? Every active member of the approving group gets a ballot, and two-thirds in favor makes the budget final when the vote is closed.'
+                    )
+                  )
+                    run(() => createBudgetRatificationPoll({ id: budget.id }))
+                }}
+                disabled={isPending}
+                className={primary}
+              >
+                Start member vote
+              </button>
+            )}
+            {canRatifyManually && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (
+                    confirm(
+                      'Make this budget final? Proposals and line items can no longer be changed.'
+                    )
+                  )
+                    run(() => ratifyBudget({ id: budget.id }))
+                }}
+                disabled={isPending}
+                className={primary}
+              >
+                Make final
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+
+      <div className="mt-5 rounded-2xl border border-border bg-card px-4 py-4 md:px-5">
+        {budget.status !== 'archived' && (
+          <ol className="flex items-center gap-2 flex-wrap mb-3">
+            {steps.map((step, i) => {
+              const done = i < currentStep || budget.status === 'ratified'
+              const current = i === currentStep && budget.status !== 'ratified'
+              return (
+                <li key={step.status} className="flex items-center gap-2">
+                  {i > 0 && <span aria-hidden="true" className="h-px w-5 bg-border md:w-8" />}
+                  <span
+                    aria-current={current ? 'step' : undefined}
+                    className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${
+                      current
+                        ? 'bg-brand text-brand-foreground'
+                        : done
+                          ? 'bg-brand/10 text-brand'
+                          : 'bg-muted text-muted-foreground'
+                    }`}
+                  >
+                    {done ? <Check size={13} /> : <span className="tabular-nums">{i + 1}</span>}
+                    {step.label}
+                  </span>
+                </li>
+              )
+            })}
+          </ol>
+        )}
+        <p className="text-sm text-muted-foreground">{nextStepText(budget, pollSummary)}</p>
         {budget.poll_id && pollSummary && (
-          <span className="text-xs text-muted-foreground">
-            Ratification vote:{' '}
+          <p className="mt-1.5 text-sm">
+            <span className="text-muted-foreground">Member vote: </span>
             {pollSummary.status === 'closed' ? (
               <span
-                className={
-                  pollSummary.passed
-                    ? 'text-green-600 dark:text-green-400 font-medium'
-                    : 'text-red-600 dark:text-red-400 font-medium'
-                }
+                className={`font-semibold ${pollSummary.passed ? 'text-emerald-700 dark:text-emerald-400' : 'text-destructive'}`}
               >
                 {pollSummary.passed ? 'passed' : 'did not pass'} ({pollSummary.approveCount} for,{' '}
                 {pollSummary.rejectCount} against)
               </span>
             ) : (
-              <span>voting in progress</span>
+              <span className="font-semibold text-foreground">in progress</span>
             )}
-          </span>
+            {pollInThisGroup ? (
+              <>
+                {' · '}
+                <Link
+                  href={`${basePath}/polls`}
+                  className="font-semibold text-brand hover:underline"
+                >
+                  Go to the vote
+                </Link>
+              </>
+            ) : (
+              <span className="text-muted-foreground"> · it runs in the approving group</span>
+            )}
+          </p>
         )}
-        {budget.poll_id &&
-          (pollInThisGroup ? (
-            <a
-              href={`${basePath}/polls`}
-              className="text-xs text-blue-600 dark:text-blue-400 hover:underline"
-            >
-              View ratification vote
-            </a>
-          ) : (
-            <span className="text-xs text-muted-foreground">
-              (the vote runs in the approving group)
-            </span>
-          ))}
       </div>
-
-      {canManage && !isReadOnly && (
-        <div className="flex items-center gap-2 flex-wrap">
-          {isDrafting && compilable && (
-            <button
-              type="button"
-              onClick={() => run(() => compileBudget({ id: budget.id }))}
-              disabled={isPending}
-              className="px-3 py-1.5 text-sm font-medium rounded-md bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50 transition-colors"
-            >
-              Compile for Review
-            </button>
-          )}
-          {isInReview && mode !== 'vote' && (
-            <button
-              type="button"
-              onClick={() => {
-                if (
-                  confirm(
-                    'Approve this budget? This is the approving group signing off on the compiled numbers.'
-                  )
-                )
-                  run(() => approveBudget({ id: budget.id }))
-              }}
-              disabled={isPending}
-              className="px-3 py-1.5 text-sm font-medium rounded-md bg-green-600 text-white hover:bg-green-700 disabled:opacity-50 transition-colors"
-            >
-              Approve
-            </button>
-          )}
-          {isInReview && (
-            <button
-              type="button"
-              onClick={() => run(() => returnBudgetToDraft({ id: budget.id }))}
-              disabled={isPending}
-              className="px-3 py-1.5 text-sm rounded-md text-muted-foreground hover:bg-muted transition-colors"
-            >
-              Return to Draft
-            </button>
-          )}
-          {canStartVote && (
-            <button
-              type="button"
-              onClick={() => {
-                if (
-                  confirm(
-                    'Start the ratification vote? Every active member of the approving group gets a ballot, and a 2/3 supermajority ratifies the budget when the vote is closed.'
-                  )
-                )
-                  run(() => createBudgetRatificationPoll({ id: budget.id }))
-              }}
-              disabled={isPending}
-              className="px-3 py-1.5 text-sm font-medium rounded-md bg-amber-600 text-white hover:bg-amber-700 disabled:opacity-50 transition-colors"
-            >
-              Start Ratification Vote
-            </button>
-          )}
-          {canRatifyManually && (
-            <button
-              type="button"
-              onClick={() => {
-                if (
-                  confirm(
-                    'Ratify this budget? This finalizes it — proposals and line items become read-only.'
-                  )
-                )
-                  run(() => ratifyBudget({ id: budget.id }))
-              }}
-              disabled={isPending}
-              className="px-3 py-1.5 text-sm font-medium rounded-md bg-green-600 text-white hover:bg-green-700 disabled:opacity-50 transition-colors"
-            >
-              Ratify Budget
-            </button>
-          )}
-          {isApproved && mode !== 'approver' && budget.poll_id && (
-            <span className="text-xs text-muted-foreground">
-              Ratifies automatically when the vote closes with a passing result
-            </span>
-          )}
-        </div>
-      )}
     </div>
   )
 }

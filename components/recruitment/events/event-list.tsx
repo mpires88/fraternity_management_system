@@ -1,3 +1,4 @@
+import { ChevronDown } from 'lucide-react'
 import { EventTimeText } from '@/components/ui/zoned-time'
 import type { EventRow } from '@/dal/events'
 
@@ -14,51 +15,58 @@ export function EventList({
   renderDetail: (event: EventRow) => React.ReactNode
 }) {
   return (
-    <div className="space-y-3">
+    <ul className="rounded-2xl border border-border bg-card divide-y divide-border overflow-hidden">
       {events.map((event) => {
         const isExpanded = expandedEvent === event.id
         const eventDate = new Date(event.starts_at)
         const isPast = eventDate < new Date()
 
         return (
-          <div key={event.id} className="rounded-lg border border-border overflow-hidden">
+          <li key={event.id}>
             <button
               type="button"
               onClick={() => onToggle(event.id)}
-              className="w-full flex items-center justify-between px-4 py-3 text-left hover:bg-muted/30 transition-colors"
+              aria-expanded={isExpanded}
+              className="flex w-full items-center gap-3.5 px-4 py-3.5 text-left transition-colors hover:bg-accent/50 md:px-5"
             >
-              <div>
-                <div className="font-medium text-sm">{event.title}</div>
-                <div className="text-xs text-muted-foreground mt-0.5">
+              <span
+                className={`flex h-[52px] w-[52px] shrink-0 flex-col items-center justify-center rounded-xl bg-muted ${isPast ? 'opacity-60' : ''}`}
+              >
+                <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  {eventDate.toLocaleDateString([], { month: 'short' })}
+                </span>
+                <span className="text-lg font-semibold leading-none text-foreground">
+                  {eventDate.getDate()}
+                </span>
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[15px] font-semibold text-foreground">
+                  {event.title}
+                </span>
+                <span className="block truncate text-[13px] text-muted-foreground">
                   <EventTimeText iso={event.starts_at} weekday />
                   {event.location && ` · ${event.location}`}
-                </div>
-              </div>
-              <div className="flex items-center gap-2">
-                {isPast && (
-                  <span className="text-xs px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
-                    Past
-                  </span>
-                )}
-                <svg
-                  className={`w-4 h-4 text-muted-foreground transition-transform ${isExpanded ? 'rotate-180' : ''}`}
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  strokeWidth={2}
-                  aria-hidden="true"
-                >
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-                </svg>
-              </div>
+                </span>
+              </span>
+              {isPast && (
+                <span className="shrink-0 rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold text-muted-foreground">
+                  Past
+                </span>
+              )}
+              <ChevronDown
+                size={16}
+                className={`shrink-0 text-muted-foreground transition-transform ${isExpanded ? 'rotate-180' : ''}`}
+              />
             </button>
 
             {isExpanded && (
-              <div className="border-t border-border px-4 py-3">{renderDetail(event)}</div>
+              <div className="border-t border-border bg-muted/40 px-4 py-4 md:px-5">
+                {renderDetail(event)}
+              </div>
             )}
-          </div>
+          </li>
         )
       })}
-    </div>
+    </ul>
   )
 }

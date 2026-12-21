@@ -1,6 +1,6 @@
 'use client'
 
-import { MessageSquare, Send, X } from 'lucide-react'
+import { Check } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useState, useTransition } from 'react'
 import {
@@ -10,8 +10,23 @@ import {
   resolveComment,
   unresolveComment,
 } from '@/actions/documents.action'
-import { Button } from '@/components/ui/button'
+import { PILL, PILL_BRAND, PILL_QUIET } from '@/components/home/pill-styles'
 import type { CommentWithAuthor } from '@/dal/documents'
+
+const INPUT =
+  'w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-brand/40 resize-none'
+const BRAND = `${PILL} ${PILL_BRAND} disabled:opacity-50`
+const QUIET = `${PILL} ${PILL_QUIET} disabled:opacity-50`
+const LINK = 'text-[13px] font-medium text-muted-foreground hover:text-foreground'
+
+function when(iso: string) {
+  return new Date(iso).toLocaleString([], {
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  })
+}
 
 /**
  * Threaded comments for any commentable resource (documents, budgets, …).
@@ -37,6 +52,7 @@ export function CommentsSection({
   const [replyTo, setReplyTo] = useState<string | null>(null)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editBody, setEditBody] = useState('')
+  const [error, setError] = useState<string | null>(null)
 
   const rootComments = comments.filter((c) => !c.parent_comment_id)
   const replies = (parentId: string) => comments.filter((c) => c.parent_comment_id === parentId)
@@ -45,13 +61,18 @@ export function CommentsSection({
     const body = parentId ? editBody : newComment
     if (!body.trim()) return
 
+    setError(null)
     startTransition(async () => {
-      await addComment({
+      const result = await addComment({
         resourceType,
         resourceId,
         body: body.trim(),
         parentCommentId: parentId,
       })
+      if (!result.success) {
+        setError('Your comment was not posted. Try again.')
+        return
+      }
       if (parentId) {
         setReplyTo(null)
         setEditBody('')
@@ -63,19 +84,24 @@ export function CommentsSection({
   }
 
   function handleResolve(commentId: string, isResolved: boolean) {
+    setError(null)
     startTransition(async () => {
-      if (isResolved) {
-        await unresolveComment({ commentId })
-      } else {
-        await resolveComment({ commentId })
-      }
+      const result = isResolved
+        ? await unresolveComment({ commentId })
+        : await resolveComment({ commentId })
+      if (!result.success) setError('The comment was not updated. Try again.')
       router.refresh()
     })
   }
 
   function handleEdit(commentId: string) {
+    setError(null)
     startTransition(async () => {
-      await editComment({ commentId, body: editBody.trim() })
+      const result = await editComment({ commentId, body: editBody.trim() })
+      if (!result.success) {
+        setError('Your edit was not saved. Try again.')
+        return
+      }
       setEditingId(null)
       setEditBody('')
       router.refresh()
@@ -83,18 +109,29 @@ export function CommentsSection({
   }
 
   function handleDelete(commentId: string) {
+    setError(null)
     startTransition(async () => {
-      await removeComment({ commentId })
+      const result = await removeComment({ commentId })
+      if (!result.success) setError('The comment was not deleted. Try again.')
       router.refresh()
     })
   }
 
   return (
-    <div className="space-y-4">
-      <h2 className="text-lg font-semibold text-foreground flex items-center gap-2">
-        <MessageSquare size={18} />
-        Comments ({comments.length})
+    <div className="space-y-3">
+      <h2 className="text-base font-semibold tracking-tight text-foreground">
+        Comments{' '}
+        <span className="text-sm font-normal text-muted-foreground">{comments.length}</span>
       </h2>
+
+      {error && (
+        <p
+          role="alert"
+          className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive"
+        >
+          {error}
+        </p>
+      )}
 
       {rootComments.map((comment) => (
         <CommentThread
@@ -126,17 +163,25 @@ export function CommentsSection({
       ))}
 
       {/* New root comment */}
-      <div className="flex gap-2 items-start">
+      <div className="rounded-2xl border border-border bg-card p-4 space-y-2.5">
         <textarea
+          aria-label="Add a comment"
           value={newComment}
           onChange={(e) => setNewComment(e.target.value)}
-          placeholder="Add a comment..."
+          placeholder="Add a comment"
           rows={2}
-          className="flex-1 px-3 py-2 bg-input border border-border rounded-md text-sm text-foreground resize-none"
+          className={INPUT}
         />
-        <Button size="sm" disabled={isPending || !newComment.trim()} onClick={() => handlePost()}>
-          <Send size={14} />
-        </Button>
+        <div className="flex justify-end">
+          <button
+            type="button"
+            className={BRAND}
+            disabled={isPending || !newComment.trim()}
+            onClick={() => handlePost()}
+          >
+            Post comment
+          </button>
+        </div>
       </div>
     </div>
   )
@@ -182,52 +227,57 @@ function CommentThread({
   const isAuthor = comment.created_by === personId
   const isResolved = !!comment.resolved_at
 
-  return (
-    <div
-      className={`border rounded-lg p-4 space-y-3 ${isResolved ? 'border-green-200 dark:border-green-800 bg-green-50/50 dark:bg-green-900/10' : 'border-border bg-card'}`}
-    >
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 mb-1">
-            <span className="text-sm font-medium text-foreground">{comment.author_name}</span>
-            <span className="text-xs text-muted-foreground">
-              {new Date(comment.created_at).toLocaleString()}
-            </span>
-            {isResolved && (
-              <span className="text-xs px-1.5 py-0.5 rounded bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400 font-medium">
-                resolved
-              </span>
-            )}
-          </div>
-          {editingId === comment.id ? (
-            <div className="space-y-2">
-              <textarea
-                value={editBody}
-                onChange={(e) => onEditBodyChange(e.target.value)}
-                className="w-full px-2 py-1 bg-input border border-border rounded text-sm"
-                rows={2}
-              />
-              <div className="flex gap-1">
-                <Button size="xs" disabled={isPending} onClick={() => onSaveEdit(comment.id)}>
-                  Save
-                </Button>
-                <Button size="xs" variant="outline" onClick={onCancelEdit}>
-                  Cancel
-                </Button>
-              </div>
-            </div>
-          ) : (
-            <p className="text-sm text-foreground whitespace-pre-wrap">{comment.body}</p>
-          )}
-        </div>
-      </div>
-
-      <div className="flex items-center gap-2">
+  const editor = (id: string) => (
+    <div className="space-y-2 mt-1">
+      <textarea
+        aria-label="Edit comment"
+        value={editBody}
+        onChange={(e) => onEditBodyChange(e.target.value)}
+        className={INPUT}
+        rows={2}
+      />
+      <div className="flex gap-2">
         <button
           type="button"
-          onClick={() => onReply(comment.id)}
-          className="text-xs text-muted-foreground hover:text-foreground"
+          className={BRAND}
+          disabled={isPending || !editBody.trim()}
+          onClick={() => onSaveEdit(id)}
         >
+          Save
+        </button>
+        <button type="button" className={QUIET} onClick={onCancelEdit}>
+          Cancel
+        </button>
+      </div>
+    </div>
+  )
+
+  return (
+    <div className="rounded-2xl border border-border bg-card p-4 md:px-5 space-y-3">
+      <div>
+        <div className="flex items-center gap-2 flex-wrap mb-0.5">
+          <span className="text-sm font-semibold text-foreground">{comment.author_name}</span>
+          <span className="text-[13px] text-muted-foreground">{when(comment.created_at)}</span>
+          {isResolved && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-900 dark:bg-emerald-900/30 dark:text-emerald-300">
+              <Check size={12} />
+              Resolved
+            </span>
+          )}
+        </div>
+        {editingId === comment.id ? (
+          editor(comment.id)
+        ) : (
+          <p
+            className={`text-sm whitespace-pre-wrap ${isResolved ? 'text-muted-foreground' : 'text-foreground'}`}
+          >
+            {comment.body}
+          </p>
+        )}
+      </div>
+
+      <div className="flex items-center gap-3.5">
+        <button type="button" onClick={() => onReply(comment.id)} className={LINK}>
           Reply
         </button>
         {(isAdmin || isAuthor) && (
@@ -235,16 +285,16 @@ function CommentThread({
             type="button"
             onClick={() => onResolve(comment.id, isResolved)}
             disabled={isPending}
-            className="text-xs text-muted-foreground hover:text-foreground"
+            className={LINK}
           >
-            {isResolved ? 'Unresolve' : 'Resolve'}
+            {isResolved ? 'Reopen' : 'Resolve'}
           </button>
         )}
         {isAuthor && editingId !== comment.id && (
           <button
             type="button"
             onClick={() => onStartEdit(comment.id, comment.body)}
-            className="text-xs text-muted-foreground hover:text-foreground"
+            className={LINK}
           >
             Edit
           </button>
@@ -254,50 +304,32 @@ function CommentThread({
             type="button"
             onClick={() => onDelete(comment.id)}
             disabled={isPending}
-            className="text-xs text-red-500 hover:text-red-700"
+            className="text-[13px] font-medium text-muted-foreground hover:text-destructive"
           >
             Delete
           </button>
         )}
       </div>
 
-      {/* Replies */}
       {replies.length > 0 && (
-        <div className="ml-4 border-l-2 border-border pl-4 space-y-3">
+        <div className="border-l-2 border-border pl-4 space-y-3">
           {replies.map((reply) => (
-            <div key={reply.id} className="space-y-1">
-              <div className="flex items-center gap-2">
-                <span className="text-sm font-medium text-foreground">{reply.author_name}</span>
-                <span className="text-xs text-muted-foreground">
-                  {new Date(reply.created_at).toLocaleString()}
-                </span>
+            <div key={reply.id}>
+              <div className="flex items-center gap-2 flex-wrap mb-0.5">
+                <span className="text-sm font-semibold text-foreground">{reply.author_name}</span>
+                <span className="text-[13px] text-muted-foreground">{when(reply.created_at)}</span>
               </div>
               {editingId === reply.id ? (
-                <div className="space-y-2">
-                  <textarea
-                    value={editBody}
-                    onChange={(e) => onEditBodyChange(e.target.value)}
-                    className="w-full px-2 py-1 bg-input border border-border rounded text-sm"
-                    rows={2}
-                  />
-                  <div className="flex gap-1">
-                    <Button size="xs" disabled={isPending} onClick={() => onSaveEdit(reply.id)}>
-                      Save
-                    </Button>
-                    <Button size="xs" variant="outline" onClick={onCancelEdit}>
-                      Cancel
-                    </Button>
-                  </div>
-                </div>
+                editor(reply.id)
               ) : (
                 <p className="text-sm text-foreground whitespace-pre-wrap">{reply.body}</p>
               )}
               {reply.created_by === personId && editingId !== reply.id && (
-                <div className="flex gap-2">
+                <div className="flex gap-3.5 mt-1">
                   <button
                     type="button"
                     onClick={() => onStartEdit(reply.id, reply.body)}
-                    className="text-xs text-muted-foreground hover:text-foreground"
+                    className={LINK}
                   >
                     Edit
                   </button>
@@ -305,7 +337,7 @@ function CommentThread({
                     type="button"
                     onClick={() => onDelete(reply.id)}
                     disabled={isPending}
-                    className="text-xs text-red-500 hover:text-red-700"
+                    className="text-[13px] font-medium text-muted-foreground hover:text-destructive"
                   >
                     Delete
                   </button>
@@ -316,27 +348,28 @@ function CommentThread({
         </div>
       )}
 
-      {/* Reply input */}
       {replyTo === comment.id && (
-        <div className="ml-4 flex gap-2 items-start">
+        <div className="space-y-2">
           <textarea
+            aria-label="Write a reply"
             value={editBody}
             onChange={(e) => onEditBodyChange(e.target.value)}
-            placeholder="Write a reply..."
+            placeholder="Write a reply"
             rows={2}
-            className="flex-1 px-2 py-1 bg-input border border-border rounded text-sm resize-none"
+            className={INPUT}
           />
-          <div className="flex flex-col gap-1">
-            <Button
-              size="xs"
+          <div className="flex gap-2">
+            <button
+              type="button"
+              className={BRAND}
               disabled={isPending || !editBody.trim()}
               onClick={() => onPostReply(comment.id)}
             >
-              <Send size={12} />
-            </Button>
-            <Button size="xs" variant="outline" onClick={onCancelReply}>
-              <X size={12} />
-            </Button>
+              Reply
+            </button>
+            <button type="button" className={QUIET} onClick={onCancelReply}>
+              Cancel
+            </button>
           </div>
         </div>
       )}

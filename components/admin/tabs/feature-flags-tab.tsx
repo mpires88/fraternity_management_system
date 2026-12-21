@@ -3,7 +3,15 @@
 import { useRouter } from 'next/navigation'
 import { useState, useTransition } from 'react'
 import { updateOrgDetails } from '@/actions/admin/update-settings.action'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  S_ERROR,
+  S_PRIMARY,
+} from '@/components/admin/settings-card'
 import type { AdminSettingsData } from '@/dal/admin'
 import { FEATURE_CATALOG } from '@/lib/constants/features'
 
@@ -12,6 +20,7 @@ export function FeatureFlagsTab({ settings }: { settings: AdminSettingsData }) {
   const [isPending, startTransition] = useTransition()
   const [features, setFeatures] = useState<Record<string, boolean>>(settings.org.features)
   const [saved, setSaved] = useState(false)
+  const [error, setError] = useState('')
 
   function toggle(key: string) {
     setFeatures((f) => ({ ...f, [key]: !f[key] }))
@@ -20,56 +29,70 @@ export function FeatureFlagsTab({ settings }: { settings: AdminSettingsData }) {
 
   function handleSave() {
     setSaved(false)
+    setError('')
     startTransition(async () => {
       const result = await updateOrgDetails({
         name: settings.org.name,
         features,
       })
-      if (result.success) {
-        setSaved(true)
-        router.refresh()
+      if (!result.success) {
+        setError(result.error ?? 'Could not save. Please try again.')
+        return
       }
+      setSaved(true)
+      router.refresh()
     })
   }
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Feature Flags</CardTitle>
+        <CardTitle>Features</CardTitle>
         <CardDescription>
-          Turn modules on or off for this group. Each group (chapter, housing corp, alumni) has its
-          own set. Enabled modules appear in the sidebar; disabled ones show with a lock.
+          Turn parts of the app on or off for this group. Each group has its own set. What is on
+          shows in the side menu; what is off shows there with a lock.
         </CardDescription>
       </CardHeader>
-      <CardContent className="space-y-1">
-        {FEATURE_CATALOG.map((f) => (
-          <label
-            key={f.key}
-            className="flex items-center justify-between py-2.5 cursor-pointer hover:bg-accent/50 -mx-4 px-4 rounded transition-colors"
-          >
-            <div>
-              <p className="text-sm font-medium text-foreground">{f.label}</p>
-              <p className="text-xs text-muted-foreground">{f.description}</p>
-            </div>
-            <button
-              onClick={() => toggle(f.key)}
-              className={`relative w-9 h-5 rounded-full transition-colors ${features[f.key] ? 'bg-brand' : 'bg-input'}`}
-            >
-              <span
-                className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white transition-transform ${features[f.key] ? 'translate-x-4' : ''}`}
-              />
-            </button>
-          </label>
-        ))}
-        <div className="pt-4 flex items-center gap-3">
-          <button
-            onClick={handleSave}
-            disabled={isPending}
-            className="px-4 py-2 bg-brand hover:bg-brand-hover disabled:opacity-50 text-brand-foreground text-sm rounded-lg font-medium transition-colors"
-          >
+      <CardContent>
+        {error && (
+          <div role="alert" className={`${S_ERROR} mb-3`}>
+            {error}
+          </div>
+        )}
+        <ul className="divide-y divide-border">
+          {FEATURE_CATALOG.map((f) => {
+            const on = !!features[f.key]
+            return (
+              <li key={f.key} className="flex items-center justify-between gap-4 py-3">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-foreground">{f.label}</p>
+                  <p className="text-[13px] text-muted-foreground">{f.description}</p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={on}
+                  aria-label={f.label}
+                  onClick={() => toggle(f.key)}
+                  className={`relative h-6 w-11 shrink-0 rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 ${on ? 'bg-brand' : 'bg-muted-foreground/30'}`}
+                >
+                  <span
+                    className={`absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-transform ${on ? 'translate-x-5' : ''}`}
+                  />
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+        <div className="flex items-center gap-3 pt-4">
+          <button type="button" onClick={handleSave} disabled={isPending} className={S_PRIMARY}>
             {isPending ? 'Saving…' : 'Save'}
           </button>
-          {saved && <span className="text-sm text-success">Saved</span>}
+          {saved && (
+            <span className="text-sm font-semibold text-emerald-700 dark:text-emerald-400">
+              Saved
+            </span>
+          )}
         </div>
       </CardContent>
     </Card>

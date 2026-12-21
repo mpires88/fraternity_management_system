@@ -1,53 +1,59 @@
+import { EmptyCard, PA_PANEL, PA_PILL, PageHeader } from '@/components/platform-admin/pa-ui'
 import { listOrganizations } from '@/dal/platform-admin'
+import { getLabel, ORG_TYPE_LABELS } from '@/lib/constants/labels'
 import { createClient } from '@/lib/supabase/server'
+
+const TH = 'px-5 py-3 text-left text-xs font-semibold text-muted-foreground'
 
 export default async function ChaptersPage() {
   const supabase = await createClient()
   const orgs = await listOrganizations(supabase)
 
   return (
-    <div className="max-w-5xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-foreground">Chapters</h1>
-        <p className="text-sm text-muted-foreground mt-1">
-          {orgs.length} chapter organizations across all national orgs
-        </p>
-      </div>
+    <div className="space-y-6">
+      <PageHeader
+        title="Chapters"
+        description={`${orgs.length} ${orgs.length === 1 ? 'chapter' : 'chapters'} across every national.`}
+      />
 
-      <div className="rounded-lg border border-border overflow-hidden">
-        <table className="w-full text-sm">
-          <thead className="bg-muted/50">
-            <tr>
-              <th className="text-left px-4 py-2 font-medium text-muted-foreground">Chapter</th>
-              <th className="text-left px-4 py-2 font-medium text-muted-foreground">
-                National Org
-              </th>
-              <th className="text-left px-4 py-2 font-medium text-muted-foreground">Type</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border">
-            {orgs.map((org) => (
-              <tr key={org.id} className="hover:bg-muted/30 transition-colors">
-                <td className="px-4 py-2.5">
-                  <p className="font-medium text-foreground">{org.name}</p>
-                  <p className="text-xs text-muted-foreground">{org.slug}</p>
-                </td>
-                <td className="px-4 py-2.5 text-muted-foreground">
-                  {org.parent_organizations?.name ?? '—'}
-                </td>
-                <td className="px-4 py-2.5 text-muted-foreground">{org.org_type}</td>
-              </tr>
-            ))}
-            {orgs.length === 0 && (
+      {orgs.length === 0 ? (
+        <EmptyCard title="No chapters yet">
+          Set up the first one from “Set up a chapter” in the side panel.
+        </EmptyCard>
+      ) : (
+        <div className={`${PA_PANEL} overflow-hidden`}>
+          <table className="w-full text-sm">
+            <thead className="border-b border-border">
               <tr>
-                <td colSpan={3} className="px-4 py-8 text-center text-muted-foreground">
-                  No chapters found
-                </td>
+                <th scope="col" className={TH}>
+                  Chapter
+                </th>
+                <th scope="col" className={TH}>
+                  National
+                </th>
+                <th scope="col" className={TH}>
+                  Kind
+                </th>
               </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {orgs.map((org) => (
+                <tr key={org.id}>
+                  <td className="px-5 py-3.5 font-semibold text-foreground">{org.name}</td>
+                  <td className="px-5 py-3.5 text-muted-foreground">
+                    {org.parent_organizations?.name ?? '—'}
+                  </td>
+                  <td className="px-5 py-3.5">
+                    <span className={`${PA_PILL} bg-muted text-muted-foreground`}>
+                      {getLabel(ORG_TYPE_LABELS, org.org_type)}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   )
 }

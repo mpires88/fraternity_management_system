@@ -1,5 +1,6 @@
 import { AdvisoryGroupForm } from '@/components/platform-admin/advisory-group-form'
 import { OnboardingWizard } from '@/components/platform-admin/onboarding-wizard'
+import { PageHeader } from '@/components/platform-admin/pa-ui'
 import {
   listOrganizations,
   listParentOrgs,
@@ -20,14 +21,10 @@ export default async function OnboardingPage() {
 
   return (
     <div className="max-w-3xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-foreground">Onboard a Chapter</h1>
-        <p className="text-sm text-muted-foreground mt-1">
-          Creates the organization, its chapter group with the platform&apos;s default features,
-          starter roles, the first term, and the first admin&apos;s claim link — all in one atomic
-          step.
-        </p>
-      </div>
+      <PageHeader
+        title="Set up a chapter"
+        description="One step creates the chapter, its starter roles, its first term and an invitation link for its first admin."
+      />
       <OnboardingWizard
         nationals={nationals.map((n) => ({ id: n.id, name: n.name, slug: n.slug }))}
         universities={universities}
@@ -35,14 +32,14 @@ export default async function OnboardingPage() {
       />
 
       {organizations.length > 0 && (
-        <section className="space-y-3 border-t border-border pt-6">
+        <section className="space-y-4 border-t border-border pt-8">
           <div>
-            <h2 className="text-lg font-semibold text-foreground">
-              Add an advisory group to an existing chapter
+            <h2 className="text-lg font-semibold tracking-tight text-foreground">
+              Add a group to a chapter that is already here
             </h2>
             <p className="text-sm text-muted-foreground mt-1">
-              A housing corporation, alumni chapter or advisory board, with its relationship to the
-              chapter and its first admin — created in one step.
+              A housing corporation, alumni chapter or advisory board, with its link to the chapter
+              and an invitation for its first admin.
             </p>
           </div>
           <AdvisoryGroupForm

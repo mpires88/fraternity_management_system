@@ -19,6 +19,7 @@ import {
   castVoteDal,
   closePollDal,
   createPollDal,
+  getBallotsForPoll,
   getParticipantCount,
   getParticipantPersonIdsDal,
   getPollById,
@@ -138,9 +139,17 @@ export const getPollDetail = createAuthenticatedAction<{ pollId: string }, PollD
 
     let results: PollResult | null = null
     if (poll.status === 'closed') {
-      const votes = await getVotesForPoll(supabase, input.pollId)
-      const participantCount = await getParticipantCount(supabase, input.pollId)
-      const ballots = votes.map((v) => v.vote_data as unknown as VoteData)
+      // The poll was read with the caller's own client (so they belong to
+      // its group) and it is closed. Tally with the service role: RLS shows
+      // a member only their own vote on a secret ballot and only their own
+      // participant row, which would make the totals wrong. Only the
+      // aggregate leaves this function.
+      const admin = createServiceRoleClient()
+      const [rawBallots, participantCount] = await Promise.all([
+        getBallotsForPoll(admin, input.pollId),
+        getParticipantCount(admin, input.pollId),
+      ])
+      const ballots = rawBallots as unknown as VoteData[]
       const optionIds = options.map((o) => o.id)
       results = calculateResults(
         poll.voting_method,

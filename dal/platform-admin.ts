@@ -561,25 +561,23 @@ export type OrgSwitcherOrg = {
   id: string
   name: string
   slug: string
-  parentSlug: string | null
+  /** Address code: first URL segment */
+  code: string
   groups: { id: string; name: string; slug: string }[]
 }
 
 /** Every organization with its groups (primary first) for the admin switcher. */
 export async function getOrgSwitcherDataDal(supabase: DbClient): Promise<OrgSwitcherOrg[]> {
   const [{ data: orgs }, { data: groups }] = await Promise.all([
-    supabase
-      .from('organizations')
-      .select('id, name, slug, parent_organizations(slug)')
-      .order('name'),
+    supabase.from('organizations').select('id, name, slug, code').order('name'),
     supabase.from('groups').select('id, name, slug, organization_id, is_primary'),
   ])
 
-  return (orgs ?? []).map((o) => ({
+  return ((orgs ?? []) as { id: string; name: string; slug: string; code: string }[]).map((o) => ({
     id: o.id,
     name: o.name,
     slug: o.slug,
-    parentSlug: (o.parent_organizations as { slug: string } | null)?.slug ?? null,
+    code: o.code,
     groups: (groups ?? [])
       .filter((g) => g.organization_id === o.id)
       .sort((a, b) => Number(b.is_primary ?? false) - Number(a.is_primary ?? false))

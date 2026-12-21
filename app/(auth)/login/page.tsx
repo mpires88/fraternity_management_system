@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useState } from 'react'
-import { PRODUCT_NAME } from '@/lib/constants/product'
+import { AuthShell, AUTH_INPUT as INPUT_CLASS } from '@/components/shared/auth-shell'
 
 export default function LoginPage() {
   const [email, setEmail] = useState('')
@@ -38,51 +38,68 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background">
-      <div className="bg-card px-8 py-10 rounded-xl shadow-sm ring-1 ring-foreground/10 w-full max-w-sm">
-        <h1 className="text-xl font-semibold text-foreground mb-1">Sign in</h1>
-        <p className="text-sm text-muted-foreground mb-6">{PRODUCT_NAME}</p>
+    <AuthShell>
+      <h1 className="text-3xl font-semibold tracking-tight text-foreground">Welcome back</h1>
+      <p className="mt-2 text-sm text-muted-foreground">
+        Sign in with the account from your invitation.
+      </p>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-foreground mb-1">Email</label>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-              className="w-full px-3 py-2 border border-input rounded-lg text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent"
-            />
+      <form onSubmit={handleSubmit} className="mt-8 space-y-5">
+        <div className="space-y-2">
+          <label htmlFor="login-email" className="block text-sm font-medium text-foreground">
+            Email
+          </label>
+          <input
+            id="login-email"
+            type="email"
+            autoComplete="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+            className={INPUT_CLASS}
+          />
+        </div>
+
+        <div className="space-y-2">
+          <div className="flex items-center justify-between">
+            <label htmlFor="login-password" className="block text-sm font-medium text-foreground">
+              Password
+            </label>
+            <Link
+              href="/reset-password"
+              className="text-sm text-muted-foreground transition-colors hover:text-brand"
+            >
+              Forgot your password?
+            </Link>
           </div>
+          <input
+            id="login-password"
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+            className={INPUT_CLASS}
+          />
+        </div>
 
-          <div>
-            <label className="block text-sm font-medium text-foreground mb-1">Password</label>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              className="w-full px-3 py-2 border border-input rounded-lg text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent"
-            />
-          </div>
-
-          {error && <p className="text-sm text-destructive">{error}</p>}
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full py-2.5 bg-brand hover:bg-brand-hover disabled:opacity-50 text-brand-foreground rounded-lg text-sm font-medium transition-colors"
+        {error && (
+          <p
+            role="alert"
+            className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive"
           >
-            {loading ? 'Signing in\u2026' : 'Sign in'}
-          </button>
-        </form>
+            {error}
+          </p>
+        )}
 
-        <p className="text-center text-xs text-muted-foreground mt-4">
-          <Link href="/reset-password" className="hover:text-foreground transition-colors">
-            Forgot your password?
-          </Link>
-        </p>
-      </div>
-    </div>
+        <button
+          type="submit"
+          disabled={loading}
+          className="h-11 w-full rounded-xl bg-brand text-sm font-medium text-brand-foreground shadow-(--surface-shadow) transition-colors hover:bg-brand-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-50"
+        >
+          {loading ? 'Signing in\u2026' : 'Sign in'}
+        </button>
+      </form>
+    </AuthShell>
   )
 }

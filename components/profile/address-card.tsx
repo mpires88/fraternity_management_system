@@ -4,7 +4,9 @@ import { Home, MapPin } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useState, useTransition } from 'react'
 import { saveAddress } from '@/actions/profile/save-address.action'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { PILL, PILL_BRAND, PILL_QUIET } from '@/components/home/pill-styles'
+import { ERROR_BANNER, Panel } from '@/components/members/member-styles'
+import { FIELD_INPUT } from '@/components/ui/form-dialog'
 import {
   ADDRESS_KIND_LABELS,
   type AddressFields,
@@ -14,9 +16,10 @@ import {
   type PersonAddresses,
   type StoredAddress,
 } from '@/lib/utils/addresses'
+import { formatDay as formatDayIn } from '@/lib/utils/dates'
 
-const INPUT =
-  'w-full px-3 py-2 border border-input rounded-lg text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent'
+const TILE =
+  'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground'
 
 /**
  * Current + mailing address with dated history. `editable` is the caller's
@@ -32,11 +35,8 @@ export function AddressCard({
   editable: boolean
 }) {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Addresses</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-5">
+    <Panel title="Addresses">
+      <div className="space-y-5">
         {addresses.residence ? (
           <ResidenceBlock residence={addresses.residence} />
         ) : (
@@ -54,24 +54,28 @@ export function AddressCard({
           editable={editable}
         />
         {addresses.past.length > 0 && <PastAddresses past={addresses.past} />}
-      </CardContent>
-    </Card>
+      </div>
+    </Panel>
   )
 }
 
 function Lines({ address }: { address: Partial<AddressFields> | null }) {
   const lines = formatAddressLines(address)
-  if (lines.length === 0) return <p className="text-sm text-muted-foreground italic">Not set</p>
-  return <p className="text-sm text-foreground whitespace-pre-line">{lines.join('\n')}</p>
+  if (lines.length === 0) return <p className="text-sm text-muted-foreground">Not set</p>
+  return (
+    <p className="text-sm font-medium text-foreground whitespace-pre-line">{lines.join('\n')}</p>
+  )
 }
 
 function ResidenceBlock({ residence }: { residence: NonNullable<PersonAddresses['residence']> }) {
   return (
-    <div className="flex items-start gap-2.5">
-      <Home size={15} className="text-muted-foreground mt-0.5 shrink-0" />
+    <div className="flex items-start gap-3">
+      <span aria-hidden="true" className={TILE}>
+        <Home size={15} />
+      </span>
       <div className="min-w-0 flex-1">
         <p className="text-xs text-muted-foreground">{ADDRESS_KIND_LABELS.current.title}</p>
-        <p className="text-sm font-medium text-foreground">
+        <p className="text-sm font-semibold text-foreground">
           {residence.facility_name}
           {residence.room_label ? ` · Room ${residence.room_label}` : ''}
         </p>
@@ -108,8 +112,10 @@ function AddressBlock({
   }
 
   return (
-    <div className="flex items-start gap-2.5">
-      <MapPin size={15} className="text-muted-foreground mt-0.5 shrink-0" />
+    <div className="flex items-start gap-3">
+      <span aria-hidden="true" className={TILE}>
+        <MapPin size={15} />
+      </span>
       <div className="min-w-0 flex-1">
         <p className="text-xs text-muted-foreground">{label.title}</p>
         <Lines address={address} />
@@ -121,9 +127,10 @@ function AddressBlock({
         <button
           type="button"
           onClick={() => setEditing(true)}
-          className="text-xs text-muted-foreground hover:text-brand transition-colors mt-1"
+          aria-label={`${address ? 'Change' : 'Add'} ${label.title.toLowerCase()}`}
+          className="mt-1.5 shrink-0 text-[13px] font-semibold text-brand hover:underline"
         >
-          {address ? 'Edit' : 'Add'}
+          {address ? 'Change' : 'Add'}
         </button>
       )}
     </div>
@@ -160,7 +167,7 @@ function AddressForm({
     startTransition(async () => {
       const result = await saveAddress({ personId, kind, ...fields, moved })
       if (!result.success) {
-        setError(result.error ?? 'Address not saved')
+        setError(result.error ?? 'Could not save the address. Please try again.')
         return
       }
       router.refresh()
@@ -181,14 +188,14 @@ function AddressForm({
 
   return (
     <form
-      className="space-y-3 rounded-lg border border-border p-4"
+      className="space-y-3 rounded-xl border border-border bg-muted/30 p-4"
       onSubmit={(e) => {
         e.preventDefault()
         submit(form, false)
       }}
     >
       <div>
-        <p className="text-sm font-medium text-foreground">{label.title}</p>
+        <p className="text-sm font-semibold text-foreground">{label.title}</p>
         <p className="text-xs text-muted-foreground">{label.hint}</p>
       </div>
       <Field label="Street" value={form.street_address} onChange={set('street_address')} />
@@ -206,31 +213,34 @@ function AddressForm({
       </div>
       <Field label="Country" value={form.country} onChange={set('country')} />
 
-      {error && <p className="text-sm text-destructive">{error}</p>}
+      {error && (
+        <p role="alert" className={ERROR_BANNER}>
+          {error}
+        </p>
+      )}
 
       <div className="flex flex-wrap items-center gap-2 pt-1">
         <button
           type="submit"
           disabled={isPending}
-          className="px-3 py-2 bg-brand hover:bg-brand-hover disabled:opacity-50 text-brand-foreground rounded-lg text-xs font-medium transition-colors"
+          className={`${PILL} ${PILL_BRAND} disabled:opacity-50`}
         >
-          {hasExisting ? 'Save correction' : 'Save'}
+          {hasExisting ? 'Fix a mistake' : 'Save'}
         </button>
         {hasExisting && (
           <button
             type="button"
             disabled={isPending}
             onClick={() => submit(form, true)}
-            className="px-3 py-2 border border-border hover:bg-muted disabled:opacity-50 rounded-lg text-xs font-medium transition-colors"
-            title="Keeps the old address in the history"
+            className={`${PILL} ${PILL_QUIET} disabled:opacity-50`}
           >
-            Save as a move
+            I moved here
           </button>
         )}
         <button
           type="button"
           onClick={onDone}
-          className="px-3 py-2 text-xs text-muted-foreground hover:text-foreground transition-colors"
+          className={`${PILL} text-muted-foreground hover:text-foreground`}
         >
           Cancel
         </button>
@@ -239,8 +249,7 @@ function AddressForm({
             type="button"
             disabled={isPending}
             onClick={() => submit(empty, false)}
-            className="ml-auto px-3 py-2 text-xs text-muted-foreground hover:text-destructive disabled:opacity-50 transition-colors"
-            title="Moves this address to the history"
+            className={`${PILL} ml-auto text-destructive hover:bg-destructive/10 disabled:opacity-50`}
           >
             Remove
           </button>
@@ -248,8 +257,8 @@ function AddressForm({
       </div>
       {hasExisting && (
         <p className="text-xs text-muted-foreground">
-          Fixing a typo? Save correction. Moved? Save as a move keeps the old address in the
-          history.
+          “Fix a mistake” replaces the address. “I moved here” and “Remove” keep the old one under
+          past addresses.
         </p>
       )}
     </form>
@@ -267,8 +276,8 @@ function Field({
 }) {
   return (
     <label className="block space-y-1">
-      <span className="text-xs font-medium text-muted-foreground">{label}</span>
-      <input value={value} onChange={onChange} className={INPUT} />
+      <span className="text-[13px] font-semibold text-foreground">{label}</span>
+      <input value={value} onChange={onChange} className={FIELD_INPUT} />
     </label>
   )
 }
@@ -276,7 +285,7 @@ function Field({
 function PastAddresses({ past }: { past: StoredAddress[] }) {
   return (
     <details className="group border-t border-border pt-4">
-      <summary className="text-xs text-muted-foreground cursor-pointer hover:text-foreground">
+      <summary className="cursor-pointer text-[13px] font-semibold text-muted-foreground hover:text-foreground">
         Past addresses ({past.length})
       </summary>
       <ul className="mt-3 space-y-3">
@@ -296,12 +305,5 @@ function PastAddresses({ past }: { past: StoredAddress[] }) {
   )
 }
 
-/** YYYY-MM-DD → "Dec 14, 2026" without a UTC shift. */
-function formatDay(iso: string): string {
-  const [y, m, d] = iso.split('-').map(Number)
-  return new Date(y, m - 1, d).toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  })
-}
+const formatDay = (iso: string) =>
+  formatDayIn(iso, { month: 'short', day: 'numeric', year: 'numeric' })

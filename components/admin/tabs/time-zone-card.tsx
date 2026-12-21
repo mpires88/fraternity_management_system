@@ -3,7 +3,13 @@
 import { useRouter } from 'next/navigation'
 import { useMemo, useState, useTransition } from 'react'
 import { updateGroupSettings } from '@/actions/admin/update-settings.action'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/admin/settings-card'
 import { useOrg } from '@/lib/context/org-context'
 import { formatInZone, zoneLongLabel } from '@/lib/utils/dates'
 import { describeSettingsTier } from '@/lib/utils/settings'
@@ -27,7 +33,7 @@ export function allTimeZones(): string[] {
 }
 
 const INPUT =
-  'px-2.5 py-1.5 border border-input rounded-lg text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-brand'
+  'px-3 py-2 rounded-xl border border-border bg-background text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-brand/40'
 
 /**
  * The chapter's time zone (Phase 19). Officers enter deadlines and event times
@@ -54,8 +60,8 @@ export function TimeZoneCard() {
     resolved?.source === 'group'
       ? 'Set here'
       : resolved && resolved.source !== 'none'
-        ? `Inherited from ${describeSettingsTier(resolved.source)}`
-        : 'Platform default'
+        ? `From ${describeSettingsTier(resolved.source)}`
+        : 'Standard setting'
 
   function run(write: { set?: Record<string, string>; clear?: string[] }, ok: string) {
     setMessage(null)
@@ -70,7 +76,7 @@ export function TimeZoneCard() {
     })
   }
 
-  const label = (z: string) => `${zoneLongLabel(z)} — ${z.replace(/_/g, ' ')}`
+  const label = (z: string) => `${zoneLongLabel(z)} (${z.replace(/_/g, ' ')})`
   const now = new Date().toISOString()
 
   return (
@@ -78,14 +84,14 @@ export function TimeZoneCard() {
       <CardHeader>
         <CardTitle>Time zone</CardTitle>
         <CardDescription>
-          Deadlines and event times are entered in chapter time. A brother elsewhere sees them in
-          their own time zone, with chapter time alongside — 7:00 PM Eastern shows as 4:00 PM in
-          California.
+          Deadlines and event times are entered in chapter time. A member somewhere else sees them
+          in their own time zone, with chapter time next to it. For example, 7:00 PM Eastern shows
+          as 4:00 PM in California.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
         <div className="flex flex-wrap items-end gap-3">
-          <label className="text-xs text-muted-foreground flex flex-col gap-1">
+          <label className="flex flex-col gap-1.5 text-[13px] font-semibold text-foreground">
             Chapter time zone
             <select
               value={draft}
@@ -113,7 +119,7 @@ export function TimeZoneCard() {
             type="button"
             disabled={locked || isPending || draft === chapterTimeZone}
             onClick={() => run({ set: { [KEY]: draft } }, 'Saved')}
-            className="px-3 py-1.5 text-sm font-medium rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 transition-colors"
+            className="inline-flex items-center gap-1.5 rounded-full bg-brand px-4 py-2 text-[13px] font-semibold whitespace-nowrap text-brand-foreground hover:bg-brand-hover disabled:opacity-50 transition-colors"
           >
             Save
           </button>
@@ -121,20 +127,22 @@ export function TimeZoneCard() {
             <button
               type="button"
               disabled={isPending}
-              onClick={() => run({ clear: [KEY] }, 'Reset to the default')}
-              className="px-3 py-1.5 text-sm rounded-lg text-muted-foreground hover:bg-muted transition-colors"
+              onClick={() => run({ clear: [KEY] }, 'Back to the standard setting')}
+              className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-4 py-2 text-[13px] font-semibold whitespace-nowrap text-foreground hover:bg-accent disabled:opacity-50 transition-colors"
             >
-              Use default
+              Use the standard setting
             </button>
           )}
         </div>
-        <p className="text-xs text-muted-foreground">
+        <p className="text-[13px] text-muted-foreground">
           {locked ? `Locked by ${describeSettingsTier(resolved!.source)}. ` : `${source}. `}
           It is now {formatInZone(now, chapterTimeZone, { hour: 'numeric', minute: '2-digit' })}{' '}
           chapter time.
         </p>
         {message && (
-          <p className={`text-xs ${message.ok ? 'text-green-600' : 'text-destructive'}`}>
+          <p
+            className={`text-[13px] font-semibold ${message.ok ? 'text-emerald-700 dark:text-emerald-400' : 'text-destructive'}`}
+          >
             {message.text}
           </p>
         )}

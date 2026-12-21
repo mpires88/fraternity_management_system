@@ -1,5 +1,6 @@
 'use client'
 
+import { PILL, PILL_QUIET } from '@/components/home/pill-styles'
 import type { EventRow } from '@/dal/events'
 import type { ProspectWithCounts } from '@/dal/recruitment'
 
@@ -15,6 +16,7 @@ export function EventCheckIn({
   onSearch,
   onCheckIn,
   isPending,
+  error,
 }: {
   event: EventRow
   prospects: ProspectWithCounts[]
@@ -22,6 +24,7 @@ export function EventCheckIn({
   onSearch: (value: string) => void
   onCheckIn: (eventId: string, prospectId: string) => void
   isPending: boolean
+  error?: string | null
 }) {
   const active = prospects.filter((p) => p.status === 'prospect')
   const filteredProspects = search
@@ -32,35 +35,42 @@ export function EventCheckIn({
     <div className="space-y-3">
       {event.description && <p className="text-sm text-muted-foreground">{event.description}</p>}
       <div>
-        <div className="text-xs font-medium text-muted-foreground mb-2">Check In Prospects</div>
+        <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+          Check in prospects
+        </p>
         <input
-          type="text"
+          type="search"
+          aria-label="Search prospects"
           value={search}
           onChange={(e) => onSearch(e.target.value)}
-          placeholder="Search prospects..."
-          className="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-ring mb-2"
+          placeholder="Search by name"
+          className="mb-2 w-full rounded-xl border border-border bg-background px-3.5 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-brand/40"
         />
+        {error && (
+          <p role="alert" className="mb-2 text-sm text-destructive">
+            {error}
+          </p>
+        )}
         {filteredProspects.length === 0 ? (
-          <p className="text-xs text-muted-foreground">No active prospects.</p>
+          <p className="text-sm text-muted-foreground">
+            {search ? 'Nobody matches that name.' : 'There are no prospects to check in.'}
+          </p>
         ) : (
-          <div className="space-y-1 max-h-48 overflow-y-auto">
+          <ul className="max-h-56 overflow-y-auto rounded-xl border border-border bg-card divide-y divide-border">
             {filteredProspects.map((p) => (
-              <div
-                key={p.id}
-                className="flex items-center justify-between py-1.5 px-2 rounded hover:bg-muted/30"
-              >
-                <span className="text-sm">{p.full_name}</span>
+              <li key={p.id} className="flex items-center justify-between gap-3 px-3.5 py-2">
+                <span className="truncate text-sm font-medium text-foreground">{p.full_name}</span>
                 <button
                   type="button"
                   onClick={() => onCheckIn(event.id, p.id)}
                   disabled={isPending}
-                  className="text-xs px-2 py-0.5 rounded bg-green-600 text-white hover:bg-green-700 disabled:opacity-50 transition-colors"
+                  className={`${PILL} ${PILL_QUIET} disabled:opacity-50`}
                 >
-                  Check In
+                  Check in
                 </button>
-              </div>
+              </li>
             ))}
-          </div>
+          </ul>
         )}
       </div>
     </div>

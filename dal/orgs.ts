@@ -2,7 +2,7 @@ import type { DbClient } from '@/dal/types'
 import type { GroupSlugPath } from '@/lib/utils/hrefs'
 
 /**
- * Resolves a group's URL slugs (parent org / org / group) for building
+ * Resolves a group's URL path (organization code / group slug) for building
  * group-scoped hrefs. Returns null if the chain is incomplete.
  */
 export async function getGroupSlugPathDal(
@@ -11,21 +11,33 @@ export async function getGroupSlugPathDal(
 ): Promise<GroupSlugPath | null> {
   const { data } = await supabase
     .from('groups')
-    .select('slug, organizations(slug, parent_organizations(slug))')
+    .select('slug, organizations(code)')
     .eq('id', groupId)
     .maybeSingle()
 
-  const org = data?.organizations as {
-    slug: string
-    parent_organizations: { slug: string } | null
-  } | null
-  if (!data || !org?.parent_organizations) return null
+  const org = data?.organizations as unknown as { code: string } | null
+  if (!data || !org?.code) return null
+  return { orgCode: org.code, groupSlug: data.slug }
+}
 
-  return {
-    parentSlug: org.parent_organizations.slug,
-    orgSlug: org.slug,
-    groupSlug: data.slug,
-  }
+/**
+ * The address code for an organization addressed the old way
+ * (/parent-slug/org-slug/...), so old links can be redirected. An independent
+ * organization used its own slug in both places.
+ */
+export async function getOrgCodeByLegacySlugsDal(
+  supabase: DbClient,
+  parentSlug: string,
+  orgSlug: string
+): Promise<string | null> {
+  const { data } = await supabase
+    .from('organizations')
+    .select('code, parent_organizations(slug)')
+    .eq('slug', orgSlug)
+    .maybeSingle()
+  if (!data?.code) return null
+  const parent = data.parent_organizations as unknown as { slug: string } | null
+  return (parent?.slug ?? orgSlug) === parentSlug ? data.code : null
 }
 
 export interface GroupPickerGroup {
@@ -33,6 +45,7 @@ export interface GroupPickerGroup {
   name: string
   slug: string
   group_type: string | null
+  isPrimary: boolean
   roleName: string
   statusName: string
   memberCount: number
@@ -53,23 +66,17 @@ export interface GroupPickerData {
 export async function getGroupPickerDataDal(
   supabase: DbClient,
   authUserId: string,
-  parentSlug: string,
-  orgSlug: string
+  orgCode: string
 ): Promise<GroupPickerData | null> {
-  const { data: parentOrg } = await supabase
-    .from('parent_organizations')
-    .select('id, name')
-    .eq('slug', parentSlug)
-    .single()
-  if (!parentOrg) return null
-
   const { data: org } = await supabase
     .from('organizations')
-    .select('id, name')
-    .eq('parent_organization_id', parentOrg.id)
-    .eq('slug', orgSlug)
-    .single()
+    .select('id, name, parent_organizations(name)')
+    .eq('code', orgCode)
+    .maybeSingle()
   if (!org) return null
+  const parentOrg = {
+    name: (org.parent_organizations as unknown as { name: string } | null)?.name ?? null,
+  }
 
   const { data: personRow } = await supabase
     .from('persons')
@@ -123,6 +130,7 @@ export async function getGroupPickerDataDal(
         name: g.name,
         slug: g.slug,
         group_type: g.group_type,
+        isPrimary: g.is_primary === true,
         roleName: (membership?.role_types as { name: string } | null)?.name ?? 'Member',
         statusName: (membership?.status_definitions as { name: string } | null)?.name ?? 'Active',
         memberCount: counts[g.id] ?? 0,
@@ -135,10 +143,11 @@ export interface MyOrganization {
   id: string
   name: string
   slug: string
-  parentSlug: string | null
+  /** Address code: `/${code}` is the organization's group picker */
+  code: string
   parentName: string | null
   logoUrl: string | null
-  groups: { name: string; slug: string }[]
+  groups: { name: string; slug: string; isPrimary: boolean }[]
 }
 
 /**
@@ -160,7 +169,7 @@ export async function getMyOrganizationsDal(
   const { data: memberships } = await supabase
     .from('group_memberships')
     .select(
-      'group_id, status_definitions(slug), groups(id, name, slug, organizations(id, name, slug, logo_url, parent_organizations(name, slug)))'
+      'group_id, status_definitions(slug), groups(id, name, slug, is_primary, organizations(id, name, slug, code, logo_url, parent_organizations(name)))'
     )
     .eq('person_id', personRow.id)
     .is('ended_at', null)
@@ -172,12 +181,14 @@ export async function getMyOrganizationsDal(
       id: string
       name: string
       slug: string
+      is_primary: boolean | null
       organizations: {
         id: string
         name: string
         slug: string
+        code: string
         logo_url: string | null
-        parent_organizations: { name: string; slug: string } | null
+        parent_organizations: { name: string } | null
       } | null
     } | null
     if (!g?.organizations) continue
@@ -187,7 +198,7 @@ export async function getMyOrganizationsDal(
         id: o.id,
         name: o.name,
         slug: o.slug,
-        parentSlug: o.parent_organizations?.slug ?? null,
+        code: o.code,
         parentName: o.parent_organizations?.name ?? null,
         logoUrl: o.logo_url,
         groups: [],
@@ -195,7 +206,7 @@ export async function getMyOrganizationsDal(
     }
     const entry = orgs.get(o.id)!
     if (!entry.groups.some((eg) => eg.slug === g.slug)) {
-      entry.groups.push({ name: g.name, slug: g.slug })
+      entry.groups.push({ name: g.name, slug: g.slug, isPrimary: g.is_primary === true })
     }
   }
   return [...orgs.values()].sort((a, b) => a.name.localeCompare(b.name))
@@ -204,9 +215,9 @@ export async function getMyOrganizationsDal(
 /**
  * Resolves where to send a newly-logged-in user.
  *
- * One group  → /[parent]/[org]/[group]/dashboard
- * Multiple groups in same org → /[parent]/[org] (landing page to choose)
- * Multiple orgs → /[parent]/[org] of the first one (for now)
+ * One group  → /[code]/[group]/dashboard
+ * Multiple groups in same org → /[code] (landing page to choose)
+ * Multiple orgs → /[code] of the first one (for now)
  */
 export async function resolvePostLoginRedirect(
   supabase: DbClient,
@@ -238,19 +249,16 @@ export async function resolvePostLoginRedirect(
 
   const { data: groups } = await supabase
     .from('groups')
-    .select('id, slug, organization_id, organizations(slug, parent_organizations(slug))')
+    .select('id, slug, organization_id, organizations(code)')
     .in('id', groupIds)
 
   if (!groups || groups.length === 0) return null
 
   // Build the org URL base
   const firstGroup = groups[0]
-  const org = firstGroup.organizations as {
-    slug: string
-    parent_organizations: { slug: string } | null
-  }
-  const parentSlug = org.parent_organizations?.slug
-  const basePath = parentSlug ? `/${parentSlug}/${org.slug}` : `/${org.slug}/${org.slug}`
+  const orgCode = (firstGroup.organizations as unknown as { code: string } | null)?.code
+  if (!orgCode) return null
+  const basePath = `/${orgCode}`
 
   // Check if multiple groups in the same org
   const orgId = firstGroup.organization_id
@@ -276,16 +284,4 @@ export async function getParentOrgBySlugDal(
     .eq('slug', slug)
     .maybeSingle()
   return data
-}
-
-/** True when the slug names an organization that has no parent organization. */
-export async function isStandaloneOrgSlugDal(supabase: DbClient, slug: string): Promise<boolean> {
-  const { data } = await supabase
-    .from('organizations')
-    .select('id')
-    .eq('slug', slug)
-    .is('parent_organization_id', null)
-    .limit(1)
-    .maybeSingle()
-  return !!data
 }

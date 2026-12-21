@@ -1,5 +1,6 @@
 'use client'
 
+import { ChevronLeft, ChevronRight, Settings, X } from 'lucide-react'
 import { useState } from 'react'
 import { EventTimeText } from '@/components/ui/zoned-time'
 import type { EventRow } from '@/dal/events'
@@ -63,12 +64,11 @@ export function EventCalendar({
     title = calRef.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
   } else if (calView === 'week') {
     const sameMonth = weekStart.getMonth() === weekEnd.getMonth()
-    title = `${weekStart.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} – ${weekEnd.toLocaleDateString(
-      'en-US',
-      sameMonth
-        ? { day: 'numeric', year: 'numeric' }
-        : { month: 'short', day: 'numeric', year: 'numeric' }
-    )}`
+    const startText = weekStart.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+    const endText = sameMonth
+      ? String(weekEnd.getDate())
+      : weekEnd.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+    title = `${startText} – ${endText}, ${weekEnd.getFullYear()}`
   } else {
     title = calRef.toLocaleDateString('en-US', {
       weekday: 'long',
@@ -87,81 +87,66 @@ export function EventCalendar({
       type="button"
       onClick={() => onSelect(event.id)}
       title={event.title}
-      className={`block w-full truncate rounded px-1 py-0.5 text-left text-[11px] leading-tight transition-colors ${
+      className={`block w-full truncate rounded-md px-1.5 py-0.5 text-left text-[11px] font-medium leading-tight transition-colors ${
         expandedEvent === event.id
-          ? 'bg-primary text-primary-foreground'
-          : 'bg-primary/10 text-primary hover:bg-primary/20'
+          ? 'bg-brand text-brand-foreground'
+          : 'bg-brand/10 text-brand hover:bg-brand/20'
       }`}
     >
       {eventTime(event.starts_at)} {event.title}
     </button>
   )
 
+  const NAV =
+    'flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground transition-colors'
+
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold">{title}</h3>
-        <div className="flex items-center gap-2">
-          {/* Day / Week / Month toggle */}
-          <div className="flex gap-1 rounded-lg bg-muted p-1">
-            {(['day', 'week', 'month'] as CalView[]).map((v) => (
-              <button
-                key={v}
-                type="button"
-                onClick={() => onView(v)}
-                className={`px-2 py-0.5 text-xs font-medium capitalize rounded-md transition-colors ${
-                  calView === v
-                    ? 'bg-background text-foreground shadow-sm'
-                    : 'text-muted-foreground hover:text-foreground'
-                }`}
-              >
-                {v}
-              </button>
-            ))}
-          </div>
-          <div className="flex items-center gap-1">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex gap-1 rounded-full bg-muted p-1">
+          {(['day', 'week', 'month'] as CalView[]).map((v) => (
             <button
+              key={v}
               type="button"
-              onClick={onToday}
-              className="px-2 py-1 text-xs rounded-md text-muted-foreground hover:bg-muted transition-colors"
+              onClick={() => onView(v)}
+              aria-pressed={calView === v}
+              className={`rounded-full px-3.5 py-1 text-[13px] font-semibold capitalize transition-colors ${
+                calView === v
+                  ? 'bg-card text-foreground shadow-sm'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
             >
-              Today
+              {v}
             </button>
-            <button
-              type="button"
-              onClick={() => onNav(-1)}
-              aria-label={`Previous ${calView}`}
-              className="p-1 rounded-md text-muted-foreground hover:bg-muted transition-colors"
-            >
-              <svg
-                className="w-4 h-4"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-                strokeWidth={2}
-                aria-hidden="true"
-              >
-                <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
-              </svg>
-            </button>
-            <button
-              type="button"
-              onClick={() => onNav(1)}
-              aria-label={`Next ${calView}`}
-              className="p-1 rounded-md text-muted-foreground hover:bg-muted transition-colors"
-            >
-              <svg
-                className="w-4 h-4"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-                strokeWidth={2}
-                aria-hidden="true"
-              >
-                <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
-              </svg>
-            </button>
-          </div>
+          ))}
+        </div>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => onNav(-1)}
+            aria-label={`Previous ${calView}`}
+            className={NAV}
+          >
+            <ChevronLeft size={18} />
+          </button>
+          <h3 className="min-w-[150px] text-center text-sm font-semibold text-foreground">
+            {title}
+          </h3>
+          <button
+            type="button"
+            onClick={() => onNav(1)}
+            aria-label={`Next ${calView}`}
+            className={NAV}
+          >
+            <ChevronRight size={18} />
+          </button>
+          <button
+            type="button"
+            onClick={onToday}
+            className="ml-1 rounded-full border border-border bg-background px-3.5 py-1.5 text-[13px] font-semibold text-foreground hover:bg-accent transition-colors"
+          >
+            Today
+          </button>
           {canEditCalendar && (
             <button
               type="button"
@@ -171,27 +156,9 @@ export function EventCalendar({
               aria-label="Calendar hours settings"
               aria-expanded={showSettings}
               title="Calendar hours"
-              className="p-1 rounded-md text-muted-foreground hover:bg-muted transition-colors"
+              className={NAV}
             >
-              <svg
-                className="w-4 h-4"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-                strokeWidth={2}
-                aria-hidden="true"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"
-                />
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
-                />
-              </svg>
+              <Settings size={16} />
             </button>
           )}
         </div>
@@ -237,14 +204,14 @@ export function EventCalendar({
                   <button
                     type="button"
                     onClick={() => onPickDay(day)}
-                    className="flex w-full items-center justify-center gap-1.5 py-1.5 hover:bg-muted/60 transition-colors"
+                    className="flex w-full items-center justify-center gap-1.5 py-2 hover:bg-accent/60 transition-colors"
                   >
-                    <span className="text-xs font-medium text-muted-foreground">{WEEKDAYS[i]}</span>
+                    <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                      {WEEKDAYS[i]}
+                    </span>
                     <span
-                      className={`flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-xs ${
-                        sameDay(day, today)
-                          ? 'bg-primary font-semibold text-primary-foreground'
-                          : 'text-foreground'
+                      className={`flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-[13px] font-semibold ${
+                        sameDay(day, today) ? 'bg-brand text-brand-foreground' : 'text-foreground'
                       }`}
                     >
                       {day.getDate()}
@@ -272,11 +239,11 @@ export function EventCalendar({
         })()}
 
       {selected && (
-        <div className="rounded-lg border border-border p-4">
+        <div className="rounded-2xl border border-border bg-card p-4 md:p-5">
           <div className="mb-3 flex items-start justify-between gap-2">
             <div>
-              <div className="font-medium text-sm">{selected.title}</div>
-              <div className="text-xs text-muted-foreground mt-0.5">
+              <div className="text-[15px] font-semibold text-foreground">{selected.title}</div>
+              <div className="text-[13px] text-muted-foreground mt-0.5">
                 <EventTimeText iso={selected.starts_at} weekday />
                 {selected.location && ` · ${selected.location}`}
               </div>
@@ -285,18 +252,9 @@ export function EventCalendar({
               type="button"
               onClick={() => onSelect(selected.id)}
               aria-label="Close event"
-              className="p-1 rounded-md text-muted-foreground hover:bg-muted transition-colors"
+              className={NAV}
             >
-              <svg
-                className="w-4 h-4"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-                strokeWidth={2}
-                aria-hidden="true"
-              >
-                <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-              </svg>
+              <X size={16} />
             </button>
           </div>
           {renderDetail(selected)}

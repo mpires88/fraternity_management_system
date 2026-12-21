@@ -9,7 +9,9 @@ import {
   type ProposalInput,
   pollRatifiesFrom,
   rollupBudget,
+  rollupSpending,
   type TransitionContext,
+  validateSplit,
 } from './budgets'
 
 function makeProposal(
@@ -298,5 +300,62 @@ describe('canCompile', () => {
         makeProposal({ id: 'b', status: 'returned' }),
       ])
     ).toBe(false)
+  })
+})
+
+describe('rollupSpending', () => {
+  const on = (line_item_id: string, amount: number) => ({ line_item_id, amount })
+
+  it('adds up spending per line and per proposal, across split requests', () => {
+    const result = rollupSpending([
+      { proposal_id: 'p1', amount: 150.25, allocations: [on('l1', 100), on('l2', 50.25)] },
+      { proposal_id: 'p1', amount: 20, allocations: [on('l1', 20)] },
+      { proposal_id: 'p2', amount: 5, allocations: [on('l3', 5)] },
+    ])
+    expect(result.byLine).toEqual({ l1: 120, l2: 50.25, l3: 5 })
+    expect(result.byProposal.p1).toEqual({ spent: 170.25, unassigned: 0 })
+    expect(result.byProposal.p2).toEqual({ spent: 5, unassigned: 0 })
+  })
+
+  it('counts whatever a split does not cover as unassigned', () => {
+    const result = rollupSpending([
+      { proposal_id: 'p1', amount: 40, allocations: [] },
+      { proposal_id: 'p1', amount: 60, allocations: [on('l1', 45)] },
+    ])
+    expect(result.byLine).toEqual({ l1: 45 })
+    expect(result.byProposal.p1).toEqual({ spent: 100, unassigned: 55 })
+  })
+
+  it('ignores rows with no budget area and has no float drift', () => {
+    const result = rollupSpending([
+      { proposal_id: null, amount: 999, allocations: [] },
+      { proposal_id: 'p1', amount: 0.1, allocations: [on('l1', 0.1)] },
+      { proposal_id: 'p1', amount: 0.2, allocations: [on('l1', 0.2)] },
+    ])
+    expect(result.byLine.l1).toBe(0.3)
+    expect(result.byProposal).toEqual({ p1: { spent: 0.3, unassigned: 0 } })
+  })
+})
+
+describe('validateSplit', () => {
+  const on = (line_item_id: string, amount: number) => ({ line_item_id, amount })
+
+  it('accepts no split, one full line, or lines that add up exactly', () => {
+    expect(validateSplit(186.42, [])).toBeNull()
+    expect(validateSplit(186.42, [on('l1', 186.42)])).toBeNull()
+    expect(validateSplit(186.42, [on('l1', 120), on('l2', 66.42)])).toBeNull()
+    expect(validateSplit(0.3, [on('l1', 0.1), on('l2', 0.2)])).toBeNull()
+  })
+
+  it('says how far off a split is', () => {
+    expect(validateSplit(100, [on('l1', 60), on('l2', 30)])).toContain('$10.00 short')
+    expect(validateSplit(100, [on('l1', 60), on('l2', 45)])).toContain('$5.00 over')
+  })
+
+  it('rejects a repeated line, a missing line, or a non-positive amount', () => {
+    expect(validateSplit(100, [on('l1', 50), on('l1', 50)])).toContain('only appear once')
+    expect(validateSplit(100, [on('', 100)])).toContain('Pick a budget line')
+    expect(validateSplit(100, [on('l1', 100), on('l2', 0)])).toContain('above zero')
+    expect(validateSplit(100, [on('l1', 101), on('l2', -1)])).toContain('above zero')
   })
 })

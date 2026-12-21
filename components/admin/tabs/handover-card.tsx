@@ -3,14 +3,20 @@
 import { useRouter } from 'next/navigation'
 import { useState, useTransition } from 'react'
 import { updateGroupSettings } from '@/actions/admin/update-settings.action'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/admin/settings-card'
 import { useOrg } from '@/lib/context/org-context'
 import { DEFAULT_HANDOVER_DAYS, handoverDays, MAX_HANDOVER_DAYS } from '@/lib/utils/settings'
 
 const KEY = 'general.handover_days'
 
 const INPUT =
-  'w-24 px-2.5 py-1.5 border border-input rounded-lg text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-brand'
+  'w-24 px-3 py-2 rounded-xl border border-border bg-background text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-brand/40'
 
 /**
  * How long an outgoing officer keeps their position's access after term
@@ -64,7 +70,7 @@ export function HandoverCard() {
       </CardHeader>
       <CardContent className="space-y-3">
         <div className="flex flex-wrap items-end gap-3">
-          <label className="text-xs text-muted-foreground flex flex-col gap-1">
+          <label className="flex flex-col gap-1.5 text-[13px] font-semibold text-foreground">
             Days of overlap
             <input
               type="number"
@@ -81,7 +87,7 @@ export function HandoverCard() {
             type="button"
             disabled={isPending || !valid || (isSet && value === saved)}
             onClick={() => run({ set: { [KEY]: value } }, 'Saved')}
-            className="px-3 py-1.5 text-sm font-medium rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 transition-colors"
+            className="inline-flex items-center gap-1.5 rounded-full bg-brand px-4 py-2 text-[13px] font-semibold whitespace-nowrap text-brand-foreground hover:bg-brand-hover disabled:opacity-50 transition-colors"
           >
             Save
           </button>
@@ -89,19 +95,21 @@ export function HandoverCard() {
             <button
               type="button"
               disabled={isPending}
-              onClick={() => run({ clear: [KEY] }, 'Reset to the default')}
-              className="px-3 py-1.5 text-sm rounded-lg text-muted-foreground hover:bg-muted transition-colors"
+              onClick={() => run({ clear: [KEY] }, 'Back to the standard setting')}
+              className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-4 py-2 text-[13px] font-semibold whitespace-nowrap text-foreground hover:bg-accent disabled:opacity-50 transition-colors"
             >
-              Use default
+              Use the standard setting
             </button>
           )}
         </div>
-        <p className="text-xs text-muted-foreground">
-          {isSet ? 'Set here.' : `Default (${DEFAULT_HANDOVER_DAYS} days).`}
+        <p className="text-[13px] text-muted-foreground">
+          {isSet ? 'Set here.' : `Standard setting (${DEFAULT_HANDOVER_DAYS} days).`}
           {!valid && ` Enter a whole number from 0 to ${MAX_HANDOVER_DAYS}.`}
         </p>
         {message && (
-          <p className={`text-xs ${message.ok ? 'text-green-600' : 'text-destructive'}`}>
+          <p
+            className={`text-[13px] font-semibold ${message.ok ? 'text-emerald-700 dark:text-emerald-400' : 'text-destructive'}`}
+          >
             {message.text}
           </p>
         )}

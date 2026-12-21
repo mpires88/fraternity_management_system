@@ -1,6 +1,8 @@
 'use client'
 
 import { useState } from 'react'
+import { PILL, PILL_BRAND, PILL_QUIET } from '@/components/home/pill-styles'
+import { FIELD_INPUT, FIELD_LABEL, FormDialog } from '@/components/ui/form-dialog'
 import { useOrg } from '@/lib/context/org-context'
 import { zonedDateTimeToIso, zoneLongLabel } from '@/lib/utils/dates'
 
@@ -23,6 +25,7 @@ export function AddEventForm({
   onCancel: () => void
 }) {
   const [newEvent, setNewEvent] = useState(EMPTY)
+  const [error, setError] = useState<string | null>(null)
   // Officers enter chapter time, wherever they are (Phase 19)
   const { chapterTimeZone } = useOrg()
 
@@ -30,7 +33,10 @@ export function AddEventForm({
     e.preventDefault()
     if (!newEvent.title.trim() || !newEvent.starts_at) return
     // Reject an end that isn't after the start rather than silently dropping it
-    if (newEvent.ends_at && newEvent.ends_at <= newEvent.starts_at) return
+    if (newEvent.ends_at && newEvent.ends_at <= newEvent.starts_at) {
+      setError('The end time has to be after the start time.')
+      return
+    }
     onAdd({
       title: newEvent.title.trim(),
       // The inputs are chapter wall-clock time; send absolute instants
@@ -43,96 +49,88 @@ export function AddEventForm({
   }
 
   return (
-    <form onSubmit={handleAddEvent} className="rounded-lg border border-border p-4 space-y-3">
-      <div className="grid grid-cols-2 gap-3">
-        <div className="col-span-2">
-          <label htmlFor="ev-title" className="text-sm font-medium text-muted-foreground">
-            Title *
-          </label>
+    <FormDialog
+      wide
+      title="Add recruitment event"
+      description={`Times are chapter time (${zoneLongLabel(chapterTimeZone)}).`}
+      onClose={onCancel}
+      footer={
+        <>
+          <button type="button" onClick={onCancel} className={`${PILL} ${PILL_QUIET}`}>
+            Cancel
+          </button>
+          <button
+            type="submit"
+            form="add-recruitment-event"
+            disabled={!newEvent.title.trim() || !newEvent.starts_at}
+            className={`${PILL} ${PILL_BRAND} disabled:opacity-50`}
+          >
+            Add event
+          </button>
+        </>
+      }
+    >
+      <form id="add-recruitment-event" onSubmit={handleAddEvent} className="space-y-4">
+        <label className="block">
+          <span className={FIELD_LABEL}>Title</span>
           <input
-            id="ev-title"
             type="text"
             value={newEvent.title}
             onChange={(e) => setNewEvent({ ...newEvent, title: e.target.value })}
             required
-            className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+            className={FIELD_INPUT}
+            placeholder="e.g. Open house"
           />
-        </div>
-        <div>
-          <label htmlFor="ev-date" className="text-sm font-medium text-muted-foreground">
-            Starts *
+        </label>
+        <div className="grid grid-cols-2 gap-3">
+          <label className="block">
+            <span className={FIELD_LABEL}>Starts</span>
+            <input
+              type="datetime-local"
+              value={newEvent.starts_at}
+              onChange={(e) => setNewEvent({ ...newEvent, starts_at: e.target.value })}
+              required
+              className={FIELD_INPUT}
+            />
           </label>
-          <input
-            id="ev-date"
-            type="datetime-local"
-            value={newEvent.starts_at}
-            onChange={(e) => setNewEvent({ ...newEvent, starts_at: e.target.value })}
-            required
-            className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
-          />
-        </div>
-        <div>
-          <label htmlFor="ev-end" className="text-sm font-medium text-muted-foreground">
-            Ends
+          <label className="block">
+            <span className={FIELD_LABEL}>Ends (optional)</span>
+            <input
+              type="datetime-local"
+              value={newEvent.ends_at}
+              min={newEvent.starts_at || undefined}
+              onChange={(e) => setNewEvent({ ...newEvent, ends_at: e.target.value })}
+              className={FIELD_INPUT}
+            />
           </label>
-          <input
-            id="ev-end"
-            type="datetime-local"
-            value={newEvent.ends_at}
-            min={newEvent.starts_at || undefined}
-            onChange={(e) => setNewEvent({ ...newEvent, ends_at: e.target.value })}
-            className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
-          />
-          <p className="mt-1 text-xs text-muted-foreground">
-            Optional — sets the block length on the calendar (defaults to 1 hour).
-          </p>
         </div>
-        <div className="col-span-2 -mt-1">
-          <p className="text-xs text-muted-foreground">
-            Times are chapter time ({zoneLongLabel(chapterTimeZone)}).
-          </p>
-        </div>
-        <div className="col-span-2">
-          <label htmlFor="ev-location" className="text-sm font-medium text-muted-foreground">
-            Location
-          </label>
+        <p className="-mt-2 text-[13px] text-muted-foreground">
+          Without an end time, the event shows as one hour on the calendar.
+        </p>
+        <label className="block">
+          <span className={FIELD_LABEL}>Location (optional)</span>
           <input
-            id="ev-location"
             type="text"
             value={newEvent.location}
             onChange={(e) => setNewEvent({ ...newEvent, location: e.target.value })}
-            className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+            className={FIELD_INPUT}
           />
-        </div>
-        <div className="col-span-2">
-          <label htmlFor="ev-desc" className="text-sm font-medium text-muted-foreground">
-            Description
-          </label>
+        </label>
+        <label className="block">
+          <span className={FIELD_LABEL}>Description (optional)</span>
           <textarea
-            id="ev-desc"
             value={newEvent.description}
             onChange={(e) => setNewEvent({ ...newEvent, description: e.target.value })}
             rows={2}
-            className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring resize-none"
+            className={`${FIELD_INPUT} resize-none`}
           />
-        </div>
-      </div>
-      <div className="flex justify-end gap-2">
-        <button
-          type="button"
-          onClick={onCancel}
-          className="px-3 py-1.5 text-sm rounded-md text-muted-foreground hover:bg-muted transition-colors"
-        >
-          Cancel
-        </button>
-        <button
-          type="submit"
-          disabled={!newEvent.title.trim() || !newEvent.starts_at}
-          className="px-3 py-1.5 text-sm font-medium rounded-md bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 transition-colors"
-        >
-          Create Event
-        </button>
-      </div>
-    </form>
+        </label>
+        {error && (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        )}
+      </form>
+    </FormDialog>
   )
 }

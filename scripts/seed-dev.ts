@@ -17,7 +17,7 @@
  * Never touches another tenant and never grants platform admin.
  *
  * Run:  npx tsx --env-file=.env.local scripts/seed-dev.ts
- * App:  /test-national/test-chapter/chapter/dashboard
+ * App:  /tn-tc/chapter/dashboard
  */
 
 import { createClient } from '@supabase/supabase-js'

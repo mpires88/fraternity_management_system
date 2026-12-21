@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   addDays,
+  chapterTimeRangeSuffix,
   dateInTimeZone,
   dualDeadlineText,
   dualTimeText,
@@ -124,6 +125,28 @@ describe('what a reader sees (19.5)', () => {
     expect(dualDeadlineText(due, 'Europe/London', NY)).toBe(
       'Dec 18, 4:59 AM your time (Dec 17, 11:59 PM ET)'
     )
+  })
+})
+
+describe('chapterTimeRangeSuffix', () => {
+  const NY = 'America/New_York'
+  const LA = 'America/Los_Angeles'
+  const start = zonedDateTimeToIso('2026-12-17T19:00', NY)
+  const end = zonedDateTimeToIso('2026-12-17T21:00', NY)
+
+  it('adds nothing on the chapter clock', () => {
+    expect(chapterTimeRangeSuffix(start, end, NY, NY)).toBe('')
+    expect(chapterTimeRangeSuffix(start, end, 'America/Detroit', NY)).toBe('')
+  })
+
+  it('gives the chapter range off the chapter clock', () => {
+    expect(chapterTimeRangeSuffix(start, end, LA, NY)).toBe(' your time (7:00 PM – 9:00 PM ET)')
+    expect(chapterTimeRangeSuffix(start, null, LA, NY)).toBe(' your time (7:00 PM ET)')
+  })
+
+  it('names the chapter weekday when the event starts on another day there', () => {
+    const late = zonedDateTimeToIso('2026-12-17T01:00', NY) // Wed 10 PM in LA
+    expect(chapterTimeRangeSuffix(late, null, LA, NY)).toBe(' your time (Thu 1:00 AM ET)')
   })
 })
 

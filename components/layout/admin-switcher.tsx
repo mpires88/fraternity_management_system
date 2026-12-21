@@ -20,7 +20,7 @@ function readViewAsCookie(): ViewAs {
  */
 export function AdminSwitcher() {
   const router = useRouter()
-  const params = useParams<{ parent: string; org: string; group: string }>()
+  const params = useParams<{ code: string; group: string }>()
   const [orgs, setOrgs] = useState<OrgSwitcherOrg[]>([])
   const [viewAs, setViewAs] = useState<ViewAs>('')
 
@@ -31,12 +31,12 @@ export function AdminSwitcher() {
     setViewAs(readViewAsCookie())
   }, [])
 
-  const currentOrg = orgs.find((o) => o.slug === params.org)
+  const currentOrg = orgs.find((o) => o.code === params.code)
 
   function go(org: OrgSwitcherOrg, groupSlug?: string) {
     const target = groupSlug ?? org.groups[0]?.slug
     if (!target) return
-    router.push(`/${org.parentSlug ?? org.slug}/${org.slug}/${target}/dashboard`)
+    router.push(`/${org.code}/${target}/dashboard`)
   }
 
   function changeViewAs(next: ViewAs) {

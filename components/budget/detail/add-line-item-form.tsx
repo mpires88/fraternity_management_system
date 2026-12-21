@@ -1,7 +1,9 @@
 'use client'
 
+import { Plus } from 'lucide-react'
 import { useState } from 'react'
 import { createLineItem } from '@/actions/budgets.action'
+import { PILL, PILL_BRAND, PILL_QUIET } from '@/components/home/pill-styles'
 
 /** Inline "+ Add line item" row for a proposal. */
 export function AddLineItemForm({
@@ -33,15 +35,15 @@ export function AddLineItemForm({
       setAddingItem(false)
       onRefresh()
     } else {
-      onError(result.error ?? 'Add failed')
+      onError(result.error ?? 'Could not add the line item. Please try again.')
     }
   }
 
   return (
-    <div className="px-4 py-3 border-t border-border">
+    <div className="px-4 py-3 md:px-5 border-t border-border">
       {addingItem ? (
-        <form onSubmit={handleAddItem} className="flex gap-2 items-end">
-          <div className="flex-1">
+        <form onSubmit={handleAddItem} className="flex gap-2 items-center flex-wrap">
+          <div className="flex-1 min-w-48">
             <input
               type="text"
               value={newItem.description}
@@ -49,20 +51,20 @@ export function AddLineItemForm({
               placeholder="Description (what the money is for)"
               required
               aria-label="Line item description"
-              className="w-full rounded border border-input bg-background px-2 py-1.5 text-sm"
+              className="w-full rounded-lg border border-border bg-background px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand/40"
             />
           </div>
-          <div className="w-28">
+          <div className="w-36">
             <input
               type="text"
               value={newItem.category}
               onChange={(e) => setNewItem({ ...newItem, category: e.target.value })}
               placeholder="Category"
               aria-label="Line item category"
-              className="w-full rounded border border-input bg-background px-2 py-1.5 text-sm"
+              className="w-full rounded-lg border border-border bg-background px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand/40"
             />
           </div>
-          <div className="w-24">
+          <div className="w-28">
             <input
               type="number"
               step="0.01"
@@ -72,20 +74,20 @@ export function AddLineItemForm({
               placeholder="0.00"
               required
               aria-label="Line item amount in dollars"
-              className="w-full rounded border border-input bg-background px-2 py-1.5 text-sm text-right"
+              className="w-full rounded-lg border border-border bg-background px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand/40 text-right"
             />
           </div>
           <button
             type="submit"
             disabled={isPending || !newItem.description.trim() || !newItem.amount}
-            className="px-2 py-1.5 text-xs font-medium rounded bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 transition-colors"
+            className={`${PILL} ${PILL_BRAND} disabled:opacity-50`}
           >
             Add
           </button>
           <button
             type="button"
             onClick={() => setAddingItem(false)}
-            className="px-2 py-1.5 text-xs text-muted-foreground hover:bg-muted rounded transition-colors"
+            className={`${PILL} ${PILL_QUIET}`}
           >
             Cancel
           </button>
@@ -94,9 +96,10 @@ export function AddLineItemForm({
         <button
           type="button"
           onClick={() => setAddingItem(true)}
-          className="text-xs text-muted-foreground hover:text-foreground transition-colors"
+          className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-brand hover:underline"
         >
-          + Add line item
+          <Plus size={14} />
+          Add line item
         </button>
       )}
     </div>

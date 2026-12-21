@@ -1,5 +1,6 @@
 import { currentHolderFilter, groupTodayDal } from '@/dal/positions'
 import type { DbClient, MutationResult } from '@/dal/types'
+import type { LineAllocation, SpendingRow } from '@/lib/utils/budgets'
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -24,6 +25,8 @@ export type ReimbursementRow = {
   resolution_note: string | null
   applied_progress_entry_id: string | null
   external_ref: string | null
+  /** Why the treasurer sent it back to the officer (cleared on re-approval). */
+  return_note: string | null
   created_at: string
   updated_at: string
 }
@@ -34,90 +37,29 @@ export type ReimbursementWithDetails = ReimbursementRow & {
   resolver_name: string | null
   proposal_label: string | null
   proposal_position_id: string | null
-  line_item_description: string | null
+  /** How the request is filed across budget lines (empty = not assigned). */
+  allocations: Array<LineAllocation & { description: string }>
 }
 
 // ── Queries ────────────────────────────────────────────────────────────────
 
-export async function getReimbursementsForGroupDal(
-  supabase: DbClient,
-  groupId: string,
-  termId?: string
-): Promise<ReimbursementWithDetails[]> {
-  let query = supabase
-    .from('reimbursements')
-    .select(
-      `*,
-       submitter:persons!reimbursements_submitted_by_fkey(full_name),
-       approver:persons!reimbursements_approved_by_fkey(full_name),
-       resolver:persons!reimbursements_resolved_by_fkey(full_name),
-       proposal:budget_proposals(
-         position_id,
-         position:positions(title),
-         subgroup:subgroups(name)
-       ),
-       line_item:budget_line_items(description)`
-    )
-    .eq('group_id', groupId)
-    .order('created_at', { ascending: false })
+const DETAIL_SELECT = `*,
+  submitter:persons!reimbursements_submitted_by_fkey(full_name),
+  approver:persons!reimbursements_approved_by_fkey(full_name),
+  resolver:persons!reimbursements_resolved_by_fkey(full_name),
+  proposal:budget_proposals(
+    position_id,
+    position:positions(title),
+    subgroup:subgroups(name)
+  ),
+  allocations:reimbursement_line_allocations(
+    line_item_id,
+    amount,
+    line_item:budget_line_items(description)
+  )`
 
-  // Include rows submitted while no term was active — they must not vanish
-  // from the queues once a term starts
-  if (termId) query = query.or(`term_id.eq.${termId},term_id.is.null`)
-
-  const { data } = await query
-  if (!data) return []
-
-  return data.map((row) => {
-    const r = row as Record<string, unknown>
-    const submitter = r.submitter as { full_name: string } | null
-    const approver = r.approver as { full_name: string } | null
-    const resolver = r.resolver as { full_name: string } | null
-    const proposal = r.proposal as {
-      position_id: string | null
-      position: { title: string } | null
-      subgroup: { name: string } | null
-    } | null
-    const lineItem = r.line_item as { description: string } | null
-
-    const proposalLabel = proposal?.position?.title ?? proposal?.subgroup?.name ?? null
-
-    return {
-      ...(row as unknown as ReimbursementRow),
-      submitter_name: submitter?.full_name ?? 'Unknown',
-      approver_name: approver?.full_name ?? null,
-      resolver_name: resolver?.full_name ?? null,
-      proposal_label: proposalLabel,
-      proposal_position_id: proposal?.position_id ?? null,
-      line_item_description: lineItem?.description ?? null,
-    }
-  })
-}
-
-export async function getReimbursementByIdDal(
-  supabase: DbClient,
-  reimbursementId: string
-): Promise<ReimbursementWithDetails | null> {
-  const { data } = await supabase
-    .from('reimbursements')
-    .select(
-      `*,
-       submitter:persons!reimbursements_submitted_by_fkey(full_name),
-       approver:persons!reimbursements_approved_by_fkey(full_name),
-       resolver:persons!reimbursements_resolved_by_fkey(full_name),
-       proposal:budget_proposals(
-         position_id,
-         position:positions(title),
-         subgroup:subgroups(name)
-       ),
-       line_item:budget_line_items(description)`
-    )
-    .eq('id', reimbursementId)
-    .maybeSingle()
-
-  if (!data) return null
-
-  const r = data as Record<string, unknown>
+function toDetails(row: unknown): ReimbursementWithDetails {
+  const r = row as Record<string, unknown>
   const submitter = r.submitter as { full_name: string } | null
   const approver = r.approver as { full_name: string } | null
   const resolver = r.resolver as { full_name: string } | null
@@ -126,17 +68,57 @@ export async function getReimbursementByIdDal(
     position: { title: string } | null
     subgroup: { name: string } | null
   } | null
-  const lineItem = r.line_item as { description: string } | null
+  const allocations = (r.allocations ?? []) as Array<{
+    line_item_id: string
+    amount: number
+    line_item: { description: string } | null
+  }>
 
   return {
-    ...(data as unknown as ReimbursementRow),
+    ...(row as ReimbursementRow),
+    return_note: (r.return_note as string | null | undefined) ?? null,
     submitter_name: submitter?.full_name ?? 'Unknown',
     approver_name: approver?.full_name ?? null,
     resolver_name: resolver?.full_name ?? null,
     proposal_label: proposal?.position?.title ?? proposal?.subgroup?.name ?? null,
     proposal_position_id: proposal?.position_id ?? null,
-    line_item_description: lineItem?.description ?? null,
+    allocations: allocations.map((a) => ({
+      line_item_id: a.line_item_id,
+      amount: Number(a.amount),
+      description: a.line_item?.description ?? 'Removed line',
+    })),
   }
+}
+
+export async function getReimbursementsForGroupDal(
+  supabase: DbClient,
+  groupId: string,
+  termId?: string
+): Promise<ReimbursementWithDetails[]> {
+  let query = supabase
+    .from('reimbursements')
+    .select(DETAIL_SELECT)
+    .eq('group_id', groupId)
+    .order('created_at', { ascending: false })
+
+  // Include rows submitted while no term was active — they must not vanish
+  // from the queues once a term starts
+  if (termId) query = query.or(`term_id.eq.${termId},term_id.is.null`)
+
+  const { data } = await query
+  return (data ?? []).map(toDetails)
+}
+
+export async function getReimbursementByIdDal(
+  supabase: DbClient,
+  reimbursementId: string
+): Promise<ReimbursementWithDetails | null> {
+  const { data } = await supabase
+    .from('reimbursements')
+    .select(DETAIL_SELECT)
+    .eq('id', reimbursementId)
+    .maybeSingle()
+  return data ? toDetails(data) : null
 }
 
 // ── Mutations ──────────────────────────────────────────────────────────────
@@ -175,20 +157,19 @@ export async function createReimbursementDal(
 export async function approveReimbursementDal(
   supabase: DbClient,
   reimbursementId: string,
-  approvedBy: string,
-  lineItemId?: string | null
+  approvedBy: string
 ): Promise<MutationResult<void>> {
   const now = new Date().toISOString()
-  const updates: Record<string, unknown> = {
-    status: 'approved',
-    approved_by: approvedBy,
-    approved_at: now,
-    updated_at: now,
-  }
-  if (lineItemId !== undefined) updates.line_item_id = lineItemId
   const { data, error } = await supabase
     .from('reimbursements')
-    .update(updates)
+    .update({
+      status: 'approved',
+      approved_by: approvedBy,
+      approved_at: now,
+      // A fresh approval answers whatever the treasurer sent it back for
+      return_note: null,
+      updated_at: now,
+    })
     .eq('id', reimbursementId)
     .eq('status', 'submitted')
     .select('id')
@@ -196,6 +177,79 @@ export async function approveReimbursementDal(
   if (!data?.length)
     return { success: false, error: 'Request is no longer pending, or not yours to approve' }
   return { success: true }
+}
+
+/**
+ * Treasurer disagrees with how an approved request is filed: back to the
+ * officer (approved → submitted) with the reason. The split itself is kept so
+ * the officer can adjust it rather than start over.
+ */
+export async function sendBackReimbursementDal(
+  supabase: DbClient,
+  reimbursementId: string,
+  note: string
+): Promise<MutationResult<void>> {
+  const { data, error } = await supabase
+    .from('reimbursements')
+    .update({
+      status: 'submitted',
+      approved_by: null,
+      approved_at: null,
+      return_note: note,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', reimbursementId)
+    .eq('status', 'approved')
+    .select('id')
+  if (error) return { success: false, error: error.message }
+  if (!data?.length)
+    return { success: false, error: 'Only an approved, unpaid request can be sent back' }
+  return { success: true }
+}
+
+/**
+ * Replace how a request is filed across budget lines (empty = not assigned).
+ * One database function does the whole swap in a transaction and checks who is
+ * asking, that the lines belong to the request's budget area, and that the
+ * amounts add up to the request exactly.
+ */
+export async function setReimbursementAllocationsDal(
+  supabase: DbClient,
+  reimbursementId: string,
+  allocations: LineAllocation[]
+): Promise<MutationResult<void>> {
+  const { error } = await supabase.rpc('set_reimbursement_allocations', {
+    p_reimbursement_id: reimbursementId,
+    p_allocations: allocations,
+  })
+  if (error) return { success: false, error: error.message }
+  return { success: true }
+}
+
+/**
+ * Approved / paid / credited requests filed under the given proposals, with
+ * their splits — the "spent" side of spent-against-budget. RLS limits this to
+ * the treasurer and the proposal's own officer (others only get their own
+ * requests back, so callers must not show totals to them).
+ */
+export async function getSpendingForProposalsDal(
+  supabase: DbClient,
+  proposalIds: string[]
+): Promise<SpendingRow[]> {
+  if (proposalIds.length === 0) return []
+  const { data } = await supabase
+    .from('reimbursements')
+    .select('proposal_id, amount, allocations:reimbursement_line_allocations(line_item_id, amount)')
+    .in('proposal_id', proposalIds)
+    .in('status', ['approved', 'reimbursed', 'credited'])
+  return ((data ?? []) as SpendingRow[]).map((row) => ({
+    proposal_id: row.proposal_id,
+    amount: Number(row.amount),
+    allocations: (row.allocations ?? []).map((a) => ({
+      line_item_id: a.line_item_id,
+      amount: Number(a.amount),
+    })),
+  }))
 }
 
 export async function rejectReimbursementDal(
@@ -423,22 +477,6 @@ export async function getLineItemsForProposalDal(
   return (data ?? []) as Array<{ id: string; description: string; amount: number }>
 }
 
-/** The line item must belong to the reimbursement's own linked proposal for
- * spent-vs-budgeted attribution to mean anything. */
-export async function lineItemBelongsToProposalDal(
-  supabase: DbClient,
-  lineItemId: string,
-  proposalId: string
-): Promise<boolean> {
-  const { data } = await supabase
-    .from('budget_line_items')
-    .select('id')
-    .eq('id', lineItemId)
-    .eq('proposal_id', proposalId)
-    .maybeSingle()
-  return !!data
-}
-
 export async function getReimbursementOwnerDal(
   supabase: DbClient,
   reimbursementId: string
@@ -447,10 +485,11 @@ export async function getReimbursementOwnerDal(
   group_id: string
   status: string
   proposal_id: string | null
+  amount: number
 } | null> {
   const { data } = await supabase
     .from('reimbursements')
-    .select('submitted_by, group_id, status, proposal_id')
+    .select('submitted_by, group_id, status, proposal_id, amount')
     .eq('id', reimbursementId)
     .maybeSingle()
   return data

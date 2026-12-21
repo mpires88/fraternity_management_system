@@ -4,6 +4,14 @@ import { Check, ExternalLink } from 'lucide-react'
 import Link from 'next/link'
 import { useCallback, useEffect, useState, useTransition } from 'react'
 import { getRolloverChecklist, turnoverPositions } from '@/actions/term-rollover.action'
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  S_ERROR,
+} from '@/components/admin/settings-card'
 import type { PositionRow } from '@/dal/positions'
 import type { RolloverStatus, RolloverStep } from '@/dal/term-rollover'
 import { type OrgContextValue, useOrg } from '@/lib/context/org-context'
@@ -34,7 +42,8 @@ export function RolloverTab({
       setError(null)
     } else {
       setError(
-        (result.success ? null : result.error) ?? 'Failed to load rollover status — try again'
+        (result.success ? null : result.error) ??
+          'Could not load the rollover checklist. Please try again.'
       )
     }
   }, [])
@@ -44,37 +53,57 @@ export function RolloverTab({
   }, [loadStatus])
 
   if (!status && !error) {
-    return <div className="text-sm text-muted-foreground">Loading rollover status...</div>
+    return (
+      <Card>
+        <CardContent className="py-10 text-center text-sm text-muted-foreground">
+          Loading the checklist…
+        </CardContent>
+      </Card>
+    )
   }
 
   const isStepDone = (s: RolloverStep) => (s.manual ? manualChecked.has(s.key) : s.done)
   const completedCount = status ? status.steps.filter(isStepDone).length : 0
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {error && (
-        <div className="text-sm text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20 rounded px-3 py-2">
+        <div role="alert" className={S_ERROR}>
           {error}{' '}
-          <button type="button" onClick={() => loadStatus()} className="underline">
-            Retry
+          <button type="button" onClick={() => loadStatus()} className="font-semibold underline">
+            Try again
           </button>
         </div>
       )}
 
       {status && (
-        <>
-          <div>
-            <h3 className="text-lg font-semibold">Term Rollover</h3>
-            <p className="text-sm text-muted-foreground mt-1">
-              {status.currentTerm ? `Current term: ${status.currentTerm.name}` : 'No active term'}
-              {status.nextTerm && ` · Next: ${status.nextTerm.name}`}
-            </p>
-            <p className="text-sm text-muted-foreground mt-0.5">
-              {completedCount} of {status.steps.length} steps complete
-            </p>
-          </div>
-
-          <div className="space-y-3">
+        <Card>
+          <CardHeader>
+            <div className="flex items-start justify-between gap-4 flex-wrap">
+              <div>
+                <CardTitle>New term rollover</CardTitle>
+                <CardDescription>
+                  The steps for moving from one term to the next.{' '}
+                  {status.currentTerm
+                    ? `Current term: ${status.currentTerm.name}.`
+                    : 'There is no current term.'}
+                  {status.nextTerm && ` Next: ${status.nextTerm.name}.`}
+                </CardDescription>
+              </div>
+              <span className="rounded-full bg-muted px-3 py-1 text-[13px] font-semibold text-foreground whitespace-nowrap">
+                {completedCount} of {status.steps.length} done
+              </span>
+            </div>
+            <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-muted">
+              <div
+                className="h-full rounded-full bg-brand transition-all"
+                style={{
+                  width: `${status.steps.length ? (completedCount / status.steps.length) * 100 : 0}%`,
+                }}
+              />
+            </div>
+          </CardHeader>
+          <CardContent className="divide-y divide-border py-1 md:pb-2">
             {status.steps.map((step, i) => (
               <StepRow
                 key={step.key}
@@ -98,7 +127,7 @@ export function RolloverTab({
                 }
               >
                 {step.key === 'position_turnover' && !step.done && status.nextTerm && (
-                  <div className="mt-2">
+                  <div className="mt-3">
                     {showTurnover ? (
                       <TurnoverForm
                         positions={positions}
@@ -117,17 +146,17 @@ export function RolloverTab({
                         type="button"
                         onClick={() => setShowTurnover(true)}
                         disabled={isPending}
-                        className="text-xs px-3 py-1.5 rounded-md bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 transition-colors"
+                        className="inline-flex items-center gap-1.5 rounded-full bg-brand px-4 py-2 text-[13px] font-semibold whitespace-nowrap text-brand-foreground hover:bg-brand-hover disabled:opacity-50 transition-colors"
                       >
-                        Assign New Officers
+                        Choose the new officers
                       </button>
                     )}
                   </div>
                 )}
               </StepRow>
             ))}
-          </div>
-        </>
+          </CardContent>
+        </Card>
       )}
     </div>
   )
@@ -150,34 +179,33 @@ function StepRow({
   onManualToggle?: () => void
   children?: React.ReactNode
 }) {
-  const parentSlug = org.parentOrg?.slug ?? org.org.slug
-  const groupPath = `/${parentSlug}/${org.org.slug}/${org.group.slug}`
+  const groupPath = `/${org.org.code}/${org.group.slug}`
 
   return (
-    <div className="flex gap-3 items-start">
-      <div className="mt-0.5 shrink-0">
+    <div className="flex items-start gap-3.5 py-3.5">
+      <div className="shrink-0">
         {onManualToggle ? (
           <input
             type="checkbox"
             checked={done}
             onChange={onManualToggle}
             aria-label={`Mark "${step.label}" as done`}
-            className="w-4 h-4 mt-0.5 rounded"
+            className="m-1 h-5 w-5 rounded border-border accent-[var(--brand)]"
           />
         ) : done ? (
-          <div className="w-5 h-5 rounded-full bg-green-100 dark:bg-green-900/30 flex items-center justify-center">
-            <Check size={12} className="text-green-600 dark:text-green-400" />
+          <div className="flex h-7 w-7 items-center justify-center rounded-full bg-emerald-100 dark:bg-emerald-900/30">
+            <Check size={15} className="text-emerald-700 dark:text-emerald-400" />
           </div>
         ) : (
-          <div className="w-5 h-5 rounded-full border-2 border-muted-foreground/30 flex items-center justify-center">
-            <span className="text-[10px] font-medium text-muted-foreground">{index + 1}</span>
+          <div className="flex h-7 w-7 items-center justify-center rounded-full bg-brand/10">
+            <span className="text-[13px] font-semibold text-brand">{index + 1}</span>
           </div>
         )}
       </div>
       <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2.5 flex-wrap">
           <span
-            className={`text-sm font-medium ${done ? 'text-muted-foreground line-through' : ''}`}
+            className={`text-sm font-semibold ${done ? 'text-muted-foreground' : 'text-foreground'}`}
           >
             {step.label}
           </span>
@@ -185,13 +213,13 @@ function StepRow({
             <Link
               href={`${groupPath}${step.href}`}
               aria-label={`Open ${step.label}`}
-              className="text-muted-foreground hover:text-foreground transition-colors"
+              className="inline-flex items-center gap-1 text-[13px] font-semibold text-brand hover:underline"
             >
-              <ExternalLink size={12} />
+              Open <ExternalLink size={12} />
             </Link>
           )}
         </div>
-        <p className="text-xs text-muted-foreground mt-0.5">{step.description}</p>
+        <p className="mt-0.5 text-[13px] text-muted-foreground">{step.description}</p>
         {children}
       </div>
     </div>
@@ -239,8 +267,8 @@ function TurnoverForm({
     // happens before doing it
     const message =
       holders.length === 0
-        ? 'No new officers selected. This ENDS every current position assignment and leaves all positions vacant. Continue?'
-        : `This appoints ${holders.length} new holder${holders.length !== 1 ? 's' : ''} for ${nextTermName} and ENDS every current position assignment (positions without a selection become vacant). ${handoverNote} Continue?`
+        ? "You have not chosen any new officers. This ends every current officer's position and leaves all positions empty. Continue?"
+        : `This puts ${holders.length} new officer${holders.length !== 1 ? 's' : ''} in place for ${nextTermName} and ends every current officer's position. Positions you left empty stay empty. ${handoverNote} Continue?`
     if (!confirm(message)) return
 
     setSubmitting(true)
@@ -252,7 +280,7 @@ function TurnoverForm({
       if (result.success) {
         onComplete()
       } else {
-        onError(result.error ?? 'Turnover failed')
+        onError(result.error ?? 'The handover did not go through. Please try again.')
       }
     } finally {
       setSubmitting(false)
@@ -260,25 +288,31 @@ function TurnoverForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-3 border border-border rounded-lg p-3">
-      <div className="text-xs font-medium text-muted-foreground">
-        Select the incoming holder for each position. Submitting ends every outgoing officer's
-        assignment and starts the selected ones for the new term — positions left blank become
-        vacant. {handoverNote}
-      </div>
+    <form
+      onSubmit={handleSubmit}
+      className="space-y-4 rounded-2xl border border-border bg-muted/30 p-4 md:p-5"
+    >
+      <p className="text-[13px] text-muted-foreground">
+        Pick who takes each position for {nextTermName}. When you finish, every current officer's
+        position ends and the people you picked start. Positions you leave empty stay empty.{' '}
+        {handoverNote}
+      </p>
       <div className="space-y-2">
         {positions.map((pos) => (
-          <div key={pos.id} className="flex items-center gap-2">
-            <label htmlFor={`turnover-${pos.id}`} className="text-sm w-40 truncate">
+          <div key={pos.id} className="flex items-center gap-3">
+            <label
+              htmlFor={`turnover-${pos.id}`}
+              className="w-44 shrink-0 truncate text-sm font-semibold text-foreground"
+            >
               {pos.title}
             </label>
             <select
               id={`turnover-${pos.id}`}
               value={assignments[pos.id] ?? ''}
               onChange={(e) => setHolder(pos.id, e.target.value)}
-              className="flex-1 rounded-md border border-input bg-background px-2 py-1 text-xs"
+              className="min-w-0 flex-1 rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-brand/40"
             >
-              <option value="">Vacant</option>
+              <option value="">Nobody (leave empty)</option>
               {members.map((m) => (
                 <option key={m.id} value={m.id}>
                   {m.name}
@@ -292,16 +326,16 @@ function TurnoverForm({
         <button
           type="button"
           onClick={onCancel}
-          className="text-xs px-3 py-1.5 text-muted-foreground hover:bg-muted rounded transition-colors"
+          className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-4 py-2 text-[13px] font-semibold whitespace-nowrap text-foreground hover:bg-accent disabled:opacity-50 transition-colors"
         >
           Cancel
         </button>
         <button
           type="submit"
           disabled={submitting}
-          className="text-xs px-3 py-1.5 rounded-md bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 transition-colors"
+          className="inline-flex items-center gap-1.5 rounded-full bg-brand px-4 py-2 text-[13px] font-semibold whitespace-nowrap text-brand-foreground hover:bg-brand-hover disabled:opacity-50 transition-colors"
         >
-          {submitting ? 'Turning over...' : 'Complete Turnover'}
+          {submitting ? 'Working…' : 'Finish the handover'}
         </button>
       </div>
     </form>

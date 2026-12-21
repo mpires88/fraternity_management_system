@@ -13,7 +13,10 @@ import { expect, type Page, test } from '@playwright/test'
 
 const EMAIL = process.env.E2E_EMAIL ?? 'officer@test.com'
 const PASSWORD = process.env.E2E_PASSWORD ?? 'password123'
-const BASE = '/test-national/test-chapter/chapter'
+// The test tenant's address code (organizations.code). 'tn-tc' is what the
+// migration generates for "Test National" / "Test Chapter"; set E2E_ORG_CODE
+// if the test tenant's code differs.
+const BASE = `/${process.env.E2E_ORG_CODE ?? 'tn-tc'}/chapter`
 
 async function login(page: Page) {
   await page.goto('/login')
@@ -28,8 +31,8 @@ test.describe('Phase 15: rollover wizard (read-only)', () => {
     await login(page)
     await page.goto(`${BASE}/admin`)
 
-    await page.getByRole('button', { name: 'Rollover' }).click()
-    await expect(page.getByRole('heading', { name: 'Term Rollover' })).toBeVisible({
+    await page.getByRole('button', { name: 'New term rollover' }).click()
+    await expect(page.getByRole('heading', { name: 'New term rollover' })).toBeVisible({
       timeout: 15_000,
     })
 
@@ -47,23 +50,23 @@ test.describe('Phase 15: rollover wizard (read-only)', () => {
     }
 
     // Progress counter reflects computed statuses
-    const counter = page.getByText(/\d+ of 7 steps complete/)
+    const counter = page.getByText(/\d+ of 7 done/)
     await expect(counter).toBeVisible()
     const before = Number.parseInt((await counter.innerText()).match(/^(\d+)/)?.[1] ?? '0', 10)
 
     // Elections is a stateless manual check-off — ticking it moves the count
     await page.getByLabel('Mark "Officer elections held" as done').check()
-    await expect(page.getByText(`${before + 1} of 7 steps complete`)).toBeVisible()
+    await expect(page.getByText(`${before + 1} of 7 done`)).toBeVisible()
 
     // If a next term exists, the turnover form opens with positions and
     // members — open it, verify, and CANCEL (never submit here)
-    const assignBtn = page.getByRole('button', { name: 'Assign New Officers' })
+    const assignBtn = page.getByRole('button', { name: 'Choose the new officers' })
     if (await assignBtn.isVisible().catch(() => false)) {
       await assignBtn.click()
-      await expect(page.getByText('Select the incoming holder')).toBeVisible()
+      await expect(page.getByText('Pick who takes each position')).toBeVisible()
       expect(await page.locator('select[id^="turnover-"]').count()).toBeGreaterThan(0)
       await page.getByRole('button', { name: 'Cancel', exact: true }).click()
-      await expect(page.getByText('Select the incoming holder')).not.toBeVisible()
+      await expect(page.getByText('Pick who takes each position')).not.toBeVisible()
     }
   })
 })

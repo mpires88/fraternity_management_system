@@ -6,7 +6,11 @@ export type AdminSettingsData = {
   org: {
     id: string
     name: string
+    /** The name outsiders see ("MIT Chapter of Sigma Nu"); null = not set */
+    legal_name: string | null
     slug: string
+    /** Short address code: first URL segment */
+    code: string
     org_type: string
     features: Record<string, boolean>
   }
@@ -96,7 +100,7 @@ export async function getAdminSettings(
   const [orgRes, affRes, statusRes, posRes, termDefRes, termsRes] = await Promise.all([
     supabase
       .from('organizations')
-      .select('id, name, slug, org_type, features')
+      .select('id, name, legal_name, slug, code, org_type, features')
       .eq('id', group.organization_id)
       .single(),
     supabase.from('role_types').select('*').eq('group_id', groupId).order('display_order'),
@@ -119,7 +123,7 @@ export async function getAdminSettings(
 
   return {
     org: {
-      ...orgRes.data,
+      ...(orgRes.data as Omit<AdminSettingsData['org'], 'features'>),
       // Features are group-scoped — the sidebar reads the group's flags
       features: (group.features ?? {}) as Record<string, boolean>,
     },
@@ -163,7 +167,13 @@ export async function updateGroupSettingsDal(
 export async function updateOrgDetailsDal(
   supabase: DbClient,
   groupId: string,
-  input: { name: string; features: Record<string, boolean> }
+  input: {
+    name: string
+    legalName?: string | null
+    /** Omit to leave the address code as is */
+    code?: string
+    features: Record<string, boolean>
+  }
 ): Promise<void> {
   const { data: group } = await supabase
     .from('groups')
@@ -188,16 +198,34 @@ export async function updateOrgDetailsDal(
     if (!data?.length) throw new UserFacingError('Modules not saved — admin access required')
   }
 
-  const currentName = (group.organizations as { name: string } | null)?.name
-  if (name !== currentName) {
-    const { data, error } = await supabase
-      .from('organizations')
-      .update({ name })
-      .eq('id', group.organization_id)
-      .select('id')
-    if (error) throw new UserFacingError(error.message)
-    if (!data?.length)
-      throw new UserFacingError('Only a platform admin can rename the organization')
+  // Only touch the organization when a name actually changed: the Features
+  // tab calls this with the name untouched, and people who may edit a group
+  // may not be allowed to edit its organization.
+  const { data: org } = await supabase
+    .from('organizations')
+    .select('name, legal_name, code')
+    .eq('id', group.organization_id)
+    .maybeSingle()
+  const legalName =
+    input.legalName === undefined ? (org?.legal_name ?? null) : input.legalName?.trim() || null
+  const code = input.code ?? org?.code
+  if (org && org.name === name && (org.legal_name ?? null) === legalName && org.code === code) {
+    return
+  }
+
+  const { data: changed, error: nameError } = await supabase
+    .from('organizations')
+    .update({ name, legal_name: legalName, ...(code ? { code } : {}) })
+    .eq('id', group.organization_id)
+    .select('id')
+  // 23505 = unique violation: another organization already has this code
+  if (nameError?.code === '23505') {
+    throw new UserFacingError('Another organization already uses that address code.')
+  }
+  if (nameError) throw new UserFacingError(nameError.message)
+  // RLS matching 0 rows is silent (recurring finding #1)
+  if (!changed?.length) {
+    throw new UserFacingError('Only a platform administrator can change these names.')
   }
 }
 

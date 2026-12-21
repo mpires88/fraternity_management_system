@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { createNationalOrg, provisionChapter } from '@/actions/tenant-onboarding.action'
 import { AdvisoryGroupForm } from '@/components/platform-admin/advisory-group-form'
+import { PA_INPUT, PA_PRIMARY, PA_QUIET } from '@/components/platform-admin/pa-ui'
 import { todayLocal } from '@/lib/utils/dates'
 
 type National = { id: string; name: string; slug: string }
@@ -66,7 +67,7 @@ export function OnboardingWizard({
             slug: nationalSlug || slugify(nationalName),
           })
           if (!created.success || !created.data) {
-            setError(created.error ?? 'Could not create the national organization')
+            setError(created.error ?? 'The national organization could not be added. Try again.')
             return
           }
           setCreatedNational({ id: created.data.id, name: nationalName.trim() })
@@ -74,7 +75,7 @@ export function OnboardingWizard({
         }
       }
       if (!parentId) {
-        setError('Pick or create a national organization first')
+        setError('Pick a national organization first, or add a new one.')
         return
       }
 
@@ -96,7 +97,7 @@ export function OnboardingWizard({
         setProvisioned({ id: result.data.organization_id, name: orgName.trim() })
         router.refresh()
       } else {
-        setError(result.error ?? 'Provisioning failed')
+        setError(result.error ?? 'The chapter could not be set up. Try again.')
       }
     } finally {
       setBusy(false)
@@ -107,36 +108,37 @@ export function OnboardingWizard({
     const url = typeof window !== 'undefined' ? `${window.location.origin}${claimPath}` : claimPath
     return (
       <div className="space-y-8">
-        <div className="rounded-lg border border-green-300 dark:border-green-800 bg-green-50 dark:bg-green-900/20 p-4 space-y-3">
-          <h2 className="text-sm font-semibold text-green-800 dark:text-green-300">
-            Chapter provisioned 🎉
+        <div className="rounded-xl border border-success/30 bg-success/10 p-5 space-y-3">
+          <h2 className="text-base font-semibold tracking-tight text-foreground">
+            The chapter is set up
           </h2>
           <p className="text-sm text-foreground">
-            Everything was created in one step: the organization, its chapter group with default
-            features, starter roles, the first term, and the first admin&apos;s account shell. Send
-            them this claim link — it lets them set a password and land on their new dashboard:
+            The chapter, its starter roles, its first term and its first admin are all in place.
+            Send the admin this invitation link. It lets them choose a password and sign in:
           </p>
           <div className="flex items-center gap-2">
-            <code className="flex-1 text-xs bg-background border border-border rounded px-2 py-1.5 break-all">
+            <code className="flex-1 text-xs rounded-xl border border-border bg-background px-3 py-2 break-all">
               {url}
             </code>
             <button
               type="button"
               onClick={() => navigator.clipboard.writeText(url)}
-              className="text-xs px-2 py-1.5 rounded border border-border hover:bg-muted transition-colors"
+              className="inline-flex items-center rounded-full border border-border bg-background px-3.5 py-2 text-[13px] font-semibold whitespace-nowrap text-foreground hover:bg-accent transition-colors"
             >
               Copy
             </button>
           </div>
           <p className="text-xs text-muted-foreground">
-            The link expires in 14 days. This page will not show it again — copy it now.
+            The link works for 14 days. This page will not show it again, so copy it now.
           </p>
         </div>
         {provisioned && (
           <section className="space-y-3">
             <div>
-              <h2 className="text-sm font-semibold">5. Advisory groups (optional)</h2>
-              <p className="text-xs text-muted-foreground mt-1">
+              <h2 className="text-base font-semibold tracking-tight text-foreground">
+                Add its other groups (optional)
+              </h2>
+              <p className="mt-1 text-[13px] text-muted-foreground">
                 Add {provisioned.name}&apos;s housing corporation, alumni chapter or advisory board
                 now, or later from this page.
               </p>
@@ -153,19 +155,21 @@ export function OnboardingWizard({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6 max-w-xl">
+    <form onSubmit={handleSubmit} className="max-w-xl space-y-5">
       {error && (
-        <div className="text-sm text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20 rounded px-3 py-2">
+        <div
+          role="alert"
+          className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive"
+        >
           {error}
         </div>
       )}
 
-      <fieldset className="space-y-2">
-        <legend className="text-sm font-semibold">1. National organization</legend>
+      <Step number={1} title="National organization">
         {createdNational ? (
-          <p className="text-sm rounded-md border border-border bg-muted/40 px-3 py-2">
-            ✓ <span className="font-medium">{createdNational.name}</span> was created — provisioning
-            will use it. Reload the page to start over with a different national.
+          <p className="rounded-xl border border-border bg-muted/40 px-4 py-3 text-sm">
+            <span className="font-semibold">{createdNational.name}</span> was added and will be used
+            for this chapter. Reload the page to start over with a different national.
           </p>
         ) : !creatingNational && nationals.length > 0 ? (
           <div className="flex items-center gap-2">
@@ -173,7 +177,7 @@ export function OnboardingWizard({
               value={nationalId}
               onChange={(e) => setNationalId(e.target.value)}
               aria-label="National organization"
-              className="flex-1 rounded-md border border-input bg-background px-3 py-2 text-sm"
+              className={`${PA_INPUT} min-w-0 flex-1`}
             >
               {nationals.map((n) => (
                 <option key={n.id} value={n.id}>
@@ -181,157 +185,212 @@ export function OnboardingWizard({
                 </option>
               ))}
             </select>
-            <button
-              type="button"
-              onClick={() => setCreatingNational(true)}
-              className="text-xs px-2 py-2 rounded border border-border hover:bg-muted transition-colors"
-            >
-              + New national
+            <button type="button" onClick={() => setCreatingNational(true)} className={PA_QUIET}>
+              Add a new one
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-2">
-            <input
-              type="text"
-              value={nationalName}
-              onChange={(e) => setNationalName(e.target.value)}
-              placeholder="e.g. Sigma Nu Fraternity, Inc."
-              aria-label="National organization name"
-              required
-              className="rounded-md border border-input bg-background px-3 py-2 text-sm"
-            />
-            <input
-              type="text"
-              value={nationalSlug}
-              onChange={(e) => setNationalSlug(e.target.value)}
-              placeholder={`slug (default: ${slugify(nationalName) || 'auto'})`}
-              aria-label="National organization slug"
-              className="rounded-md border border-input bg-background px-3 py-2 text-sm"
-            />
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Field id="ob-national-name" label="Name">
+                <input
+                  id="ob-national-name"
+                  type="text"
+                  value={nationalName}
+                  onChange={(e) => setNationalName(e.target.value)}
+                  placeholder="Sigma Nu Fraternity, Inc."
+                  required
+                  className={`${PA_INPUT} w-full`}
+                />
+              </Field>
+              <Field id="ob-national-slug" label="Short name for links" optional>
+                <input
+                  id="ob-national-slug"
+                  type="text"
+                  value={nationalSlug}
+                  onChange={(e) => setNationalSlug(e.target.value)}
+                  placeholder={slugify(nationalName) || 'Made from the name'}
+                  className={`${PA_INPUT} w-full`}
+                />
+              </Field>
+            </div>
             {nationals.length > 0 && (
               <button
                 type="button"
                 onClick={() => setCreatingNational(false)}
-                className="text-xs text-muted-foreground hover:text-foreground text-left"
+                className="text-[13px] font-medium text-muted-foreground hover:text-foreground"
               >
-                ← Use an existing national instead
+                Pick one that is already here instead
               </button>
             )}
           </div>
         )}
-      </fieldset>
+      </Step>
 
-      <fieldset className="space-y-2">
-        <legend className="text-sm font-semibold">2. Chapter</legend>
-        <input
-          type="text"
-          value={orgName}
-          onChange={(e) => setOrgName(e.target.value)}
-          placeholder="Chapter entity name — e.g. Epsilon Theta"
-          aria-label="Chapter name"
-          required
-          className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-        />
-        <input
-          type="text"
-          value={orgSlug}
-          onChange={(e) => setOrgSlug(e.target.value)}
-          placeholder={`URL slug (default: ${slugify(orgName) || 'auto'})`}
-          aria-label="Chapter slug"
-          className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-        />
-        <select
-          value={universityId}
-          onChange={(e) => setUniversityId(e.target.value)}
-          aria-label="University"
-          className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+      <Step number={2} title="Chapter">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <Field id="ob-org-name" label="Chapter designation">
+            <input
+              id="ob-org-name"
+              type="text"
+              value={orgName}
+              onChange={(e) => setOrgName(e.target.value)}
+              placeholder="Epsilon Theta"
+              required
+              className={`${PA_INPUT} w-full`}
+            />
+          </Field>
+          <Field id="ob-org-slug" label="Short name for links" optional>
+            <input
+              id="ob-org-slug"
+              type="text"
+              value={orgSlug}
+              onChange={(e) => setOrgSlug(e.target.value)}
+              placeholder={slugify(orgName) || 'Made from the name'}
+              className={`${PA_INPUT} w-full`}
+            />
+          </Field>
+        </div>
+        <Field
+          id="ob-university"
+          label="School"
+          optional
+          hint="The school this chapter belongs to. You can add it later."
         >
-          <option value="">University (optional — add later)</option>
-          {universities.map((u) => (
-            <option key={u.id} value={u.id}>
-              {u.name}
-            </option>
-          ))}
-        </select>
-        <p className="text-xs text-muted-foreground">
-          The school this chapter belongs to — used for per-school licensing and email matching.
-        </p>
-      </fieldset>
+          <select
+            id="ob-university"
+            value={universityId}
+            onChange={(e) => setUniversityId(e.target.value)}
+            className={`${PA_INPUT} w-full`}
+          >
+            <option value="">No school yet</option>
+            {universities.map((u) => (
+              <option key={u.id} value={u.id}>
+                {u.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+      </Step>
 
-      <fieldset className="space-y-2">
-        <legend className="text-sm font-semibold">3. First term</legend>
-        <input
-          type="text"
-          value={termName}
-          onChange={(e) => setTermName(e.target.value)}
-          placeholder="e.g. Fall 2026"
-          aria-label="Term name"
-          required
-          className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-        />
-        <div className="grid grid-cols-2 gap-2">
-          <div>
-            <label htmlFor="ob-starts" className="text-xs text-muted-foreground">
-              Starts
-            </label>
+      <Step number={3} title="First term">
+        <Field id="ob-term" label="Term name">
+          <input
+            id="ob-term"
+            type="text"
+            value={termName}
+            onChange={(e) => setTermName(e.target.value)}
+            placeholder="Fall 2026"
+            required
+            className={`${PA_INPUT} w-full`}
+          />
+        </Field>
+        <div className="grid grid-cols-2 gap-3">
+          <Field id="ob-starts" label="Starts">
             <input
               id="ob-starts"
               type="date"
               value={termStarts}
               onChange={(e) => setTermStarts(e.target.value)}
               required
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+              className={`${PA_INPUT} w-full`}
             />
-          </div>
-          <div>
-            <label htmlFor="ob-ends" className="text-xs text-muted-foreground">
-              Ends
-            </label>
+          </Field>
+          <Field id="ob-ends" label="Ends">
             <input
               id="ob-ends"
               type="date"
               value={termEnds}
               onChange={(e) => setTermEnds(e.target.value)}
               required
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+              className={`${PA_INPUT} w-full`}
             />
-          </div>
+          </Field>
         </div>
-      </fieldset>
+      </Step>
 
-      <fieldset className="space-y-2">
-        <legend className="text-sm font-semibold">4. First admin</legend>
-        <input
-          type="text"
-          value={adminName}
-          onChange={(e) => setAdminName(e.target.value)}
-          placeholder="Full name"
-          aria-label="First admin name"
-          required
-          className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-        />
-        <input
-          type="email"
-          value={adminEmail}
-          onChange={(e) => setAdminEmail(e.target.value)}
-          placeholder="Email — they receive the claim link"
-          aria-label="First admin email"
-          required
-          className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-        />
-        <p className="text-xs text-muted-foreground">
-          Provisioning creates their account shell with full admin access; the claim link lets them
-          set a password. Nothing is emailed automatically — you send the link.
+      <Step number={4} title="First admin">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <Field id="ob-admin-name" label="Full name">
+            <input
+              id="ob-admin-name"
+              type="text"
+              value={adminName}
+              onChange={(e) => setAdminName(e.target.value)}
+              required
+              className={`${PA_INPUT} w-full`}
+            />
+          </Field>
+          <Field id="ob-admin-email" label="Email">
+            <input
+              id="ob-admin-email"
+              type="email"
+              value={adminEmail}
+              onChange={(e) => setAdminEmail(e.target.value)}
+              required
+              className={`${PA_INPUT} w-full`}
+            />
+          </Field>
+        </div>
+        <p className="text-[13px] text-muted-foreground">
+          This person gets full admin access to the chapter. You will get an invitation link to send
+          them. Nothing is emailed for you.
         </p>
-      </fieldset>
+      </Step>
 
-      <button
-        type="submit"
-        disabled={busy}
-        className="px-4 py-2 text-sm font-medium rounded-md bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 transition-colors"
-      >
-        {busy ? 'Provisioning…' : 'Provision Chapter'}
+      <button type="submit" disabled={busy} className={PA_PRIMARY}>
+        {busy ? 'Setting up…' : 'Set up the chapter'}
       </button>
     </form>
+  )
+}
+
+function Step({
+  number,
+  title,
+  children,
+}: {
+  number: number
+  title: string
+  children: React.ReactNode
+}) {
+  return (
+    <section className="space-y-4 rounded-2xl border border-border bg-card p-5">
+      <h2 className="flex items-center gap-2.5 text-base font-semibold tracking-tight text-foreground">
+        <span
+          aria-hidden="true"
+          className="flex h-6 w-6 items-center justify-center rounded-full bg-brand/10 text-xs font-semibold text-brand"
+        >
+          {number}
+        </span>
+        {title}
+      </h2>
+      {children}
+    </section>
+  )
+}
+
+function Field({
+  id,
+  label,
+  optional,
+  hint,
+  children,
+}: {
+  id: string
+  label: string
+  optional?: boolean
+  hint?: string
+  children: React.ReactNode
+}) {
+  return (
+    <div className="space-y-1.5">
+      <label htmlFor={id} className="block text-[13px] font-semibold text-foreground">
+        {label}
+        {optional && <span className="font-normal text-muted-foreground"> (optional)</span>}
+      </label>
+      {children}
+      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+    </div>
   )
 }

@@ -1,9 +1,12 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { useState, useTransition } from 'react'
+import { useId, useState, useTransition } from 'react'
 import { updateMember } from '@/actions/members/update-member.action'
+import { PILL, PILL_BRAND, PILL_QUIET } from '@/components/home/pill-styles'
+import { FIELD_INPUT, FIELD_LABEL, FormDialog } from '@/components/ui/form-dialog'
 import type { PersonProfile } from '@/dal/person-profile'
+import { ERROR_BANNER } from './member-styles'
 
 export function EditMemberDialog({
   profile,
@@ -57,7 +60,7 @@ export function EditMemberDialog({
         status_id: form.status_id,
       })
       if (!result.success) {
-        setError(result.error ?? 'Failed to update')
+        setError(result.error ?? 'Could not save. Please try again.')
         return
       }
       router.refresh()
@@ -70,178 +73,160 @@ export function EditMemberDialog({
   const extendedStatuses = statusDefinitions.filter((s) => !s.is_base)
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
-      onClick={onClose}
+    <FormDialog
+      wide
+      title={`Edit ${profile.full_name}`}
+      onClose={onClose}
+      footer={
+        <>
+          <button type="button" onClick={onClose} className={`${PILL} ${PILL_QUIET}`}>
+            Cancel
+          </button>
+          <button
+            type="submit"
+            form="edit-member-form"
+            disabled={isPending}
+            className={`${PILL} ${PILL_BRAND} disabled:opacity-50`}
+          >
+            {isPending ? 'Saving…' : 'Save'}
+          </button>
+        </>
+      }
     >
-      <div
-        className="bg-card rounded-xl shadow-xl w-full max-w-lg max-h-[85vh] overflow-y-auto mx-4"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <form onSubmit={handleSubmit}>
-          <div className="px-6 py-4 border-b border-border flex items-center justify-between">
-            <h2 className="text-base font-semibold text-foreground">Edit Member</h2>
-            <button
-              type="button"
-              onClick={onClose}
-              className="text-muted-foreground hover:text-foreground text-lg"
-            >
-              &times;
-            </button>
-          </div>
-
-          <div className="px-6 py-5 space-y-6">
-            {/* ── Role & Status ── */}
-            <Section title="Role & Status">
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-medium text-muted-foreground mb-1">
-                    Role
-                  </label>
-                  <select
-                    value={form.role_type_id}
-                    onChange={(e) => update('role_type_id', e.target.value)}
-                    className="w-full px-3 py-2 border border-input rounded-lg text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-brand"
-                  >
-                    {roleTypes.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.name}
+      <form id="edit-member-form" onSubmit={handleSubmit} className="space-y-6">
+        <Section title="Role and status">
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label htmlFor="edit-role" className={FIELD_LABEL}>
+                Role
+              </label>
+              <select
+                id="edit-role"
+                value={form.role_type_id}
+                onChange={(e) => update('role_type_id', e.target.value)}
+                className={FIELD_INPUT}
+              >
+                {roleTypes.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="edit-status" className={FIELD_LABEL}>
+                Status
+              </label>
+              <select
+                id="edit-status"
+                value={form.status_id}
+                onChange={(e) => update('status_id', e.target.value)}
+                className={FIELD_INPUT}
+              >
+                {baseStatuses.length > 0 && (
+                  <optgroup label="Built in">
+                    {baseStatuses.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
                       </option>
                     ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-muted-foreground mb-1">
-                    Status
-                  </label>
-                  <select
-                    value={form.status_id}
-                    onChange={(e) => update('status_id', e.target.value)}
-                    className="w-full px-3 py-2 border border-input rounded-lg text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-brand"
-                  >
-                    {baseStatuses.length > 0 && (
-                      <optgroup label="Base">
-                        {baseStatuses.map((s) => (
-                          <option key={s.id} value={s.id}>
-                            {s.name}
-                          </option>
-                        ))}
-                      </optgroup>
-                    )}
-                    {extendedStatuses.length > 0 && (
-                      <optgroup label="Extended">
-                        {extendedStatuses.map((s) => (
-                          <option key={s.id} value={s.id}>
-                            {s.name}
-                          </option>
-                        ))}
-                      </optgroup>
-                    )}
-                  </select>
-                </div>
-              </div>
-            </Section>
-
-            {/* ── Name ── */}
-            <Section title="Name">
-              <Field
-                label="Full name"
-                value={form.full_name}
-                onChange={(v) => update('full_name', v)}
-                required
-              />
-              <div className="grid grid-cols-2 gap-4">
-                <Field
-                  label="First name"
-                  value={form.first_name}
-                  onChange={(v) => update('first_name', v)}
-                />
-                <Field
-                  label="Last name"
-                  value={form.last_name}
-                  onChange={(v) => update('last_name', v)}
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <Field
-                  label="Preferred name"
-                  value={form.preferred_name}
-                  onChange={(v) => update('preferred_name', v)}
-                  placeholder="Goes by..."
-                />
-                <Field
-                  label="Brother nickname"
-                  value={form.nickname}
-                  onChange={(v) => update('nickname', v)}
-                />
-              </div>
-            </Section>
-
-            {/* ── Contact ── */}
-            <Section title="Contact">
-              <div className="grid grid-cols-2 gap-4">
-                <Field label="Phone" value={form.phone} onChange={(v) => update('phone', v)} />
-                <Field
-                  label="Personal email"
-                  value={form.personal_email}
-                  onChange={(v) => update('personal_email', v)}
-                  type="email"
-                />
-              </div>
-            </Section>
-
-            {/* ── Academic ── */}
-            <Section title="Academic">
-              <Field label="Major" value={form.major} onChange={(v) => update('major', v)} />
-            </Section>
-
-            {/* ── About ── */}
-            <Section title="About">
-              <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1">Bio</label>
-                <textarea
-                  value={form.bio}
-                  onChange={(e) => update('bio', e.target.value)}
-                  rows={3}
-                  placeholder="A short bio..."
-                  className="w-full px-3 py-2 border border-input rounded-lg text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-brand resize-none"
-                />
-              </div>
-            </Section>
-
-            {error && <p className="text-sm text-destructive">{error}</p>}
+                  </optgroup>
+                )}
+                {extendedStatuses.length > 0 && (
+                  <optgroup label="Your own">
+                    {extendedStatuses.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+              </select>
+            </div>
           </div>
+          <p className="text-xs text-muted-foreground">
+            The role is what they are in the group. The status is how they stand right now.
+          </p>
+        </Section>
 
-          <div className="px-6 py-4 border-t border-border flex justify-end gap-3">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={isPending}
-              className="px-4 py-2 bg-brand hover:bg-brand-hover disabled:opacity-50 text-brand-foreground text-sm rounded-lg font-medium transition-colors"
-            >
-              {isPending ? 'Saving\u2026' : 'Save'}
-            </button>
+        <Section title="Name">
+          <Field
+            label="Full name"
+            value={form.full_name}
+            onChange={(v) => update('full_name', v)}
+            required
+          />
+          <div className="grid grid-cols-2 gap-4">
+            <Field
+              label="First name"
+              value={form.first_name}
+              onChange={(v) => update('first_name', v)}
+            />
+            <Field
+              label="Last name"
+              value={form.last_name}
+              onChange={(v) => update('last_name', v)}
+            />
           </div>
-        </form>
-      </div>
-    </div>
+          <div className="grid grid-cols-2 gap-4">
+            <Field
+              label="Goes by"
+              value={form.preferred_name}
+              onChange={(v) => update('preferred_name', v)}
+            />
+            <Field label="Nickname" value={form.nickname} onChange={(v) => update('nickname', v)} />
+          </div>
+        </Section>
+
+        <Section title="Contact">
+          <div className="grid grid-cols-2 gap-4">
+            <Field
+              label="Phone"
+              value={form.phone}
+              onChange={(v) => update('phone', v)}
+              type="tel"
+            />
+            <Field
+              label="Personal email"
+              value={form.personal_email}
+              onChange={(v) => update('personal_email', v)}
+              type="email"
+            />
+          </div>
+        </Section>
+
+        <Section title="About">
+          <Field label="Major" value={form.major} onChange={(v) => update('major', v)} />
+          <div>
+            <label htmlFor="edit-bio" className={FIELD_LABEL}>
+              Bio
+            </label>
+            <textarea
+              id="edit-bio"
+              value={form.bio}
+              onChange={(e) => update('bio', e.target.value)}
+              rows={3}
+              className={`${FIELD_INPUT} resize-none`}
+            />
+          </div>
+        </Section>
+
+        {error && (
+          <p role="alert" className={ERROR_BANNER}>
+            {error}
+          </p>
+        )}
+      </form>
+    </FormDialog>
   )
 }
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div>
-      <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">
-        {title}
-      </h3>
+    <fieldset>
+      <legend className="mb-3 text-xs font-semibold text-muted-foreground">{title}</legend>
       <div className="space-y-3">{children}</div>
-    </div>
+    </fieldset>
   )
 }
 
@@ -251,25 +236,26 @@ function Field({
   onChange,
   type = 'text',
   required = false,
-  placeholder,
 }: {
   label: string
   value: string
   onChange: (v: string) => void
   type?: string
   required?: boolean
-  placeholder?: string
 }) {
+  const id = useId()
   return (
     <div>
-      <label className="block text-xs font-medium text-muted-foreground mb-1">{label}</label>
+      <label htmlFor={id} className={FIELD_LABEL}>
+        {label}
+      </label>
       <input
+        id={id}
         type={type}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         required={required}
-        placeholder={placeholder}
-        className="w-full px-3 py-2 border border-input rounded-lg text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-brand"
+        className={FIELD_INPUT}
       />
     </div>
   )

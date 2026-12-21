@@ -1,15 +1,28 @@
 'use client'
 
+import { ChevronRight, Trash2 } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Fragment, useState, useTransition } from 'react'
+import { useState, useTransition } from 'react'
 import { convertProspect, createBidVote, getProspectDetail } from '@/actions/recruitment.action'
+import { PILL, PILL_BRAND, PILL_QUIET } from '@/components/home/pill-styles'
 import { MemberAvatar } from '@/components/shared/member-avatar'
+import { FIELD_INPUT, FIELD_LABEL, FormDialog } from '@/components/ui/form-dialog'
 import type { ProspectDetail, ProspectWithCounts } from '@/dal/recruitment'
-import { PROSPECT_STATUS_COLORS } from '@/lib/constants/labels'
+import { PROSPECT_STATUS_COLORS, PROSPECT_STATUS_LABELS } from '@/lib/constants/labels'
+
+const SUBHEAD = 'mb-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground'
+const QUIET = `${PILL} ${PILL_QUIET} disabled:opacity-50`
+const BRAND = `${PILL} ${PILL_BRAND} disabled:opacity-50`
+
+function shortDate(iso: string) {
+  return new Date(iso).toLocaleDateString([], { month: 'short', day: 'numeric' })
+}
 
 type Props = {
   prospects: ProspectWithCounts[]
+  /** True when a status filter is hiding some prospects. */
+  filtered: boolean
   canManage: boolean
   basePath: string
   photoUrls: Record<string, string>
@@ -24,6 +37,7 @@ type Props = {
 
 export function ProspectTable({
   prospects,
+  filtered,
   canManage,
   basePath,
   photoUrls,
@@ -47,6 +61,7 @@ export function ProspectTable({
   const [creatingVoteId, setCreatingVoteId] = useState<string | null>(null)
   const [expandedId, setExpandedId] = useState<string | null>(null)
   // Detail is lazy-loaded per prospect the first time its row is opened, then cached
+  const [error, setError] = useState<string | null>(null)
   const [details, setDetails] = useState<Record<string, ProspectDetail | 'loading' | 'error'>>({})
 
   async function toggleExpand(id: string) {
@@ -66,10 +81,14 @@ export function ProspectTable({
   function renderExpanded(id: string) {
     const detail = details[id]
     if (!detail || detail === 'loading') {
-      return <p className="text-xs text-muted-foreground">Loading details…</p>
+      return <p className="text-sm text-muted-foreground">Loading…</p>
     }
     if (detail === 'error') {
-      return <p className="text-xs text-red-500">Couldn&apos;t load details. Try again.</p>
+      return (
+        <p role="alert" className="text-sm text-destructive">
+          The details could not be loaded. Close this row and open it again.
+        </p>
+      )
     }
     const recentFeedback = [...detail.feedback]
       .sort((a, b) => b.created_at.localeCompare(a.created_at))
@@ -77,53 +96,43 @@ export function ProspectTable({
     return (
       <div className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
         <div>
-          <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            Events Attended ({detail.attendance.length})
-          </h4>
+          <h4 className={SUBHEAD}>Events attended · {detail.attendance.length}</h4>
           {detail.attendance.length === 0 ? (
-            <p className="text-xs text-muted-foreground">No events attended yet.</p>
+            <p className="text-sm text-muted-foreground">No events attended yet.</p>
           ) : (
             <ul className="space-y-1.5">
               {detail.attendance.map((a) => (
                 <li key={a.id} className="text-sm">
-                  <span className="font-medium">{a.event_title}</span>
-                  <span className="text-xs text-muted-foreground">
-                    {' '}
-                    · {new Date(a.created_at).toLocaleDateString()}
-                  </span>
+                  <span className="font-medium text-foreground">{a.event_title}</span>
+                  <span className="text-muted-foreground"> · {shortDate(a.created_at)}</span>
                 </li>
               ))}
             </ul>
           )}
         </div>
         <div>
-          <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            Recent Feedback ({detail.feedback.length})
-          </h4>
+          <h4 className={SUBHEAD}>Recent feedback · {detail.feedback.length}</h4>
           {recentFeedback.length === 0 ? (
-            <p className="text-xs text-muted-foreground">No feedback yet.</p>
+            <p className="text-sm text-muted-foreground">No feedback yet.</p>
           ) : (
             <ul className="space-y-2">
               {recentFeedback.map((f) => (
-                <li key={f.id} className="rounded-md border border-border bg-background p-2">
-                  <div className="text-xs text-muted-foreground">
-                    {f.author_name} · {new Date(f.created_at).toLocaleDateString()}
+                <li key={f.id} className="rounded-xl border border-border bg-card px-3.5 py-2.5">
+                  <div className="text-[13px] text-muted-foreground">
+                    {f.author_name} · {shortDate(f.created_at)}
                     {f.rating != null && (
-                      <span className="ml-1.5 font-medium text-foreground">{f.rating}/5</span>
+                      <span className="ml-1.5 font-semibold text-foreground">{f.rating}/5</span>
                     )}
                   </div>
-                  <p className="mt-0.5 text-sm">{f.body}</p>
+                  <p className="mt-0.5 text-sm text-foreground">{f.body}</p>
                 </li>
               ))}
             </ul>
           )}
         </div>
         <div className="sm:col-span-2">
-          <Link
-            href={`${basePath}/recruitment/${id}`}
-            className="text-xs font-medium text-primary hover:underline"
-          >
-            View full profile →
+          <Link href={`${basePath}/recruitment/${id}`} className={QUIET}>
+            Open full profile
           </Link>
         </div>
       </div>
@@ -132,8 +141,15 @@ export function ProspectTable({
 
   if (prospects.length === 0) {
     return (
-      <div className="text-center py-12 text-muted-foreground text-sm">
-        No prospects yet. Click &quot;Add Prospect&quot; to get started.
+      <div className="rounded-2xl border border-border bg-card px-6 py-12 text-center">
+        <p className="text-[15px] font-semibold text-foreground">
+          {filtered ? 'No prospects with this status' : 'No prospects yet'}
+        </p>
+        <p className="text-sm text-muted-foreground mt-0.5">
+          {filtered
+            ? 'Choose All to see everyone.'
+            : 'Any member can add someone they have met with Add prospect.'}
+        </p>
       </div>
     )
   }
@@ -142,8 +158,10 @@ export function ProspectTable({
     if (creatingVoteId) return // double-click guard: one vote per prospect
     setCreatingVoteId(prospectId)
     try {
+      setError(null)
       const result = await createBidVote({ prospectId, termId })
       if (result.success) router.refresh()
+      else setError('The bid vote was not created. Try again.')
     } finally {
       setCreatingVoteId(null)
     }
@@ -163,6 +181,7 @@ export function ProspectTable({
   async function handleConvert() {
     if (!convertForm) return
     setConvertingId(convertForm.prospectId)
+    setError(null)
     const result = await convertProspect({
       prospect_id: convertForm.prospectId,
       role_type_id: convertForm.roleTypeId,
@@ -172,232 +191,214 @@ export function ProspectTable({
     if (result.success) {
       setConvertForm(null)
       startConvertTransition(() => router.refresh())
+    } else {
+      setConvertForm(null)
+      setError('The prospect was not added as a member. Try again.')
     }
     setConvertingId(null)
   }
 
+  const converting = convertForm ? prospects.find((p) => p.id === convertForm.prospectId) : null
+
   return (
     <>
-      <div className="overflow-x-auto rounded-lg border border-border">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-border bg-muted/50">
-              <th className="text-left px-4 py-3 font-medium text-muted-foreground">Name</th>
-              <th className="text-left px-4 py-3 font-medium text-muted-foreground">Status</th>
-              <th className="text-center px-4 py-3 font-medium text-muted-foreground">Events</th>
-              <th className="text-center px-4 py-3 font-medium text-muted-foreground">Feedback</th>
-              <th className="text-left px-4 py-3 font-medium text-muted-foreground">Vote</th>
-              {canManage && (
-                <th className="text-right px-4 py-3 font-medium text-muted-foreground">Actions</th>
-              )}
-            </tr>
-          </thead>
-          <tbody>
-            {prospects.map((p) => (
-              <Fragment key={p.id}>
-                <tr className="border-b border-border last:border-0 hover:bg-muted/30 transition-colors">
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-2.5">
-                      <MemberAvatar
-                        src={photoUrls[p.id] ?? null}
-                        fullName={p.full_name}
-                        size="sm"
-                      />
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => toggleExpand(p.id)}
-                            aria-expanded={expandedId === p.id}
-                            className="inline-flex items-center gap-1 text-left font-medium text-foreground hover:underline"
-                          >
-                            <svg
-                              className={`h-3.5 w-3.5 text-muted-foreground transition-transform ${expandedId === p.id ? 'rotate-90' : ''}`}
-                              fill="none"
-                              viewBox="0 0 24 24"
-                              stroke="currentColor"
-                              strokeWidth={2}
-                              aria-hidden="true"
-                            >
-                              <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
-                            </svg>
-                            {p.full_name}
-                          </button>
-                          {p.is_legacy && (
-                            <span className="text-xs px-1.5 py-0.5 rounded bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300">
-                              Legacy
-                            </span>
-                          )}
-                        </div>
-                        {p.email && <div className="text-xs text-muted-foreground">{p.email}</div>}
-                      </div>
-                    </div>
-                  </td>
-                  <td className="px-4 py-3">
-                    <span
-                      className={`text-xs font-medium px-2 py-0.5 rounded-full ${PROSPECT_STATUS_COLORS[p.status] ?? ''}`}
-                    >
-                      {p.status}
+      {error && (
+        <p
+          role="alert"
+          className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive"
+        >
+          {error}
+        </p>
+      )}
+
+      <ul className="rounded-2xl border border-border bg-card divide-y divide-border overflow-hidden">
+        {prospects.map((p) => {
+          const open = expandedId === p.id
+          return (
+            <li key={p.id}>
+              <div className="flex items-center gap-3.5 px-4 py-3.5 md:px-5">
+                <button
+                  type="button"
+                  onClick={() => toggleExpand(p.id)}
+                  aria-expanded={open}
+                  className="group flex min-w-0 flex-1 items-center gap-3.5 text-left"
+                >
+                  <MemberAvatar src={photoUrls[p.id] ?? null} fullName={p.full_name} size="md" />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-2">
+                      <span className="truncate text-[15px] font-semibold text-foreground group-hover:underline">
+                        {p.full_name}
+                      </span>
+                      {p.is_legacy && (
+                        <span className="shrink-0 rounded-full bg-brand/10 px-2 py-0.5 text-xs font-semibold text-brand">
+                          Legacy
+                        </span>
+                      )}
                     </span>
-                  </td>
-                  <td className="px-4 py-3 text-center tabular-nums">{p.attendance_count}</td>
-                  <td className="px-4 py-3 text-center tabular-nums">{p.feedback_count}</td>
-                  <td className="px-4 py-3">
-                    {p.poll_id ? (
-                      <Link
-                        href={`${basePath}/polls`}
-                        className="text-xs text-blue-600 dark:text-blue-400 hover:underline"
-                      >
-                        View ballot
-                      </Link>
-                    ) : p.status === 'prospect' && canManage ? (
+                    <span className="block truncate text-[13px] text-muted-foreground">
+                      {[
+                        p.school_year,
+                        `${p.attendance_count} ${p.attendance_count === 1 ? 'event' : 'events'}`,
+                        `${p.feedback_count} feedback`,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </span>
+                  </span>
+                  <span
+                    className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${PROSPECT_STATUS_COLORS[p.status] ?? 'bg-muted text-muted-foreground'}`}
+                  >
+                    {PROSPECT_STATUS_LABELS[p.status] ?? p.status}
+                  </span>
+                  <ChevronRight
+                    size={16}
+                    className={`shrink-0 text-muted-foreground transition-transform ${open ? 'rotate-90' : ''}`}
+                  />
+                </button>
+
+                <div className="flex shrink-0 items-center gap-2">
+                  {p.poll_id ? (
+                    <Link href={`${basePath}/polls`} className={QUIET}>
+                      See bid vote
+                    </Link>
+                  ) : (
+                    p.status === 'prospect' &&
+                    canManage && (
                       <button
                         type="button"
                         onClick={() => handleCreateBidVote(p.id)}
                         disabled={isPending || creatingVoteId !== null}
-                        className="text-xs text-amber-600 dark:text-amber-400 hover:underline disabled:opacity-50"
+                        className={QUIET}
                       >
-                        {creatingVoteId === p.id ? 'Creating…' : 'Create vote'}
+                        {creatingVoteId === p.id ? 'Creating…' : 'Start bid vote'}
                       </button>
-                    ) : (
-                      <span className="text-xs text-muted-foreground">—</span>
-                    )}
-                  </td>
-                  {canManage && (
-                    <td className="px-4 py-3 text-right">
-                      <div className="flex items-center justify-end gap-1">
-                        {p.status === 'offered' && (
-                          <button
-                            type="button"
-                            onClick={() => openConvertDialog(p.id)}
-                            disabled={isPending || convertPending}
-                            className="text-xs px-2 py-1 rounded bg-green-600 text-white hover:bg-green-700 disabled:opacity-50 transition-colors"
-                          >
-                            Convert
-                          </button>
-                        )}
-                        {p.status === 'prospect' && (
-                          <button
-                            type="button"
-                            onClick={() => onStatusChange(p.id, 'withdrawn')}
-                            disabled={isPending}
-                            className="text-xs px-2 py-1 rounded text-muted-foreground hover:bg-muted transition-colors"
-                          >
-                            Withdraw
-                          </button>
-                        )}
-                        {p.status === 'offered' && (
-                          <button
-                            type="button"
-                            onClick={() => onStatusChange(p.id, 'declined')}
-                            disabled={isPending}
-                            className="text-xs px-2 py-1 rounded text-muted-foreground hover:bg-muted transition-colors"
-                          >
-                            Decline
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (confirm(`Remove ${p.full_name}?`)) onDelete(p.id)
-                          }}
-                          disabled={isPending}
-                          className="text-xs px-2 py-1 rounded text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors"
-                        >
-                          Delete
-                        </button>
-                      </div>
-                    </td>
+                    )
                   )}
-                </tr>
-                {expandedId === p.id && (
-                  <tr className="border-b border-border last:border-0 bg-muted/20">
-                    <td colSpan={canManage ? 6 : 5} className="px-4 py-4 pl-11">
-                      {renderExpanded(p.id)}
-                    </td>
-                  </tr>
-                )}
-              </Fragment>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      {/* Convert dialog */}
-      {convertForm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-          <div className="bg-background rounded-lg border border-border shadow-lg p-6 w-full max-w-md space-y-4">
-            <h3 className="text-lg font-semibold">Convert to Member</h3>
-            <div className="space-y-3">
-              <div>
-                <label className="text-sm font-medium text-muted-foreground">Role</label>
-                <select
-                  value={convertForm.roleTypeId}
-                  onChange={(e) => setConvertForm({ ...convertForm, roleTypeId: e.target.value })}
-                  className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                >
-                  {roleTypes.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.name}
-                    </option>
-                  ))}
-                </select>
+                  {canManage && p.status === 'offered' && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => onStatusChange(p.id, 'declined')}
+                        disabled={isPending}
+                        className={QUIET}
+                      >
+                        Mark declined
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openConvertDialog(p.id)}
+                        disabled={isPending || convertPending}
+                        className={BRAND}
+                      >
+                        Add as member
+                      </button>
+                    </>
+                  )}
+                  {canManage && p.status === 'prospect' && (
+                    <button
+                      type="button"
+                      onClick={() => onStatusChange(p.id, 'withdrawn')}
+                      disabled={isPending}
+                      className={QUIET}
+                    >
+                      Withdraw
+                    </button>
+                  )}
+                  {canManage && (
+                    <button
+                      type="button"
+                      aria-label={`Remove ${p.full_name}`}
+                      title="Remove"
+                      onClick={() => {
+                        if (confirm(`Remove ${p.full_name}?`)) onDelete(p.id)
+                      }}
+                      disabled={isPending}
+                      className="rounded-full p-2 text-muted-foreground hover:bg-accent hover:text-destructive disabled:opacity-50"
+                    >
+                      <Trash2 size={16} />
+                    </button>
+                  )}
+                </div>
               </div>
-              <div>
-                <label className="text-sm font-medium text-muted-foreground">Status</label>
-                <select
-                  value={convertForm.statusId}
-                  onChange={(e) => setConvertForm({ ...convertForm, statusId: e.target.value })}
-                  className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                >
-                  {statuses.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              {candidateSubgroups.length > 0 && (
-                <div>
-                  <label className="text-sm font-medium text-muted-foreground">
-                    Candidate Class
-                  </label>
-                  <select
-                    value={convertForm.subgroupId ?? ''}
-                    onChange={(e) =>
-                      setConvertForm({ ...convertForm, subgroupId: e.target.value || null })
-                    }
-                    className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                  >
-                    <option value="">None</option>
-                    {candidateSubgroups.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name}
-                      </option>
-                    ))}
-                  </select>
+              {open && (
+                <div className="border-t border-border bg-muted/40 px-4 py-4 md:px-5">
+                  {renderExpanded(p.id)}
                 </div>
               )}
-            </div>
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setConvertForm(null)}
-                className="px-3 py-1.5 text-sm rounded-md text-muted-foreground hover:bg-muted transition-colors"
-              >
+            </li>
+          )
+        })}
+      </ul>
+
+      {convertForm && (
+        <FormDialog
+          title="Add as member"
+          description={`${converting?.full_name ?? 'This prospect'} accepted their bid. Choose how they join the roster.`}
+          onClose={() => setConvertForm(null)}
+          footer={
+            <>
+              <button type="button" className={QUIET} onClick={() => setConvertForm(null)}>
                 Cancel
               </button>
               <button
                 type="button"
+                className={BRAND}
                 onClick={handleConvert}
                 disabled={convertingId === convertForm.prospectId}
-                className="px-3 py-1.5 text-sm font-medium rounded-md bg-green-600 text-white hover:bg-green-700 disabled:opacity-50 transition-colors"
               >
-                {convertingId === convertForm.prospectId ? 'Converting...' : 'Convert'}
+                {convertingId === convertForm.prospectId ? 'Adding…' : 'Add as member'}
               </button>
-            </div>
-          </div>
-        </div>
+            </>
+          }
+        >
+          <label className="block">
+            <span className={FIELD_LABEL}>Role</span>
+            <select
+              value={convertForm.roleTypeId}
+              onChange={(e) => setConvertForm({ ...convertForm, roleTypeId: e.target.value })}
+              className={FIELD_INPUT}
+            >
+              {roleTypes.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block">
+            <span className={FIELD_LABEL}>Status</span>
+            <select
+              value={convertForm.statusId}
+              onChange={(e) => setConvertForm({ ...convertForm, statusId: e.target.value })}
+              className={FIELD_INPUT}
+            >
+              {statuses.map((st) => (
+                <option key={st.id} value={st.id}>
+                  {st.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          {candidateSubgroups.length > 0 && (
+            <label className="block">
+              <span className={FIELD_LABEL}>Candidate class</span>
+              <select
+                value={convertForm.subgroupId ?? ''}
+                onChange={(e) =>
+                  setConvertForm({ ...convertForm, subgroupId: e.target.value || null })
+                }
+                className={FIELD_INPUT}
+              >
+                <option value="">None</option>
+                {candidateSubgroups.map((sg) => (
+                  <option key={sg.id} value={sg.id}>
+                    {sg.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+        </FormDialog>
       )}
     </>
   )
