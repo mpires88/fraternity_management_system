@@ -127,7 +127,7 @@ export function RelationshipsManager({ relationships }: { relationships: GroupRe
                             className={`px-3 py-1.5 text-xs font-semibold rounded-full disabled:opacity-50 transition-colors ${
                               asking.change === 'activate'
                                 ? 'bg-brand text-brand-foreground hover:bg-brand-hover'
-                                : 'bg-destructive text-white hover:bg-destructive/90'
+                                : 'bg-destructive text-destructive-foreground hover:bg-destructive/90'
                             }`}
                           >
                             {busy

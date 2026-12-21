@@ -6,6 +6,22 @@ this document wins.
 
 ## Progress
 
+- **Dark mode pass (2026-12-21, UI only).** All 29 restyled screens plus
+  sign-in, reset password and the landing page were shot in dark mode with
+  sample data, with a script measuring text contrast against its real
+  background. Fixed: (1) filled brand buttons were white on a light indigo
+  (3.6:1) — dark `--brand` is now 0.68 lightness with dark text (default in
+  `app/globals.css`, per-palette in `lib/utils/color.ts`); (2) a very dark
+  organization colour (black, navy) stayed near-black in dark mode, so links
+  and buttons vanished — dark brand lightness now has a floor of 0.68 and a
+  ceiling of 0.85, and `brandForegroundDark` is computed for it (unit-tested);
+  (3) red buttons and pills were white on light red (2.9:1) — new
+  `--destructive-foreground` token, dark text in dark mode; (4) sidebar
+  section labels, the "Not started" pill and the national colour preview name
+  (drawn in the brand colour, invisible when black). Re-run: no text under
+  3.6:1 on any screen. Light mode is unchanged. Not checked: pop-up forms in
+  dark mode beyond the shared frame, and the other three colour palettes.
+
 - **Phone-width pass: dialogs and Issues (2026-12-21, UI only).** Opened
   every pop-up form at 390px with sample data (subgroup, issue, reimbursement,
   budget, invite, prospect, add as member, poll, document, resident) plus the

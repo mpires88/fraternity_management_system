@@ -91,7 +91,7 @@ export function AdminPanel({
             {tab.icon}
             {tab.label}
             {tab.id === 'change-requests' && changeRequests.length > 0 && (
-              <span className="ml-auto rounded-full bg-destructive px-1.5 py-0.5 text-[11px] font-bold leading-none text-white">
+              <span className="ml-auto rounded-full bg-destructive px-1.5 py-0.5 text-[11px] font-bold leading-none text-destructive-foreground">
                 {changeRequests.length}
               </span>
             )}

@@ -117,9 +117,7 @@ export function OrgBrandingForm({ org }: Props) {
               />
             </div>
             <div>
-              <p className="text-sm font-medium" style={{ color: primaryColor }}>
-                {name}
-              </p>
+              <p className="text-sm font-medium text-foreground">{name}</p>
               <p className="text-xs text-muted-foreground">{abbreviation}</p>
             </div>
           </div>

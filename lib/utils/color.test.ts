@@ -59,6 +59,20 @@ describe('hexToBrandVars', () => {
     expect(vars.brandDark).toContain('oklch(')
     expect(vars.brandHoverDark).toContain('oklch(')
   })
+
+  it('keeps a black brand readable on a dark background', () => {
+    // Black lifted by a fixed step was still near-black: invisible as link
+    // text and as a button in dark mode
+    const vars = hexToBrandVars('#000000')
+    expect(vars.brandDark).toBe('oklch(0.68 0 0)')
+    expect(vars.brandForegroundDark).toBe('oklch(0.145 0 0)')
+  })
+
+  it('does not let a pale brand glare in dark mode', () => {
+    const { l } = hexToOklch('#FFF3B0')
+    expect(l).toBeGreaterThan(0.85)
+    expect(hexToBrandVars('#FFF3B0').brandDark.startsWith('oklch(0.85 ')).toBe(true)
+  })
 })
 
 describe('hexToPaletteVars', () => {
