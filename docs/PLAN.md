@@ -39,9 +39,20 @@ this document wins.
     (auth ban, reversible, nothing deleted) for `officer@`, `member@` and
     `outsider@test.com` — the three with the public password; checked:
     sign-in refused. `admin@test.com` (private password, the owner's own)
-    left as is. **Nothing deleted yet — found more than expected:**
-    - The Test National tenant is entirely made-up (no real person is a
-      member): 1 organization, 3 groups, about 136 rows.
+    left as is. **Found more than expected:**
+    - **Test National tenant DELETED from production (2026-12-21, user:
+      "yes delete the Test National [tenant] … and everything in them").**
+      Rehearsed first on the local Docker copy, then a dry run on
+      production, then the delete: 156 rows across 25 tables (the national,
+      the Test Chapter organization `tn-tc`, its 3 groups, and their
+      budgets, events, issues, polls, prospects, reimbursements, rooms,
+      terms, roles, positions, notifications and 88 change-log rows), plus
+      the one receipt file. Safety checks before deleting: no row belonged
+      to another group or organization, no member was a real person.
+      Afterwards: nothing left under those ids; production holds one
+      organization (Epsilon Theta, `sn-et`) with its three groups; 404
+      people and 405 memberships untouched. No person was deleted — the
+      four test people remain, with no open membership anywhere.
     - The four test people also had memberships in the REAL chapter, its
       alumni group and SNHC (all ended 2026-12-15, so no access now), and
       from July 2026 they left sample data INSIDE the real chapter: 20

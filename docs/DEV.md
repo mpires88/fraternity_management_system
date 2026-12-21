@@ -110,8 +110,8 @@ polls, housing, a budget and reimbursements. All passwords `password123`:
 | `platform@test.com` | platform admin, no membership — for `/platform-admin/*` |
 
 **Leftovers in production (see the PLAN ledger, 2026-12-20):** the Test
-National tenant and the four `@test.com` people still exist there from before
-the split. Sign-in is disabled for `officer@`, `member@` and `outsider@`;
+National tenant was deleted on 2026-12-21, but the four `@test.com` people
+still exist there (sample rows they made inside the real chapter point at them). Sign-in is disabled for `officer@`, `member@` and `outsider@`;
 `admin@test.com` is the owner's. Do not sign in to the live site with any of
 them, and do not re-enable them.
 
