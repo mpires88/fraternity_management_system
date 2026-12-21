@@ -6,6 +6,39 @@ this document wins.
 
 ## Progress
 
+- **Development moved to a local Docker database (2026-12-20, USER DECISION —
+  replaces "dev and prod are one database", 2026-12-12).** The user: "move
+  all development accounts to dockers and keep them off of production. The
+  data on docker should be different [from] the data on the site."
+  - Local Supabase stack (`npm run db:local:start`, default 543xx ports)
+    built by replaying all 95 migrations from empty. Its public schema is
+    line-for-line identical to `supabase/schema-reference.sql`.
+  - **Three already-pushed migrations edited, on the user's explicit yes**
+    (they did not replay from empty; none is ever re-run in production):
+    `20260405000001_architecture_v3_groups.sql` — the two inserts naming a
+    person id that exists only in production are now conditional on that
+    person existing; `20260727000002_…` and `20260727000003_…` — leading
+    byte-order mark removed, SQL unchanged.
+  - `.env.local` now holds the local keys; the production keys moved to
+    `.env.prod` (gitignored, not loaded by the app).
+  - `scripts/seed-dev.ts` / `seed-features.ts` refuse any non-local address;
+    `seed-dev` adds `platform@test.com`, a platform admin with no membership
+    (local only — lets `/platform-admin/*` be checked without the owner).
+    New npm scripts `db:local:start|stop|seed|reset`; `types:db` now reads
+    the local database. `[db.seed]` off in `supabase/config.toml` (it named
+    a `seed.sql` that never existed). DEV.md rewritten local-first, CLAUDE.md
+    environment lines updated.
+  - Checked locally: seeds run twice cleanly; the persona RLS suite
+    (`npm run test:rls`) passes 45/45 against Docker; `npm run check` green;
+    on a production build against Docker, officer / member / outsider /
+    platform admin each sign in and land where they should (the platform
+    admin reaches `/platform-admin` and Relationships; the others are
+    turned away from it; the outsider gets 404 on the chapter).
+  - **NOT done, needs the user's yes (a deletion on the live database):**
+    removing the Test National tenant and the four `@test.com` logins from
+    production. **Not checked:** which database the Vercel preview
+    deployments use.
+
 - **Schema reference regenerated (2026-12-20).** `supabase/schema-reference.sql`
   is a fresh dump of the live public schema, through
   `20261220000004_organization_code`; `REF_UPTO` in `test/rls-local/run.sh`

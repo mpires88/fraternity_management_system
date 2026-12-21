@@ -4,7 +4,7 @@ This is Chapter Portal (domain: chapterportal.app), the chapter management platf
 
 - **`docs/PLAN.md` is the active implementation plan — read it before making changes.**
   Its §0 session protocol (git rules, escalation rules, progress ledger) is binding.
-- `docs/DEV.md` is the environment runbook: hosted dev database, test users,
+- `docs/DEV.md` is the environment runbook: local Docker database, test users,
   schema-change recipe, how to verify in the running app.
 - `docs/SPEC.md` is the long-term product vision, NOT the build order. Where they
   conflict, PLAN.md wins.
@@ -13,8 +13,10 @@ This is Chapter Portal (domain: chapterportal.app), the chapter management platf
 ## Environment
 - Windows 11; the repo path contains a space (`Git Clones`) — always quote paths.
 - Default shell PowerShell 5.1: `&&` does not chain; use `;` or npm scripts.
-- The database is a hosted Supabase dev project (no local Docker DB) — see
-  `docs/DEV.md` before running `supabase db push` or `npm run types:db`.
+- Development runs on a local Supabase stack in Docker (`npm run db:local:start`,
+  made-up data only). The hosted project is PRODUCTION with real people:
+  `supabase db push` goes there and needs the owner's yes every time — see
+  `docs/DEV.md`.
 
 ## Stack
 - Next.js 16 (App Router) + React 19
@@ -24,7 +26,8 @@ This is Chapter Portal (domain: chapterportal.app), the chapter management platf
 
 ## Commands
 - `npm run check` — Biome + typecheck + tests. Must pass before a task is done.
-- After any schema change: `supabase db push`, then `npm run types:db`
+- After any schema change: `supabase migration up` (local), then
+  `npm run types:db`; production gets `supabase db push` only on the owner's yes
 
 ## Tenancy model (v3 — frozen, do not redesign)
 
