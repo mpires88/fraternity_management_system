@@ -6,6 +6,13 @@ this document wins.
 
 ## Progress
 
+- **Schema reference regenerated (2026-12-20).** `supabase/schema-reference.sql`
+  is a fresh dump of the live public schema, through
+  `20261220000004_organization_code`; `REF_UPTO` in `test/rls-local/run.sh`
+  bumped to match, so the offline suite no longer replays migrations on top.
+  Offline suite in a postgres:16 container: 151 passed, both modes. User
+  decision the same day: the real chapter's address code stays `sn-et`.
+
 - **Sign-up password minimum is 8 (2026-12-21, USER DECISION).** The
   invitation page now asks for at least 8 characters, matching the reset
   page; `supabase/config.toml` `minimum_password_length` is 8 too. The hosted
