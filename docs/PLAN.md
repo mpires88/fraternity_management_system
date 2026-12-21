@@ -82,8 +82,15 @@ this document wins.
       relationship row was kept and its creator changed to the owner's
       signed-in person record. Afterwards nothing in production points at
       the four test people; memberships 400, people 404, groups and terms
-      unchanged. **Left:** the four test person rows and their logins
-      (three sign-in disabled, `admin@test.com` as is) — owner's call.
+      unchanged.
+    - **Three test people DELETED from production (2026-12-21, user
+      "yes", an owner-approved exception to "persons are never
+      deleted"):** the person rows and logins of `officer@test.com`,
+      `member@test.com` and `outsider@test.com`, rehearsed locally first.
+      People 404 → 401. `admin@test.com` (the owner's own) is the only
+      test login left. The change log keeps 338 entries naming the deleted
+      people as the actor (no foreign key; left as history), and the
+      `platform_settings` row still names one of them in `updated_by`.
       **Noticed:** the owner has TWO person records in production (one
       SNHC member + platform admin, signed in with; one Chapter member,
       never signed in). Not merged — needs the owner's decision.
