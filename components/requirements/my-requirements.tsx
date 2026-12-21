@@ -13,9 +13,16 @@ import { DeadlineText } from '@/components/ui/zoned-time'
 import type { AssignmentRow } from '@/dal/requirements'
 import { todayLocal } from '@/lib/utils/dates'
 import { bucketChecklist, rowAction, rowDetail } from '@/lib/utils/home'
+import {
+  excusedLine,
+  excuseRequestLine,
+  type MyExcuseRequest,
+} from '@/lib/utils/requirement-excuses'
 
 type Props = {
   assignments: AssignmentRow[]
+  /** the viewer's newest request to be excused, by assignment id */
+  excuses?: Record<string, MyExcuseRequest>
   /** today's calendar date in the chapter's time zone (YYYY-MM-DD) */
   today: string
   timeZone: string
@@ -57,7 +64,7 @@ function KindIcon({ kind, tone }: { kind: string; tone: Tone }) {
   )
 }
 
-export function MyRequirements({ assignments, today, timeZone }: Props) {
+export function MyRequirements({ assignments, excuses = {}, today, timeZone }: Props) {
   const pathname = usePathname()
   const buckets = bucketChecklist(assignments, today, timeZone)
   const done = assignments.filter((a) => a.status === 'complete' || a.status === 'waived')
@@ -118,6 +125,7 @@ export function MyRequirements({ assignments, today, timeZone }: Props) {
                   key={a.id}
                   assignment={a}
                   tone={s.tone}
+                  excuse={excuses[a.id]}
                   href={`${pathname}/${a.requirement.id}`}
                 />
               ))}
@@ -131,10 +139,13 @@ export function MyRequirements({ assignments, today, timeZone }: Props) {
 export function AssignmentItem({
   assignment: a,
   tone,
+  excuse,
   href,
 }: {
   assignment: AssignmentRow
   tone: Tone
+  /** the viewer's newest request to be excused from it; the list shows where it stands */
+  excuse?: MyExcuseRequest
   /** the requirement's own page; omitted when the row is already on it */
   href?: string
 }) {
@@ -189,11 +200,13 @@ export function AssignmentItem({
   const detail =
     tone === 'done'
       ? a.status === 'waived'
-        ? 'Waived'
+        ? excusedLine(a.verified_by_name, a.note)
         : 'Done'
       : req.kind === 'payment' && req.amount_cents
         ? `${rowDetail(a)} · an officer records payments`
         : rowDetail(a)
+
+  const excuseLine = tone === 'done' ? null : excuseRequestLine(excuse)
 
   return (
     <li className="px-4 py-3.5 md:px-5">
@@ -221,6 +234,13 @@ export function AssignmentItem({
               </span>
             )}
           </p>
+          {excuseLine && (
+            <p
+              className={`text-[13px] ${excuse?.status === 'pending' ? 'text-warning' : 'text-muted-foreground'}`}
+            >
+              {excuseLine}
+            </p>
+          )}
           {canLog && req.quota_target ? (
             <div className="mt-2 h-1.5 max-w-xs bg-muted rounded-full overflow-hidden">
               <div

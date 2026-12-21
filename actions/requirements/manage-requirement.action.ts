@@ -159,21 +159,6 @@ export const markAssignmentComplete = createOrgAuthenticatedAction<MarkCompleteI
   }
 )
 
-type WaiveInput = { assignmentId: string; note: string }
-
-export const waiveAssignment = createOrgAuthenticatedAction<WaiveInput, void>(
-  async (supabase, actor, groupId, input) => {
-    await assertCanActOnAssignments(supabase, groupId, actor.personId, [input.assignmentId], {
-      excuse: true,
-    })
-    await updateAssignmentOfficerDal(supabase, input.assignmentId, {
-      status: 'waived',
-      note: input.note,
-      verified_by: actor.personId,
-    })
-  }
-)
-
 type VerifyInput = { assignmentId: string }
 
 export const verifyAssignment = createOrgAuthenticatedAction<VerifyInput, void>(

@@ -5,21 +5,27 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState, useTransition } from 'react'
 import {
+  declineExcuseRequest,
+  excuseAssignment,
+  grantExcuseRequest,
+} from '@/actions/requirements/excuse.action'
+import {
   approveProgressEntry,
   bulkMarkAttendance,
   markAssignmentComplete,
   recordPayment,
   rejectProgressEntry,
   verifyAssignment,
-  waiveAssignment,
 } from '@/actions/requirements/manage-requirement.action'
 import { PILL, PILL_BRAND, PILL_QUIET } from '@/components/home/pill-styles'
 import { MemberAvatar } from '@/components/shared/member-avatar'
 import { FIELD_INPUT, FIELD_LABEL, FormDialog } from '@/components/ui/form-dialog'
 import { ChapterDayText, DeadlineText } from '@/components/ui/zoned-time'
+import type { PendingExcuseRequest } from '@/dal/requirement-excuses'
 import type { ProgressEntryRow, RequirementDetailRow } from '@/dal/requirements'
 import { todayLocal } from '@/lib/utils/dates'
 import { formatCents } from '@/lib/utils/home'
+import { EXCUSE_REASON_MAX, excusedLine, isUsableReason } from '@/lib/utils/requirement-excuses'
 
 type Requirement = {
   id: string
@@ -46,6 +52,8 @@ type Props = {
   requirement: Requirement
   assignees: RequirementDetailRow[]
   pendingEntries: PendingEntry[]
+  /** Members who asked to be excused. Only admins and the chair are sent any. */
+  excuseRequests: PendingExcuseRequest[]
   /** Names of the offices and committees that run it; empty = admins only. */
   runBy: string
   viewerPersonId: string
@@ -53,8 +61,8 @@ type Props = {
   isAdmin: boolean
   /** Admins and the chair may excuse people. */
   canExcuse: boolean
-  /** The viewer's own list, where they handle their own part. */
-  myListHref: string
+  /** The viewer's own part of this requirement. */
+  myPartHref: string
 }
 
 const KIND_LABELS: Record<string, string> = {
@@ -71,7 +79,7 @@ const STATUS: Record<string, { label: string; tone: string }> = {
   in_progress: { label: 'In progress', tone: 'bg-brand/10 text-brand' },
   submitted: { label: 'Waiting for you', tone: 'bg-warning/15 text-warning' },
   complete: { label: 'Done', tone: 'bg-success/15 text-success' },
-  waived: { label: 'Waived', tone: 'bg-muted text-muted-foreground' },
+  waived: { label: 'Excused', tone: 'bg-muted text-muted-foreground' },
 }
 
 const HEADING = 'text-base font-semibold tracking-tight mb-2.5'
@@ -95,18 +103,21 @@ export function RequirementDetailView({
   requirement: req,
   assignees,
   pendingEntries,
+  excuseRequests,
   runBy,
   viewerPersonId,
   isAdmin,
   canExcuse,
-  myListHref,
+  myPartHref,
 }: Props) {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
   const [selected, setSelected] = useState<Set<string>>(new Set())
-  const [waiveTarget, setWaiveTarget] = useState<RequirementDetailRow | null>(null)
-  const [waiveNote, setWaiveNote] = useState('')
+  const [excuseTarget, setExcuseTarget] = useState<RequirementDetailRow | null>(null)
+  const [excuseReason, setExcuseReason] = useState('')
+  const [declineTarget, setDeclineTarget] = useState<PendingExcuseRequest | null>(null)
+  const [declineNote, setDeclineNote] = useState('')
   const [paymentTarget, setPaymentTarget] = useState<RequirementDetailRow | null>(null)
   const [paymentAmount, setPaymentAmount] = useState('')
   const [paymentNote, setPaymentNote] = useState('')
@@ -165,12 +176,23 @@ export function RequirementDetailView({
     )
   }
 
-  function handleWaive() {
-    if (!waiveTarget) return
-    const assignmentId = waiveTarget.id
+  const askedIds = new Set(excuseRequests.map((r) => r.assignment_id))
+
+  function handleExcuse() {
+    if (!excuseTarget || !isUsableReason(excuseReason)) return
+    const assignmentId = excuseTarget.id
     run(
-      () => waiveAssignment({ assignmentId, note: waiveNote }),
-      () => setWaiveTarget(null)
+      () => excuseAssignment({ assignmentId, reason: excuseReason }),
+      () => setExcuseTarget(null)
+    )
+  }
+
+  function handleDecline() {
+    if (!declineTarget) return
+    const requestId = declineTarget.id
+    run(
+      () => declineExcuseRequest({ requestId, note: declineNote.trim() || null }),
+      () => setDeclineTarget(null)
     )
   }
 
@@ -205,8 +227,8 @@ export function RequirementDetailView({
           : `Done ${formatDate(a.completed_at)}`
       )
     }
-    if (a.status === 'waived' && a.verified_by_name) parts.push(`Excused by ${a.verified_by_name}`)
-    if (a.note) parts.push(a.note)
+    if (a.status === 'waived') parts.push(excusedLine(a.verified_by_name, a.note))
+    else if (a.note) parts.push(a.note)
     return parts.join(' · ')
   }
 
@@ -214,7 +236,7 @@ export function RequirementDetailView({
     { label: 'Done', value: doneCount, tone: 'text-success' },
     { label: 'Waiting for you', value: waitingCount, tone: 'text-warning' },
     { label: 'Still open', value: openCount, tone: 'text-foreground' },
-    { label: 'Waived', value: waivedCount, tone: 'text-muted-foreground' },
+    { label: 'Excused', value: waivedCount, tone: 'text-muted-foreground' },
   ]
 
   return (
@@ -267,7 +289,7 @@ export function RequirementDetailView({
         </div>
       )}
 
-      {error && !waiveTarget && !paymentTarget && (
+      {error && !excuseTarget && !declineTarget && !paymentTarget && (
         <div role="alert" className={ERROR_BANNER}>
           {error}
         </div>
@@ -277,8 +299,8 @@ export function RequirementDetailView({
         <p className="rounded-xl bg-muted px-4 py-3 text-[13px] text-muted-foreground">
           You run this requirement and it also applies to you. Another officer confirms your own
           part.{' '}
-          <Link href={myListHref} className="font-semibold text-brand hover:underline">
-            Go to your own list
+          <Link href={myPartHref} className="font-semibold text-brand hover:underline">
+            See your own part
           </Link>
         </p>
       )}
@@ -304,6 +326,61 @@ export function RequirementDetailView({
           ))}
         </dl>
       </div>
+
+      {excuseRequests.length > 0 && (
+        <section>
+          <h2 className={HEADING}>Asked to be excused</h2>
+          <ul className={`${CARD} divide-y divide-border overflow-hidden`}>
+            {excuseRequests.map((request) => (
+              <li
+                key={request.id}
+                className="flex flex-wrap items-start gap-x-3.5 gap-y-2.5 px-4 py-3.5 md:flex-nowrap md:px-5"
+              >
+                <MemberAvatar fullName={request.person_name} size="md" className="shrink-0" />
+                <span className="flex-1 min-w-0">
+                  <span className="block text-sm font-semibold text-foreground">
+                    {request.person_name}
+                    <span className="ml-2 text-[13px] font-normal text-muted-foreground">
+                      asked {formatDate(request.created_at)}
+                    </span>
+                  </span>
+                  <span className="mt-0.5 block text-sm text-foreground whitespace-pre-wrap break-words">
+                    {request.reason}
+                  </span>
+                </span>
+                {canActOn(request.person_id) ? (
+                  <span className="flex basis-full items-center gap-2 pl-[50px] md:basis-auto md:pl-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setError(null)
+                        setDeclineTarget(request)
+                        setDeclineNote('')
+                      }}
+                      disabled={isPending}
+                      className={`${ROW_ACTION} ${PILL_QUIET}`}
+                    >
+                      Decline
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => run(() => grantExcuseRequest({ requestId: request.id }))}
+                      disabled={isPending}
+                      className={`${ROW_ACTION} ${PILL_BRAND}`}
+                    >
+                      Excuse
+                    </button>
+                  </span>
+                ) : (
+                  <span className="basis-full pl-[50px] text-[13px] text-muted-foreground md:basis-auto md:pl-0">
+                    Yours: another officer answers it
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {pendingEntries.length > 0 && (
         <section>
@@ -447,6 +524,11 @@ export function RequirementDetailView({
                       </span>
                     )}
                   </span>
+                  {askedIds.has(a.id) && !closed && (
+                    <span className={`${STATUS_PILL} bg-warning/15 text-warning`}>
+                      Asked to be excused
+                    </span>
+                  )}
                   <span className={`${STATUS_PILL} ${status.tone}`}>{status.label}</span>
                   {!closed && !mayAct && (
                     <span className="basis-full pl-[50px] text-[13px] text-muted-foreground md:basis-auto md:min-w-[190px] md:pl-0 md:text-right">
@@ -497,13 +579,13 @@ export function RequirementDetailView({
                           type="button"
                           onClick={() => {
                             setError(null)
-                            setWaiveTarget(a)
-                            setWaiveNote('')
+                            setExcuseTarget(a)
+                            setExcuseReason('')
                           }}
                           disabled={isPending}
                           className={`${ROW_ACTION} text-muted-foreground hover:bg-accent hover:text-foreground`}
                         >
-                          Waive
+                          Excuse
                         </button>
                       )}
                     </span>
@@ -515,27 +597,27 @@ export function RequirementDetailView({
         )}
       </section>
 
-      {waiveTarget && (
+      {excuseTarget && (
         <FormDialog
-          title={`Waive this for ${waiveTarget.person_name}?`}
-          description="They no longer have to do it, and it counts as finished for them."
-          onClose={() => setWaiveTarget(null)}
+          title={`Excuse ${excuseTarget.person_name}?`}
+          description="They no longer have to do this one. It shows as Excused, with your name and the reason, to them and to the officers."
+          onClose={() => setExcuseTarget(null)}
           footer={
             <>
               <button
                 type="button"
-                onClick={() => setWaiveTarget(null)}
+                onClick={() => setExcuseTarget(null)}
                 className={`${PILL} ${PILL_QUIET} px-4 py-2`}
               >
                 Cancel
               </button>
               <button
                 type="button"
-                onClick={handleWaive}
-                disabled={isPending}
+                onClick={handleExcuse}
+                disabled={isPending || !isUsableReason(excuseReason)}
                 className={`${PILL} ${PILL_BRAND} px-4 py-2 disabled:opacity-50`}
               >
-                {isPending ? 'Waiving…' : 'Waive'}
+                {isPending ? 'Saving…' : 'Excuse'}
               </button>
             </>
           }
@@ -546,16 +628,68 @@ export function RequirementDetailView({
             </div>
           )}
           <div>
-            <label htmlFor="waive-note" className={FIELD_LABEL}>
-              Reason <span className="font-normal text-muted-foreground">(optional)</span>
+            <label htmlFor="excuse-reason" className={FIELD_LABEL}>
+              Reason
             </label>
             <textarea
-              id="waive-note"
-              value={waiveNote}
-              onChange={(e) => setWaiveNote(e.target.value)}
+              id="excuse-reason"
+              value={excuseReason}
+              onChange={(e) => setExcuseReason(e.target.value)}
               rows={3}
+              maxLength={EXCUSE_REASON_MAX}
+              required
               className={`${FIELD_INPUT} resize-none`}
-              placeholder="Why is this being waived?"
+              placeholder="e.g. Studying abroad this term"
+            />
+          </div>
+        </FormDialog>
+      )}
+
+      {declineTarget && (
+        <FormDialog
+          title={`Decline ${declineTarget.person_name}’s request?`}
+          description="The requirement stays open for them. They are told it was declined and can ask again."
+          onClose={() => setDeclineTarget(null)}
+          footer={
+            <>
+              <button
+                type="button"
+                onClick={() => setDeclineTarget(null)}
+                className={`${PILL} ${PILL_QUIET} px-4 py-2`}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleDecline}
+                disabled={isPending}
+                className={`${PILL} ${PILL_BRAND} px-4 py-2 disabled:opacity-50`}
+              >
+                {isPending ? 'Saving…' : 'Decline request'}
+              </button>
+            </>
+          }
+        >
+          {error && (
+            <div role="alert" className={ERROR_BANNER}>
+              {error}
+            </div>
+          )}
+          <p className="rounded-xl bg-muted px-4 py-3 text-sm text-foreground whitespace-pre-wrap break-words">
+            {declineTarget.reason}
+          </p>
+          <div>
+            <label htmlFor="decline-note" className={FIELD_LABEL}>
+              Note to them <span className="font-normal text-muted-foreground">(optional)</span>
+            </label>
+            <textarea
+              id="decline-note"
+              value={declineNote}
+              onChange={(e) => setDeclineNote(e.target.value)}
+              rows={3}
+              maxLength={EXCUSE_REASON_MAX}
+              className={`${FIELD_INPUT} resize-none`}
+              placeholder="e.g. You can make it up at the January event"
             />
           </div>
         </FormDialog>

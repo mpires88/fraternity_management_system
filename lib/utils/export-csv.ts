@@ -69,7 +69,8 @@ export function buildRequirementsCsv(rows: AssignmentExportRow[]): string {
         escapeCell(r.person_name),
         escapeCell(r.requirement_title),
         escapeCell(r.kind),
-        escapeCell(r.status),
+        // The stored value is still 'waived'; everyone reads it as excused.
+        escapeCell(r.status === 'waived' ? 'excused' : r.status),
         escapeCell(progressStr),
         escapeCell(targetStr.trim()),
         escapeCell(formatDate(r.due_at)),

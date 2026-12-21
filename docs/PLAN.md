@@ -6,6 +6,36 @@ this document wins.
 
 ## Progress
 
+- **Phase 20.2 "Excuses" built (2026-12-21) — MIGRATION NOT YET PUSHED.**
+  `supabase/migrations/20261221000002_requirement_excuse_requests.sql`:
+  table `requirement_excuse_requests` (one waiting request per assignment;
+  pending / granted / declined / withdrawn; kept, never deleted), helpers
+  `get_my_excusable_assignment_ids`, `get_requirement_chair_person_ids`;
+  guard trigger (member can only ask on their own open requirement and take
+  it back; only an admin or the chair answers; the decider is always the
+  person acting; a chair cannot answer their own); granting excuses the
+  assignment in the same transaction with the member's reason; finishing an
+  assignment another way closes its waiting request; the assignment guard
+  now refuses an excuse without a reason, admins included. The stored
+  status stays `waived`; every screen and the spreadsheet say "Excused".
+  **Proven offline only** (`test/rls-local/applied/requirement_excuses.test.sql`,
+  38 assertions, suite 224/224). The user still has to run
+  `supabase db push` then `npm run types:db` (covers 20.1 and 20.2); then
+  drop `untyped()` in `dal/requirement-excuses.ts` too.
+  App: `lib/utils/requirement-excuses.ts` (+ tests),
+  `dal/requirement-excuses.ts`, `actions/requirements/excuse.action.ts`
+  (`excuseAssignment` replaces `waiveAssignment`; `requestExcuse`,
+  `withdrawExcuseRequest`, `grantExcuseRequest`, `declineExcuseRequest`),
+  two notification types (asked → admins + chair; answered → the member).
+  Screens: officer view has "Asked to be excused" with Excuse / Decline
+  (optional note) and a required reason on Excuse; rows show "Excused by X:
+  reason"; the member's requirement page has "Cannot do this one?" (ask,
+  waiting, take it back, declined + ask again) and the member's list shows
+  where a request stands. `?view=mine` on a requirement page shows your own
+  part even if you run it. Committee members who are not the chair do not
+  see requests or reasons. NOT built: undoing an excuse; the review
+  committee's view of requests (20.10). Checked with sample data only.
+
 - **Requirements manage list: icon-only row actions (2026-12-21, user
   request).** Open / Edit / Update members / Archive on each row are now
   small round icon buttons with `aria-label` and a hover `title`

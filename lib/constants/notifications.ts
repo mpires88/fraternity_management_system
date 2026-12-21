@@ -5,6 +5,8 @@ export const NOTIFICATION_TYPES = {
   SUBMISSION_TO_VERIFY: 'submission_to_verify',
   PROGRESS_APPROVED: 'progress_approved',
   DUE_SOON: 'due_soon',
+  EXCUSE_REQUESTED: 'excuse_requested',
+  EXCUSE_ANSWERED: 'excuse_answered',
   POLL_PUBLISHED: 'poll_published',
   POLL_CLOSED: 'poll_closed',
   DOCUMENT_IN_REVIEW: 'document_in_review',

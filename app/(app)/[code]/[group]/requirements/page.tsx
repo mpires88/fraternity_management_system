@@ -7,10 +7,12 @@ import { getGroupContext } from '@/dal/group-context'
 import { getOtherTermsDal, getRoleTypeOptionsDal, getSubgroupOptionsDal } from '@/dal/lookups'
 import { getPositionsForGroupDal } from '@/dal/positions'
 import { getActiveTermDal } from '@/dal/recruitment'
+import { getMyExcuseRequestsDal } from '@/dal/requirement-excuses'
 import { getMyRequirementAccessDal, getRequirementManagersDal } from '@/dal/requirement-managers'
 import { getMyAssignments, getRequirementsForGroup } from '@/dal/requirements'
 import { createClient, getAuthUser } from '@/lib/supabase/server'
 import { dateInTimeZone } from '@/lib/utils/dates'
+import { latestExcuseByAssignment } from '@/lib/utils/requirement-excuses'
 import { resolvePermissionsFromContext } from '@/lib/utils/resolve-permissions'
 import { chapterTimeZone } from '@/lib/utils/settings'
 
@@ -85,11 +87,23 @@ export default async function RequirementsPage({
 
   if (view === 'mine') {
     const assignments = await getMyAssignments(supabase, ctx.person.id, activeTerm.id)
+    const excuses = latestExcuseByAssignment(
+      await getMyExcuseRequestsDal(
+        supabase,
+        ctx.person.id,
+        assignments.map((a) => a.id)
+      )
+    )
     return (
       <div className="p-4 md:p-8 max-w-[1240px] mx-auto">
         {header}
         <div className="max-w-3xl">
-          <MyRequirements assignments={assignments} today={today} timeZone={timeZone} />
+          <MyRequirements
+            assignments={assignments}
+            excuses={excuses}
+            today={today}
+            timeZone={timeZone}
+          />
         </div>
       </div>
     )

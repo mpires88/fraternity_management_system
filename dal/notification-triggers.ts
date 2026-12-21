@@ -314,6 +314,52 @@ export async function notifyProgressApproved(
   })
 }
 
+/** A member asked to be excused: tell the admins and the chair. */
+export async function notifyExcuseRequested(
+  supabase: DbClient,
+  groupId: string,
+  requesterName: string,
+  requirementTitle: string,
+  featurePath: string,
+  officerPersonIds: string[]
+) {
+  if (officerPersonIds.length === 0) return
+
+  const href = await resolveHref(supabase, groupId, featurePath)
+  await insertNotifications(
+    supabase,
+    officerPersonIds.map((pid) => ({
+      person_id: pid,
+      group_id: groupId,
+      type: NOTIFICATION_TYPES.EXCUSE_REQUESTED,
+      group_key: `${NOTIFICATION_TYPES.EXCUSE_REQUESTED}:${groupId}`,
+      title: `${requesterName} asked to be excused from "${requirementTitle}"`,
+      href,
+    }))
+  )
+}
+
+/** The member's request was granted or declined, or an officer excused them. */
+export async function notifyExcuseAnswered(
+  supabase: DbClient,
+  groupId: string,
+  personId: string,
+  requirementTitle: string,
+  outcome: 'excused' | 'declined',
+  featurePath: string
+) {
+  await insertNotifications(supabase, {
+    person_id: personId,
+    group_id: groupId,
+    type: NOTIFICATION_TYPES.EXCUSE_ANSWERED,
+    title:
+      outcome === 'excused'
+        ? `You were excused from "${requirementTitle}"`
+        : `Your request to be excused from "${requirementTitle}" was declined`,
+    href: await resolveHref(supabase, groupId, featurePath),
+  })
+}
+
 // ── Issues ─────────────────────────────────────────────────────────────────
 
 export async function notifyIssueReported(

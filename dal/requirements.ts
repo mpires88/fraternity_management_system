@@ -31,7 +31,10 @@ export type AssignmentRow = {
   status: string
   progress: number
   completed_at: string | null
+  /** For an excused row this is the recorded reason. */
   note: string | null
+  /** Who confirmed, marked or excused it — null until an officer acts. */
+  verified_by_name: string | null
   requirement: {
     id: string
     title: string
@@ -118,7 +121,7 @@ export async function getMyAssignments(
   const { data } = await supabase
     .from('requirement_assignments')
     .select(
-      'id, requirement_id, person_id, status, progress, completed_at, note, requirements!inner(id, title, kind, due_at, occurs_at, amount_cents, quota_target, quota_unit, requires_verification)'
+      'id, requirement_id, person_id, status, progress, completed_at, note, verifier:persons!requirement_assignments_verified_by_fkey(full_name), requirements!inner(id, title, kind, due_at, occurs_at, amount_cents, quota_target, quota_unit, requires_verification)'
     )
     .eq('person_id', personId)
     .eq('requirements.term_id', termId)
@@ -134,6 +137,7 @@ export async function getMyAssignments(
     progress: row.progress ?? 0,
     completed_at: row.completed_at,
     note: row.note,
+    verified_by_name: (row.verifier as { full_name: string } | null)?.full_name ?? null,
     requirement: row.requirements as AssignmentRow['requirement'],
   }))
 }
@@ -147,7 +151,7 @@ export async function getMyAssignmentForRequirement(
   const { data: row } = await supabase
     .from('requirement_assignments')
     .select(
-      'id, requirement_id, person_id, status, progress, completed_at, note, requirements!inner(id, title, kind, due_at, occurs_at, amount_cents, quota_target, quota_unit, requires_verification)'
+      'id, requirement_id, person_id, status, progress, completed_at, note, verifier:persons!requirement_assignments_verified_by_fkey(full_name), requirements!inner(id, title, kind, due_at, occurs_at, amount_cents, quota_target, quota_unit, requires_verification)'
     )
     .eq('person_id', personId)
     .eq('requirement_id', requirementId)
@@ -163,6 +167,7 @@ export async function getMyAssignmentForRequirement(
     progress: row.progress ?? 0,
     completed_at: row.completed_at,
     note: row.note,
+    verified_by_name: (row.verifier as { full_name: string } | null)?.full_name ?? null,
     requirement: row.requirements as AssignmentRow['requirement'],
   }
 }
@@ -438,12 +443,13 @@ export async function getAssignmentSubmissionContextDal(
   requirementId: string
   requirementTitle: string
   groupId: string
+  personId: string
   submitterName: string
 } | null> {
   const { data } = await supabase
     .from('requirement_assignments')
     .select(
-      'requirement_id, requirements!inner(title, group_id), persons!requirement_assignments_person_id_fkey(full_name)'
+      'requirement_id, person_id, requirements!inner(title, group_id), persons!requirement_assignments_person_id_fkey(full_name)'
     )
     .eq('id', assignmentId)
     .maybeSingle()
@@ -455,6 +461,7 @@ export async function getAssignmentSubmissionContextDal(
     requirementId: data.requirement_id,
     requirementTitle: req.title,
     groupId: req.group_id,
+    personId: data.person_id,
     submitterName: person?.full_name ?? 'A member',
   }
 }

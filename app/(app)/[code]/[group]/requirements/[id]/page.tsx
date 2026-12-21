@@ -4,6 +4,7 @@ import { notFound, redirect } from 'next/navigation'
 import { MyRequirementDetail } from '@/components/requirements/my-requirement-detail'
 import { RequirementDetailView } from '@/components/requirements/requirement-detail'
 import { getGroupContext } from '@/dal/group-context'
+import { getMyExcuseRequestsDal, getPendingExcuseRequestsDal } from '@/dal/requirement-excuses'
 import { getMyRequirementAccessDal, getRequirementManagersDal } from '@/dal/requirement-managers'
 import {
   getMyAssignmentForRequirement,
@@ -20,10 +21,13 @@ import { chapterTimeZone } from '@/lib/utils/settings'
 
 export default async function RequirementDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ code: string; group: string; id: string }>
+  searchParams: Promise<{ view?: string }>
 }) {
   const { code: orgCode, group: groupSlug, id } = await params
+  const { view: viewParam } = await searchParams
   const supabase = await createClient()
   const user = await getAuthUser()
   if (!user) redirect('/login')
@@ -74,12 +78,14 @@ export default async function RequirementDetailPage({
     perms.access_level === 'full',
     await getMyRequirementAccessDal(supabase)
   )
-  if (!access.canRun) {
+  // `?view=mine` lets someone who runs it see their own part, where they can
+  // ask to be excused like anyone else.
+  if (!access.canRun || viewParam === 'mine') {
     const assignment = await getMyAssignmentForRequirement(supabase, ctx.person.id, id)
-    const entries =
-      assignment && requirement.kind === 'quota'
-        ? await getProgressEntries(supabase, assignment.id)
-        : []
+    const [entries, excuseRequests] = await Promise.all([
+      assignment && requirement.kind === 'quota' ? getProgressEntries(supabase, assignment.id) : [],
+      assignment ? getMyExcuseRequestsDal(supabase, ctx.person.id, [assignment.id]) : [],
+    ])
     const timeZone = chapterTimeZone(ctx.effectiveSettings)
     return (
       <div className="p-4 md:p-8 max-w-[1240px] mx-auto">
@@ -88,6 +94,8 @@ export default async function RequirementDetailPage({
           requirement={requirement}
           assignment={assignment}
           entries={entries}
+          excuseRequest={excuseRequests[0]}
+          everyoneHref={access.canRun ? `${base}/requirements/${id}` : undefined}
           today={dateInTimeZone(new Date(), timeZone)}
           timeZone={timeZone}
         />
@@ -95,9 +103,10 @@ export default async function RequirementDetailPage({
     )
   }
 
-  const [assignees, pendingEntries, managers] = await Promise.all([
+  const [assignees, pendingEntries, excuseRequests, managers] = await Promise.all([
     getRequirementDetail(supabase, id),
     getPendingEntriesForRequirement(supabase, id),
+    getPendingExcuseRequestsDal(supabase, id),
     getRequirementManagersDal(supabase, [id]),
   ])
 
@@ -109,11 +118,12 @@ export default async function RequirementDetailPage({
         requirement={requirement}
         assignees={assignees}
         pendingEntries={pendingEntries}
+        excuseRequests={excuseRequests}
         runBy={joinNames(managers.map((m) => m.name))}
         viewerPersonId={ctx.person.id}
         isAdmin={access.canAdmin}
         canExcuse={access.canEdit}
-        myListHref={`${base}/requirements`}
+        myPartHref={`${base}/requirements/${id}?view=mine`}
       />
     </div>
   )

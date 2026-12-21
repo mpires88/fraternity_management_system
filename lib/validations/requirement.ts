@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { EXCUSE_REASON_MAX, EXCUSE_REASON_MIN } from '@/lib/utils/requirement-excuses'
 
 const assignToEnum = z.enum(['all_active', 'role_types', 'positions', 'subgroups', 'custom'])
 const kindEnum = z.enum(['task', 'payment', 'attendance', 'quota'])
@@ -63,3 +64,28 @@ export const updateRequirementSchema = z.object({
 })
 
 export type UpdateRequirementInput = z.infer<typeof updateRequirementSchema>
+
+// --- Excuses (Phase 20.2) ---
+
+const excuseReason = z
+  .string()
+  .trim()
+  .min(EXCUSE_REASON_MIN, 'Write a short reason')
+  .max(EXCUSE_REASON_MAX, 'Keep the reason under 1,000 characters')
+
+export const excuseAssignmentSchema = z.object({
+  assignmentId: z.string().uuid(),
+  reason: excuseReason,
+})
+
+export const requestExcuseSchema = z.object({
+  assignmentId: z.string().uuid(),
+  reason: excuseReason,
+})
+
+export const excuseRequestIdSchema = z.object({ requestId: z.string().uuid() })
+
+export const declineExcuseRequestSchema = z.object({
+  requestId: z.string().uuid(),
+  note: z.string().trim().max(EXCUSE_REASON_MAX).nullable(),
+})

@@ -1,10 +1,13 @@
 'use client'
 
+import Link from 'next/link'
+import { ExcuseRequestPanel } from '@/components/requirements/excuse-request-panel'
 import { AssignmentItem, type Tone } from '@/components/requirements/my-requirements'
 import { DeadlineText } from '@/components/ui/zoned-time'
 import type { AssignmentRow, ProgressEntryRow } from '@/dal/requirements'
 import { formatDay } from '@/lib/utils/dates'
 import { bucketChecklist } from '@/lib/utils/home'
+import type { MyExcuseRequest } from '@/lib/utils/requirement-excuses'
 
 const KIND_LABELS: Record<string, string> = {
   task: 'Task',
@@ -22,12 +25,24 @@ type Props = {
   assignment: AssignmentRow | null
   /** the viewer's own logged progress, newest first */
   entries: ProgressEntryRow[]
+  /** the viewer's newest request to be excused from it, if any */
+  excuseRequest?: MyExcuseRequest
+  /** set for someone who also runs this requirement: the everyone-at-once view */
+  everyoneHref?: string
   today: string
   timeZone: string
 }
 
 /** What a member sees for one requirement: what it is, and where they stand on it. */
-export function MyRequirementDetail({ requirement, assignment, entries, today, timeZone }: Props) {
+export function MyRequirementDetail({
+  requirement,
+  assignment,
+  entries,
+  excuseRequest,
+  everyoneHref,
+  today,
+  timeZone,
+}: Props) {
   let tone: Tone = 'open'
   if (assignment) {
     const b = bucketChecklist([assignment], today, timeZone)
@@ -54,6 +69,15 @@ export function MyRequirementDetail({ requirement, assignment, entries, today, t
         </p>
       </div>
 
+      {everyoneHref && (
+        <p className="rounded-xl bg-muted px-4 py-3 text-[13px] text-muted-foreground">
+          This is your own part. You also run this requirement.{' '}
+          <Link href={everyoneHref} className="font-semibold text-brand hover:underline">
+            See everyone’s progress
+          </Link>
+        </p>
+      )}
+
       {requirement.description && (
         <div className={`${CARD} px-5 py-4 text-sm text-foreground whitespace-pre-wrap`}>
           {requirement.description}
@@ -72,6 +96,15 @@ export function MyRequirementDetail({ requirement, assignment, entries, today, t
           </div>
         )}
       </section>
+
+      {assignment && (
+        <ExcuseRequestPanel
+          assignmentId={assignment.id}
+          assignmentStatus={assignment.status}
+          requirementTitle={requirement.title}
+          latest={excuseRequest}
+        />
+      )}
 
       {entries.length > 0 && (
         <section>
