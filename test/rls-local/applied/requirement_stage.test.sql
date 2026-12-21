@@ -44,8 +44,11 @@ BEGIN;  -- an admin publishing
 SELECT t.setup_stage();
 SELECT t.login('aa000000-0000-0000-0000-000000000001');
 SELECT t.ok(t.rows($$UPDATE requirements SET stage = 'published' WHERE id = '8a000000-0000-0000-0000-0000000000d1'$$) <= 0, 'a late addition without a reason is refused');
-SELECT t.ok(t.rows($$UPDATE requirements SET stage = 'published', late_reason = 'National added a service rule' WHERE id = '8a000000-0000-0000-0000-0000000000d1'$$) = 1, 'with a reason it is published');
+SELECT t.ok(t.rows($$UPDATE requirements SET stage = 'published', late_reason = 'National added a service rule' WHERE id = '8a000000-0000-0000-0000-0000000000d1'$$) <= 0, 'and with a reason too: since 20.5b it needs an approved proposal');
+-- What an approved proposal does (see requirement_stage_proposals.test.sql).
+SELECT set_config('app.approved_change', '1', true);
 UPDATE requirements SET stage = 'published', late_reason = 'National added a service rule' WHERE id = '8a000000-0000-0000-0000-0000000000d1';
+SELECT set_config('app.approved_change', '', true);
 SELECT t.ok((SELECT published_at IS NOT NULL AND published_by = 'bb000000-0000-0000-0000-000000000001' FROM requirements WHERE id = '8a000000-0000-0000-0000-0000000000d1'), 'who published it and when is recorded');
 SELECT t.ok(t.rows($$UPDATE requirements SET stage = 'draft' WHERE id = '8a000000-0000-0000-0000-0000000000d1'$$) <= 0, 'it cannot go back to a draft');
 SELECT t.ok(t.rows($$UPDATE requirements SET published_at = now() - interval '9 days' WHERE id = '8a000000-0000-0000-0000-0000000000d1'$$) <= 0, 'the publishing record cannot be rewritten');

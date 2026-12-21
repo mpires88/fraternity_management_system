@@ -7,7 +7,11 @@ import {
 import { DEFAULT_TIME_ZONE } from './dates'
 import {
   applyGroupSettingsWrite,
+  boardTieRule,
+  boardVoteRule,
   candidatesCountAsActive,
+  changeApprover,
+  changeNoticeDays,
   chapterTimeZone,
   checkOverseerSettings,
   DEFAULT_HANDOVER_DAYS,
@@ -678,5 +682,41 @@ describe('fix window hours', () => {
         'general.requirement_fix_hours': { value: 0, source: 'national', locked: true },
       })
     ).toBe(48)
+  })
+})
+
+describe('change proposal settings (20.5b)', () => {
+  const own = (key: string, value: unknown): EffectiveSettings => ({
+    [key]: { value, source: 'group', locked: false },
+  })
+
+  it('default to the presiding officer, a majority of the board, a tie fails, 7 days', () => {
+    expect(changeApprover(null)).toBe('presiding_officer')
+    expect(boardVoteRule({})).toBe('majority_all')
+    expect(boardTieRule(undefined)).toBe('fails')
+    expect(changeNoticeDays(null)).toBe(7)
+  })
+
+  it("read the group's own choice", () => {
+    expect(changeApprover(own('general.requirement_change_approver', 'exec_board'))).toBe(
+      'exec_board'
+    )
+    expect(boardVoteRule(own('general.board_vote_rule', 'two_thirds'))).toBe('two_thirds')
+    expect(boardTieRule(own('general.board_tie_rule', 'presiding_decides'))).toBe(
+      'presiding_decides'
+    )
+    expect(changeNoticeDays(own('general.requirement_change_notice_days', 0))).toBe(0)
+  })
+
+  it('fall back on anything that is not a known choice or comes from above', () => {
+    expect(changeApprover(own('general.requirement_change_approver', 'anyone'))).toBe(
+      'presiding_officer'
+    )
+    expect(changeNoticeDays(own('general.requirement_change_notice_days', 31))).toBe(7)
+    expect(
+      boardVoteRule({
+        'general.board_vote_rule': { value: 'unanimous', source: 'national', locked: true },
+      })
+    ).toBe('majority_all')
   })
 })

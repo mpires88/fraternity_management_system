@@ -19,6 +19,7 @@ import type { ChangeRequest } from '@/dal/change-requests'
 import type { PositionRow } from '@/dal/positions'
 import type { EffectiveSettings } from '@/lib/utils/settings'
 import { CandidatesCard } from './tabs/candidates-card'
+import { BoardVoteCard, ChangeApprovalCard } from './tabs/change-approval-cards'
 import { ChangeRequestsTab } from './tabs/change-requests-tab'
 import { FeatureFlagsTab } from './tabs/feature-flags-tab'
 import { FixWindowCard } from './tabs/fix-window-card'
@@ -204,15 +205,19 @@ export function AdminPanel({
             <div className="space-y-5">
               <CandidatesCard />
               <FixWindowCard />
+              <ChangeApprovalCard />
             </div>
           )}
           {activeTab === 'voting' && (
-            <TerminologyTab
-              section="governance"
-              effectiveSettings={effectiveSettings}
-              nationalName={nationalName}
-              overseerName={overseerName}
-            />
+            <div className="space-y-5">
+              <TerminologyTab
+                section="governance"
+                effectiveSettings={effectiveSettings}
+                nationalName={nationalName}
+                overseerName={overseerName}
+              />
+              <BoardVoteCard />
+            </div>
           )}
           {activeTab === 'change-requests' && <ChangeRequestsTab requests={changeRequests} />}
         </div>

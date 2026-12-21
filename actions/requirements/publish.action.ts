@@ -19,9 +19,9 @@ import { publishRequirementsSchema } from '@/lib/validations/requirement'
  * Publish drafts (Phase 20.5a): from here members see them, the people they
  * are for get them, and they are locked. Admins only. Members are told once,
  * with one notice each however many requirements they got. Publishing after
- * the term's other requirements went out is a late addition and needs a
- * reason, which is shown to members. The database enforces all of this too
- * (`guard_requirement_publish`).
+ * the term's other requirements went out is a late addition: that needs
+ * approval and goes through `proposeLateAdditions` instead. The database
+ * enforces all of this too (`guard_requirement_publish`).
  */
 export const publishRequirements = createValidatedOrgAction(
   publishRequirementsSchema,
@@ -35,15 +35,16 @@ export const publishRequirements = createValidatedOrgAction(
     )
     if (drafts.length === 0) throw new UserFacingError('There is nothing to publish')
 
-    const reason = input.reason?.trim() || null
+    // Adding to a term that is already published is a harder change: it goes
+    // through a proposal (Phase 20.5b, `proposeLateAdditions`).
     const late = needsLateReason(
       all.filter((r) => r.stage === 'published').map((r) => r.published_at),
       await getFixWindowHoursDal(supabase, groupId),
       new Date()
     )
-    if (late && !reason) {
+    if (late) {
       throw new UserFacingError(
-        'This term already has published requirements. Say why these are being added now.'
+        'This term already has published requirements. Adding to them needs approval: send these for approval instead.'
       )
     }
 
@@ -51,7 +52,7 @@ export const publishRequirements = createValidatedOrgAction(
       await publishRequirementsDal(
         supabase,
         drafts.map((r) => r.id),
-        late ? reason : null
+        null
       )
     )
     if (publishedIds.size === 0) throw new UserFacingError('Could not publish these requirements')
@@ -78,13 +79,7 @@ export const publishRequirements = createValidatedOrgAction(
       }
     }
 
-    await notifyRequirementsPublished(
-      supabase,
-      groupId,
-      '/requirements',
-      titlesByPerson,
-      late ? reason : null
-    )
+    await notifyRequirementsPublished(supabase, groupId, '/requirements', titlesByPerson, null)
     return publishedIds.size
   }
 )

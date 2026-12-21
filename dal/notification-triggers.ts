@@ -370,6 +370,85 @@ export async function notifyExcuseRequested(
   )
 }
 
+/** Phase 20.5b: someone is asked to decide (or vote on) a change proposal. */
+export async function notifyChangeProposed(
+  supabase: DbClient,
+  groupId: string,
+  requirementTitle: string,
+  ask: 'decide' | 'vote' | 'tie',
+  featurePath: string,
+  personIds: string[]
+) {
+  if (personIds.length === 0) return
+
+  const href = await resolveHref(supabase, groupId, featurePath)
+  const title =
+    ask === 'vote'
+      ? `Your vote is needed: a change to "${requirementTitle}"`
+      : ask === 'tie'
+        ? `The board vote on "${requirementTitle}" is tied. It is yours to decide.`
+        : `A change to "${requirementTitle}" is waiting for your decision`
+  await insertNotifications(
+    supabase,
+    personIds.map((pid) => ({
+      person_id: pid,
+      group_id: groupId,
+      type: NOTIFICATION_TYPES.REQUIREMENT_CHANGE_PROPOSED,
+      group_key: `${NOTIFICATION_TYPES.REQUIREMENT_CHANGE_PROPOSED}:${groupId}`,
+      title,
+      href,
+    }))
+  )
+}
+
+/** Whoever proposed a change hears how it ended. */
+export async function notifyChangeDecided(
+  supabase: DbClient,
+  groupId: string,
+  personId: string,
+  requirementTitle: string,
+  outcome: 'approved' | 'declined',
+  featurePath: string
+) {
+  const href = await resolveHref(supabase, groupId, featurePath)
+  await insertNotifications(supabase, {
+    person_id: personId,
+    group_id: groupId,
+    type: NOTIFICATION_TYPES.REQUIREMENT_CHANGE_DECIDED,
+    group_key: `${NOTIFICATION_TYPES.REQUIREMENT_CHANGE_DECIDED}:${groupId}`,
+    title:
+      outcome === 'approved'
+        ? `Your change to "${requirementTitle}" was approved`
+        : `Your change to "${requirementTitle}" was turned down`,
+    href,
+  })
+}
+
+/** Members who hold a requirement that an approved proposal changed, with the reason. */
+export async function notifyRequirementChanged(
+  supabase: DbClient,
+  groupId: string,
+  requirementTitle: string,
+  reason: string,
+  featurePath: string,
+  personIds: string[]
+) {
+  if (personIds.length === 0) return
+
+  const href = await resolveHref(supabase, groupId, featurePath)
+  await insertNotifications(
+    supabase,
+    personIds.map((pid) => ({
+      person_id: pid,
+      group_id: groupId,
+      type: NOTIFICATION_TYPES.REQUIREMENT_CHANGED,
+      group_key: `${NOTIFICATION_TYPES.REQUIREMENT_CHANGED}:${groupId}`,
+      title: `"${requirementTitle}" was changed. Reason: ${reason}`,
+      href,
+    }))
+  )
+}
+
 /** The member's request was granted or declined, or an officer excused them. */
 export async function notifyExcuseAnswered(
   supabase: DbClient,

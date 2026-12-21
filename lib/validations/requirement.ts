@@ -144,3 +144,38 @@ export const publishRequirementsSchema = z.object({
     .nullable()
     .optional(),
 })
+
+/** Phase 20.5b: change proposals. */
+export const proposeRequirementChangeSchema = z.object({
+  requirementId: z.string().uuid(),
+  /** New values; leave out what stays. Not used when adding a draft late. */
+  changes: z
+    .object({
+      due_at: z.string().datetime({ offset: true }).nullable().optional(),
+      occurs_at: z.string().datetime({ offset: true }).nullable().optional(),
+      amount_cents: z.number().int().min(0).nullable().optional(),
+      quota_target: z.number().positive().nullable().optional(),
+      requires_verification: z.boolean().optional(),
+    })
+    .strict()
+    .optional(),
+  reason: z.string().trim().min(3, 'Say why this change is needed').max(500),
+})
+
+export const proposeLateAdditionsSchema = z.object({
+  termId: z.string().uuid(),
+  reason: z.string().trim().min(3, 'Say why these are being added now').max(500),
+})
+
+export const changeProposalIdSchema = z.object({ proposalId: z.string().uuid() })
+
+export const decideRequirementChangeSchema = z.object({
+  proposalId: z.string().uuid(),
+  approve: z.boolean(),
+  note: z.string().trim().max(500).nullable().optional(),
+})
+
+export const voteRequirementChangeSchema = z.object({
+  proposalId: z.string().uuid(),
+  vote: z.enum(['yes', 'no', 'abstain']),
+})

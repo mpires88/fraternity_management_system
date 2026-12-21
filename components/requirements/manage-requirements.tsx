@@ -21,6 +21,10 @@ import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useState, useTransition } from 'react'
 import {
+  proposeLateAdditions,
+  proposeRequirementChange,
+} from '@/actions/requirements/change-proposal.action'
+import {
   archiveRequirement,
   cloneRequirementsFromTerm,
   createRequirement,
@@ -46,8 +50,15 @@ import {
   type ProgramRow,
 } from '@/lib/utils/requirement-programs'
 import {
+  APPROVER_LABELS,
+  changedRules,
+  PROPOSAL_REASON_MAX,
+  PROPOSAL_REASON_MIN,
+} from '@/lib/utils/requirement-proposals'
+import {
   fixWindowEnds,
   fixWindowLabel,
+  harderChanges,
   inFixWindow,
   LATE_REASON_MAX,
   LATE_REASON_MIN,
@@ -55,7 +66,7 @@ import {
   needsLateReason,
 } from '@/lib/utils/requirement-stage'
 import { describeAudience } from '@/lib/utils/requirements'
-import { fixWindowHours } from '@/lib/utils/settings'
+import { changeApprover, changeNoticeDays, fixWindowHours } from '@/lib/utils/settings'
 
 type AudienceOption = { id: string; name: string }
 
@@ -75,6 +86,8 @@ type Props = {
   isAdmin: boolean
   /** Requirements the viewer chairs: they may edit these without being an admin. */
   chairedIds: string[]
+  /** Requirements with a change (or their late addition) waiting for approval. */
+  proposedIds: string[]
   groupId: string
   termId: string
   termName: string
@@ -128,6 +141,7 @@ export function ManageRequirements({
   otherTermPrograms,
   isAdmin,
   chairedIds,
+  proposedIds,
   groupId,
   termId,
   termName,
@@ -162,8 +176,12 @@ export function ManageRequirements({
   const archived = requirements.filter((r) => !r.is_active)
   // Drafts: members do not see them and nobody has them yet (Phase 20.5a).
   const drafts = active.filter((r) => r.stage === 'draft')
+  // Drafts already sent for approval as late additions wait there (Phase 20.5b).
+  const unsentDrafts = drafts.filter((r) => !proposedIds.includes(r.id))
+  const { effectiveSettings } = useOrg()
+  const approverLabel = APPROVER_LABELS[changeApprover(effectiveSettings)].toLowerCase()
   // How long after publishing an admin can still correct one (a chapter setting).
-  const fixHours = fixWindowHours(useOrg().effectiveSettings)
+  const fixHours = fixWindowHours(effectiveSettings)
   const managersFor = (id: string) => managers.filter((m) => m.requirement_id === id)
   // Admins see every program (an empty one needs its first requirement);
   // people who run something see only the programs their requirements are in.
@@ -189,14 +207,26 @@ export function ManageRequirements({
   }
 
   function handlePublish(late: boolean) {
-    const count = drafts.length
+    const count = unsentDrafts.length
     setError(null)
     setNotice(null)
     startTransition(async () => {
-      const result = await publishRequirements({
-        termId,
-        ...(late ? { reason: publishReason } : {}),
-      })
+      // Adding to a term that is already published needs approval first.
+      if (late) {
+        const result = await proposeLateAdditions({ termId, reason: publishReason })
+        if (!result.success) {
+          setError(result.error ?? 'That did not work. Please try again.')
+          return
+        }
+        setPublishOpen(false)
+        setPublishReason('')
+        setNotice(
+          `Sent ${count} requirement${count !== 1 ? 's' : ''} for approval by ${approverLabel}. Members see ${count !== 1 ? 'them' : 'it'} only once approved.`
+        )
+        router.refresh()
+        return
+      }
+      const result = await publishRequirements({ termId })
       if (!result.success) {
         setError(result.error ?? 'That did not work. Please try again.')
         return
@@ -301,7 +331,12 @@ export function ManageRequirements({
             </span>
             {isDraft && (
               <span className="shrink-0 rounded-full bg-warning/15 px-2.5 py-0.5 text-xs font-semibold text-warning">
-                Draft
+                {proposedIds.includes(req.id) ? 'Waiting for approval' : 'Draft'}
+              </span>
+            )}
+            {!isDraft && proposedIds.includes(req.id) && (
+              <span className="shrink-0 rounded-full bg-brand/10 px-2.5 py-0.5 text-xs font-semibold text-brand">
+                Change waiting
               </span>
             )}
           </span>
@@ -488,12 +523,14 @@ export function ManageRequirements({
               {drafts.length} draft{drafts.length !== 1 ? 's' : ''} not published yet
             </p>
             <p className="mt-0.5 text-[13px] text-muted-foreground">
-              {isAdmin
-                ? 'Members cannot see drafts and nobody has them yet. Change anything you like, then publish them together.'
-                : 'Members cannot see drafts yet. An admin publishes them.'}
+              {unsentDrafts.length === 0
+                ? 'All of them are waiting for approval. Members see them once approved.'
+                : isAdmin
+                  ? 'Members cannot see drafts and nobody has them yet. Change anything you like, then publish them together.'
+                  : 'Members cannot see drafts yet. An admin publishes them.'}
             </p>
           </div>
-          {isAdmin && (
+          {isAdmin && unsentDrafts.length > 0 && (
             <button
               type="button"
               onClick={() => {
@@ -504,7 +541,7 @@ export function ManageRequirements({
               className={`${PILL} ${PILL_BRAND} gap-1.5 px-4 py-2 disabled:opacity-50`}
             >
               <Send size={14} />
-              Publish {drafts.length} draft{drafts.length !== 1 ? 's' : ''}
+              Publish {unsentDrafts.length} draft{unsentDrafts.length !== 1 ? 's' : ''}
             </button>
           )}
         </div>
@@ -512,7 +549,9 @@ export function ManageRequirements({
 
       {publishOpen && (
         <PublishDialog
-          drafts={drafts}
+          drafts={unsentDrafts}
+          approverLabel={approverLabel}
+          noticeDays={changeNoticeDays(effectiveSettings)}
           late={needsLateReason(
             active.filter((r) => r.stage === 'published').map((r) => r.published_at),
             fixHours,
@@ -741,6 +780,12 @@ export function ManageRequirements({
           currentProgramId={editing ? (programIdByRequirement[editing.id] ?? '') : createInProgram}
           isAdmin={isAdmin}
           currentManagers={editing ? managersFor(editing.id) : []}
+          hasOpenProposal={editing ? proposedIds.includes(editing.id) : false}
+          onSentForApproval={(title) =>
+            setNotice(
+              `Your change to “${title}” was sent for approval by ${approverLabel}. Nothing changes for members until it is approved.`
+            )
+          }
           termId={termId}
           roleTypes={roleTypes}
           statuses={statuses}
@@ -760,6 +805,9 @@ type DialogProps = {
   currentProgramId: string
   isAdmin: boolean
   currentManagers: RequirementManagerRow[]
+  /** This requirement already has a change waiting for approval. */
+  hasOpenProposal: boolean
+  onSentForApproval: (title: string) => void
   termId: string
   roleTypes: AudienceOption[]
   statuses: AudienceOption[]
@@ -794,6 +842,8 @@ function RequirementDialog({
   currentProgramId,
   isAdmin,
   currentManagers,
+  hasOpenProposal,
+  onSentForApproval,
   termId,
   roleTypes,
   statuses,
@@ -804,6 +854,10 @@ function RequirementDialog({
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
   const [error, setError] = useState('')
+  // Set once a save turned out to make a published requirement harder: the
+  // same form then asks for a reason and sends it for approval (Phase 20.5b).
+  const [harder, setHarder] = useState<string[] | null>(null)
+  const [proposalReason, setProposalReason] = useState('')
 
   // Dates are chapter dates: due = end of that chapter day (Phase 19)
   const { chapterTimeZone: tz, effectiveSettings } = useOrg()
@@ -896,16 +950,64 @@ function RequirementDialog({
       requires_verification: form.requires_verification,
     }
     // Published = locked: say why here rather than after a round trip.
+    let sendForApproval = false
     if (editing && editing.stage === 'published' && !fixing) {
-      const problem = lockedChangeProblem(editing, rules, strictProgram)
-      if (problem) {
-        setError(problem)
-        return
+      if (strictProgram) {
+        const problem = lockedChangeProblem(editing, rules, true)
+        if (problem) {
+          setError(problem)
+          return
+        }
+      } else {
+        const nowHarder = harderChanges(editing, rules)
+        if (nowHarder.length > 0) {
+          if (hasOpenProposal) {
+            setError(
+              'This requirement already has a change waiting for approval. Wait for the decision, or withdraw it first.'
+            )
+            return
+          }
+          // First time: explain and ask for the reason.
+          if (harder === null || proposalReason.trim().length < PROPOSAL_REASON_MIN) {
+            setHarder(nowHarder)
+            return
+          }
+          sendForApproval = true
+        } else if (harder !== null) {
+          setHarder(null)
+        }
       }
     }
 
     startTransition(async () => {
-      if (editing) {
+      if (editing && sendForApproval) {
+        // The wording is saved now; the rules wait for approval.
+        const saved = await updateRequirement({
+          id: editing.id,
+          title: form.title,
+          description: form.description || null,
+          due_at: editing.due_at,
+          occurs_at: editing.occurs_at,
+          amount_cents: editing.amount_cents,
+          quota_target: editing.quota_target,
+          requires_verification: editing.requires_verification,
+          quota_unit: form.quota_unit || null,
+        })
+        if (!saved.success) {
+          setError(saved.error ?? 'Your changes were not saved. Please try again.')
+          return
+        }
+        const result = await proposeRequirementChange({
+          requirementId: editing.id,
+          changes: changedRules(editing, rules),
+          reason: proposalReason,
+        })
+        if (!result.success) {
+          setError(result.error ?? 'The change was not sent for approval. Please try again.')
+          return
+        }
+        onSentForApproval(form.title)
+      } else if (editing) {
         const result = await updateRequirement({
           id: editing.id,
           title: form.title,
@@ -1019,7 +1121,13 @@ function RequirementDialog({
             disabled={isPending || !form.title.trim() || (isDraft && audienceMissing)}
             className={`${PILL} ${PILL_BRAND} px-4 py-2 disabled:opacity-50`}
           >
-            {isPending ? 'Saving…' : isCreate ? 'Create requirement' : 'Save changes'}
+            {isPending
+              ? 'Saving…'
+              : isCreate
+                ? 'Create requirement'
+                : harder
+                  ? 'Send for approval'
+                  : 'Save changes'}
           </button>
         </>
       }
@@ -1028,6 +1136,32 @@ function RequirementDialog({
         {error && (
           <div role="alert" className={ERROR_BANNER}>
             {error}
+          </div>
+        )}
+        {harder && (
+          <div className="rounded-xl border border-brand/30 bg-brand/5 px-4 py-3.5">
+            <p className="text-sm font-semibold text-foreground">
+              This makes it harder for members
+            </p>
+            <p className="mt-0.5 text-[13px] text-muted-foreground">
+              It is published, so {harder.join(', ')} needs approval by{' '}
+              {APPROVER_LABELS[changeApprover(effectiveSettings)].toLowerCase()}. Nothing changes
+              for members until then; they are told the reason when it is approved. A new date must
+              be at least {changeNoticeDays(effectiveSettings)} days away.
+            </p>
+            <label htmlFor="proposal-reason" className={`${FIELD_LABEL} mt-3`}>
+              Why is this change needed?
+            </label>
+            <textarea
+              id="proposal-reason"
+              value={proposalReason}
+              onChange={(e) => setProposalReason(e.target.value)}
+              rows={2}
+              required
+              minLength={PROPOSAL_REASON_MIN}
+              maxLength={PROPOSAL_REASON_MAX}
+              className={`${FIELD_INPUT} resize-none`}
+            />
           </div>
         )}
 
@@ -1709,6 +1843,8 @@ function ProgramDialog({
 /** The one deliberate step that shows drafts to members and locks them. */
 function PublishDialog({
   drafts,
+  approverLabel,
+  noticeDays,
   late,
   fixHours,
   reason,
@@ -1719,7 +1855,10 @@ function PublishDialog({
   onClose,
 }: {
   drafts: RequirementRow[]
-  /** The term already has requirements published on an earlier day. */
+  /** Who approves a late addition, in words ("the presiding officer"). */
+  approverLabel: string
+  noticeDays: number
+  /** The term's requirements are already published and past the fix window. */
   late: boolean
   fixHours: number
   reason: string
@@ -1733,8 +1872,16 @@ function PublishDialog({
   const reasonMissing = late && reason.trim().length < LATE_REASON_MIN
   return (
     <FormDialog
-      title={`Publish ${count} requirement${count !== 1 ? 's' : ''}?`}
-      description={`Members will see them and be told once. ${fixHours > 0 ? `You have ${fixWindowLabel(fixHours)} to correct a mistake. After that they are locked` : 'They are locked right away'}: you can make one easier, but not harder. They cannot go back to drafts, and who they are for cannot change.`}
+      title={
+        late
+          ? `Send ${count} requirement${count !== 1 ? 's' : ''} for approval?`
+          : `Publish ${count} requirement${count !== 1 ? 's' : ''}?`
+      }
+      description={
+        late
+          ? `This term’s requirements are already published, so adding to them needs approval by ${approverLabel}. Once approved, members see ${count !== 1 ? 'them' : 'it'} and are told, with your reason. A due date must be at least ${noticeDays} days away when it is approved.`
+          : `Members will see them and be told once. ${fixHours > 0 ? `You have ${fixWindowLabel(fixHours)} to correct a mistake. After that they are locked` : 'They are locked right away'}: you can make one easier, but not harder. They cannot go back to drafts, and who they are for cannot change.`
+      }
       onClose={onClose}
       footer={
         <>
@@ -1747,7 +1894,7 @@ function PublishDialog({
             disabled={busy || reasonMissing}
             className={`${PILL} ${PILL_BRAND} px-4 py-2 disabled:opacity-50`}
           >
-            {busy ? 'Publishing…' : 'Publish'}
+            {busy ? 'Sending…' : late ? 'Send for approval' : 'Publish'}
           </button>
         </>
       }
@@ -1787,8 +1934,7 @@ function PublishDialog({
             className={`${FIELD_INPUT} resize-none`}
           />
           <p className={HELP}>
-            This term’s requirements were already published. Members see this reason with the
-            notice.
+            Shown to {approverLabel} now, and to members with the notice once approved.
           </p>
         </div>
       )}

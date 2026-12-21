@@ -6,6 +6,60 @@ this document wins.
 
 ## Progress
 
+- **2026-12-21 — Phase 20.5b: change proposals — MIGRATION NOT YET PUSHED.**
+  `supabase/migrations/20261221000012_requirement_change_proposals.sql`
+  (decision 6). Once a requirement is published and past its fix window,
+  making it harder (earlier or new date, higher amount or target, officer
+  confirmation on) or adding a requirement to a term that is already
+  published is a proposal with a reason.
+  - **Behaviour change:** an admin can no longer publish a late addition
+    with just a reason (20.5a); `guard_requirement_publish` now refuses it
+    without an approved proposal. The manage screen's Publish step sends
+    the drafts for approval instead (`proposeLateAdditions`).
+  - Tables `requirement_change_proposals` (one open per requirement; the
+    approver, vote rule and tie rule are copied in when proposed, so a
+    later settings change does not affect an open one) and
+    `requirement_change_votes`. No write policies: everything goes through
+    `propose_/withdraw_/decide_/vote_requirement_change`. An approved
+    change is applied inside the database (`apply_requirement_change`,
+    flag `app.approved_change` read by the two guards).
+  - Who: an admin proposes anything; the chair proposes changes to what
+    they run, not additions. The presiding officer (holder of a position
+    with `is_presiding_officer`) decides, or the board's voting members
+    vote (`subgroup_current_members`); a vote can be changed until decided
+    and is decided the moment the outcome is certain
+    (`board_vote_outcome`). A tie fails, or goes to the presiding officer.
+    Visible to admins, the people who run the requirement, the proposer,
+    the presiding officer and voting board members; not to other members.
+  - Four new chapter settings, the group's own, in `settings.general`:
+    `requirement_change_approver` (presiding officer, default | board
+    vote), `requirement_change_notice_days` (0–30, default 7),
+    `board_vote_rule` (majority of the whole board, default | more yes
+    than no | two thirds | unanimous), `board_tie_rule` (fails, default |
+    presiding officer decides). Settings → Rules → Requirements ("Changes
+    after publishing") and → Voting ("Executive board votes").
+  - App: `actions/requirements/change-proposal.action.ts`,
+    `dal/requirement-proposals.ts`, `lib/utils/requirement-proposals.ts`
+    (+tests); card "Changes waiting for approval" on the Requirements page
+    in both views (works on phones: deciding is not set-up work); the edit
+    form turns a harder save into "Send for approval" with a reason; row
+    tags "Change waiting" / "Waiting for approval". Notices: deciders when
+    proposed (and the presiding officer on a tie), the proposer on the
+    outcome, and the members who hold the requirement when approved, with
+    the reason.
+  - **Decided without asking (veto if unwanted):** notice period default 7
+    days, checked when proposed and again when approved; "two thirds" and
+    "unanimous" count those who vote, "majority" defaults to the whole
+    board; a strict program takes no proposals at all; who a requirement
+    is for still never changes after publishing (not proposable); the
+    presiding officer may approve their own proposal; no deadline on a
+    vote (withdraw it if it stalls); proposals are hidden from ordinary
+    members until approved.
+  - Checked: offline RLS suite 539/539 (84 new, mostly
+    `requirement_stage_proposals.test.sql`), `npm run check`, sample-data
+    screenshots at 1440 and 390. NOT checked: signed in, real actions,
+    notices, the hosted database.
+
 - **2026-12-21 — Chapter setup is desktop only (user decision).** On a phone
   the Settings page shows a short note and only "Profile changes" (my call:
   answering those is day-to-day work, not setup); every setup section is
@@ -107,10 +161,10 @@ this document wins.
   **Chapter settings the user has decided on that are NOT on the page yet,
   because the feature behind each is not built** (add each with its sub-phase,
   in the section named):
-  - Rules → Requirements: who approves a harder change (presiding officer or
-    executive board vote) — 20.5b; review committee (which subgroup, may be
+  - Rules → Requirements: ~~who approves a harder change~~ (built, 20.5b);
+    review committee (which subgroup, may be
     off) and grace period in days — 20.10.
-  - Rules → Voting: what passes an executive board vote; what a tie means — 20.5b/20.6.
+  - ~~Rules → Voting: what passes an executive board vote; what a tie means~~ (built, 20.5b).
   - People → Positions: core offices that can be renamed but not deleted;
     per-office "has a committee" switch; which positions sit on the executive
     board, plus hand-added members marked voting or non-voting — 20.6.

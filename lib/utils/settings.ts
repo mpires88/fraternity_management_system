@@ -73,6 +73,33 @@ export const SETTINGS_REGISTRY: SettingDefinition[] = [
     lockable: false,
     national: false,
   },
+  // Phase 20.5b: who approves a harder change to a published requirement,
+  // how the executive board votes, and how much warning members get. The
+  // chapter's own calls (user decisions 2026-12-21).
+  {
+    key: 'general.requirement_change_approver',
+    label: 'Who approves a harder requirement change',
+    lockable: false,
+    national: false,
+  },
+  {
+    key: 'general.requirement_change_notice_days',
+    label: 'Notice before a requirement change takes effect',
+    lockable: false,
+    national: false,
+  },
+  {
+    key: 'general.board_vote_rule',
+    label: 'What passes an executive board vote',
+    lockable: false,
+    national: false,
+  },
+  {
+    key: 'general.board_tie_rule',
+    label: 'What a tied executive board vote means',
+    lockable: false,
+    national: false,
+  },
 ]
 
 export type TierValues = {
@@ -503,4 +530,66 @@ export function groupOwnFixWindowHours(groupSettings: unknown): number {
 export function fixWindowHours(effective: EffectiveSettings | null | undefined): number {
   const resolved = effective?.['general.requirement_fix_hours']
   return saneFixHours(resolved?.source === 'group' ? resolved.value : undefined)
+}
+
+/*
+ * Phase 20.5b: change proposals. The group's own settings; the database
+ * reads the same stored values (`group_general_choice`,
+ * `requirement_change_notice`, migration 20261221000012).
+ */
+
+export const CHANGE_APPROVERS = ['presiding_officer', 'exec_board'] as const
+export type ChangeApprover = (typeof CHANGE_APPROVERS)[number]
+export const BOARD_VOTE_RULES = [
+  'majority_all',
+  'majority_voting',
+  'two_thirds',
+  'unanimous',
+] as const
+export type BoardVoteRule = (typeof BOARD_VOTE_RULES)[number]
+export const BOARD_TIE_RULES = ['fails', 'presiding_decides'] as const
+export type BoardTieRule = (typeof BOARD_TIE_RULES)[number]
+
+export const DEFAULT_CHANGE_NOTICE_DAYS = 7
+export const MAX_CHANGE_NOTICE_DAYS = 30
+
+function ownChoice<T extends string>(
+  effective: EffectiveSettings | null | undefined,
+  key: string,
+  allowed: readonly T[],
+  fallback: T
+): T {
+  const resolved = effective?.[key]
+  const value = resolved?.source === 'group' ? resolved.value : undefined
+  return allowed.includes(value as T) ? (value as T) : fallback
+}
+
+/** Who approves a harder change: the presiding officer unless the group chose the board. */
+export function changeApprover(effective: EffectiveSettings | null | undefined): ChangeApprover {
+  return ownChoice(
+    effective,
+    'general.requirement_change_approver',
+    CHANGE_APPROVERS,
+    'presiding_officer'
+  )
+}
+
+export function boardVoteRule(effective: EffectiveSettings | null | undefined): BoardVoteRule {
+  return ownChoice(effective, 'general.board_vote_rule', BOARD_VOTE_RULES, 'majority_all')
+}
+
+export function boardTieRule(effective: EffectiveSettings | null | undefined): BoardTieRule {
+  return ownChoice(effective, 'general.board_tie_rule', BOARD_TIE_RULES, 'fails')
+}
+
+/** Days of warning members get before a date set by an approved change. */
+export function changeNoticeDays(effective: EffectiveSettings | null | undefined): number {
+  const resolved = effective?.['general.requirement_change_notice_days']
+  const value = resolved?.source === 'group' ? resolved.value : undefined
+  return typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= 0 &&
+    value <= MAX_CHANGE_NOTICE_DAYS
+    ? value
+    : DEFAULT_CHANGE_NOTICE_DAYS
 }

@@ -1,4 +1,5 @@
 import { notFound, redirect } from 'next/navigation'
+import { ChangeProposals } from '@/components/requirements/change-proposals'
 import { ManageRequirements } from '@/components/requirements/manage-requirements'
 import { MyRequirements } from '@/components/requirements/my-requirements'
 import { PageHeader } from '@/components/ui/page-header'
@@ -15,6 +16,7 @@ import { getActiveTermDal } from '@/dal/recruitment'
 import { getMyExcuseRequestsDal } from '@/dal/requirement-excuses'
 import { getMyRequirementAccessDal, getRequirementManagersDal } from '@/dal/requirement-managers'
 import { getProgramsForGroupDal, getRequirementProgramIdsDal } from '@/dal/requirement-programs'
+import { getChangeContextDal, getChangeProposalsDal } from '@/dal/requirement-proposals'
 import { getMyAssignments, getRequirementsForGroup } from '@/dal/requirements'
 import { createClient, getAuthUser } from '@/lib/supabase/server'
 import { dateInTimeZone } from '@/lib/utils/dates'
@@ -91,6 +93,26 @@ export default async function RequirementsPage({
     </div>
   )
 
+  // Changes waiting for approval (Phase 20.5b): shown in either view to the
+  // people who may see them. The functions answer with nothing for anyone else.
+  const [proposals, changeContext] = await Promise.all([
+    getChangeProposalsDal(supabase, ctx.group.id, activeTerm.id),
+    getChangeContextDal(supabase, ctx.group.id),
+  ])
+  const changeProposals = (
+    <ChangeProposals
+      proposals={proposals}
+      viewer={{
+        personId: ctx.person.id,
+        isAdmin,
+        isPresiding: changeContext.is_presiding,
+        isBoardVoter: changeContext.is_board_voter,
+      }}
+      voterIds={changeContext.voter_ids}
+      hasPresidingOfficer={changeContext.has_presiding_officer}
+    />
+  )
+
   if (view === 'mine') {
     const assignments = await getMyAssignments(supabase, ctx.person.id, activeTerm.id)
     const [programs, programIdByRequirement] = await Promise.all([
@@ -111,6 +133,7 @@ export default async function RequirementsPage({
       <div className="p-4 md:p-8 max-w-[1240px] mx-auto">
         {header}
         <div className="max-w-3xl">
+          {changeProposals}
           <MyRequirements
             assignments={assignments}
             programs={programs}
@@ -154,8 +177,10 @@ export default async function RequirementsPage({
   return (
     <div className="p-4 md:p-8 max-w-[1240px] mx-auto">
       {header}
+      {changeProposals}
       <ManageRequirements
         requirements={requirements}
+        proposedIds={proposals.filter((p) => p.status === 'pending').map((p) => p.requirement_id)}
         managers={managers}
         programs={allPrograms.filter((p) => p.term_id === activeTerm.id)}
         programIdByRequirement={programIdByRequirement}
