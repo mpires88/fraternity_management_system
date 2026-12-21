@@ -6,6 +6,19 @@ this document wins.
 
 ## Progress
 
+- **2026-12-21 — Settings page tidy-up** (user said yes to four points). No
+  schema change. (1) One saving rule: pill/radio choices save on click; typed
+  fields and dropdowns get one Save per card (Wording and Voting no longer have
+  a Save on every row). (2) Voting rules are picked in plain words (Half,
+  60%, Two thirds, Three quarters, 80%, 90%, Everyone) instead of typed as
+  0–1 decimals; the stored value is unchanged (two thirds = 0.667) and a value
+  not on the list still shows. (3) The settings column is capped at
+  `md:max-w-3xl`. (4) `SettingsSelect` (`components/admin/settings-card.tsx`):
+  dropdown with the app's field look, used for time zone and voting.
+  NOTICED, not fixed: `governance.quorum` is stored and editable but no code
+  reads it (polls take their own quorum). Checked: sample-data screenshots at
+  1440 and 390 px, `npm run check`; saving not tried signed in.
+
 - **2026-12-21 — Settings page reorganised** (user: "work on the chapter admin
   page and make sure that's organized and everything we want is there"). No
   schema change. The left menu is grouped: **Chapter** (General = names + time

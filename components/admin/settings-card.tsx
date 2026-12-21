@@ -1,3 +1,4 @@
+import { ChevronDown } from 'lucide-react'
 import type * as React from 'react'
 import { cn } from '@/lib/utils'
 
@@ -35,6 +36,22 @@ export function CardDescription({ className, ...props }: React.ComponentProps<'p
 
 export function CardContent({ className, ...props }: React.ComponentProps<'div'>) {
   return <div className={cn('px-4 py-4 md:px-5 md:pb-5', className)} {...props} />
+}
+
+/** The settings dropdown: the browser's own list, with the app's field look. */
+export function SettingsSelect({ className, ...props }: React.ComponentProps<'select'>) {
+  return (
+    <span className={cn('relative inline-block max-w-full', className)}>
+      <select
+        className="w-full appearance-none rounded-xl border border-border bg-background py-2 pl-3 pr-9 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-brand/40 disabled:opacity-60"
+        {...props}
+      />
+      <ChevronDown
+        aria-hidden="true"
+        className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+      />
+    </span>
+  )
 }
 
 export const S_LABEL = 'block text-[13px] font-semibold text-foreground mb-1.5'

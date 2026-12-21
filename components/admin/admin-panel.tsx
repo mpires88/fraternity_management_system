@@ -158,7 +158,7 @@ export function AdminPanel({
         ))}
       </nav>
 
-      <div className="flex-1 min-w-0">
+      <div className="min-w-0 flex-1 md:max-w-3xl">
         {activeTab === 'org' && (
           <div className="space-y-5">
             <OrgDetailsTab settings={settings} canEditNames={isSuperUser} />
