@@ -664,6 +664,103 @@ this document wins.
   changes are gated below the `md`/`sm` breakpoints; desktop is unchanged.
   Not done: the Issues changes noted earlier for mobile, dialogs, dark mode.
 
+- **Development moved to a local Docker database (2026-12-20, USER DECISION —
+  replaces "dev and prod are one database", 2026-12-12).** The user: "move
+  all development accounts to dockers and keep them off of production. The
+  data on docker should be different [from] the data on the site."
+  - Local Supabase stack (`npm run db:local:start`, default 543xx ports)
+    built by replaying all 95 migrations from empty. Its public schema is
+    line-for-line identical to `supabase/schema-reference.sql`.
+  - **Three already-pushed migrations edited, on the user's explicit yes**
+    (they did not replay from empty; none is ever re-run in production):
+    `20260405000001_architecture_v3_groups.sql` — the two inserts naming a
+    person id that exists only in production are now conditional on that
+    person existing; `20260727000002_…` and `20260727000003_…` — leading
+    byte-order mark removed, SQL unchanged.
+  - `.env.local` now holds the local keys; the production keys moved to
+    `.env.prod` (gitignored, not loaded by the app).
+  - `scripts/seed-dev.ts` / `seed-features.ts` refuse any non-local address;
+    `seed-dev` adds `platform@test.com`, a platform admin with no membership
+    (local only — lets `/platform-admin/*` be checked without the owner).
+    New npm scripts `db:local:start|stop|seed|reset`; `types:db` now reads
+    the local database. `[db.seed]` off in `supabase/config.toml` (it named
+    a `seed.sql` that never existed). DEV.md rewritten local-first, CLAUDE.md
+    environment lines updated.
+  - Checked locally: seeds run twice cleanly; the persona RLS suite
+    (`npm run test:rls`) passes 45/45 against Docker; `npm run check` green;
+    on a production build against Docker, officer / member / outsider /
+    platform admin each sign in and land where they should (the platform
+    admin reaches `/platform-admin` and Relationships; the others are
+    turned away from it; the outsider gets 404 on the chapter).
+  - **Production, 2026-12-20 (user: "yes delete the test accounts in
+    production"):** read-only inventory first. Sign-in is now DISABLED
+    (auth ban, reversible, nothing deleted) for `officer@`, `member@` and
+    `outsider@test.com` — the three with the public password; checked:
+    sign-in refused. `admin@test.com` (private password, the owner's own)
+    left as is. **Found more than expected:**
+    - **Test National tenant DELETED from production (2026-12-21, user:
+      "yes delete the Test National [tenant] … and everything in them").**
+      Rehearsed first on the local Docker copy, then a dry run on
+      production, then the delete: 156 rows across 25 tables (the national,
+      the Test Chapter organization `tn-tc`, its 3 groups, and their
+      budgets, events, issues, polls, prospects, reimbursements, rooms,
+      terms, roles, positions, notifications and 88 change-log rows), plus
+      the one receipt file. Safety checks before deleting: no row belonged
+      to another group or organization, no member was a real person.
+      Afterwards: nothing left under those ids; production holds one
+      organization (Epsilon Theta, `sn-et`) with its three groups; 404
+      people and 405 memberships untouched. No person was deleted — the
+      four test people remain, with no open membership anywhere.
+    - The four test people also had memberships in the REAL chapter, its
+      alumni group and SNHC (all ended 2026-12-15, so no access now), and
+      from July 2026 they left sample data INSIDE the real chapter: 20
+      budgets (19 "E2E…", plus "Spring 2026 Chapter Budget"), 8 events,
+      4 polls, 7 prospects, 3 reimbursements, 5 requirements, 1 document.
+      A person row cannot be deleted while those rows point at it, and
+      some may be real work done through `admin@test.com`.
+    - **That sample data DELETED from the real chapter (2026-12-21, user
+      "yes" to all 48 items with everything attached).** A read-only check
+      first showed real people attached to one item only: the fake poll
+      "Bid Vote: Billie Joel" had 399 real brothers on its voter list and
+      had left each an in-app "Results ready" notification (no real votes).
+      Rehearsed on the local Docker copy, dry run on production, then the
+      delete: 938 rows (the 48 items; 16 proposals, 30 budget lines, 9 poll
+      options, 411 voter-list rows, 2 votes, 7 requirement assignments, 8
+      attendance rows, 6 feedback rows, 401 notifications). No stored files
+      were involved. Afterwards: nothing left; people (404), memberships
+      (405), groups, terms, subgroups and the relationship row unchanged.
+      **Still pointing at the four test people in production:** their 5
+      ended memberships, 2 room assignments, 1 subgroup membership, 3
+      notifications, and the real SNHC-oversees-Chapter relationship, which
+      names `admin@test.com` as its creator (keep the row, change the
+      creator).
+    - **Those rows DELETED too (2026-12-21, user "yes"):** the 5 ended
+      memberships, 2 room assignments, 1 subgroup membership and 3
+      notifications of the test people, rehearsed locally first. The
+      relationship row was kept and its creator changed to the owner's
+      signed-in person record. Afterwards nothing in production points at
+      the four test people; memberships 400, people 404, groups and terms
+      unchanged.
+    - **Three test people DELETED from production (2026-12-21, user
+      "yes", an owner-approved exception to "persons are never
+      deleted"):** the person rows and logins of `officer@test.com`,
+      `member@test.com` and `outsider@test.com`, rehearsed locally first.
+      People 404 → 401. `admin@test.com` (the owner's own) is the only
+      test login left. The change log keeps 338 entries naming the deleted
+      people as the actor (no foreign key; left as history), and the
+      `platform_settings` row still names one of them in `updated_by`.
+      **Noticed:** the owner has TWO person records in production (one
+      SNHC member + platform admin, signed in with; one Chapter member,
+      never signed in). Not merged — needs the owner's decision.
+  - **Not checked:** which database the Vercel preview deployments use.
+
+- **Schema reference regenerated (2026-12-20).** `supabase/schema-reference.sql`
+  is a fresh dump of the live public schema, through
+  `20261220000004_organization_code`; `REF_UPTO` in `test/rls-local/run.sh`
+  bumped to match, so the offline suite no longer replays migrations on top.
+  Offline suite in a postgres:16 container: 151 passed, both modes. User
+  decision the same day: the real chapter's address code stays `sn-et`.
+
 - **Sign-up password minimum is 8 (2026-12-21, USER DECISION).** The
   invitation page now asks for at least 8 characters, matching the reset
   page; `supabase/config.toml` `minimum_password_length` is 8 too. The hosted

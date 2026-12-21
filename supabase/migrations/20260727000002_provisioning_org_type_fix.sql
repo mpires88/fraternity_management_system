@@ -1,4 +1,4 @@
-﻿-- Fix for 20260727000001: organizations.org_type is NOT NULL and the
+-- Fix for 20260727000001: organizations.org_type is NOT NULL and the
 -- provisioning function omitted it - every provision failed. Replaces the
 -- function with org_type = 'chapter' set at insert.
 
