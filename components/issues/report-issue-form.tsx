@@ -388,7 +388,7 @@ function ContactList({ contacts, large = false }: { contacts: Contact[]; large?:
           }
         >
           <span
-            className={`min-w-0 truncate font-semibold text-foreground ${large ? 'text-[15px]' : 'text-sm'}`}
+            className={`min-w-0 font-semibold text-foreground ${large ? 'text-[15px]' : 'truncate text-sm'}`}
           >
             {c.name}
           </span>
@@ -397,7 +397,7 @@ function ContactList({ contacts, large = false }: { contacts: Contact[]; large?:
               href={`tel:${c.phone.replace(/[^\d+]/g, '')}`}
               className={`inline-flex shrink-0 items-center gap-1.5 rounded-full font-semibold tabular-nums transition-colors ${
                 large
-                  ? 'bg-brand px-3.5 py-1.5 text-sm text-brand-foreground hover:bg-brand-hover'
+                  ? 'bg-brand px-4 py-2.5 text-[15px] text-brand-foreground hover:bg-brand-hover'
                   : 'text-sm text-brand hover:underline'
               }`}
             >

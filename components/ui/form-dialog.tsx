@@ -26,9 +26,9 @@ export function FormDialog({
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
-        className={`gap-0 rounded-2xl p-0 max-h-[90vh] overflow-y-auto ${wide ? 'sm:max-w-lg' : 'sm:max-w-md'}`}
+        className={`grid-cols-[minmax(0,1fr)] gap-0 rounded-2xl p-0 max-h-[90dvh] overflow-y-auto ${wide ? 'sm:max-w-lg' : 'sm:max-w-md'}`}
       >
-        <div className="p-6 space-y-4">
+        <div className="space-y-4 p-5 sm:p-6">
           <div className="pr-8">
             <DialogTitle className="text-xl font-semibold tracking-tight leading-tight">
               {title}
@@ -37,7 +37,8 @@ export function FormDialog({
           </div>
           {children}
         </div>
-        <div className="flex items-center justify-end gap-2 border-t border-border bg-muted/40 px-6 py-4">
+        {/* Stays in view while a long form scrolls, so the buttons are never lost. */}
+        <div className="sticky bottom-0 flex items-center justify-end gap-2 rounded-b-2xl border-t border-border bg-muted px-5 py-3.5 sm:px-6 sm:py-4">
           {footer}
         </div>
       </DialogContent>

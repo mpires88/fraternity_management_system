@@ -261,3 +261,13 @@
 .ftree ul ul:has(> li:only-child)::before {
   height: calc(var(--ftree-gap) * 2);
 }
+
+/* Phones: iPhone Safari zooms the page when a tapped field has text under
+   16px, so form text is kept at 16px on phone-sized screens. */
+@media (max-width: 639px) {
+  input:not([type="checkbox"], [type="radio"], [type="color"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}

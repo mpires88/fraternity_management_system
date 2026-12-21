@@ -6,6 +6,21 @@ this document wins.
 
 ## Progress
 
+- **Phone-width pass: dialogs and Issues (2026-12-21, UI only).** Opened
+  every pop-up form at 390px with sample data (subgroup, issue, reimbursement,
+  budget, invite, prospect, add as member, poll, document, resident) plus the
+  Issues manage panel and the emergency "Report sent. Now call." screen.
+  Fixed in the shared frame (`components/ui/form-dialog.tsx`): the button bar
+  stays in view while a long form scrolls, content can no longer push the
+  window wider than the screen (the emergency screen was cut off on the
+  right, hiding the phone number and Done), height uses `dvh`, and the close
+  button is a 40px target on phones. `app/globals.css`: form fields are 16px
+  on phone-sized screens so iPhone Safari does not zoom on tap. Issues: the
+  tap-to-call button is larger and the manager's name wraps. This closes the
+  "not done" part of the Issues phone note below (urgency cards stack, dialog
+  height, tap targets were all looked at). Not checked: the multi-step poll
+  wizard past step 1, ballot and results windows, a real phone.
+
 - **Phone-width pass (2026-12-21, UI only).** Every restyled page was shot
   at 390px with sample data. Fixed: recruitment prospect rows and poll rows
   (action buttons overlapped the name; they now sit on their own line),
