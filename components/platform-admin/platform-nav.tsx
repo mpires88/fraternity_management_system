@@ -107,6 +107,13 @@ export function PlatformNavBar() {
       aria-label="Platform admin"
       className="flex shrink-0 gap-1.5 overflow-x-auto border-b border-border bg-background px-3 py-2 md:hidden"
     >
+      <Link
+        href="/home"
+        aria-label="Back to the app"
+        className="flex shrink-0 items-center rounded-full border border-border px-2.5 text-muted-foreground"
+      >
+        <ArrowLeft size={15} aria-hidden="true" />
+      </Link>
       {items.map((item) => {
         const active =
           'exact' in item && item.exact

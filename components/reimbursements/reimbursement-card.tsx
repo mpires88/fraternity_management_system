@@ -98,7 +98,7 @@ export function ReimbursementCard({
 
   return (
     <div className="rounded-2xl border border-border bg-card overflow-hidden">
-      <div className="flex items-start gap-3.5 px-4 py-4 md:px-5">
+      <div className="flex flex-wrap items-start gap-x-3.5 gap-y-3 px-4 py-4 md:flex-nowrap md:px-5">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand/10 text-brand">
           <Receipt size={18} />
         </span>
@@ -146,7 +146,7 @@ export function ReimbursementCard({
           )}
           <ReceiptLinks item={item} onError={onError} />
         </div>
-        <div className="flex shrink-0 flex-col items-end gap-2">
+        <div className="flex basis-full flex-wrap items-center gap-2 pl-[54px] md:shrink-0 md:basis-auto md:flex-col md:flex-nowrap md:items-end md:pl-0">
           <span className="text-lg font-semibold tabular-nums text-foreground">
             ${money(item.amount)}
           </span>

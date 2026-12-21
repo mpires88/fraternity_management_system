@@ -48,7 +48,7 @@ export function OrgBrandingForm({ org }: Props) {
   return (
     <div className="space-y-8">
       <div className="space-y-6">
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="space-y-2">
             <Label htmlFor="name">Name</Label>
             <Input id="name" value={name} onChange={(e) => setName(e.target.value)} />
@@ -64,7 +64,7 @@ export function OrgBrandingForm({ org }: Props) {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="space-y-2">
             <Label htmlFor="primary-color">Main color</Label>
             <div className="flex items-center gap-3">

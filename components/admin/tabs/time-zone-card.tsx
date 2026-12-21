@@ -91,13 +91,13 @@ export function TimeZoneCard() {
       </CardHeader>
       <CardContent className="space-y-3">
         <div className="flex flex-wrap items-end gap-3">
-          <label className="flex flex-col gap-1.5 text-[13px] font-semibold text-foreground">
+          <label className="flex min-w-0 flex-col gap-1.5 text-[13px] font-semibold text-foreground max-sm:w-full">
             Chapter time zone
             <select
               value={draft}
               disabled={locked || isPending}
               onChange={(e) => setDraft(e.target.value)}
-              className={INPUT}
+              className={`${INPUT} max-w-full max-sm:w-full`}
             >
               <optgroup label="United States">
                 {COMMON_TIME_ZONES.map((z) => (

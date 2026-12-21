@@ -72,7 +72,7 @@ export function OccupancyView({
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <dl className="grid grid-cols-3 gap-3">
+        <dl className="grid grid-cols-3 gap-2 max-sm:w-full sm:gap-3">
           <Stat icon={<Users size={16} />} label="Residents" value={residents} />
           <Stat icon={<DoorOpen size={16} />} label="Rooms" value={rooms.length} />
           <Stat icon={<BedDouble size={16} />} label="Open beds" value={openBeds} />
@@ -168,10 +168,10 @@ export function OccupancyView({
 
 function Stat({ icon, label, value }: { icon: React.ReactNode; label: string; value: number }) {
   return (
-    <div className="flex items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3">
+    <div className="flex items-center gap-3 rounded-2xl border border-border bg-card px-3 py-3 sm:px-4">
       <span
         aria-hidden="true"
-        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand/10 text-brand"
+        className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand/10 text-brand sm:flex"
       >
         {icon}
       </span>

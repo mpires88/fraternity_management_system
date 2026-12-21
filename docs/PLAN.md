@@ -6,6 +6,17 @@ this document wins.
 
 ## Progress
 
+- **Phone-width pass (2026-12-21, UI only).** Every restyled page was shot
+  at 390px with sample data. Fixed: recruitment prospect rows and poll rows
+  (action buttons overlapped the name; they now sit on their own line),
+  reimbursement cards (amount, status and button move under the text), budget
+  and to-sign document rows (titles wrap), members table (phone shows name and
+  role only, no sideways scroll), Settings time zone picker (ran off the
+  card), housing stat tiles, platform admin chapters table and two-column
+  forms, plus a back-to-the-app link in the platform admin phone nav. All
+  changes are gated below the `md`/`sm` breakpoints; desktop is unchanged.
+  Not done: the Issues changes noted earlier for mobile, dialogs, dark mode.
+
 - **Sign-up password minimum is 8 (2026-12-21, USER DECISION).** The
   invitation page now asks for at least 8 characters, matching the reset
   page; `supabase/config.toml` `minimum_password_length` is 8 too. The hosted

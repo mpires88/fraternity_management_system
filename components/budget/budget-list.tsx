@@ -78,7 +78,7 @@ export function BudgetList({
                 <Wallet size={18} />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[15px] font-semibold text-foreground">
+                <span className="block truncate text-[15px] font-semibold text-foreground max-md:whitespace-normal">
                   {budget.title}
                 </span>
                 <span className="block truncate text-[13px] text-muted-foreground">
@@ -89,7 +89,7 @@ export function BudgetList({
               <span className={`${STATUS_PILL} ${STATUS_COLORS[budget.status] ?? ''}`}>
                 {STATUS_LABELS[budget.status] ?? budget.status}
               </span>
-              <ChevronRight size={16} className="shrink-0 text-muted-foreground" />
+              <ChevronRight size={16} className="shrink-0 text-muted-foreground max-md:hidden" />
             </Link>
             {canManage && !archived && (
               <button

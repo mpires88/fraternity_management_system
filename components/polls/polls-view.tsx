@@ -152,7 +152,10 @@ export function PollsView({ polls, isAdmin, members, groupName }: Props) {
             const kind = kindOf(poll)
             const Icon = TILE[kind].icon
             return (
-              <li key={poll.id} className="flex items-center gap-3.5 px-4 py-3.5 md:px-5">
+              <li
+                key={poll.id}
+                className="flex flex-wrap items-center gap-x-3.5 gap-y-2.5 px-4 py-3.5 md:flex-nowrap md:px-5"
+              >
                 <span
                   className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${TILE[kind].className}`}
                 >
@@ -175,7 +178,9 @@ export function PollsView({ polls, isAdmin, members, groupName }: Props) {
                     )}
                   </p>
                 </div>
-                <div className="flex items-center gap-2 shrink-0">{actions(poll)}</div>
+                <div className="flex basis-full flex-wrap items-center gap-2 pl-[54px] md:shrink-0 md:basis-auto md:pl-0">
+                  {actions(poll)}
+                </div>
               </li>
             )
           })}

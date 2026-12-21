@@ -31,7 +31,7 @@ export default async function ChaptersPage() {
                 <th scope="col" className={TH}>
                   National
                 </th>
-                <th scope="col" className={TH}>
+                <th scope="col" className={`${TH} hidden sm:table-cell`}>
                   Kind
                 </th>
               </tr>
@@ -43,7 +43,7 @@ export default async function ChaptersPage() {
                   <td className="px-5 py-3.5 text-muted-foreground">
                     {org.parent_organizations?.name ?? '—'}
                   </td>
-                  <td className="px-5 py-3.5">
+                  <td className="hidden px-5 py-3.5 sm:table-cell">
                     <span className={`${PA_PILL} bg-muted text-muted-foreground`}>
                       {getLabel(ORG_TYPE_LABELS, org.org_type)}
                     </span>
