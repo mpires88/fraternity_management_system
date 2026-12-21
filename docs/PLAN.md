@@ -6,6 +6,19 @@ this document wins.
 
 ## Progress
 
+- **2026-12-21 — Phase 20.5a: the fix window is a chapter setting** (user
+  decision; they first said "keep it fixed", then corrected that). Setting
+  `general.requirement_fix_hours` (whole hours, 0–168, default 48, 0 = locked the
+  moment it is published), the group's own: not set or locked from above. Card
+  "Correcting published requirements" in Settings → organization tab (choices:
+  none, 24 hours, 48 hours, 3 days, 1 week). Database reads it in
+  `requirement_fix_window(group_id)` (migration
+  `20261221000009_requirement_fix_window_setting.sql`, replaces the no-argument
+  version of 000008); app reads it via `fixWindowHours` / `groupOwnFixWindowHours`
+  (`lib/utils/settings.ts`). Changing the setting also applies to requirements
+  already published. **MIGRATION NOT YET PUSHED** (covers 20261221000001–9).
+  Checked: offline RLS suite, `npm run check`; not checked signed in.
+
 - **2026-12-21 — Phase 20.5a: 48-hour fix window after publishing** (user decision).
   For 48 hours after a requirement is published an admin can still correct it:
   dates, amount, target, officer confirmation, archive, program, strict programs
@@ -16,8 +29,7 @@ this document wins.
   window" behaviour of the 20.5a entry below. Migration
   `20261221000008_requirement_fix_window.sql` (`requirement_fix_window()`, mirrored
   by `FIX_WINDOW_HOURS` in `lib/utils/requirement-stage.ts`). Members are not told
-  about a correction. The 48 hours stay fixed, not a chapter setting (user
-  decision 2026-12-21). **MIGRATION NOT YET PUSHED** (run `supabase db push`, then
+  about a correction. **MIGRATION NOT YET PUSHED** (run `supabase db push`, then
   `npm run types:db`; covers 20261221000001–8). Checked: offline RLS suite 374/374,
   `npm run check`; not checked signed in or against the hosted database.
 

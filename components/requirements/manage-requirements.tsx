@@ -47,6 +47,7 @@ import {
 } from '@/lib/utils/requirement-programs'
 import {
   fixWindowEnds,
+  fixWindowLabel,
   inFixWindow,
   LATE_REASON_MAX,
   LATE_REASON_MIN,
@@ -54,6 +55,7 @@ import {
   needsLateReason,
 } from '@/lib/utils/requirement-stage'
 import { describeAudience } from '@/lib/utils/requirements'
+import { fixWindowHours } from '@/lib/utils/settings'
 
 type AudienceOption = { id: string; name: string }
 
@@ -160,6 +162,8 @@ export function ManageRequirements({
   const archived = requirements.filter((r) => !r.is_active)
   // Drafts: members do not see them and nobody has them yet (Phase 20.5a).
   const drafts = active.filter((r) => r.stage === 'draft')
+  // How long after publishing an admin can still correct one (a chapter setting).
+  const fixHours = fixWindowHours(useOrg().effectiveSettings)
   const managersFor = (id: string) => managers.filter((m) => m.requirement_id === id)
   // Admins see every program (an empty one needs its first requirement);
   // people who run something see only the programs their requirements are in.
@@ -397,7 +401,7 @@ export function ManageRequirements({
             </h2>
             <InfoHint
               label="About managing requirements"
-              text="New requirements start as drafts that members cannot see; publish them when the set is ready. For 48 hours after publishing an admin can still correct a mistake; from then on they can be made easier but not harder. Create what members owe this term: tasks, payments, event attendance, or a number to reach such as service hours. Give it to everyone or to chosen roles, positions or subgroups. A requirement given to a position follows the office, so it moves to the new officer at turnover. Copy last term's set to avoid retyping, and download a spreadsheet of who has finished for national reporting."
+              text="New requirements start as drafts that members cannot see; publish them when the set is ready. For a short while after publishing (48 hours unless your settings say otherwise) an admin can still correct a mistake; from then on they can be made easier but not harder. Create what members owe this term: tasks, payments, event attendance, or a number to reach such as service hours. Give it to everyone or to chosen roles, positions or subgroups. A requirement given to a position follows the office, so it moves to the new officer at turnover. Copy last term's set to avoid retyping, and download a spreadsheet of who has finished for national reporting."
             />
           </div>
           <p className="text-sm text-muted-foreground mt-0.5">
@@ -511,8 +515,10 @@ export function ManageRequirements({
           drafts={drafts}
           late={needsLateReason(
             active.filter((r) => r.stage === 'published').map((r) => r.published_at),
+            fixHours,
             new Date()
           )}
+          fixHours={fixHours}
           reason={publishReason}
           onReason={setPublishReason}
           error={error}
@@ -800,12 +806,15 @@ function RequirementDialog({
   const [error, setError] = useState('')
 
   // Dates are chapter dates: due = end of that chapter day (Phase 19)
-  const { chapterTimeZone: tz } = useOrg()
-  // For 48 hours after publishing an admin can still correct a mistake.
+  const { chapterTimeZone: tz, effectiveSettings } = useOrg()
+  // For a while after publishing (a chapter setting) an admin can still correct a mistake.
+  const fixHours = fixWindowHours(effectiveSettings)
   const fixing =
-    isAdmin && editing?.stage === 'published' && inFixWindow(editing.published_at, new Date())
+    isAdmin &&
+    editing?.stage === 'published' &&
+    inFixWindow(editing.published_at, fixHours, new Date())
   const fixUntil = fixing
-    ? fixWindowEnds(editing?.published_at ?? null)?.toLocaleString(undefined, {
+    ? fixWindowEnds(editing?.published_at ?? null, fixHours)?.toLocaleString(undefined, {
         weekday: 'long',
         hour: 'numeric',
         minute: '2-digit',
@@ -1701,6 +1710,7 @@ function ProgramDialog({
 function PublishDialog({
   drafts,
   late,
+  fixHours,
   reason,
   onReason,
   error,
@@ -1711,6 +1721,7 @@ function PublishDialog({
   drafts: RequirementRow[]
   /** The term already has requirements published on an earlier day. */
   late: boolean
+  fixHours: number
   reason: string
   onReason: (value: string) => void
   error: string | null
@@ -1723,7 +1734,7 @@ function PublishDialog({
   return (
     <FormDialog
       title={`Publish ${count} requirement${count !== 1 ? 's' : ''}?`}
-      description="Members will see them and be told once. You have 48 hours to correct a mistake. After that they are locked: you can make one easier, but not harder. They cannot go back to drafts, and who they are for cannot change."
+      description={`Members will see them and be told once. ${fixHours > 0 ? `You have ${fixWindowLabel(fixHours)} to correct a mistake. After that they are locked` : 'They are locked right away'}: you can make one easier, but not harder. They cannot go back to drafts, and who they are for cannot change.`}
       onClose={onClose}
       footer={
         <>

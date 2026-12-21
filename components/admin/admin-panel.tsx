@@ -19,6 +19,7 @@ import type { EffectiveSettings } from '@/lib/utils/settings'
 import { CandidatesCard } from './tabs/candidates-card'
 import { ChangeRequestsTab } from './tabs/change-requests-tab'
 import { FeatureFlagsTab } from './tabs/feature-flags-tab'
+import { FixWindowCard } from './tabs/fix-window-card'
 import { HandoverCard } from './tabs/handover-card'
 import { OrgDetailsTab } from './tabs/org-details-tab'
 import { PositionsTab } from './tabs/positions-tab'
@@ -107,6 +108,7 @@ export function AdminPanel({
             <TimeZoneCard />
             <HandoverCard />
             <CandidatesCard />
+            <FixWindowCard />
           </div>
         )}
         {activeTab === 'features' && isSuperUser && <FeatureFlagsTab settings={settings} />}

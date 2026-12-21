@@ -33,6 +33,8 @@ export const groupGeneralSettingsSchema = z
     handover_days: z.number().int().min(0).max(60).optional(),
     // Candidates get the "All active members" requirements (false = they do not)
     candidates_count_as_active: z.boolean().optional(),
+    // Hours after publishing in which an admin can still correct a requirement
+    requirement_fix_hours: z.number().int().min(0).max(168).optional(),
   })
   .strict()
 

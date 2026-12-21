@@ -65,6 +65,14 @@ export const SETTINGS_REGISTRY: SettingDefinition[] = [
     lockable: false,
     national: false,
   },
+  // Hours after publishing in which an admin can still correct a
+  // requirement. The chapter's own call (user decision 2026-12-21).
+  {
+    key: 'general.requirement_fix_hours',
+    label: 'Time to correct a published requirement',
+    lockable: false,
+    national: false,
+  },
 ]
 
 export type TierValues = {
@@ -466,4 +474,33 @@ export function groupOwnCandidatesCountAsActive(groupSettings: unknown): boolean
 export function candidatesCountAsActive(effective: EffectiveSettings | null | undefined): boolean {
   const resolved = effective?.['general.candidates_count_as_active']
   return !(resolved?.source === 'group' && resolved.value === false)
+}
+
+/** Platform default for `general.requirement_fix_hours`. */
+export const DEFAULT_FIX_WINDOW_HOURS = 48
+export const MAX_FIX_WINDOW_HOURS = 168
+
+const saneFixHours = (value: unknown): number =>
+  typeof value === 'number' &&
+  Number.isInteger(value) &&
+  value >= 0 &&
+  value <= MAX_FIX_WINDOW_HOURS
+    ? value
+    : DEFAULT_FIX_WINDOW_HOURS
+
+/**
+ * How many hours after publishing an admin can still correct a requirement
+ * (user decision 2026-12-21). 0 = locked the moment it is published. Read
+ * straight from the group's stored `settings`: no tier above the group sets
+ * it, and the SQL twin `requirement_fix_window(group_id)` reads the same place.
+ */
+export function groupOwnFixWindowHours(groupSettings: unknown): number {
+  const general = isRecord(groupSettings) ? groupSettings.general : null
+  return saneFixHours(isRecord(general) ? general.requirement_fix_hours : undefined)
+}
+
+/** The same, from resolved settings (only the group's own value counts). */
+export function fixWindowHours(effective: EffectiveSettings | null | undefined): number {
+  const resolved = effective?.['general.requirement_fix_hours']
+  return saneFixHours(resolved?.source === 'group' ? resolved.value : undefined)
 }

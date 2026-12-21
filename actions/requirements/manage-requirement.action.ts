@@ -36,6 +36,7 @@ import {
   createRequirementDal,
   getAssignmentSubmissionContextDal,
   getAudienceContext,
+  getFixWindowHoursDal,
   getProgressEntryAssignmentIdDal,
   getProgressEntryMetaDal,
   getRequirementById,
@@ -152,8 +153,11 @@ export const updateRequirement = createOrgAuthenticatedAction<UpdateRequirementI
     if (!current) throw new UserFacingError('That requirement is no longer there')
 
     // For a short while after publishing an admin can still correct it.
-    const fixing = access.canAdmin && inFixWindow(current.published_at, new Date())
-    if (current.stage === 'published' && fixing) {
+    const fixing =
+      access.canAdmin &&
+      current.stage === 'published' &&
+      inFixWindow(current.published_at, await getFixWindowHoursDal(supabase, groupId), new Date())
+    if (fixing) {
       await updateRequirementDal(supabase, id, fields)
     } else if (current.stage === 'published') {
       // Locked: say why before the database refuses (it is the boundary).

@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { DbClient } from '@/dal/types'
 import { UserFacingError } from '@/lib/errors'
 import type { RequirementStage } from '@/lib/utils/requirement-stage'
-import { groupOwnCandidatesCountAsActive } from '@/lib/utils/settings'
+import { groupOwnCandidatesCountAsActive, groupOwnFixWindowHours } from '@/lib/utils/settings'
 
 /**
  * `requirements.audience_status_ids` comes from migration 20261221000004 and
@@ -573,6 +573,12 @@ export async function getProgressEntryMetaDal(
   if (!data) return null
   const ra = data.requirement_assignments as unknown as { requirements: { title: string } }
   return { loggedBy: data.logged_by, requirementTitle: ra.requirements.title }
+}
+
+/** Hours after publishing in which an admin can still correct a requirement. */
+export async function getFixWindowHoursDal(supabase: DbClient, groupId: string): Promise<number> {
+  const { data } = await supabase.from('groups').select('settings').eq('id', groupId).maybeSingle()
+  return groupOwnFixWindowHours(data?.settings)
 }
 
 export async function getAudienceContext(supabase: DbClient, groupId: string, termId: string) {

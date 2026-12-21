@@ -5,6 +5,7 @@ import { assertGroupAdmin } from '@/actions/utils/assert-group-admin'
 import { notifyRequirementsPublished } from '@/dal/notification-triggers'
 import {
   getAudienceContext,
+  getFixWindowHoursDal,
   getRequirementsForGroup,
   insertAssignmentsDal,
   publishRequirementsDal,
@@ -37,6 +38,7 @@ export const publishRequirements = createValidatedOrgAction(
     const reason = input.reason?.trim() || null
     const late = needsLateReason(
       all.filter((r) => r.stage === 'published').map((r) => r.published_at),
+      await getFixWindowHoursDal(supabase, groupId),
       new Date()
     )
     if (late && !reason) {

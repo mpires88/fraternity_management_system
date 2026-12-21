@@ -131,3 +131,22 @@ UPDATE requirements SET published_at = now() - interval '1 hour' WHERE stage = '
 SELECT t.login('aa000000-0000-0000-0000-000000000001');
 SELECT t.ok(t.rows($$UPDATE requirements SET stage = 'published' WHERE id IN ('8a000000-0000-0000-0000-0000000000d1','8a000000-0000-0000-0000-0000000000f2')$$) = 2, 'a forgotten requirement can still be published, into a strict program too');
 ROLLBACK;
+
+BEGIN;  -- the fix window is the group's own setting
+SELECT t.setup_stage();
+UPDATE requirements SET published_at = now() - interval '1 hour' WHERE id = '8a000000-0000-0000-0000-0000000000e1';
+SELECT t.ok(requirement_fix_window('6a000000-0000-0000-0000-000000000001') = interval '48 hours', 'the window is 48 hours until the group says otherwise');
+UPDATE groups SET settings = jsonb_set(coalesce(settings, '{}'::jsonb), '{general}', '{"requirement_fix_hours": 0}') WHERE id = '6a000000-0000-0000-0000-000000000001';
+SELECT t.login('aa000000-0000-0000-0000-000000000001');
+SELECT t.ok(t.rows($$UPDATE requirements SET quota_target = 12 WHERE id = '8a000000-0000-0000-0000-0000000000e1'$$) <= 0, 'set to 0, a requirement is locked the moment it is published');
+RESET ROLE;
+UPDATE groups SET settings = jsonb_set(settings, '{general}', '{"requirement_fix_hours": 168}') WHERE id = '6a000000-0000-0000-0000-000000000001';
+SELECT t.login('aa000000-0000-0000-0000-000000000001');
+SELECT t.ok(t.rows($$UPDATE requirements SET due_at = due_at - interval '1 day' WHERE id = '8a000000-0000-0000-0000-0000000000f1'$$) = 1, 'set to a week, one published three days ago can still be corrected');
+SELECT t.ok(t.rows($$UPDATE requirements SET stage = 'published' WHERE id = '8a000000-0000-0000-0000-0000000000d1'$$) = 1, 'and more can be published without a reason');
+RESET ROLE;
+UPDATE groups SET settings = jsonb_set(settings, '{general}', '{"requirement_fix_hours": "soon"}') WHERE id = '6a000000-0000-0000-0000-000000000001';
+SELECT t.ok(requirement_fix_window('6a000000-0000-0000-0000-000000000001') = interval '48 hours', 'a value that is not a sane number falls back to 48 hours');
+UPDATE groups SET settings = jsonb_set(settings, '{general}', '{"requirement_fix_hours": 500}') WHERE id = '6a000000-0000-0000-0000-000000000001';
+SELECT t.ok(requirement_fix_window('6a000000-0000-0000-0000-000000000001') = interval '48 hours', 'and so does one longer than a week');
+ROLLBACK;

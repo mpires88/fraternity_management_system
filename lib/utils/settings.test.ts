@@ -14,8 +14,10 @@ import {
   describeSettingsTier,
   type EffectiveSettings,
   extractLockedJson,
+  fixWindowHours,
   flattenSettingsJson,
   groupOwnCandidatesCountAsActive,
+  groupOwnFixWindowHours,
   groupOwnTimeZone,
   handoverDays,
   mergeNationalSettingsSections,
@@ -647,5 +649,34 @@ describe('candidates count as active members', () => {
       { set: { [KEY]: false } }
     )
     expect(r.ok && r.settings.general).toEqual({ candidates_count_as_active: false })
+  })
+})
+
+describe('fix window hours', () => {
+  const eff = (value: unknown): EffectiveSettings => ({
+    'general.requirement_fix_hours': { value, source: 'group', locked: false },
+  })
+
+  it('is 48 until the group says otherwise, or when the value is not sane', () => {
+    expect(fixWindowHours(null)).toBe(48)
+    expect(groupOwnFixWindowHours({ general: {} })).toBe(48)
+    for (const bad of ['24', 1.5, -1, 169, null]) {
+      expect(fixWindowHours(eff(bad))).toBe(48)
+      expect(groupOwnFixWindowHours({ general: { requirement_fix_hours: bad } })).toBe(48)
+    }
+  })
+
+  it('accepts 0 (locked right away) through a week', () => {
+    expect(fixWindowHours(eff(0))).toBe(0)
+    expect(fixWindowHours(eff(168))).toBe(168)
+    expect(groupOwnFixWindowHours({ general: { requirement_fix_hours: 24 } })).toBe(24)
+  })
+
+  it('ignores a value from a tier above the group', () => {
+    expect(
+      fixWindowHours({
+        'general.requirement_fix_hours': { value: 0, source: 'national', locked: true },
+      })
+    ).toBe(48)
   })
 })
