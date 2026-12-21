@@ -1,14 +1,35 @@
 'use client'
 
-import { ChevronLeft, ChevronRight, Clock, MapPin } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
-import type { CategoryRow, EventWithCategory } from '@/dal/events'
+import { ChevronLeft, ChevronRight, ClipboardCheck, Clock, MapPin, Plus } from 'lucide-react'
+import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import { useEffect, useMemo, useRef, useState, useTransition } from 'react'
+import { checkInToEvent } from '@/actions/events.action'
+import { EventFormDialog } from '@/components/events/event-form-dialog'
+import { PILL, PILL_BRAND, PILL_QUIET } from '@/components/home/pill-styles'
+import type { EventWithCategory } from '@/dal/events'
 import { useOrg } from '@/lib/context/org-context'
 import { chapterTimeRangeSuffix, deviceTimeZone } from '@/lib/utils/dates'
+import {
+  type AttendanceStatus,
+  canRunCategory,
+  checkinOpen,
+  creatableCategories,
+  type EventAccess,
+  type EventCategory,
+  myAttendanceLine,
+} from '@/lib/utils/events'
 
 type Props = {
   events: EventWithCategory[]
-  categories: CategoryRow[]
+  /** every category of the group, archived ones included */
+  categories: EventCategory[]
+  /** what the viewer may do with events */
+  access: EventAccess
+  /** the viewer's own attendance, by event id */
+  myAttendance: Record<string, AttendanceStatus>
+  /** the Events page address, for the attendance screen links */
+  baseHref: string
 }
 
 type ViewMode = 'week' | 'month' | 'list'
@@ -88,8 +109,12 @@ const FIELD_LABEL = 'px-3.5 text-[11px] font-semibold uppercase tracking-wide te
 const NAV_BUTTON =
   'w-9 h-9 grid place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground transition-colors'
 
-export function EventsCalendar({ events, categories }: Props) {
+export function EventsCalendar({ events, categories, access, myAttendance, baseHref }: Props) {
   const [view, setView] = useState<ViewMode>('list')
+  // null = closed, 'new' = a new event, otherwise the event being edited.
+  const [formFor, setFormFor] = useState<EventWithCategory | 'new' | null>(null)
+  const canCreateIn = creatableCategories(access, categories)
+  const inUse = categories.filter((c) => c.archived_at === null)
   // Any day inside the week (Week view) or month (Month view) being shown.
   const [cursor, setCursor] = useState(() => new Date())
   const [selectedEvent, setSelectedEvent] = useState<EventWithCategory | null>(null)
@@ -164,6 +189,16 @@ export function EventsCalendar({ events, categories }: Props) {
           ))}
         </div>
         <div className="flex items-end gap-3 flex-wrap">
+          {canCreateIn.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setFormFor('new')}
+              className={`${PILL} ${PILL_BRAND} h-9 gap-1.5 md:order-last`}
+            >
+              <Plus size={15} />
+              New event
+            </button>
+          )}
           {view !== 'list' && mounted && (
             <div className="flex items-center gap-1">
               <button
@@ -210,7 +245,7 @@ export function EventsCalendar({ events, categories }: Props) {
               </select>
             </label>
           )}
-          {categories.length > 0 && (
+          {inUse.length > 0 && (
             <label className={FIELD}>
               <span className={FIELD_LABEL}>Filter</span>
               <select
@@ -219,7 +254,7 @@ export function EventsCalendar({ events, categories }: Props) {
                 className="h-9 text-sm border border-border bg-card rounded-full px-3.5 text-foreground focus:outline-none focus:ring-2 focus:ring-brand"
               >
                 <option value="">All categories</option>
-                {categories.map((c) => (
+                {inUse.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
                   </option>
@@ -254,7 +289,30 @@ export function EventsCalendar({ events, categories }: Props) {
 
       {/* Event detail popover */}
       {selectedEvent && (
-        <EventDetail event={selectedEvent} onClose={() => setSelectedEvent(null)} />
+        <EventDetail
+          event={selectedEvent}
+          myStatus={myAttendance[selectedEvent.id] ?? null}
+          canRun={canRunCategory(access, selectedEvent.category_id)}
+          attendanceHref={`${baseHref}/${selectedEvent.id}`}
+          onEdit={() => {
+            setFormFor(selectedEvent)
+            setSelectedEvent(null)
+          }}
+          onClose={() => setSelectedEvent(null)}
+        />
+      )}
+
+      {formFor && (
+        <EventFormDialog
+          editing={formFor === 'new' ? null : formFor}
+          categories={
+            formFor === 'new'
+              ? canCreateIn
+              : // Its own category stays on offer even if the viewer only edits.
+                inUse.filter((c) => canRunCategory(access, c.id) || c.id === formFor.category_id)
+          }
+          onClose={() => setFormFor(null)}
+        />
       )}
     </div>
   )
@@ -679,7 +737,47 @@ function ListItem({
   )
 }
 
-function EventDetail({ event, onClose }: { event: EventWithCategory; onClose: () => void }) {
+function EventDetail({
+  event,
+  myStatus,
+  canRun,
+  attendanceHref,
+  onEdit,
+  onClose,
+}: {
+  event: EventWithCategory
+  myStatus: AttendanceStatus | null
+  canRun: boolean
+  attendanceHref: string
+  onEdit: () => void
+  onClose: () => void
+}) {
+  const router = useRouter()
+  const [isPending, startTransition] = useTransition()
+  const [code, setCode] = useState('')
+  const [checkedIn, setCheckedIn] = useState(false)
+  const [error, setError] = useState('')
+  const takesAttendance = event.takes_attendance === true
+  const status = checkedIn ? 'present' : myStatus
+  const canCheckIn =
+    takesAttendance &&
+    status !== 'present' &&
+    checkinOpen(event.starts_at, event.ends_at, new Date())
+
+  function handleCheckIn(e: React.FormEvent) {
+    e.preventDefault()
+    setError('')
+    startTransition(async () => {
+      const result = await checkInToEvent({ eventId: event.id, code })
+      if (!result.success) {
+        setError(result.error ?? 'That did not work. Please try again.')
+        return
+      }
+      setCheckedIn(true)
+      router.refresh()
+    })
+  }
+
   const start = new Date(event.starts_at)
   const end = event.ends_at ? new Date(event.ends_at) : null
   const color = getEventColor(event)
@@ -733,12 +831,55 @@ function EventDetail({ event, onClose }: { event: EventWithCategory; onClose: ()
             <p className="text-sm text-foreground/80 leading-relaxed">{event.description}</p>
           )}
 
-          <div className="flex justify-end pt-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-full border border-border bg-background px-4 py-1.5 text-[13px] font-semibold text-foreground hover:bg-accent transition-colors"
-            >
+          {takesAttendance && (
+            <div className="rounded-xl bg-muted px-3.5 py-3">
+              <p className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                <ClipboardCheck size={14} className="shrink-0 text-brand" />
+                {canCheckIn
+                  ? 'Check in with the code the officer gives out'
+                  : myAttendanceLine(status, event.starts_at, new Date())}
+              </p>
+              {canCheckIn && (
+                <form onSubmit={handleCheckIn} className="mt-2.5 flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={code}
+                    onChange={(e) => setCode(e.target.value)}
+                    placeholder="Check-in code"
+                    aria-label="Check-in code"
+                    autoCapitalize="characters"
+                    autoComplete="off"
+                    className="h-9 min-w-0 flex-1 rounded-full border border-border bg-card px-3.5 text-sm uppercase tracking-widest text-foreground placeholder:normal-case placeholder:tracking-normal focus:outline-none focus:ring-2 focus:ring-brand"
+                  />
+                  <button
+                    type="submit"
+                    disabled={isPending || code.trim() === ''}
+                    className={`${PILL} ${PILL_BRAND} h-9 disabled:opacity-60`}
+                  >
+                    {isPending ? 'Checking…' : 'Check in'}
+                  </button>
+                </form>
+              )}
+              {error && (
+                <p role="alert" className="mt-2 text-[13px] text-destructive">
+                  {error}
+                </p>
+              )}
+            </div>
+          )}
+
+          <div className="flex flex-wrap justify-end gap-2 pt-2">
+            {canRun && (
+              <button type="button" onClick={onEdit} className={`${PILL} ${PILL_QUIET} mr-auto`}>
+                Edit
+              </button>
+            )}
+            {canRun && takesAttendance && (
+              <Link href={attendanceHref} className={`${PILL} ${PILL_BRAND}`}>
+                Take attendance
+              </Link>
+            )}
+            <button type="button" onClick={onClose} className={`${PILL} ${PILL_QUIET}`}>
               Close
             </button>
           </div>

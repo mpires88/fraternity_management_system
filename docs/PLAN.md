@@ -6,6 +6,49 @@ this document wins.
 
 ## Progress
 
+- **2026-12-21 — Phase 20.8a: event categories and attendance — MIGRATION
+  NOT YET PUSHED.**
+  `supabase/migrations/20261221000014_event_categories_and_attendance.sql`
+  (decisions 10 and 11, without the attendance-rate requirement: that is
+  20.8b).
+  - `event_categories` gains `slug`, `is_preset`, `takes_attendance`,
+    `run_by_position_id`, `archived_at`, `display_order`. Nine presets per
+    group (list in `event_category_presets`; made for existing groups and by
+    trigger for new ones; a category already there under the same name is
+    adopted). Presets can be renamed, not archived or deleted; names are
+    unique per group, archived ones included; admins write, nothing is
+    deleted.
+  - Who runs a category: holders of its position
+    (`get_my_run_event_category_ids`); a chapter meeting with no position
+    chosen is run by the presiding officer. They, and admins, create/edit/
+    delete events in it (`events_*` policies, explicit WITH CHECK;
+    `guard_event_write` freezes `group_id` and checks the category).
+    `events.takes_attendance` starts from the category.
+  - Attendance: `event_attendance` (present | excused; no row = not there)
+    and `event_checkin_codes`, both written only through
+    `set_event_attendance`, `start_event_checkin`, `stop_event_checkin`,
+    `check_in_to_event`; reader `get_event_roster`; `get_my_event_access`.
+    The code works from 15 minutes before the start to the end (3 hours
+    when no end is set). An excused absence needs a reason; at a chapter
+    meeting only the presiding officer (or an admin) excuses.
+  - App: `lib/utils/events.ts` (+tests), `lib/validations/events.ts`,
+    `actions/events.action.ts`, `dal/events.ts`; Events page gets "New
+    event", edit/remove, the member's own mark and code check-in; new page
+    `/events/[id]` for taking attendance; Settings → Calendar → Events
+    (categories card). This is the first general way to create events: until
+    now only recruitment events could be made.
+  - My defaults, user may veto: an admin can also excuse at a chapter
+    meeting; the three meeting presets take attendance by default, the rest
+    do not; a new event's term is the term its date falls in, else the
+    active one; attendance changes are not written to the audit log;
+    recruitment events made from the Recruitment page keep having no
+    category.
+  - Checked: offline RLS suite 639/639 (62 new in
+    `zz_event_attendance.test.sql`), `npm run check`, sample-data
+    screenshots at 1440 and 390. Not checked: signed in, real actions, the
+    hosted database (existing rows in `event_categories` there are adopted
+    by name or left as added categories).
+
 - **2026-12-21 — Phase 20.7: confirmed entries — MIGRATION NOT YET PUSHED.**
   `supabase/migrations/20261221000013_confirmed_entries.sql` (decision 9).
   A requirement counted in entries (kind `quota`) now says who confirms
@@ -203,8 +246,8 @@ this document wins.
   - People → Positions: core offices that can be renamed but not deleted;
     per-office "has a committee" switch; which positions sit on the executive
     board, plus hand-added members marked voting or non-voting — 20.6.
-  - Calendar (new "Events" section): event categories (preset + added ones),
-    who runs each, "attendance is taken" — 20.8.
+  - ~~Calendar (new "Events" section): event categories (preset + added ones),
+    who runs each, "attendance is taken"~~ (built, 20.8a).
   - Minute-taker — parked with minutes.
   - Still open from 2026-12-12: fixed owning level for four keys (national:
     new-member label, bid threshold; chapter: room-draw label, quorum). Today

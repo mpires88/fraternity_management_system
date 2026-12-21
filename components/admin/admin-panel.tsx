@@ -3,6 +3,7 @@
 import {
   Briefcase,
   Calendar,
+  CalendarCheck,
   ClipboardCheck,
   ClipboardList,
   RefreshCw,
@@ -17,10 +18,12 @@ import { Fragment, useMemo, useState } from 'react'
 import type { AdminSettingsData } from '@/dal/admin'
 import type { ChangeRequest } from '@/dal/change-requests'
 import type { PositionRow } from '@/dal/positions'
+import type { EventCategory } from '@/lib/utils/events'
 import type { EffectiveSettings } from '@/lib/utils/settings'
 import { CandidatesCard } from './tabs/candidates-card'
 import { BoardVoteCard, ChangeApprovalCard } from './tabs/change-approval-cards'
 import { ChangeRequestsTab } from './tabs/change-requests-tab'
+import { EventCategoriesCard } from './tabs/event-categories-card'
 import { FeatureFlagsTab } from './tabs/feature-flags-tab'
 import { FixWindowCard } from './tabs/fix-window-card'
 import { HandoverCard } from './tabs/handover-card'
@@ -89,6 +92,13 @@ const ALL_TABS = [
     superOnly: false,
   },
   {
+    id: 'events',
+    group: 'Calendar',
+    label: 'Events',
+    icon: <CalendarCheck size={16} />,
+    superOnly: false,
+  },
+  {
     id: 'requirements',
     group: 'Rules',
     label: 'Requirements',
@@ -106,6 +116,7 @@ export function AdminPanel({
   changeRequests,
   positions,
   members,
+  eventCategories,
   effectiveSettings,
   nationalName,
   overseerName,
@@ -114,6 +125,7 @@ export function AdminPanel({
   isSuperUser: boolean
   changeRequests: ChangeRequest[]
   positions: PositionRow[]
+  eventCategories: EventCategory[]
   members: Array<{ id: string; name: string }>
   effectiveSettings: EffectiveSettings
   nationalName: string | null
@@ -200,6 +212,9 @@ export function AdminPanel({
               <RolloverTab positions={positions} members={members} />
               <HandoverCard />
             </div>
+          )}
+          {activeTab === 'events' && (
+            <EventCategoriesCard categories={eventCategories} positions={positions} />
           )}
           {activeTab === 'requirements' && (
             <div className="space-y-5">
