@@ -33,6 +33,7 @@ export type ProgramRow = {
   earns_label: string | null
   assign_to: string
   audience_role_type_ids: string[] | null
+  audience_status_ids: string[] | null
   audience_position_ids: string[] | null
   audience_subgroup_ids: string[] | null
   is_active: boolean

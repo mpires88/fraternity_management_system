@@ -15,6 +15,10 @@ CREATE OR REPLACE FUNCTION t.setup_excuses() RETURNS void LANGUAGE sql AS $$
     ('c0000000-0000-0000-0000-000000000001','6a000000-0000-0000-0000-000000000001','Service Committee','service','committee','1a000000-0000-0000-0000-000000000002');
   INSERT INTO subgroup_members (subgroup_id, person_id) VALUES
     ('c0000000-0000-0000-0000-000000000001','bb000000-0000-0000-0000-000000000009');
+  -- Joining and taking office now hand out requirements by themselves
+  -- (Phase 20.4); these tests set up their own assignments instead.
+  DELETE FROM requirement_assignments
+    WHERE person_id IN ('bb000000-0000-0000-0000-000000000003','bb000000-0000-0000-0000-000000000009');
   INSERT INTO requirement_managers (requirement_id, subgroup_id) VALUES
     ('8a000000-0000-0000-0000-000000000001','c0000000-0000-0000-0000-000000000001');
   INSERT INTO requirement_assignments (id, requirement_id, person_id) VALUES

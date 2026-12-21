@@ -6,6 +6,39 @@ this document wins.
 
 ## Progress
 
+- **Phase 20.4 "Status audience + automatic assignment" built (2026-12-21) —
+  MIGRATION NOT YET PUSHED.**
+  `supabase/migrations/20261221000004_requirement_audience_auto_assign.sql`:
+  `audience_status_ids` + `'statuses'` in the `assign_to` check on
+  `requirements` and `requirement_programs`; internal
+  `requirement_audience_person_ids(requirement)` (the SQL twin of
+  `expandAudience` — keep the two in step) and
+  `sync_requirement_assignments(group, person?)`, both service-role only;
+  triggers on `group_memberships` (insert, status/role/ended change),
+  `position_assignments` (insert), `subgroup_members` (insert, left_at) and
+  `terms` (becoming active). Rules: only the group's ACTIVE term is touched
+  (earlier terms are history); add-only, nobody loses a requirement or its
+  progress automatically; a requirement whose date has passed is not given
+  to late arrivals; archived and "chosen people" requirements are skipped; a
+  failure is logged and never blocks the membership change. No notification
+  is sent for an automatic assignment (added without being asked: the
+  past-date skip — veto if unwanted). **Proven offline only**
+  (`test/rls-local/applied/requirement_audience.test.sql`, 31 assertions;
+  whole suite 293/293; the three earlier requirement test setups now clear
+  the auto-made assignments before making their own). App: "Chosen statuses"
+  in the requirement and program forms (page loads `getStatusOptionsDal`),
+  `describeAudience` names the choice in lists ("Status: Candidate"),
+  `expandAudience` handles statuses, copy between terms carries them.
+  `dal/requirements.ts` has an `untyped()` shim for the new column (drop
+  after `npm run types:db`). NOT verified: signed in, hosted DB, real
+  actions. **User step:** `supabase db push`, then `npm run types:db`.
+  **User note (2026-12-21):** programs can change from one term or year to
+  the next and that must never affect earlier requirements; a brother here
+  for 8 terms has 8 separate chapter-meeting requirements. This is how it
+  works: programs, requirements and assignments belong to ONE term; copying
+  makes new rows; nothing automatic touches a term that is not active.
+  **Still open:** what happens to OPEN items when someone leaves an
+  audience mid-term (today: nothing, they keep them).
 - **Phase 20.3 "Programs" built (2026-12-21) — MIGRATION NOT YET PUSHED.**
   `supabase/migrations/20261221000003_requirement_programs.sql`: tables
   `requirement_programs` (per group + term; name unique among active ones;
@@ -4342,7 +4375,9 @@ the screen ("Yours: another officer confirms it").
 #### Open points (proposed defaults — confirm with the user when the sub-phase starts)
 
 - Audience change mid-program: keep finished items, drop open ones.
-- A program that runs past one term: carry open items into the next term.
+- ~~A program that runs past one term carries open items~~ — settled by
+  the user 2026-12-21: programs and requirements belong to one term; each
+  term has its own, and earlier terms are never changed.
 - Finishing a program only shows "finished"; it never changes status by
   itself.
 - Whether position-based executive board members are always voting.

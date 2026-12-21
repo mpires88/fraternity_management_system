@@ -12,7 +12,7 @@ import type { ProgramFirmness, ProgramRow } from '@/lib/utils/requirement-progra
 const untyped = (supabase: DbClient) => supabase as unknown as SupabaseClient
 
 const PROGRAM_COLUMNS =
-  'id, term_id, name, description, firmness, earns_label, assign_to, audience_role_type_ids, audience_position_ids, audience_subgroup_ids, is_active, requirement_program_managers(position_id, subgroup_id, positions(title), subgroups(name))'
+  'id, term_id, name, description, firmness, earns_label, assign_to, audience_role_type_ids, audience_status_ids, audience_position_ids, audience_subgroup_ids, is_active, requirement_program_managers(position_id, subgroup_id, positions(title), subgroups(name))'
 
 type RawProgram = Omit<ProgramRow, 'managers'> & {
   requirement_program_managers: {
@@ -90,6 +90,7 @@ export type ProgramFields = {
   earns_label: string | null
   assign_to: string
   audience_role_type_ids: string[] | null
+  audience_status_ids: string[] | null
   audience_position_ids: string[] | null
   audience_subgroup_ids: string[] | null
 }

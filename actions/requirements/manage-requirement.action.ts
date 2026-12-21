@@ -86,6 +86,7 @@ export const createRequirement = createOrgAuthenticatedAction<CreateRequirementI
       {
         assign_to: input.assign_to,
         audience_role_type_ids: input.audience_role_type_ids,
+        audience_status_ids: input.audience_status_ids,
         audience_position_ids: input.audience_position_ids,
         audience_subgroup_ids: input.audience_subgroup_ids,
         custom_person_ids: input.custom_person_ids,
@@ -240,6 +241,7 @@ export const syncRequirementAssignments = createOrgAuthenticatedAction<SyncInput
       {
         assign_to: req.assign_to as 'all_active',
         audience_role_type_ids: req.audience_role_type_ids,
+        audience_status_ids: req.audience_status_ids,
         audience_position_ids: req.audience_position_ids,
         audience_subgroup_ids: req.audience_subgroup_ids,
       },
@@ -307,6 +309,7 @@ export const cloneRequirementsFromTerm = createOrgAuthenticatedAction<CloneInput
           earns_label: program.earns_label,
           assign_to: program.assign_to,
           audience_role_type_ids: program.audience_role_type_ids,
+          audience_status_ids: program.audience_status_ids,
           audience_position_ids: program.audience_position_ids,
           audience_subgroup_ids: program.audience_subgroup_ids,
         }
@@ -352,6 +355,7 @@ export const cloneRequirementsFromTerm = createOrgAuthenticatedAction<CloneInput
         requires_verification: req.requires_verification,
         assign_to: req.assign_to,
         audience_role_type_ids: req.audience_role_type_ids,
+        audience_status_ids: req.audience_status_ids,
         audience_position_ids: req.audience_position_ids,
         audience_subgroup_ids: req.audience_subgroup_ids,
         term_id: input.targetTermId,
@@ -376,6 +380,7 @@ export const cloneRequirementsFromTerm = createOrgAuthenticatedAction<CloneInput
         {
           assign_to: req.assign_to as 'all_active',
           audience_role_type_ids: req.audience_role_type_ids,
+          audience_status_ids: req.audience_status_ids,
           audience_position_ids: req.audience_position_ids,
           audience_subgroup_ids: req.audience_subgroup_ids,
         },

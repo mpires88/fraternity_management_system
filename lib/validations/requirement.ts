@@ -1,7 +1,14 @@
 import { z } from 'zod'
 import { EXCUSE_REASON_MAX, EXCUSE_REASON_MIN } from '@/lib/utils/requirement-excuses'
 
-const assignToEnum = z.enum(['all_active', 'role_types', 'positions', 'subgroups', 'custom'])
+const assignToEnum = z.enum([
+  'all_active',
+  'role_types',
+  'statuses',
+  'positions',
+  'subgroups',
+  'custom',
+])
 const kindEnum = z.enum(['task', 'payment', 'attendance', 'quota'])
 
 export const createRequirementSchema = z
@@ -23,6 +30,7 @@ export const createRequirementSchema = z
     requires_verification: z.boolean().optional(),
     assign_to: assignToEnum,
     audience_role_type_ids: z.array(z.string().uuid()).nullable().optional(),
+    audience_status_ids: z.array(z.string().uuid()).nullable().optional(),
     audience_position_ids: z.array(z.string().uuid()).nullable().optional(),
     audience_subgroup_ids: z.array(z.string().uuid()).nullable().optional(),
     custom_person_ids: z.array(z.string().uuid()).nullable().optional(),
@@ -101,8 +109,9 @@ const programFields = {
   description: z.string().trim().max(2000).nullable(),
   firmness: z.enum(['flexible', 'strict']),
   earns_label: z.string().trim().max(120).nullable(),
-  assign_to: z.enum(['all_active', 'role_types', 'positions', 'subgroups']),
+  assign_to: z.enum(['all_active', 'role_types', 'statuses', 'positions', 'subgroups']),
   audience_role_type_ids: z.array(z.string().uuid()).nullable(),
+  audience_status_ids: z.array(z.string().uuid()).nullable(),
   audience_position_ids: z.array(z.string().uuid()).nullable(),
   audience_subgroup_ids: z.array(z.string().uuid()).nullable(),
   manager_position_ids: z.array(z.string().uuid()),

@@ -1,5 +1,13 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
 import type { DbClient } from '@/dal/types'
 import { UserFacingError } from '@/lib/errors'
+
+/**
+ * `requirements.audience_status_ids` comes from migration 20261221000004 and
+ * is not in the generated types until `npm run types:db` is re-run.
+ * TODO: drop this (use `supabase` directly) once types.ts is regenerated.
+ */
+const untyped = (supabase: DbClient) => supabase as unknown as SupabaseClient
 
 export type RequirementRow = {
   id: string
@@ -14,6 +22,7 @@ export type RequirementRow = {
   requires_verification: boolean
   assign_to: string
   audience_role_type_ids: string[] | null
+  audience_status_ids: string[] | null
   audience_position_ids: string[] | null
   audience_subgroup_ids: string[] | null
   is_active: boolean
@@ -102,6 +111,8 @@ export async function getRequirementsForGroup(
     requires_verification: r.requires_verification,
     assign_to: r.assign_to,
     audience_role_type_ids: r.audience_role_type_ids,
+    audience_status_ids:
+      (r as { audience_status_ids?: string[] | null }).audience_status_ids ?? null,
     audience_position_ids: r.audience_position_ids,
     audience_subgroup_ids: r.audience_subgroup_ids,
     is_active: r.is_active,
@@ -174,7 +185,11 @@ export async function getMyAssignmentForRequirement(
 
 export async function getRequirementById(supabase: DbClient, requirementId: string) {
   const { data } = await supabase.from('requirements').select('*').eq('id', requirementId).single()
-  return data
+  if (!data) return null
+  // Not in the generated types yet (see `untyped` above); `*` returns it.
+  const audienceStatusIds =
+    (data as { audience_status_ids?: string[] | null }).audience_status_ids ?? null
+  return { ...data, audience_status_ids: audienceStatusIds }
 }
 
 export async function getRequirementDetail(
@@ -220,12 +235,13 @@ export async function createRequirementDal(
     requires_verification?: boolean
     assign_to: string
     audience_role_type_ids?: string[] | null
+    audience_status_ids?: string[] | null
     audience_position_ids?: string[] | null
     audience_subgroup_ids?: string[] | null
     term_id: string
   }
 ): Promise<string> {
-  const { data, error } = await supabase
+  const { data, error } = await untyped(supabase)
     .from('requirements')
     .insert({
       group_id: groupId,
@@ -241,6 +257,7 @@ export async function createRequirementDal(
       requires_verification: input.requires_verification ?? false,
       assign_to: input.assign_to,
       audience_role_type_ids: input.audience_role_type_ids ?? null,
+      audience_status_ids: input.audience_status_ids ?? null,
       audience_position_ids: input.audience_position_ids ?? null,
       audience_subgroup_ids: input.audience_subgroup_ids ?? null,
       term_id: input.term_id,
@@ -249,7 +266,7 @@ export async function createRequirementDal(
     .single()
 
   if (error || !data) throw new UserFacingError(error?.message ?? 'Failed to create requirement')
-  return data.id
+  return (data as { id: string }).id
 }
 
 export async function updateRequirementDal(
@@ -496,7 +513,7 @@ export async function getAudienceContext(supabase: DbClient, groupId: string, te
   const [membersRes, holdersRes, subMembersRes] = await Promise.all([
     supabase
       .from('group_memberships')
-      .select('person_id, role_type_id, status_definitions!inner(slug)')
+      .select('person_id, role_type_id, status_id, status_definitions!inner(slug)')
       .eq('group_id', groupId)
       .is('ended_at', null),
     supabase
@@ -515,6 +532,7 @@ export async function getAudienceContext(supabase: DbClient, groupId: string, te
     members: (membersRes.data ?? []).map((m) => ({
       person_id: m.person_id,
       role_type_id: m.role_type_id,
+      status_id: m.status_id,
       status_slug: (m.status_definitions as { slug: string })?.slug ?? 'active',
     })),
     positionHolders: (holdersRes.data ?? []).map((h) => ({
@@ -541,6 +559,7 @@ export type CloneableRequirement = {
   requires_verification: boolean
   assign_to: string
   audience_role_type_ids: string[] | null
+  audience_status_ids: string[] | null
   audience_position_ids: string[] | null
   audience_subgroup_ids: string[] | null
 }
@@ -550,10 +569,10 @@ export async function getRequirementsForClone(
   groupId: string,
   termId: string
 ): Promise<CloneableRequirement[]> {
-  const { data } = await supabase
+  const { data } = await untyped(supabase)
     .from('requirements')
     .select(
-      'id, title, description, kind, due_at, occurs_at, amount_cents, quota_target, quota_unit, requires_verification, assign_to, audience_role_type_ids, audience_position_ids, audience_subgroup_ids'
+      'id, title, description, kind, due_at, occurs_at, amount_cents, quota_target, quota_unit, requires_verification, assign_to, audience_role_type_ids, audience_status_ids, audience_position_ids, audience_subgroup_ids'
     )
     .eq('group_id', groupId)
     .eq('term_id', termId)

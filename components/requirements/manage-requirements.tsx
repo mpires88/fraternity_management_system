@@ -43,6 +43,7 @@ import {
   type ProgramFirmness,
   type ProgramRow,
 } from '@/lib/utils/requirement-programs'
+import { describeAudience } from '@/lib/utils/requirements'
 
 type AudienceOption = { id: string; name: string }
 
@@ -66,6 +67,7 @@ type Props = {
   termId: string
   termName: string
   roleTypes: AudienceOption[]
+  statuses: AudienceOption[]
   positions: AudienceOption[]
   subgroups: AudienceOption[]
   otherTerms: TermOption[]
@@ -99,14 +101,6 @@ const KINDS: { value: string; label: string; help: string; icon: LucideIcon }[] 
 ]
 const KIND_BY_VALUE = new Map(KINDS.map((k) => [k.value, k]))
 
-const ASSIGN_TO_LABELS: Record<string, string> = {
-  all_active: 'All active members',
-  role_types: 'Chosen roles',
-  positions: 'Chosen positions',
-  subgroups: 'Chosen subgroups',
-  custom: 'Chosen people',
-}
-
 const CARD = 'rounded-2xl border border-border bg-card'
 const ERROR_BANNER =
   'rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive'
@@ -126,6 +120,7 @@ export function ManageRequirements({
   termId,
   termName,
   roleTypes,
+  statuses,
   positions,
   subgroups,
   otherTerms,
@@ -146,6 +141,9 @@ export function ManageRequirements({
   const [programDialog, setProgramDialog] = useState<{ editing: ProgramRow | null } | null>(null)
   const [archivingProgram, setArchivingProgram] = useState<ProgramRow | null>(null)
 
+  const audienceNames = Object.fromEntries(
+    [...roleTypes, ...statuses, ...positions, ...subgroups].map((o) => [o.id, o.name])
+  )
   const active = requirements.filter((r) => r.is_active)
   const archived = requirements.filter((r) => !r.is_active)
   const managersFor = (id: string) => managers.filter((m) => m.requirement_id === id)
@@ -262,7 +260,7 @@ export function ManageRequirements({
           <span className="block text-[13px] text-muted-foreground md:truncate">
             {kind?.label ?? req.kind}
             {' · '}
-            {ASSIGN_TO_LABELS[req.assign_to] ?? req.assign_to}
+            {describeAudience(req, audienceNames)}
             {req.due_at && (
               <>
                 {' · Due '}
@@ -312,7 +310,7 @@ export function ManageRequirements({
               onClick={() => handleSync(req)}
               disabled={isPending}
               aria-label={`Update members for ${req.title}`}
-              title="Update members: give it to people who joined or changed roles since it was created"
+              title="Update members: this happens by itself during the term. Use it to catch up anyone still missing."
               className={ICON_ACTION}
             >
               <UserRoundPlus className="h-4 w-4" aria-hidden="true" />
@@ -493,6 +491,7 @@ export function ManageRequirements({
             {section.program ? (
               <ProgramHeader
                 program={section.program}
+                audienceNames={audienceNames}
                 count={section.items.length}
                 isAdmin={isAdmin}
                 busy={isPending}
@@ -621,6 +620,7 @@ export function ManageRequirements({
           editing={programDialog.editing}
           termId={termId}
           roleTypes={roleTypes}
+          statuses={statuses}
           positions={positions}
           subgroups={subgroups}
           onClose={() => setProgramDialog(null)}
@@ -636,6 +636,7 @@ export function ManageRequirements({
           currentManagers={editing ? managersFor(editing.id) : []}
           termId={termId}
           roleTypes={roleTypes}
+          statuses={statuses}
           positions={positions}
           subgroups={subgroups}
           onClose={() => setDialogOpen(false)}
@@ -654,6 +655,7 @@ type DialogProps = {
   currentManagers: RequirementManagerRow[]
   termId: string
   roleTypes: AudienceOption[]
+  statuses: AudienceOption[]
   positions: AudienceOption[]
   subgroups: AudienceOption[]
   onClose: () => void
@@ -671,6 +673,7 @@ type FormState = {
   requires_verification: boolean
   assign_to: string
   audience_role_type_ids: string[]
+  audience_status_ids: string[]
   audience_position_ids: string[]
   audience_subgroup_ids: string[]
   manager_position_ids: string[]
@@ -686,6 +689,7 @@ function RequirementDialog({
   currentManagers,
   termId,
   roleTypes,
+  statuses,
   positions,
   subgroups,
   onClose,
@@ -711,6 +715,7 @@ function RequirementDialog({
     assign_to: editing?.assign_to ?? startProgram?.assign_to ?? 'all_active',
     audience_role_type_ids:
       editing?.audience_role_type_ids ?? startProgram?.audience_role_type_ids ?? [],
+    audience_status_ids: editing?.audience_status_ids ?? startProgram?.audience_status_ids ?? [],
     audience_position_ids:
       editing?.audience_position_ids ?? startProgram?.audience_position_ids ?? [],
     audience_subgroup_ids:
@@ -735,6 +740,7 @@ function RequirementDialog({
             program_id: programId,
             assign_to: program.assign_to,
             audience_role_type_ids: program.audience_role_type_ids ?? [],
+            audience_status_ids: program.audience_status_ids ?? [],
             audience_position_ids: program.audience_position_ids ?? [],
             audience_subgroup_ids: program.audience_subgroup_ids ?? [],
           }
@@ -744,6 +750,7 @@ function RequirementDialog({
   function toggleArrayItem(
     key:
       | 'audience_role_type_ids'
+      | 'audience_status_ids'
       | 'audience_position_ids'
       | 'audience_subgroup_ids'
       | 'manager_position_ids'
@@ -801,6 +808,7 @@ function RequirementDialog({
           assign_to: form.assign_to as 'all_active',
           audience_role_type_ids:
             form.assign_to === 'role_types' ? form.audience_role_type_ids : null,
+          audience_status_ids: form.assign_to === 'statuses' ? form.audience_status_ids : null,
           audience_position_ids: form.assign_to === 'positions' ? form.audience_position_ids : null,
           audience_subgroup_ids: form.assign_to === 'subgroups' ? form.audience_subgroup_ids : null,
           manager_position_ids: form.manager_position_ids,
@@ -827,11 +835,17 @@ function RequirementDialog({
   const audience =
     form.assign_to === 'role_types'
       ? { key: 'audience_role_type_ids' as const, label: 'Which roles', options: roleTypes }
-      : form.assign_to === 'positions'
-        ? { key: 'audience_position_ids' as const, label: 'Which positions', options: positions }
-        : form.assign_to === 'subgroups'
-          ? { key: 'audience_subgroup_ids' as const, label: 'Which subgroups', options: subgroups }
-          : null
+      : form.assign_to === 'statuses'
+        ? { key: 'audience_status_ids' as const, label: 'Which statuses', options: statuses }
+        : form.assign_to === 'positions'
+          ? { key: 'audience_position_ids' as const, label: 'Which positions', options: positions }
+          : form.assign_to === 'subgroups'
+            ? {
+                key: 'audience_subgroup_ids' as const,
+                label: 'Which subgroups',
+                options: subgroups,
+              }
+            : null
   const audienceMissing = audience !== null && form[audience.key].length === 0
 
   return (
@@ -1068,16 +1082,16 @@ function RequirementDialog({
               className={FIELD_INPUT}
             >
               <option value="all_active">All active members</option>
+              <option value="statuses">Chosen statuses</option>
               <option value="role_types">Chosen roles</option>
               <option value="positions">Chosen positions</option>
               <option value="subgroups">Chosen subgroups</option>
             </select>
-            {form.assign_to === 'positions' && (
-              <p className={HELP}>
-                It follows the office, not the person: when a new officer takes over, it moves to
-                them.
-              </p>
-            )}
+            <p className={HELP}>
+              {form.assign_to === 'positions'
+                ? 'Whoever takes one of these offices during the term gets it too.'
+                : 'Anyone who comes into this during the term gets it by themselves. Nobody loses it automatically.'}
+            </p>
           </div>
         )}
 
@@ -1168,6 +1182,7 @@ function CheckboxGroup({
 /** The strip at the top of a program's card: what it is, who it is for, who runs it. */
 function ProgramHeader({
   program,
+  audienceNames,
   count,
   isAdmin,
   busy,
@@ -1176,6 +1191,7 @@ function ProgramHeader({
   onArchive,
 }: {
   program: ProgramRow
+  audienceNames: Record<string, string>
   count: number
   isAdmin: boolean
   busy: boolean
@@ -1186,7 +1202,7 @@ function ProgramHeader({
   const strict = program.firmness === 'strict'
   const runBy = joinNames(program.managers.map((m) => m.name))
   const facts: { label: string; value: string }[] = [
-    { label: 'For', value: ASSIGN_TO_LABELS[program.assign_to] ?? program.assign_to },
+    { label: 'For', value: describeAudience(program, audienceNames) },
     { label: 'Run by', value: runBy || 'Admins' },
     ...(program.earns_label ? [{ label: 'Earns', value: program.earns_label }] : []),
   ]
@@ -1263,6 +1279,7 @@ type ProgramFormState = {
   earns_label: string
   assign_to: string
   audience_role_type_ids: string[]
+  audience_status_ids: string[]
   audience_position_ids: string[]
   audience_subgroup_ids: string[]
   manager_position_ids: string[]
@@ -1271,6 +1288,7 @@ type ProgramFormState = {
 
 type ProgramArrayKey =
   | 'audience_role_type_ids'
+  | 'audience_status_ids'
   | 'audience_position_ids'
   | 'audience_subgroup_ids'
   | 'manager_position_ids'
@@ -1281,6 +1299,7 @@ function ProgramDialog({
   editing,
   termId,
   roleTypes,
+  statuses,
   positions,
   subgroups,
   onClose,
@@ -1288,6 +1307,7 @@ function ProgramDialog({
   editing: ProgramRow | null
   termId: string
   roleTypes: AudienceOption[]
+  statuses: AudienceOption[]
   positions: AudienceOption[]
   subgroups: AudienceOption[]
   onClose: () => void
@@ -1302,6 +1322,7 @@ function ProgramDialog({
     earns_label: editing?.earns_label ?? '',
     assign_to: editing?.assign_to ?? 'all_active',
     audience_role_type_ids: editing?.audience_role_type_ids ?? [],
+    audience_status_ids: editing?.audience_status_ids ?? [],
     audience_position_ids: editing?.audience_position_ids ?? [],
     audience_subgroup_ids: editing?.audience_subgroup_ids ?? [],
     manager_position_ids:
@@ -1324,11 +1345,17 @@ function ProgramDialog({
   const audience =
     form.assign_to === 'role_types'
       ? { key: 'audience_role_type_ids' as const, label: 'Which roles', options: roleTypes }
-      : form.assign_to === 'positions'
-        ? { key: 'audience_position_ids' as const, label: 'Which positions', options: positions }
-        : form.assign_to === 'subgroups'
-          ? { key: 'audience_subgroup_ids' as const, label: 'Which subgroups', options: subgroups }
-          : null
+      : form.assign_to === 'statuses'
+        ? { key: 'audience_status_ids' as const, label: 'Which statuses', options: statuses }
+        : form.assign_to === 'positions'
+          ? { key: 'audience_position_ids' as const, label: 'Which positions', options: positions }
+          : form.assign_to === 'subgroups'
+            ? {
+                key: 'audience_subgroup_ids' as const,
+                label: 'Which subgroups',
+                options: subgroups,
+              }
+            : null
   const audienceMissing = audience !== null && form[audience.key].length === 0
 
   function handleSubmit(e: React.FormEvent) {
@@ -1341,6 +1368,7 @@ function ProgramDialog({
       earns_label: form.earns_label || null,
       assign_to: form.assign_to,
       audience_role_type_ids: form.audience_role_type_ids,
+      audience_status_ids: form.audience_status_ids,
       audience_position_ids: form.audience_position_ids,
       audience_subgroup_ids: form.audience_subgroup_ids,
       manager_position_ids: form.manager_position_ids,
@@ -1478,6 +1506,7 @@ function ProgramDialog({
             className={FIELD_INPUT}
           >
             <option value="all_active">All active members</option>
+            <option value="statuses">Chosen statuses</option>
             <option value="role_types">Chosen roles</option>
             <option value="positions">Chosen positions</option>
             <option value="subgroups">Chosen subgroups</option>

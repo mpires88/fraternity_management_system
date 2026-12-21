@@ -41,6 +41,7 @@ function toFields(input: ProgramInput): ProgramFields {
     earns_label: input.earns_label || null,
     assign_to: input.assign_to,
     audience_role_type_ids: input.assign_to === 'role_types' ? input.audience_role_type_ids : null,
+    audience_status_ids: input.assign_to === 'statuses' ? input.audience_status_ids : null,
     audience_position_ids: input.assign_to === 'positions' ? input.audience_position_ids : null,
     audience_subgroup_ids: input.assign_to === 'subgroups' ? input.audience_subgroup_ids : null,
   }

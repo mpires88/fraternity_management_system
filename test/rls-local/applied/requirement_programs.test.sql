@@ -18,6 +18,10 @@ CREATE OR REPLACE FUNCTION t.setup_programs() RETURNS void LANGUAGE sql AS $$
     ('c0000000-0000-0000-0000-000000000001','6a000000-0000-0000-0000-000000000001','Service Committee','service','committee','1a000000-0000-0000-0000-000000000002');
   INSERT INTO subgroup_members (subgroup_id, person_id) VALUES
     ('c0000000-0000-0000-0000-000000000001','bb000000-0000-0000-0000-000000000009');
+  -- Joining and taking office now hand out requirements by themselves
+  -- (Phase 20.4); these tests set up their own assignments instead.
+  DELETE FROM requirement_assignments
+    WHERE person_id IN ('bb000000-0000-0000-0000-000000000003','bb000000-0000-0000-0000-000000000009');
   INSERT INTO requirement_programs (id, group_id, term_id, name, firmness, earns_label) VALUES
     ('9a000000-0000-0000-0000-000000000001','6a000000-0000-0000-0000-000000000001','3a000000-0000-0000-0000-000000000001','Chapter obligations','flexible','Good standing'),
     ('9a000000-0000-0000-0000-000000000002','6a000000-0000-0000-0000-000000000001','3a000000-0000-0000-0000-000000000009','Next term program','strict',NULL),

@@ -4,7 +4,12 @@ import { MyRequirements } from '@/components/requirements/my-requirements'
 import { PageHeader } from '@/components/ui/page-header'
 import { SegmentedLinks } from '@/components/ui/segmented-links'
 import { getGroupContext } from '@/dal/group-context'
-import { getOtherTermsDal, getRoleTypeOptionsDal, getSubgroupOptionsDal } from '@/dal/lookups'
+import {
+  getOtherTermsDal,
+  getRoleTypeOptionsDal,
+  getStatusOptionsDal,
+  getSubgroupOptionsDal,
+} from '@/dal/lookups'
 import { getPositionsForGroupDal } from '@/dal/positions'
 import { getActiveTermDal } from '@/dal/recruitment'
 import { getMyExcuseRequestsDal } from '@/dal/requirement-excuses'
@@ -124,6 +129,7 @@ export default async function RequirementsPage({
     allPrograms,
     programIdByRequirement,
     roleTypeRows,
+    statusRows,
     positionRows,
     subgroupRows,
     otherTerms,
@@ -139,6 +145,7 @@ export default async function RequirementsPage({
       requirements.map((r) => r.id)
     ),
     getRoleTypeOptionsDal(supabase, ctx.group.id),
+    getStatusOptionsDal(supabase, ctx.group.id),
     getPositionsForGroupDal(supabase, ctx.group.id),
     getSubgroupOptionsDal(supabase, ctx.group.id),
     getOtherTermsDal(supabase, ctx.group.id, activeTerm.id),
@@ -161,6 +168,7 @@ export default async function RequirementsPage({
         termId={activeTerm.id}
         termName={activeTerm.name}
         roleTypes={roleTypeRows.map((r) => ({ id: r.id, name: r.name }))}
+        statuses={statusRows.map((s) => ({ id: s.id, name: s.name }))}
         positions={positionRows.map((p) => ({ id: p.id, name: p.title }))}
         subgroups={subgroupRows}
         otherTerms={otherTerms}
