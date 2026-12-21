@@ -6,6 +6,41 @@ this document wins.
 
 ## Progress
 
+- **2026-12-21 — Phase 20.6b: core offices and office committees —
+  MIGRATION NOT YET PUSHED.**
+  `supabase/migrations/20261221000011_core_offices_and_committees.sql`:
+  - Core list on `system_position_roles` (`is_core`, `requires_feature`,
+    `display_order`): president, vice president, secretary, treasurer for
+    every group; new member educator and recruitment chair with the
+    `recruitment` feature; social chair with `events`; house manager with
+    `house`. Two roles added (`new_member_educator`, `social_chair`);
+    "Rush Chair" default name is now "Recruitment Chair".
+  - A core office can be renamed, never deleted or unlinked
+    (`guard_position_write`; `positions_update` has WITH CHECK; a position
+    cannot change group). A NEW group gets its core offices by trigger.
+    **Existing groups are not auto-filled** (my default, so nothing appears
+    next to offices a chapter already has under its own names): an admin
+    sets each one up in Settings → Positions with "Use an existing
+    position" or "Add it" (`set_core_office` RPC).
+  - `positions.has_committee`: on creates "<title> Committee" under
+    Subgroups, led by the office (holder manages members, as in 20.6a); off
+    archives it; on again brings the same one back with its members. The
+    committee cannot be archived or re-led by hand
+    (`subgroups.office_position_id`). Deleting an ordinary office keeps its
+    committee, archived.
+  - App: `upsertPosition`/`deletePosition` now assert group admin, check the
+    row is in the group and that a row changed (they did neither before);
+    slug is made server-side and no longer collides on a repeated title.
+    Positions tab: "Core offices" card, core/committee tags, locked
+    positions are now editable, "Has a committee" tick box.
+  - Checked: offline RLS suite 455/455 (36 new in `core_offices.test.sql`),
+    `npm run check`, sample-data screenshots at 1440 and 390. NOT checked:
+    signed in, real actions, the hosted database.
+  - Known gap: the subgroup page still shows Archive for an office
+    committee; the database refuses it with a message. Turning a feature on
+    later does not add its core office by itself; it shows as "Not set up
+    yet".
+
 - **2026-12-21 — Phase 20.6a: permanent subgroups and the executive board —
   MIGRATION NOT YET PUSHED.** `supabase/migrations/20261221000010_permanent_subgroups.sql`:
   - Subgroups are archived, never deleted (`archived_at`/`archived_by`, no
