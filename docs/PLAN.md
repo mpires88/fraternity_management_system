@@ -6,6 +6,14 @@ this document wins.
 
 ## Progress
 
+- **Phase 20 written (2026-12-21, docs only).** The requirements design
+  agreed with the user (who runs a requirement, programs, draft → published
+  → locked, excuses, review committee, attendance rate, permanent groups,
+  core offices) is recorded as "Phase 20" below, with ordered sub-phases.
+  Nothing is built. Schema sketches there are proposals; each sub-phase
+  still needs its migration confirmed. Minutes are parked. Creating
+  requirements is desktop only for now.
+
 - **Requirements manage screen restyled (2026-12-21, UI only).**
   `components/requirements/manage-requirements.tsx`: the table became a card
   list (kind icon, title link, "Kind · who it is for · due", finished bar,
@@ -4056,6 +4064,184 @@ home in California the deadline would be 4pm for them."
   housing contract + payment surfaces.
 - **19.6 Server output in the recipient's zone**: reminder cron and notification/
   email text use personal ?? chapter zone.
+
+### Phase 20 — Requirements: who runs them, programs, life cycle, review (APPROVED IN PRINCIPLE by the user 2026-12-21)
+
+Captured from a design discussion with the user on 2026-12-21. The decisions
+below are the user's and are not to be relitigated. **The table/column
+sketches are proposals**: each sub-phase that changes schema or RLS still
+needs the §0 "stop and ask" confirmation of its migration before it is
+written. Build one sub-phase per task, in order; each must leave today's
+requirements working unchanged (a requirement with nobody named to run it
+behaves exactly as now: admins only).
+
+**The general form.** A program answers: *who must do what, by when, to earn
+or keep what.* Examples the design must cover without special-casing any
+group type:
+
+| Program | For | Firm? | Earns |
+|---|---|---|---|
+| New Member Program | status Candidate | Strict | Eligible for initiation |
+| Chapter obligations (dues, service, attendance) | Brothers | Flexible | Good standing |
+| Move-in checklist (housing corp) | Residents | Strict | Cleared to move in |
+| Officer handover | Outgoing officers | Flexible | Nothing, just tracked |
+
+#### Decisions (user, 2026-12-21)
+
+1. **Run by.** A requirement or a program is run by one or more positions
+   and/or subgroups (committees). Anyone who currently holds one of those
+   positions, or is a member of one of those subgroups, can see everyone's
+   progress and act on it (approve, mark complete, record payments). Access
+   follows the office/committee at turnover. Two holders of one position
+   (e.g. two house managers) are equals. All committee members are equal for
+   acting. Every action records who did it; a second person acting on the
+   same item gets "already handled by X" (compare-and-set, recurring finding
+   1) and no second notification.
+2. **Editing.** Only admins and the chair can edit a requirement (title, due
+   date, target, who it is for). Chair = holder(s) of a position it is run
+   by, or the holder of the `head_position_id` of a subgroup it is run by (no
+   head position set → admins only). **Only admins create and archive**
+   requirements and programs; the chair cannot add new ones.
+3. **Excuses.** An admin or the chair (not other committee members) can
+   excuse a person from one item, in strict programs too, and must record a
+   reason. It shows as "Excused" (distinct from Done) with who and why,
+   everywhere progress is shown. (Today's "Waive" becomes this.)
+4. **Who it is for.** Add status as an audience alongside all
+   active/roles/positions/subgroups. Support both status and a new member
+   class subgroup; default to status. Status/role audiences are kept current
+   automatically (no "Update members" press needed).
+5. **Programs.** A named set of requirements with defaults for who it is for
+   and who runs it (a single requirement may differ), a firmness setting
+   (*Flexible*: the people who run it act freely; *Strict*: nothing changes
+   once started, and each candidate class keeps the version it started
+   with), and an optional "what finishing earns" label. Progress is shown
+   across the set ("7 of 12"). Copy from another term works per program;
+   the copy is freely editable while it is a draft.
+6. **Life cycle: draft → published → locked.** Requirements for a term are
+   built as drafts (members see nothing), published in one deliberate step
+   (members are told once), then locked. After locking, *easier* changes
+   (later due date, lower target, excuse) are free; *harder* changes (add a
+   requirement, raise a target, earlier due date, wider audience) are
+   proposals with a reason that need approval, and affected members are
+   notified with the reason and a minimum notice period.
+   - Group setting **who approves**: the presiding officer, or a vote of the
+     executive board.
+   - Group setting **what passes** an executive board vote (majority of the
+     whole board / majority of those voting / two-thirds / unanimous) and
+     **what a tie means** (fails / presiding officer decides). Default: tie
+     fails.
+7. **Candidates.** Candidate requirements are non-negotiable and inform the
+   membership vote. The app does **not** block promoting an unfinished
+   candidate: it shows a readiness list (finished / excused and why /
+   missing) for the head of candidate education, and warns on the status
+   change ("Alex has 2 unfinished items") and lets it proceed. "If the
+   brothers approve someone without complete obligations then that's their
+   choice."
+8. **Unfinished obligations go to a review committee.** Group settings:
+   which subgroup reviews (for the pilot: the Honor Board, chaired by the
+   Sentinel position; may be off) and a **grace period** in days after the
+   due date before someone is referred. The committee sees member, what is
+   unfinished, how overdue, any excuses; records a decision with a note: no
+   action / new deadline / a follow-up obligation for that person only (a
+   fine = payment, or a task, with its own due date, run by the committee) /
+   change of status. The committee's decision is itself the approval for the
+   follow-up (no president/exec step). A committee member on the list cannot
+   see or decide their own case. The member is told they were referred and
+   why. Cases are visible to the committee, admins and that member only. An
+   unfinished follow-up returns to the same case, not a new one. The
+   recorded decision applies a status change directly.
+9. **How progress is recorded.** Four ways: an officer marks it; the member
+   says it is done; the member logs entries toward a number; automatic (from
+   attendance or payments). Per requirement: what an entry records (amount,
+   date, note, optionally another member) and who confirms each entry
+   (nobody / the people who run it / the other member named). **A claim that
+   names another person must be confirmed by that person**; unconfirmed
+   entries do not count; each named person counts once where the requirement
+   says so (e.g. "interview 10 brothers").
+10. **Attendance.** Events record which members attended: an officer marks
+    it, and members can check themselves in with a code that is valid only
+    during the event; the officer can override. New requirement kind
+    *attendance rate*: "attend at least N% of events in [a category | all]
+    this term", filled automatically. Only events that have happened count;
+    a member is measured from their join date; an excused absence is removed
+    from the count. For chapter meetings the presiding officer grants
+    excused absences.
+11. **Event categories.** A preset is created at setup (Chapter meeting,
+    Executive board meeting, Committee meeting, Community service,
+    Philanthropy, Social, Recruitment, Ritual, Other); presets can be
+    renamed, not removed. Admins can add, rename and archive others. Per
+    category: who runs it (position; for chapter meetings the pilot uses the
+    presiding officer) and an "attendance is taken" switch.
+12. **Permanent groups.** Every group gets an executive board (or
+    equivalent, renamable, may be empty) at setup; it cannot be removed. Its
+    members are the holders of positions an admin ticks, plus hand-added
+    people each marked voting or non-voting; votes count voting members.
+    Subgroups are never deleted and never duplicated: they are archived, and
+    names are unique within a group including archived ones (creating a name
+    that matches an archived subgroup offers to bring it back with its
+    history).
+13. **Core offices.** President, Vice President, Secretary, Treasurer, New
+    Member Educator, Social Chair, Recruitment Chair, and House Manager only
+    if the group has a house: cannot be deleted, can be renamed to the
+    organization's title (Commander, Recorder, …). This extends the existing
+    `system_position_roles` list (which lacks New Member Educator and Social
+    Chair) — verify every core office is created and locked at setup.
+14. **Office committees.** A per-position switch set when creating or
+    editing an office, off by default: "has a committee". When on, the
+    office has exactly one committee, which stays with the office through
+    turnover; the holder adds members and runs it.
+15. **Creating and editing requirements and programs is desktop only** for
+    now. On phones the manage list is read-only for those actions (acting on
+    members' progress still works on phones).
+
+#### Explicitly parked (revisit with minutes)
+
+Writing/approving minutes; the minute-taker setting (default Secretary; the
+presiding officer can reassign for one meeting); roll call as the first
+section of the minutes; the simple "draft, then approved at the next
+meeting" flow (user chose this over the fuller SPEC workflow). Until then,
+attendance at a meeting is marked on the event by whoever runs the category;
+roll call later becomes the place that same record is filled in.
+
+#### Sub-phases (build order)
+
+- **20.0 — Desktop screen designs (no schema).** Sample-data mock-ups of the
+  manage screen with programs, the requirement/program form, the readiness
+  list and the review committee, for the user to approve before 20.1.
+- **20.1 — Run by.** `requirement_managers` (requirement_id, position_id |
+  subgroup_id). SECURITY DEFINER helper `get_my_managed_requirement_ids()`;
+  RLS on assignments/progress entries widened to it with explicit WITH CHECK;
+  actions assert admin-or-runs-it (finding 5); edit asserts admin-or-chair;
+  "who did it" shown on rows; notifications to everyone who runs it via the
+  service role (finding 3). Unit tests for the permission resolution.
+- **20.2 — Excuses.** Rename waive → excuse, reason required, admin/chair
+  only, shown everywhere.
+- **20.3 — Programs.** `requirement_programs` (group_id, term_id, name,
+  firmness, earns_label, default audience, managers); `requirements.program_id`;
+  manage screen grouped by program; per-program copy; strict-program version
+  pinning per class.
+- **20.4 — Status audience + automatic assignment.** `audience_status_ids`;
+  assignment sync on membership/status/position/subgroup change; what
+  happens when someone leaves the audience mid-program (keep finished, drop
+  open — proposed, confirm with the user).
+- **20.5 — Draft → published → locked + change proposals.** Group settings
+  for approver, vote rule and tie rule; proposals; notices.
+- **20.6 — Permanent groups and core offices.** Executive board at setup,
+  members by position + hand-added with voting flag; archive-not-delete and
+  unique names for subgroups; core office list; office committees.
+- **20.7 — Entries that name another member, confirmed by them.**
+- **20.8 — Event categories + attendance + attendance-rate requirements.**
+- **20.9 — Readiness list and promotion warning.**
+- **20.10 — Review committee.** Settings, referral after grace period,
+  cases, decisions, follow-up obligations.
+
+#### Open points (proposed defaults — confirm with the user when the sub-phase starts)
+
+- Audience change mid-program: keep finished items, drop open ones.
+- A program that runs past one term: carry open items into the next term.
+- Finishing a program only shows "finished"; it never changes status by
+  itself.
+- Whether position-based executive board members are always voting.
 
 ## 15. Future considerations (beyond the approved 9–16 roadmap; captured 2026-07-23)
 
