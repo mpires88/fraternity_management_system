@@ -6,6 +6,44 @@ this document wins.
 
 ## Progress
 
+- **2026-12-21 — Phase 20.8b: attendance-rate requirements — MIGRATION NOT
+  YET PUSHED.**
+  `supabase/migrations/20261221000015_attendance_rate_requirements.sql`
+  (decision 10).
+  - New requirement kind `attendance_rate`. The share (1–100) is stored in
+    `quota_target`, so the existing publish/lock/proposal rules cover it
+    ("a higher target" needs approval). New column
+    `requirements.rate_category_id` (null = every event that takes
+    attendance); it must be the group's own category and freezes at
+    publishing (after the fix window).
+  - Counting is in the database: `attendance_rate_events` /
+    `attendance_rate_counts` (events of the requirement's group and term
+    that take attendance and are over — past their end, or three hours
+    after the start with no end; from the member's first `started_at` in the
+    group; excused absences left out; rate rounded down; nothing counted =
+    100%). `recount_attendance_rate` writes the rate to
+    `requirement_assignments.progress` and marks it complete only once the
+    requirement has closed (due date, else the day after the term ends) with
+    the rate met; a completed one is never reopened. Triggers recount on
+    attendance marks, on event add/move/remove, and on a new assignment;
+    `refresh_attendance_rates(group)` is called by the two requirements
+    pages because time passing changes a rate with no write. **The Home
+    page does not call it**, so its line can lag until a requirements page
+    is opened.
+  - Readers: `get_attendance_rate_detail(assignment)` (own, admin, runner)
+    and `get_attendance_rate_summary(requirement)` (admin, runner).
+  - App: `lib/utils/attendance-rate.ts` (+ tests); form option "Attendance
+    rate" with share and "Which events count"; member page lists the events
+    counted and how many more are needed; officer page shows each member's
+    count and "At the mark" / "Below N%", with no "Mark done" (Excuse stays).
+  - Checks: offline RLS suite 672/672 (33 new,
+    `test/rls-local/applied/zz_event_attendance_rate.test.sql`);
+    `npm run check` green; sample-data screenshots only. Not checked signed
+    in or against the hosted DB.
+  - Left open: a member who ends the term below the mark simply stays open
+    (what follows is 20.10, the review committee); the term-end completion
+    happens when someone next opens a requirements page, not on a schedule.
+
 - **2026-12-21 — Phase 20.8a: event categories and attendance — MIGRATION
   NOT YET PUSHED.**
   `supabase/migrations/20261221000014_event_categories_and_attendance.sql`

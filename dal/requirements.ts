@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { DbClient } from '@/dal/types'
 import { UserFacingError } from '@/lib/errors'
+import type { RateDetail, RateSummaryRow } from '@/lib/utils/attendance-rate'
 import type { EntryConfirmation } from '@/lib/utils/requirement-entries'
 import type { RequirementStage } from '@/lib/utils/requirement-stage'
 import { groupOwnCandidatesCountAsActive, groupOwnFixWindowHours } from '@/lib/utils/settings'
@@ -27,6 +28,8 @@ export type RequirementRow = {
   entry_confirmation: EntryConfirmation
   /** With a named member: each person counts once. */
   count_each_person_once: boolean
+  /** Attendance rate: the category whose events count; null = all. */
+  rate_category_id: string | null
   assign_to: string
   audience_role_type_ids: string[] | null
   audience_status_ids: string[] | null
@@ -95,6 +98,7 @@ type StageColumns = {
   late_reason: string | null
   entry_confirmation: EntryConfirmation
   count_each_person_once: boolean
+  rate_category_id: string | null
 }
 
 /** Columns from migrations 20261221000007 and …13, not in the generated types yet. */
@@ -109,6 +113,7 @@ function stageColumns(row: unknown): StageColumns {
         ? r.entry_confirmation
         : 'runners',
     count_each_person_once: r.count_each_person_once ?? false,
+    rate_category_id: r.rate_category_id ?? null,
   }
 }
 
@@ -309,6 +314,7 @@ export async function createRequirementDal(
     requires_verification?: boolean
     entry_confirmation?: EntryConfirmation
     count_each_person_once?: boolean
+    rate_category_id?: string | null
     assign_to: string
     audience_role_type_ids?: string[] | null
     audience_status_ids?: string[] | null
@@ -336,6 +342,7 @@ export async function createRequirementDal(
       entry_confirmation: input.entry_confirmation ?? 'runners',
       count_each_person_once:
         input.entry_confirmation === 'named_member' && (input.count_each_person_once ?? false),
+      rate_category_id: input.kind === 'attendance_rate' ? (input.rate_category_id ?? null) : null,
       assign_to: input.assign_to,
       audience_role_type_ids: input.audience_role_type_ids ?? null,
       audience_status_ids: input.audience_status_ids ?? null,
@@ -366,6 +373,7 @@ export async function updateRequirementDal(
     /** How entries are confirmed: only while it is a draft or being fixed. */
     entry_confirmation?: EntryConfirmation
     count_each_person_once?: boolean
+    rate_category_id?: string | null
     /** Who it is for: only while it is a draft (the database refuses later). */
     assign_to?: string
     audience_role_type_ids?: string[] | null
@@ -680,6 +688,7 @@ export type CloneableRequirement = {
   requires_verification: boolean
   entry_confirmation: EntryConfirmation
   count_each_person_once: boolean
+  rate_category_id: string | null
   assign_to: string
   audience_role_type_ids: string[] | null
   audience_status_ids: string[] | null
@@ -695,7 +704,7 @@ export async function getRequirementsForClone(
   const { data } = await untyped(supabase)
     .from('requirements')
     .select(
-      'id, title, description, kind, due_at, occurs_at, amount_cents, quota_target, quota_unit, requires_verification, entry_confirmation, count_each_person_once, assign_to, audience_role_type_ids, audience_status_ids, audience_position_ids, audience_subgroup_ids'
+      'id, title, description, kind, due_at, occurs_at, amount_cents, quota_target, quota_unit, requires_verification, entry_confirmation, count_each_person_once, rate_category_id, assign_to, audience_role_type_ids, audience_status_ids, audience_position_ids, audience_subgroup_ids'
     )
     .eq('group_id', groupId)
     .eq('term_id', termId)
@@ -932,4 +941,39 @@ export async function answerProgressEntryDal(
   })
   if (error || !data) throw new UserFacingError(error?.message ?? 'That did not save')
   return data as EntryAnswer
+}
+
+// --- Attendance-rate requirements (Phase 20.8b) ---
+
+/**
+ * Time passing changes a rate with no write (an event ends, a term closes):
+ * ask the database to recount before showing the requirements pages.
+ */
+export async function refreshAttendanceRatesDal(
+  supabase: DbClient,
+  groupId: string
+): Promise<void> {
+  await untyped(supabase).rpc('refresh_attendance_rates', { p_group_id: groupId })
+}
+
+/** One member's count and the events behind it; null when not allowed. */
+export async function getAttendanceRateDetailDal(
+  supabase: DbClient,
+  assignmentId: string
+): Promise<RateDetail | null> {
+  const { data } = await untyped(supabase).rpc('get_attendance_rate_detail', {
+    p_assignment_id: assignmentId,
+  })
+  return (data as RateDetail | null) ?? null
+}
+
+/** Every member's count on one requirement, by assignment id. */
+export async function getAttendanceRateSummaryDal(
+  supabase: DbClient,
+  requirementId: string
+): Promise<Record<string, RateSummaryRow>> {
+  const { data } = await untyped(supabase).rpc('get_attendance_rate_summary', {
+    p_requirement_id: requirementId,
+  })
+  return Object.fromEntries(((data ?? []) as RateSummaryRow[]).map((r) => [r.assignment_id, r]))
 }

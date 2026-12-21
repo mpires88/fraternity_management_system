@@ -152,12 +152,14 @@ export const updateRequirement = createOrgAuthenticatedAction<UpdateRequirementI
       audience_subgroup_ids,
       entry_confirmation,
       count_each_person_once,
+      rate_category_id,
       ...fields
     } = input
     // How entries are confirmed: a draft, or the short window after publishing.
     const entryRules = {
       ...(entry_confirmation === undefined ? {} : { entry_confirmation }),
       ...(count_each_person_once === undefined ? {} : { count_each_person_once }),
+      ...(rate_category_id === undefined ? {} : { rate_category_id }),
     }
     const access = await assertCanEditRequirement(supabase, groupId, id)
     const current = await getRequirementById(supabase, id)
@@ -198,6 +200,15 @@ export const updateRequirement = createOrgAuthenticatedAction<UpdateRequirementI
       ) {
         throw new UserFacingError(
           'How entries are confirmed cannot change once a requirement is published'
+        )
+      }
+      if (
+        rate_category_id !== undefined &&
+        rate_category_id !==
+          ((current as { rate_category_id?: string | null }).rate_category_id ?? null)
+      ) {
+        throw new UserFacingError(
+          'Which events count cannot change once a requirement is published'
         )
       }
       if (program_id !== undefined && program_id !== currentProgramId) {
@@ -452,6 +463,7 @@ export const cloneRequirementsFromTerm = createOrgAuthenticatedAction<CloneInput
         requires_verification: req.requires_verification,
         entry_confirmation: req.entry_confirmation,
         count_each_person_once: req.count_each_person_once,
+        rate_category_id: req.rate_category_id,
         assign_to: req.assign_to,
         audience_role_type_ids: req.audience_role_type_ids,
         audience_status_ids: req.audience_status_ids,

@@ -6,7 +6,15 @@ import { AssignmentItem, type Tone } from '@/components/requirements/my-requirem
 import { type ProgramInfo, ProgramTag } from '@/components/requirements/requirement-detail'
 import { DeadlineText } from '@/components/ui/zoned-time'
 import type { AssignmentRow, ProgressEntryRow } from '@/dal/requirements'
-import { formatDay } from '@/lib/utils/dates'
+import {
+  eventsNeeded,
+  RATE_EVENT_LABELS,
+  type RateDetail,
+  rateCountsLine,
+  rateOnTrack,
+  rateRuleLabel,
+} from '@/lib/utils/attendance-rate'
+import { formatDay, formatInZone } from '@/lib/utils/dates'
 import { bucketChecklist } from '@/lib/utils/home'
 import {
   type EntryConfirmation,
@@ -21,6 +29,7 @@ const KIND_LABELS: Record<string, string> = {
   payment: 'Payment',
   attendance: 'Attendance',
   quota: 'Quota',
+  attendance_rate: 'Attendance rate',
 }
 
 const HEADING = 'text-base font-semibold tracking-tight mb-2.5'
@@ -34,7 +43,12 @@ type Props = {
     due_at: string | null
     entry_confirmation?: EntryConfirmation
     count_each_person_once?: boolean
+    quota_target?: number | null
   }
+  /** attendance rate: the viewer's count and the events behind it */
+  rate?: RateDetail | null
+  /** attendance rate: the category whose events count; null = all */
+  rateCategoryName?: string | null
   /** the program it is part of, if any */
   program?: ProgramInfo | null
   /** null when the requirement is not assigned to the viewer */
@@ -55,11 +69,15 @@ export function MyRequirementDetail({
   program,
   assignment,
   entries,
+  rate,
+  rateCategoryName,
   excuseRequest,
   everyoneHref,
   today,
   timeZone,
 }: Props) {
+  const isRate = requirement.kind === 'attendance_rate'
+  const needed = rate ? eventsNeeded(rate, rate.target) : 0
   let tone: Tone = 'open'
   if (assignment) {
     const b = bucketChecklist([assignment], today, timeZone)
@@ -84,6 +102,9 @@ export function MyRequirementDetail({
         </h1>
         <p className="text-sm text-muted-foreground mt-0.5">
           {KIND_LABELS[requirement.kind] ?? requirement.kind}
+          {isRate
+            ? ` · ${rateRuleLabel(requirement.quota_target ?? null, rateCategoryName ?? null)}`
+            : ''}
           {requirement.due_at && (
             <>
               {' · Due '}
@@ -134,6 +155,58 @@ export function MyRequirementDetail({
           requirementTitle={requirement.title}
           latest={excuseRequest}
         />
+      )}
+
+      {isRate && rate && (
+        <section>
+          <h2 className={HEADING}>Events counted</h2>
+          <p className="-mt-1.5 mb-2.5 text-[13px] text-muted-foreground">
+            {rateCountsLine(rate)}
+            {assignment && !['complete', 'waived'].includes(assignment.status)
+              ? rateOnTrack(rate.percent, rate.target)
+                ? ' · You are at the mark. It is settled when the requirement closes.'
+                : needed === null
+                  ? ' · You are below the mark.'
+                  : ` · Attend the next ${needed === 1 ? 'event' : `${needed} events`} to reach ${rate.target}%.`
+              : ''}
+          </p>
+          {rate.events.length === 0 ? (
+            <div className={`${CARD} px-5 py-4 text-sm text-muted-foreground`}>
+              No events have happened yet. Only events that are over count, from the day you joined.
+            </div>
+          ) : (
+            <ul className={`${CARD} divide-y divide-border overflow-hidden`}>
+              {rate.events.map((e) => (
+                <li key={e.id} className="flex items-center gap-x-3.5 px-4 py-3 md:px-5">
+                  <span className="flex-1 min-w-0">
+                    <span className="block truncate text-sm font-semibold text-foreground">
+                      {e.title}
+                    </span>
+                    <span className="block text-[13px] text-muted-foreground">
+                      {formatInZone(e.starts_at, timeZone, {
+                        weekday: 'short',
+                        month: 'short',
+                        day: 'numeric',
+                      })}
+                      {e.status === 'excused' ? ' · not counted' : ''}
+                    </span>
+                  </span>
+                  <span
+                    className={`rounded-full text-[11.5px] font-semibold px-2.5 py-1 shrink-0 ${
+                      e.status === 'present'
+                        ? 'bg-success/10 text-success'
+                        : e.status === 'absent'
+                          ? 'bg-destructive/10 text-destructive'
+                          : 'bg-muted text-muted-foreground'
+                    }`}
+                  >
+                    {RATE_EVENT_LABELS[e.status]}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
       )}
 
       {entries.length > 0 && (

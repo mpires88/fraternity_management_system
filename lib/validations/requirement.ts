@@ -10,7 +10,7 @@ const assignToEnum = z.enum([
   'subgroups',
   'custom',
 ])
-const kindEnum = z.enum(['task', 'payment', 'attendance', 'quota'])
+const kindEnum = z.enum(['task', 'payment', 'attendance', 'quota', 'attendance_rate'])
 
 export const createRequirementSchema = z
   .object({
@@ -32,6 +32,8 @@ export const createRequirementSchema = z
     /** Who confirms each logged entry (Phase 20.7). */
     entry_confirmation: z.enum(['none', 'runners', 'named_member']).optional(),
     count_each_person_once: z.boolean().optional(),
+    /** Attendance rate: the category whose events count; null = all (Phase 20.8b). */
+    rate_category_id: z.string().uuid().nullable().optional(),
     assign_to: assignToEnum,
     audience_role_type_ids: z.array(z.string().uuid()).nullable().optional(),
     audience_status_ids: z.array(z.string().uuid()).nullable().optional(),
@@ -53,6 +55,12 @@ export const createRequirementSchema = z
     message: 'Quota requires quota_target',
     path: ['quota_target'],
   })
+  .refine(
+    (d) =>
+      d.kind !== 'attendance_rate' ||
+      (d.quota_target != null && d.quota_target >= 1 && d.quota_target <= 100),
+    { message: 'Enter a share between 1 and 100', path: ['quota_target'] }
+  )
 
 export type CreateRequirementInput = z.infer<typeof createRequirementSchema>
 
@@ -75,6 +83,8 @@ export const updateRequirementSchema = z.object({
   /** Only while it is a draft, or in the short window after publishing. */
   entry_confirmation: z.enum(['none', 'runners', 'named_member']).optional(),
   count_each_person_once: z.boolean().optional(),
+  /** Attendance rate: only while it is a draft, or in the fix window. */
+  rate_category_id: z.string().uuid().nullable().optional(),
   /** Who it is for can change only while it is a draft. */
   assign_to: z.enum(['all_active', 'role_types', 'statuses', 'positions', 'subgroups']).optional(),
   audience_role_type_ids: z.array(z.string().uuid()).nullable().optional(),

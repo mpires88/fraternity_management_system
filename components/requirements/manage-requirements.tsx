@@ -12,6 +12,7 @@ import {
   Lock,
   type LucideIcon,
   Pencil,
+  Percent,
   Plus,
   Send,
   Timer,
@@ -96,8 +97,12 @@ type Props = {
   statuses: AudienceOption[]
   positions: AudienceOption[]
   subgroups: AudienceOption[]
+  /** Event categories, for attendance-rate requirements. */
+  eventCategories: EventCategoryOption[]
   otherTerms: TermOption[]
 }
+
+export type EventCategoryOption = { id: string; name: string; archived: boolean }
 
 const KINDS: { value: string; label: string; help: string; icon: LucideIcon }[] = [
   {
@@ -123,6 +128,12 @@ const KINDS: { value: string; label: string; help: string; icon: LucideIcon }[] 
     label: 'Quota',
     help: 'A number to reach over the term, like 10 service hours.',
     icon: Timer,
+  },
+  {
+    value: 'attendance_rate',
+    label: 'Attendance rate',
+    help: 'A share of events to attend, like 75% of chapter meetings. Counted automatically.',
+    icon: Percent,
   },
 ]
 const KIND_BY_VALUE = new Map(KINDS.map((k) => [k.value, k]))
@@ -150,6 +161,7 @@ export function ManageRequirements({
   statuses,
   positions,
   subgroups,
+  eventCategories,
   otherTerms,
 }: Props) {
   const router = useRouter()
@@ -792,6 +804,7 @@ export function ManageRequirements({
           statuses={statuses}
           positions={positions}
           subgroups={subgroups}
+          eventCategories={eventCategories}
           onClose={() => setDialogOpen(false)}
         />
       )}
@@ -814,6 +827,7 @@ type DialogProps = {
   statuses: AudienceOption[]
   positions: AudienceOption[]
   subgroups: AudienceOption[]
+  eventCategories: EventCategoryOption[]
   onClose: () => void
 }
 
@@ -829,6 +843,8 @@ type FormState = {
   requires_verification: boolean
   entry_confirmation: EntryConfirmation
   count_each_person_once: boolean
+  /** Attendance rate: '' = every event that takes attendance. */
+  rate_category_id: string
   assign_to: string
   audience_role_type_ids: string[]
   audience_status_ids: string[]
@@ -852,6 +868,7 @@ function RequirementDialog({
   statuses,
   positions,
   subgroups,
+  eventCategories,
   onClose,
 }: DialogProps) {
   const router = useRouter()
@@ -890,6 +907,7 @@ function RequirementDialog({
     requires_verification: editing?.requires_verification ?? false,
     entry_confirmation: editing?.entry_confirmation ?? 'runners',
     count_each_person_once: editing?.count_each_person_once ?? false,
+    rate_category_id: editing?.rate_category_id ?? '',
     // A new requirement starts with its program's "who it is for".
     assign_to: editing?.assign_to ?? startProgram?.assign_to ?? 'all_active',
     audience_role_type_ids:
@@ -946,13 +964,21 @@ function RequirementDialog({
     e.preventDefault()
     setError('')
 
+    if (form.kind === 'attendance_rate') {
+      const share = Number(form.quota_target)
+      if (!Number.isInteger(share) || share < 1 || share > 100) {
+        setError('Enter the share to reach as a whole number from 1 to 100.')
+        return
+      }
+    }
+
     // Due = end of that chapter day; the event date = its start
     const rules = {
       due_at: form.due_at ? zonedDayEndIso(form.due_at, tz) : null,
       occurs_at: form.occurs_at ? zonedDayStartIso(form.occurs_at, tz) : null,
       amount_cents: form.amount_dollars ? Math.round(Number(form.amount_dollars) * 100) : null,
       quota_target: form.quota_target ? Number(form.quota_target) : null,
-      requires_verification: form.requires_verification,
+      requires_verification: form.kind === 'attendance_rate' ? false : form.requires_verification,
     }
     // Published = locked: say why here rather than after a round trip.
     let sendForApproval = false
@@ -1027,6 +1053,10 @@ function RequirementDialog({
                   form.entry_confirmation === 'named_member' && form.count_each_person_once,
               }
             : {}),
+          // Which events count is settled when it is published.
+          ...(editing.kind === 'attendance_rate' && (editing.stage === 'draft' || fixing)
+            ? { rate_category_id: form.rate_category_id || null }
+            : {}),
           ...(editing.stage === 'draft'
             ? {
                 assign_to: form.assign_to as 'all_active',
@@ -1060,7 +1090,13 @@ function RequirementDialog({
           amount_cents: form.amount_dollars ? Math.round(Number(form.amount_dollars) * 100) : null,
           quota_target: form.quota_target ? Number(form.quota_target) : null,
           quota_unit: form.quota_unit || null,
-          requires_verification: form.kind === 'quota' ? false : form.requires_verification,
+          requires_verification:
+            form.kind === 'quota' || form.kind === 'attendance_rate'
+              ? false
+              : form.requires_verification,
+          ...(form.kind === 'attendance_rate'
+            ? { rate_category_id: form.rate_category_id || null }
+            : {}),
           ...(form.kind === 'quota'
             ? {
                 entry_confirmation: form.entry_confirmation,
@@ -1327,6 +1363,57 @@ function RequirementDialog({
           </div>
         )}
 
+        {kind === 'attendance_rate' && (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="req-rate" className={FIELD_LABEL}>
+                Share to attend (%)
+              </label>
+              <input
+                id="req-rate"
+                type="number"
+                inputMode="numeric"
+                min="1"
+                max="100"
+                step="1"
+                value={form.quota_target}
+                onChange={(e) => update('quota_target', e.target.value)}
+                placeholder="75"
+                className={FIELD_INPUT}
+              />
+            </div>
+            <div>
+              <label htmlFor="req-rate-category" className={FIELD_LABEL}>
+                Which events count
+              </label>
+              <select
+                id="req-rate-category"
+                value={form.rate_category_id}
+                onChange={(e) => update('rate_category_id', e.target.value)}
+                disabled={!isCreate && !isDraft && !fixing}
+                className={FIELD_INPUT}
+              >
+                <option value="">All events where attendance is taken</option>
+                {eventCategories
+                  .filter((c) => !c.archived || c.id === form.rate_category_id)
+                  .map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+              </select>
+            </div>
+            <p className={`${HELP} sm:col-span-2`}>
+              Filled in automatically from event attendance. Only events that have happened count,
+              each member is measured from the day they joined, and an excused absence is left out.
+              It is settled at the due date, or at the end of the term when there is none.
+              {!isCreate && !isDraft && !fixing
+                ? ' Which events count was settled when the requirement was published.'
+                : ''}
+            </p>
+          </div>
+        )}
+
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {kind === 'attendance' && (
             <div>
@@ -1410,7 +1497,7 @@ function RequirementDialog({
         )}
 
         <label
-          className={`flex cursor-pointer items-start gap-2.5 rounded-xl border border-border px-3.5 py-3 ${kind === 'quota' ? 'hidden' : ''}`}
+          className={`flex cursor-pointer items-start gap-2.5 rounded-xl border border-border px-3.5 py-3 ${kind === 'quota' || kind === 'attendance_rate' ? 'hidden' : ''}`}
         >
           <input
             type="checkbox"

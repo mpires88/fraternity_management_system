@@ -5,6 +5,7 @@ import { ManageRequirements } from '@/components/requirements/manage-requirement
 import { MyRequirements } from '@/components/requirements/my-requirements'
 import { PageHeader } from '@/components/ui/page-header'
 import { SegmentedLinks } from '@/components/ui/segmented-links'
+import { getEventCategoriesDal } from '@/dal/events'
 import { getGroupContext } from '@/dal/group-context'
 import {
   getOtherTermsDal,
@@ -22,6 +23,7 @@ import {
   getEntriesAwaitingMeDal,
   getMyAssignments,
   getRequirementsForGroup,
+  refreshAttendanceRatesDal,
 } from '@/dal/requirements'
 import { createClient, getAuthUser } from '@/lib/supabase/server'
 import { dateInTimeZone } from '@/lib/utils/dates'
@@ -63,6 +65,9 @@ export default async function RequirementsPage({
   // Officers and committee members who run a requirement get the second tab
   // too, limited to the ones they run (Phase 20.1).
   const myAccess = await getMyRequirementAccessDal(supabase)
+  // An attendance rate changes as events end, with no write: recount before
+  // anything is read. It does nothing in a group with no such requirement.
+  await refreshAttendanceRatesDal(supabase, ctx.group.id)
   const allRequirements = await getRequirementsForGroup(supabase, ctx.group.id, activeTerm.id)
   const requirements = isAdmin
     ? allRequirements
@@ -162,6 +167,7 @@ export default async function RequirementsPage({
     positionRows,
     subgroupRows,
     otherTerms,
+    eventCategories,
   ] = await Promise.all([
     getRequirementManagersDal(
       supabase,
@@ -178,6 +184,7 @@ export default async function RequirementsPage({
     getPositionsForGroupDal(supabase, ctx.group.id),
     getSubgroupOptionsDal(supabase, ctx.group.id),
     getOtherTermsDal(supabase, ctx.group.id, activeTerm.id),
+    getEventCategoriesDal(supabase, ctx.group.id),
   ])
 
   return (
@@ -202,6 +209,11 @@ export default async function RequirementsPage({
         statuses={statusRows.map((s) => ({ id: s.id, name: s.name }))}
         positions={positionRows.map((p) => ({ id: p.id, name: p.title }))}
         subgroups={subgroupRows}
+        eventCategories={eventCategories.map((c) => ({
+          id: c.id,
+          name: c.name,
+          archived: Boolean(c.archived_at),
+        }))}
         otherTerms={otherTerms}
       />
     </div>

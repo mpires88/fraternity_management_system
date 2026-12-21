@@ -3,16 +3,20 @@ import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { MyRequirementDetail } from '@/components/requirements/my-requirement-detail'
 import { RequirementDetailView } from '@/components/requirements/requirement-detail'
+import { getEventCategoryDal } from '@/dal/events'
 import { getGroupContext } from '@/dal/group-context'
 import { getMyExcuseRequestsDal, getPendingExcuseRequestsDal } from '@/dal/requirement-excuses'
 import { getMyRequirementAccessDal, getRequirementManagersDal } from '@/dal/requirement-managers'
 import { getProgramByIdDal, getRequirementProgramIdsDal } from '@/dal/requirement-programs'
 import {
+  getAttendanceRateDetailDal,
+  getAttendanceRateSummaryDal,
   getMyAssignmentForRequirement,
   getPendingEntriesForRequirement,
   getProgressEntries,
   getRequirementById,
   getRequirementDetail,
+  refreshAttendanceRatesDal,
 } from '@/dal/requirements'
 import { createClient, getAuthUser } from '@/lib/supabase/server'
 import { dateInTimeZone } from '@/lib/utils/dates'
@@ -89,11 +93,24 @@ export default async function RequirementDetailPage({
   )
   // `?view=mine` lets someone who runs it see their own part, where they can
   // ask to be excused like anyone else.
+  // An attendance rate changes as events end, with no write: recount first.
+  const isRate = requirement.kind === 'attendance_rate'
+  let rateCategoryName: string | null = null
+  if (isRate) {
+    const [, category] = await Promise.all([
+      refreshAttendanceRatesDal(supabase, ctx.group.id),
+      requirement.rate_category_id
+        ? getEventCategoryDal(supabase, requirement.rate_category_id)
+        : null,
+    ])
+    rateCategoryName = category?.name ?? null
+  }
   if (!access.canRun || viewParam === 'mine') {
     const assignment = await getMyAssignmentForRequirement(supabase, ctx.person.id, id)
-    const [entries, excuseRequests] = await Promise.all([
+    const [entries, excuseRequests, rate] = await Promise.all([
       assignment && requirement.kind === 'quota' ? getProgressEntries(supabase, assignment.id) : [],
       assignment ? getMyExcuseRequestsDal(supabase, ctx.person.id, [assignment.id]) : [],
+      assignment && isRate ? getAttendanceRateDetailDal(supabase, assignment.id) : null,
     ])
     const timeZone = chapterTimeZone(ctx.effectiveSettings)
     return (
@@ -104,6 +121,8 @@ export default async function RequirementDetailPage({
           program={programInfo}
           assignment={assignment}
           entries={entries}
+          rate={rate}
+          rateCategoryName={rateCategoryName}
           excuseRequest={excuseRequests[0]}
           everyoneHref={access.canRun ? `${base}/requirements/${id}` : undefined}
           today={dateInTimeZone(new Date(), timeZone)}
@@ -113,11 +132,12 @@ export default async function RequirementDetailPage({
     )
   }
 
-  const [allRows, pendingEntries, excuseRequests, managers] = await Promise.all([
+  const [allRows, pendingEntries, excuseRequests, managers, rateSummary] = await Promise.all([
     getRequirementDetail(supabase, id),
     getPendingEntriesForRequirement(supabase, id),
     getPendingExcuseRequestsDal(supabase, id),
     getRequirementManagersDal(supabase, [id]),
+    isRate ? getAttendanceRateSummaryDal(supabase, id) : undefined,
   ])
   // People who left the audience before finishing: kept, but they do not count.
   const assignees = allRows.filter((a) => !a.voided_at)
@@ -144,6 +164,8 @@ export default async function RequirementDetailPage({
         isAdmin={access.canAdmin}
         canExcuse={access.canEdit}
         myPartHref={`${base}/requirements/${id}?view=mine`}
+        rateSummary={rateSummary}
+        rateCategoryName={rateCategoryName}
       />
     </div>
   )

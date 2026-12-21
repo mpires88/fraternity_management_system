@@ -23,6 +23,7 @@ import { FIELD_INPUT, FIELD_LABEL, FormDialog } from '@/components/ui/form-dialo
 import { ChapterDayText, DeadlineText } from '@/components/ui/zoned-time'
 import type { PendingExcuseRequest } from '@/dal/requirement-excuses'
 import type { ProgressEntryRow, RequirementDetailRow } from '@/dal/requirements'
+import { type RateSummaryRow, rateCountsLine, rateRuleLabel } from '@/lib/utils/attendance-rate'
 import { todayLocal } from '@/lib/utils/dates'
 import { formatCents } from '@/lib/utils/home'
 import {
@@ -78,6 +79,10 @@ type Props = {
   canExcuse: boolean
   /** The viewer's own part of this requirement. */
   myPartHref: string
+  /** attendance rate: each member's count, by assignment id */
+  rateSummary?: Record<string, RateSummaryRow>
+  /** attendance rate: the category whose events count; null = all */
+  rateCategoryName?: string | null
 }
 
 const KIND_LABELS: Record<string, string> = {
@@ -85,6 +90,7 @@ const KIND_LABELS: Record<string, string> = {
   payment: 'Payment',
   attendance: 'Attendance',
   quota: 'Quota',
+  attendance_rate: 'Attendance rate',
 }
 
 const STATUS_PILL = 'rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap shrink-0'
@@ -126,6 +132,8 @@ export function RequirementDetailView({
   isAdmin,
   canExcuse,
   myPartHref,
+  rateSummary,
+  rateCategoryName,
 }: Props) {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
@@ -142,6 +150,7 @@ export function RequirementDetailView({
   const isAttendance = req.kind === 'attendance'
   const isPayment = req.kind === 'payment'
   const isQuota = req.kind === 'quota'
+  const isRate = req.kind === 'attendance_rate'
   // Entries that name another member wait on that member, not on the officers.
   const waiting = splitWaitingEntries(pendingEntries)
   const entrySummary = isQuota
@@ -243,6 +252,10 @@ export function RequirementDetailView({
   function detail(a: RequirementDetailRow): string {
     const parts: string[] = []
     if (isQuota && req.quota_target) parts.push(`${a.progress} of ${req.quota_target} ${unit}`)
+    if (isRate) {
+      const counts = rateSummary?.[a.id]
+      parts.push(counts ? rateCountsLine(counts) : `${a.progress}%`)
+    }
     if (isPayment)
       parts.push(`${formatCents(a.progress)} of ${formatCents(req.amount_cents ?? 0)} paid`)
     if (a.status === 'complete' && a.completed_at) {
@@ -279,6 +292,7 @@ export function RequirementDetailView({
           {KIND_LABELS[req.kind] ?? req.kind}
           {isPayment && req.amount_cents ? ` · ${formatCents(req.amount_cents)} each` : ''}
           {isQuota && req.quota_target ? ` · ${req.quota_target} ${unit} each` : ''}
+          {isRate ? ` · ${rateRuleLabel(req.quota_target, rateCategoryName ?? null)}` : ''}
           {entrySummary ? ` · ${entrySummary}` : ''}
           {req.occurs_at && (
             <>
@@ -555,16 +569,28 @@ export function RequirementDetailView({
             {assignees.map((a) => {
               const closed = isClosed(a.status)
               const submitted = a.status === 'submitted'
-              const status = STATUS[a.status] ?? { label: a.status, tone: STATUS.pending.tone }
+              // A rate is never "not started": say where the member stands.
+              const status =
+                isRate && !closed
+                  ? a.progress >= (req.quota_target ?? 0)
+                    ? { label: 'At the mark', tone: 'bg-success/15 text-success' }
+                    : {
+                        label: `Below ${req.quota_target ?? 0}%`,
+                        tone: 'bg-warning/15 text-warning',
+                      }
+                  : (STATUS[a.status] ?? { label: a.status, tone: STATUS.pending.tone })
               const sub = detail(a)
               const quotaPercent =
                 isQuota && req.quota_target && req.quota_target > 0
                   ? Math.min((a.progress / req.quota_target) * 100, 100)
-                  : null
+                  : isRate
+                    ? Math.min(a.progress, 100)
+                    : null
               const mayAct = canActOn(a.person_id)
               const canVerify = submitted && req.requires_verification
               const canPay = isPayment && !closed
-              const canMarkDone = !closed && !submitted && !isPayment
+              // A rate is counted from event attendance, never marked by hand.
+              const canMarkDone = !closed && !submitted && !isPayment && !isRate
 
               return (
                 <li

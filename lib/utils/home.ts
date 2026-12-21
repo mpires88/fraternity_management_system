@@ -4,6 +4,7 @@
  * chapter for officers. No DB access.
  */
 
+import { rateProgressLine } from '@/lib/utils/attendance-rate'
 import { addDays, dateInTimeZone } from '@/lib/utils/dates'
 
 export type HomeAssignment = {
@@ -119,6 +120,7 @@ export function rowDetail(a: HomeAssignment): string {
   if (r.kind === 'quota' && r.quota_target) {
     return `${a.progress} of ${r.quota_target} ${r.quota_unit ?? 'logged'}`
   }
+  if (r.kind === 'attendance_rate') return rateProgressLine(a.progress, r.quota_target)
   if (r.kind === 'attendance') return 'An officer checks you in'
   return r.requires_verification ? 'Task · an officer verifies' : 'Task'
 }

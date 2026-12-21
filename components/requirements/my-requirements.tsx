@@ -1,6 +1,14 @@
 'use client'
 
-import { Calendar, CheckCircle2, CircleCheck, DollarSign, Hash, Hourglass } from 'lucide-react'
+import {
+  Calendar,
+  CheckCircle2,
+  CircleCheck,
+  DollarSign,
+  Hash,
+  Hourglass,
+  Percent,
+} from 'lucide-react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useState, useTransition } from 'react'
@@ -53,7 +61,9 @@ function KindIcon({ kind, tone }: { kind: string; tone: Tone }) {
             ? Calendar
             : kind === 'quota'
               ? Hash
-              : CheckCircle2
+              : kind === 'attendance_rate'
+                ? Percent
+                : CheckCircle2
   const color =
     tone === 'overdue'
       ? 'bg-destructive/10 text-destructive'
