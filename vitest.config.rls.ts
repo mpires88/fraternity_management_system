@@ -2,7 +2,8 @@ import path from 'node:path'
 import { defineConfig } from 'vitest/config'
 
 /**
- * RLS persona suite — runs against the LIVE dev database with real logins.
+ * RLS persona suite — runs against the database in `.env.local` (the local Docker
+ * one) with the seeded test logins.
  * Kept out of `npm run check` (which must pass offline); run explicitly with
  * `npm run test:rls`.
  */

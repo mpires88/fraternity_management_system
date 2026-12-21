@@ -19,6 +19,18 @@ if (!url || !serviceKey) {
   process.exit(1)
 }
 
+// These scripts create logins with a public password. They belong in the
+// local Docker database only — never in the hosted one, where real people
+// are (user decision 2026-12-20, docs/DEV.md).
+const isLocal = /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/.test(url)
+if (!isLocal) {
+  console.error(
+    `Refusing to seed ${url}: test data goes in the local Docker database only.\n` +
+      'Start it with `npm run db:local:start` and point .env.local at it.'
+  )
+  process.exit(1)
+}
+
 const supabase = createClient(url, serviceKey, {
   auth: { autoRefreshToken: false, persistSession: false },
 })

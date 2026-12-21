@@ -1,4 +1,4 @@
-﻿-- Fix for 20260727000001/2: term_definitions requires slug/ordinal/month-day
+-- Fix for 20260727000001/2: term_definitions requires slug/ordinal/month-day
 -- boundaries, and persons.school_email is NOT NULL - provisioning failed on
 -- both. Replaces the function with complete inserts.
 
