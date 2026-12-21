@@ -6,6 +6,34 @@ this document wins.
 
 ## Progress
 
+- **Phase 20.4b "Void on leaving + candidates count as active" built
+  (2026-12-21) — MIGRATION NOT YET PUSHED.** User decisions 2026-12-21:
+  (1) a chapter setting decides whether a candidate/pledge is considered
+  active and has the same requirements as an active brother; (2) someone who
+  drops out mid-term keeps their items as they are, but they are void and
+  have no future repercussions.
+  `supabase/migrations/20261221000005_requirement_void_and_candidate_setting.sql`:
+  `requirement_assignments.voided_at`; `requirement_audience_person_ids`
+  reads `groups.settings.general.candidates_count_as_active` (missing = yes,
+  the behaviour before; only "All active members" is affected, status slug
+  `candidate`); `sync_requirement_assignments` now also voids UNFINISHED
+  items of people no longer in the audience (active term only; finished
+  items untouched; progress and status kept; a waiting excuse request is
+  closed) and un-voids them when the person is back in; new triggers on
+  `position_assignments` DELETE and on the setting changing; the assignment
+  guard lets only the sync (or an admin) change `voided_at`. **Proven
+  offline only** (`test/rls-local/applied/requirement_void.test.sql`, 23
+  assertions; suite 316/316). App: setting card "Candidates and
+  requirements" in Settings (`general.candidates_count_as_active`, group's
+  own, not lockable); `expandAudience` honours it; void items are left out
+  of every count, hidden from the member's own list, listed under "No longer
+  counts" on the officer view, exported as `void`. **Later phases must skip
+  void items** (20.9 readiness, 20.10 review committee referral). Not
+  built: a "left the chapter" action — today someone leaves an audience by
+  a status change, being expelled, or leaving an office/committee
+  (`ended_at` is honoured but no screen sets it). Known and unchanged: "All
+  active members" still includes every non-expelled status (Away, Alumni
+  Brother) — ask the user. NOT verified: signed in, hosted DB.
 - **Phase 20.4 "Status audience + automatic assignment" built (2026-12-21) —
   MIGRATION NOT YET PUSHED.**
   `supabase/migrations/20261221000004_requirement_audience_auto_assign.sql`:
@@ -4374,7 +4402,8 @@ the screen ("Yours: another officer confirms it").
 
 #### Open points (proposed defaults — confirm with the user when the sub-phase starts)
 
-- Audience change mid-program: keep finished items, drop open ones.
+- ~~Audience change mid-program~~ — settled by the user 2026-12-21: nothing
+  is dropped; unfinished items stay as they are but are void.
 - ~~A program that runs past one term carries open items~~ — settled by
   the user 2026-12-21: programs and requirements belong to one term; each
   term has its own, and earlier terms are never changed.

@@ -113,12 +113,15 @@ export default async function RequirementDetailPage({
     )
   }
 
-  const [assignees, pendingEntries, excuseRequests, managers] = await Promise.all([
+  const [allRows, pendingEntries, excuseRequests, managers] = await Promise.all([
     getRequirementDetail(supabase, id),
     getPendingEntriesForRequirement(supabase, id),
     getPendingExcuseRequestsDal(supabase, id),
     getRequirementManagersDal(supabase, [id]),
   ])
+  // People who left the audience before finishing: kept, but they do not count.
+  const assignees = allRows.filter((a) => !a.voided_at)
+  const voided = allRows.filter((a) => a.voided_at)
 
   return (
     <div className="p-4 md:p-8 max-w-[1240px] mx-auto">
@@ -127,6 +130,7 @@ export default async function RequirementDetailPage({
       <RequirementDetailView
         requirement={requirement}
         assignees={assignees}
+        voided={voided}
         pendingEntries={pendingEntries}
         excuseRequests={excuseRequests}
         program={programInfo}

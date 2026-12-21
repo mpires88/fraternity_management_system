@@ -16,6 +16,7 @@ import type { AdminSettingsData } from '@/dal/admin'
 import type { ChangeRequest } from '@/dal/change-requests'
 import type { PositionRow } from '@/dal/positions'
 import type { EffectiveSettings } from '@/lib/utils/settings'
+import { CandidatesCard } from './tabs/candidates-card'
 import { ChangeRequestsTab } from './tabs/change-requests-tab'
 import { FeatureFlagsTab } from './tabs/feature-flags-tab'
 import { HandoverCard } from './tabs/handover-card'
@@ -105,6 +106,7 @@ export function AdminPanel({
             <OrgDetailsTab settings={settings} canEditNames={isSuperUser} />
             <TimeZoneCard />
             <HandoverCard />
+            <CandidatesCard />
           </div>
         )}
         {activeTab === 'features' && isSuperUser && <FeatureFlagsTab settings={settings} />}

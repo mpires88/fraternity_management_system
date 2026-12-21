@@ -31,6 +31,8 @@ export const groupGeneralSettingsSchema = z
     time_zone: timeZoneField,
     // Days an outgoing officer keeps access after rollover (0 = none)
     handover_days: z.number().int().min(0).max(60).optional(),
+    // Candidates get the "All active members" requirements (false = they do not)
+    candidates_count_as_active: z.boolean().optional(),
   })
   .strict()
 

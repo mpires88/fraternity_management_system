@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { DbClient } from '@/dal/types'
 import { UserFacingError } from '@/lib/errors'
+import { groupOwnCandidatesCountAsActive } from '@/lib/utils/settings'
 
 /**
  * `requirements.audience_status_ids` comes from migration 20261221000004 and
@@ -68,6 +69,11 @@ export type RequirementDetailRow = {
   /** Who confirmed, marked or excused it — null until an officer acts. */
   verified_by_name: string | null
   note: string | null
+  /**
+   * Set when the person left the audience before finishing: the item stays
+   * as it was but no longer counts (migration 20261221000005).
+   */
+  voided_at: string | null
 }
 
 export async function getRequirementsForGroup(
@@ -86,13 +92,15 @@ export async function getRequirementsForGroup(
 
   const reqIds = requirements.map((r) => r.id)
 
-  const { data: assignments } = await supabase
+  // Void items (the person left the audience) do not count either way.
+  const { data: assignments } = await untyped(supabase)
     .from('requirement_assignments')
     .select('requirement_id, status')
     .in('requirement_id', reqIds)
+    .is('voided_at', null)
 
   const counts: Record<string, { total: number; completed: number }> = {}
-  for (const a of assignments ?? []) {
+  for (const a of (assignments ?? []) as { requirement_id: string; status: string }[]) {
     if (!counts[a.requirement_id]) counts[a.requirement_id] = { total: 0, completed: 0 }
     counts[a.requirement_id].total++
     if (a.status === 'complete' || a.status === 'waived') counts[a.requirement_id].completed++
@@ -136,6 +144,8 @@ export async function getMyAssignments(
     )
     .eq('person_id', personId)
     .eq('requirements.term_id', termId)
+    // `voided_at` is not in the generated types yet, hence the cast.
+    .is('voided_at' as 'note', null)
     .order('created_at', { ascending: true })
 
   if (!data) return []
@@ -199,7 +209,7 @@ export async function getRequirementDetail(
   const { data } = await supabase
     .from('requirement_assignments')
     .select(
-      'id, person_id, status, progress, completed_at, verified_by, note, persons!requirement_assignments_person_id_fkey(full_name), verifier:persons!requirement_assignments_verified_by_fkey(full_name)'
+      '*, persons!requirement_assignments_person_id_fkey(full_name), verifier:persons!requirement_assignments_verified_by_fkey(full_name)'
     )
     .eq('requirement_id', requirementId)
     .order('created_at', { ascending: true })
@@ -216,6 +226,8 @@ export async function getRequirementDetail(
     verified_by: row.verified_by,
     verified_by_name: (row.verifier as { full_name: string } | null)?.full_name ?? null,
     note: row.note,
+    // Not in the generated types yet (see `untyped` above); `*` returns it.
+    voided_at: (row as { voided_at?: string | null }).voided_at ?? null,
   }))
 }
 
@@ -510,7 +522,8 @@ export async function getProgressEntryMetaDal(
 }
 
 export async function getAudienceContext(supabase: DbClient, groupId: string, termId: string) {
-  const [membersRes, holdersRes, subMembersRes] = await Promise.all([
+  const [groupRes, membersRes, holdersRes, subMembersRes] = await Promise.all([
+    supabase.from('groups').select('settings').eq('id', groupId).maybeSingle(),
     supabase
       .from('group_memberships')
       .select('person_id, role_type_id, status_id, status_definitions!inner(slug)')
@@ -529,6 +542,7 @@ export async function getAudienceContext(supabase: DbClient, groupId: string, te
   ])
 
   return {
+    candidatesCountAsActive: groupOwnCandidatesCountAsActive(groupRes.data?.settings),
     members: (membersRes.data ?? []).map((m) => ({
       person_id: m.person_id,
       role_type_id: m.role_type_id,

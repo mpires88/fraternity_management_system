@@ -54,6 +54,8 @@ type PendingEntry = ProgressEntryRow & {
 type Props = {
   requirement: Requirement
   assignees: RequirementDetailRow[]
+  /** People who left the audience before finishing. Shown, never counted. */
+  voided?: RequirementDetailRow[]
   pendingEntries: PendingEntry[]
   /** Members who asked to be excused. Only admins and the chair are sent any. */
   excuseRequests: PendingExcuseRequest[]
@@ -107,6 +109,7 @@ const isClosed = (status: string) => status === 'complete' || status === 'waived
 export function RequirementDetailView({
   requirement: req,
   assignees,
+  voided = [],
   pendingEntries,
   excuseRequests,
   program,
@@ -603,6 +606,33 @@ export function RequirementDetailView({
           </ul>
         )}
       </section>
+
+      {voided.length > 0 && (
+        <section className="mt-8">
+          <h2 className="text-base font-semibold text-foreground">No longer counts</h2>
+          <p className="mt-0.5 mb-3 text-[13px] text-muted-foreground">
+            This stopped applying to these people before they finished: they left, or changed
+            status, office or committee. Their record is kept as it was, it is not part of the
+            totals above, and nothing follows from it.
+          </p>
+          <ul className={`${CARD} divide-y divide-border overflow-hidden`}>
+            {voided.map((a) => (
+              <li
+                key={a.id}
+                className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 md:px-5"
+              >
+                <MemberAvatar fullName={a.person_name} size="md" className="shrink-0" />
+                <span className="min-w-0 flex-1 text-sm font-semibold text-muted-foreground">
+                  {a.person_name}
+                </span>
+                <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold text-muted-foreground">
+                  Void
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {excuseTarget && (
         <FormDialog

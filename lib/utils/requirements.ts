@@ -11,6 +11,11 @@ export type AudienceContext = {
   members: Member[]
   positionHolders: PositionHolder[]
   subgroupMembers: SubgroupMember[]
+  /**
+   * The chapter setting: do candidates get what is for "All active members"?
+   * Left out = yes.
+   */
+  candidatesCountAsActive?: boolean
 }
 
 export type AudienceSpec = {
@@ -33,7 +38,11 @@ export function expandAudience(spec: AudienceSpec, ctx: AudienceContext): string
 
   switch (spec.assign_to) {
     case 'all_active':
-      return dedupe(activeMembers.map((m) => m.person_id))
+      return dedupe(
+        activeMembers
+          .filter((m) => ctx.candidatesCountAsActive !== false || m.status_slug !== 'candidate')
+          .map((m) => m.person_id)
+      )
 
     case 'role_types': {
       const ids = new Set(spec.audience_role_type_ids ?? [])

@@ -57,6 +57,14 @@ export const SETTINGS_REGISTRY: SettingDefinition[] = [
     lockable: false,
     national: false,
   },
+  // Whether candidates count as active members for "All active members"
+  // requirements. The chapter's own call (user decision 2026-12-21).
+  {
+    key: 'general.candidates_count_as_active',
+    label: 'Candidates count as active members',
+    lockable: false,
+    national: false,
+  },
 ]
 
 export type TierValues = {
@@ -436,4 +444,26 @@ export function handoverDays(effective: EffectiveSettings | null | undefined): n
     value <= MAX_HANDOVER_DAYS
     ? value
     : DEFAULT_HANDOVER_DAYS
+}
+
+/** The status slug of a candidate / pledge / new member. */
+export const CANDIDATE_STATUS_SLUG = 'candidate'
+
+/**
+ * Whether candidates count as active members, and so get every requirement
+ * that is for "All active members" (user decision 2026-12-21). Yes until the
+ * chapter says otherwise, which is how it worked before the setting existed.
+ * Read straight from the group's stored `settings`: no tier above the group
+ * sets it, and the SQL twin `requirement_audience_person_ids` reads the same
+ * place.
+ */
+export function groupOwnCandidatesCountAsActive(groupSettings: unknown): boolean {
+  const general = isRecord(groupSettings) ? groupSettings.general : null
+  return !(isRecord(general) && general.candidates_count_as_active === false)
+}
+
+/** The same, from resolved settings (only the group's own value counts). */
+export function candidatesCountAsActive(effective: EffectiveSettings | null | undefined): boolean {
+  const resolved = effective?.['general.candidates_count_as_active']
+  return !(resolved?.source === 'group' && resolved.value === false)
 }

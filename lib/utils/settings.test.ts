@@ -7,6 +7,7 @@ import {
 import { DEFAULT_TIME_ZONE } from './dates'
 import {
   applyGroupSettingsWrite,
+  candidatesCountAsActive,
   chapterTimeZone,
   checkOverseerSettings,
   DEFAULT_HANDOVER_DAYS,
@@ -14,6 +15,7 @@ import {
   type EffectiveSettings,
   extractLockedJson,
   flattenSettingsJson,
+  groupOwnCandidatesCountAsActive,
   groupOwnTimeZone,
   handoverDays,
   mergeNationalSettingsSections,
@@ -604,5 +606,46 @@ describe('groupOwnTimeZone', () => {
       group: { values: flattenSettingsJson(stored) },
     })
     expect(groupOwnTimeZone(stored)).toBe(chapterTimeZone(effective))
+  })
+})
+
+describe('candidates count as active members', () => {
+  const KEY = 'general.candidates_count_as_active'
+
+  it('is yes until the chapter says no', () => {
+    expect(candidatesCountAsActive(null)).toBe(true)
+    expect(candidatesCountAsActive({})).toBe(true)
+    expect(
+      candidatesCountAsActive({ [KEY]: { value: true, source: 'group', locked: false } })
+    ).toBe(true)
+    expect(
+      candidatesCountAsActive({ [KEY]: { value: false, source: 'group', locked: false } })
+    ).toBe(false)
+  })
+
+  it('ignores a value from any tier above the group', () => {
+    expect(
+      candidatesCountAsActive({ [KEY]: { value: false, source: 'national', locked: true } })
+    ).toBe(true)
+  })
+
+  it('reads the same answer from the stored group settings', () => {
+    expect(groupOwnCandidatesCountAsActive(null)).toBe(true)
+    expect(groupOwnCandidatesCountAsActive({ general: {} })).toBe(true)
+    expect(groupOwnCandidatesCountAsActive({ general: { candidates_count_as_active: 'no' } })).toBe(
+      true
+    )
+    expect(
+      groupOwnCandidatesCountAsActive({ general: { candidates_count_as_active: false } })
+    ).toBe(false)
+  })
+
+  it('is written into the general section', () => {
+    const r = applyGroupSettingsWrite(
+      { settings: {}, terminology: {} },
+      {},
+      { set: { [KEY]: false } }
+    )
+    expect(r.ok && r.settings.general).toEqual({ candidates_count_as_active: false })
   })
 })

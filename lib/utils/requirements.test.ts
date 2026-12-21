@@ -238,3 +238,40 @@ describe('describeAudience', () => {
     )
   })
 })
+
+describe('expandAudience and the candidate setting', () => {
+  const people: AudienceContext = {
+    members: [
+      { person_id: ALICE, role_type_id: ROLE_ACTIVE, status_slug: 'active' },
+      { person_id: BOB, role_type_id: ROLE_CANDIDATE, status_slug: 'candidate' },
+      { person_id: DAN, role_type_id: ROLE_ACTIVE, status_slug: 'expelled' },
+    ],
+    positionHolders: [],
+    subgroupMembers: [],
+  }
+
+  it('counts candidates as active members unless the chapter said no', () => {
+    expect(expandAudience({ assign_to: 'all_active' }, people).sort()).toEqual([ALICE, BOB].sort())
+    expect(
+      expandAudience(
+        { assign_to: 'all_active' },
+        { ...people, candidatesCountAsActive: true }
+      ).sort()
+    ).toEqual([ALICE, BOB].sort())
+  })
+
+  it('leaves candidates out of "all active members" when the chapter said no', () => {
+    expect(
+      expandAudience({ assign_to: 'all_active' }, { ...people, candidatesCountAsActive: false })
+    ).toEqual([ALICE])
+  })
+
+  it('still reaches candidates through a chosen role', () => {
+    expect(
+      expandAudience(
+        { assign_to: 'role_types', audience_role_type_ids: [ROLE_CANDIDATE] },
+        { ...people, candidatesCountAsActive: false }
+      )
+    ).toEqual([BOB])
+  })
+})

@@ -3,6 +3,7 @@ type AssignmentExportRow = {
   requirement_title: string
   kind: string
   status: string
+  voided?: boolean
   progress: number
   amount_cents: number | null
   quota_target: number | null
@@ -70,7 +71,8 @@ export function buildRequirementsCsv(rows: AssignmentExportRow[]): string {
         escapeCell(r.requirement_title),
         escapeCell(r.kind),
         // The stored value is still 'waived'; everyone reads it as excused.
-        escapeCell(r.status === 'waived' ? 'excused' : r.status),
+        // Void = they left before finishing; kept for the record, counts for nothing.
+        escapeCell(r.voided ? 'void' : r.status === 'waived' ? 'excused' : r.status),
         escapeCell(progressStr),
         escapeCell(targetStr.trim()),
         escapeCell(formatDate(r.due_at)),
