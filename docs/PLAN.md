@@ -6,6 +6,18 @@ this document wins.
 
 ## Progress
 
+- **Officer view of one requirement restyled (2026-12-21, UI only).**
+  `components/requirements/requirement-detail.tsx` rewritten in the shared
+  design language: 28px header with a plain sub-line, a summary card (bar +
+  Done / Waiting for you / Still open / Waived counts), "Waiting for your
+  approval" entries with Approve/Decline, and an "Everyone" list with
+  avatars, status pills and worded actions (Confirm done, Record payment,
+  Mark done/present, Waive) instead of icon-only buttons. The two hand-rolled
+  overlays became `FormDialog`s. Every action now shows its error
+  (`role="alert"`) instead of silently refreshing. No action/DAL change.
+  Checked with sample data only (all four kinds, phone width, payment
+  pop-up); no real action was run.
+
 - **Dark mode pass (2026-12-21, UI only).** All 29 restyled screens plus
   sign-in, reset password and the landing page were shot in dark mode with
   sample data, with a script measuring text contrast against its real

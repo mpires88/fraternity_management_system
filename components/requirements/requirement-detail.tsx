@@ -1,6 +1,6 @@
 'use client'
 
-import { Check, CheckCheck, DollarSign, ShieldCheck, ThumbsDown, ThumbsUp, X } from 'lucide-react'
+import { ShieldCheck } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useState, useTransition } from 'react'
 import {
@@ -12,20 +12,13 @@ import {
   verifyAssignment,
   waiveAssignment,
 } from '@/actions/requirements/manage-requirement.action'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
+import { PILL, PILL_BRAND, PILL_QUIET } from '@/components/home/pill-styles'
+import { MemberAvatar } from '@/components/shared/member-avatar'
+import { FIELD_INPUT, FIELD_LABEL, FormDialog } from '@/components/ui/form-dialog'
 import { ChapterDayText, DeadlineText } from '@/components/ui/zoned-time'
 import type { ProgressEntryRow, RequirementDetailRow } from '@/dal/requirements'
 import { todayLocal } from '@/lib/utils/dates'
+import { formatCents } from '@/lib/utils/home'
 
 type Requirement = {
   id: string
@@ -53,49 +46,78 @@ type Props = {
   pendingEntries: PendingEntry[]
 }
 
-const STATUS_LABELS: Record<string, string> = {
-  pending: 'Pending',
-  in_progress: 'In Progress',
-  submitted: 'Submitted',
-  complete: 'Complete',
-  waived: 'Waived',
+const KIND_LABELS: Record<string, string> = {
+  task: 'Task',
+  payment: 'Payment',
+  attendance: 'Attendance',
+  quota: 'Quota',
 }
 
-function statusVariant(s: string): 'default' | 'secondary' | 'outline' | 'destructive' {
-  switch (s) {
-    case 'complete':
-      return 'secondary'
-    case 'waived':
-      return 'outline'
-    case 'submitted':
-      return 'default'
-    default:
-      return 'outline'
-  }
+const STATUS_PILL = 'rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap shrink-0'
+
+const STATUS: Record<string, { label: string; tone: string }> = {
+  pending: { label: 'Not started', tone: 'bg-muted text-muted-foreground' },
+  in_progress: { label: 'In progress', tone: 'bg-brand/10 text-brand' },
+  submitted: { label: 'Waiting for you', tone: 'bg-warning/15 text-warning' },
+  complete: { label: 'Done', tone: 'bg-success/15 text-success' },
+  waived: { label: 'Waived', tone: 'bg-muted text-muted-foreground' },
 }
+
+const HEADING = 'text-base font-semibold tracking-tight mb-2.5'
+const CARD = 'rounded-2xl border border-border bg-card'
+const ERROR_BANNER =
+  'rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive'
+const ROW_ACTION = `${PILL} px-3 py-1 text-xs disabled:opacity-50`
 
 function formatDate(iso: string | null) {
-  if (!iso) return '—'
+  if (!iso) return ''
   // A bare date (occurred_on) is a calendar day, not an instant: parsing it as
   // UTC midnight showed the day before in US zones
   const timeZone = /^\d{4}-\d{2}-\d{2}$/.test(iso) ? 'UTC' : undefined
   return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone })
 }
 
+const isClosed = (status: string) => status === 'complete' || status === 'waived'
+
+/** What an officer sees for one requirement: everyone it was given to, and what each still owes. */
 export function RequirementDetailView({ requirement: req, assignees, pendingEntries }: Props) {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
+  const [error, setError] = useState<string | null>(null)
   const [selected, setSelected] = useState<Set<string>>(new Set())
-  const [waiveId, setWaiveId] = useState<string | null>(null)
+  const [waiveTarget, setWaiveTarget] = useState<RequirementDetailRow | null>(null)
   const [waiveNote, setWaiveNote] = useState('')
-  const [paymentTarget, setPaymentTarget] = useState<string | null>(null)
+  const [paymentTarget, setPaymentTarget] = useState<RequirementDetailRow | null>(null)
   const [paymentAmount, setPaymentAmount] = useState('')
   const [paymentNote, setPaymentNote] = useState('')
 
-  const completed = assignees.filter((a) => a.status === 'complete' || a.status === 'waived')
   const isAttendance = req.kind === 'attendance'
   const isPayment = req.kind === 'payment'
-  const pendingAssignees = assignees.filter((a) => a.status !== 'complete' && a.status !== 'waived')
+  const isQuota = req.kind === 'quota'
+  const unit = req.quota_unit ?? ''
+
+  const doneCount = assignees.filter((a) => a.status === 'complete').length
+  const waivedCount = assignees.filter((a) => a.status === 'waived').length
+  const waitingCount = assignees.filter((a) => a.status === 'submitted').length
+  const openAssignees = assignees.filter((a) => !isClosed(a.status))
+  const openCount = openAssignees.length - waitingCount
+  const closedCount = doneCount + waivedCount
+  const percent = assignees.length > 0 ? Math.round((closedCount / assignees.length) * 100) : 0
+  const allSelected = openAssignees.length > 0 && selected.size === openAssignees.length
+
+  /** Runs an action, shows its error if it fails, and refreshes the list if it works. */
+  function run(action: () => Promise<{ success: boolean; error?: string }>, onDone?: () => void) {
+    setError(null)
+    startTransition(async () => {
+      const result = await action()
+      if (!result.success) {
+        setError(result.error ?? 'That did not work. Please try again.')
+        return
+      }
+      onDone?.()
+      router.refresh()
+    })
+  }
 
   function toggleSelect(id: string) {
     setSelected((prev) => {
@@ -107,395 +129,443 @@ export function RequirementDetailView({ requirement: req, assignees, pendingEntr
   }
 
   function toggleSelectAll() {
-    if (selected.size === pendingAssignees.length) {
-      setSelected(new Set())
-    } else {
-      setSelected(new Set(pendingAssignees.map((a) => a.id)))
-    }
+    setSelected(allSelected ? new Set() : new Set(openAssignees.map((a) => a.id)))
   }
 
   function handleBulkAttendance() {
     const ids = [...selected]
     if (ids.length === 0) return
-    startTransition(async () => {
-      await bulkMarkAttendance({ assignmentIds: ids })
-      setSelected(new Set())
-      router.refresh()
-    })
-  }
-
-  function handleMarkComplete(assignmentId: string) {
-    startTransition(async () => {
-      await updateAssignmentStatus({ assignmentId, status: 'complete' })
-      router.refresh()
-    })
-  }
-
-  function handleVerify(assignmentId: string) {
-    startTransition(async () => {
-      await verifyAssignment({ assignmentId })
-      router.refresh()
-    })
+    run(
+      () => bulkMarkAttendance({ assignmentIds: ids }),
+      () => setSelected(new Set())
+    )
   }
 
   function handleWaive() {
-    if (!waiveId) return
-    startTransition(async () => {
-      await waiveAssignment({ assignmentId: waiveId, note: waiveNote })
-      setWaiveId(null)
-      setWaiveNote('')
-      router.refresh()
-    })
+    if (!waiveTarget) return
+    const assignmentId = waiveTarget.id
+    run(
+      () => waiveAssignment({ assignmentId, note: waiveNote }),
+      () => setWaiveTarget(null)
+    )
   }
+
+  const paymentCents = Math.round(Number.parseFloat(paymentAmount) * 100)
+  const paymentValid = !Number.isNaN(paymentCents) && paymentCents > 0
 
   function handleRecordPayment() {
-    if (!paymentTarget) return
-    const cents = Math.round(Number.parseFloat(paymentAmount) * 100)
-    if (Number.isNaN(cents) || cents <= 0) return
-    startTransition(async () => {
-      await recordPayment({
-        assignmentId: paymentTarget,
-        amount: cents,
-        occurredOn: todayLocal(),
-        note: paymentNote || null,
-      })
-      setPaymentTarget(null)
-      setPaymentAmount('')
-      setPaymentNote('')
-      router.refresh()
-    })
+    if (!paymentTarget || !paymentValid) return
+    const assignmentId = paymentTarget.id
+    run(
+      () =>
+        recordPayment({
+          assignmentId,
+          amount: paymentCents,
+          occurredOn: todayLocal(),
+          note: paymentNote || null,
+        }),
+      () => setPaymentTarget(null)
+    )
   }
 
-  function handleApprove(entryId: string) {
-    startTransition(async () => {
-      await approveProgressEntry({ entryId })
-      router.refresh()
-    })
+  /** The line under a person's name: how far along they are, and any note. */
+  function detail(a: RequirementDetailRow): string {
+    const parts: string[] = []
+    if (isQuota && req.quota_target) parts.push(`${a.progress} of ${req.quota_target} ${unit}`)
+    if (isPayment)
+      parts.push(`${formatCents(a.progress)} of ${formatCents(req.amount_cents ?? 0)} paid`)
+    if (a.status === 'complete' && a.completed_at) parts.push(`Done ${formatDate(a.completed_at)}`)
+    if (a.note) parts.push(a.note)
+    return parts.join(' · ')
   }
 
-  function handleReject(entryId: string) {
-    startTransition(async () => {
-      await rejectProgressEntry({ entryId })
-      router.refresh()
-    })
-  }
+  const stats = [
+    { label: 'Done', value: doneCount, tone: 'text-success' },
+    { label: 'Waiting for you', value: waitingCount, tone: 'text-warning' },
+    { label: 'Still open', value: openCount, tone: 'text-foreground' },
+    { label: 'Waived', value: waivedCount, tone: 'text-muted-foreground' },
+  ]
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-7">
       <div>
-        <div className="flex items-center gap-3">
-          <h1 className="text-2xl font-bold text-foreground">{req.title}</h1>
-          <Badge variant="outline">{req.kind}</Badge>
-          {!req.is_active && <Badge variant="destructive">Archived</Badge>}
-        </div>
-        {req.description && <p className="text-sm text-muted-foreground mt-1">{req.description}</p>}
-        <div className="flex items-center gap-4 mt-3 text-sm text-muted-foreground">
-          {req.due_at && (
-            <span>
-              Due <DeadlineText iso={req.due_at} />
-            </span>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          <h1 className="text-[28px] leading-tight font-semibold tracking-tight text-foreground">
+            {req.title}
+          </h1>
+          {!req.is_active && (
+            <span className={`${STATUS_PILL} bg-muted text-muted-foreground`}>Archived</span>
           )}
+        </div>
+        <p className="text-sm text-muted-foreground mt-0.5">
+          {KIND_LABELS[req.kind] ?? req.kind}
+          {isPayment && req.amount_cents ? ` · ${formatCents(req.amount_cents)} each` : ''}
+          {isQuota && req.quota_target ? ` · ${req.quota_target} ${unit} each` : ''}
           {req.occurs_at && (
-            <span>
-              Event <ChapterDayText iso={req.occurs_at} />
-            </span>
+            <>
+              {' · Held '}
+              <ChapterDayText iso={req.occurs_at} />
+            </>
           )}
-          {isPayment && req.amount_cents && <span>${(req.amount_cents / 100).toFixed(2)}</span>}
-          {req.kind === 'quota' && req.quota_target && (
-            <span>
-              Target: {req.quota_target} {req.quota_unit ?? ''}
-            </span>
+          {req.due_at && (
+            <>
+              {' · Due '}
+              <DeadlineText iso={req.due_at} />
+            </>
           )}
-          {req.requires_verification && (
-            <span className="flex items-center gap-1">
-              <ShieldCheck size={13} />
-              Requires verification
-            </span>
-          )}
-          <span>
-            {completed.length}/{assignees.length} complete
-          </span>
-        </div>
+        </p>
+        {req.requires_verification && (
+          <p className="mt-2 inline-flex items-center gap-1.5 text-[13px] text-muted-foreground">
+            <ShieldCheck size={14} className="text-brand" />
+            An officer confirms each one before it counts as done
+          </p>
+        )}
       </div>
 
-      {isAttendance && pendingAssignees.length > 0 && (
-        <div className="flex items-center gap-3">
-          <Button onClick={handleBulkAttendance} disabled={selected.size === 0 || isPending}>
-            <CheckCheck size={14} data-icon="inline-start" />
-            Mark {selected.size} present
-          </Button>
-          <Button variant="outline" size="sm" onClick={toggleSelectAll}>
-            {selected.size === pendingAssignees.length ? 'Deselect all' : 'Select all pending'}
-          </Button>
+      {req.description && (
+        <div className={`${CARD} max-w-3xl px-5 py-4 text-sm text-foreground whitespace-pre-wrap`}>
+          {req.description}
         </div>
       )}
 
-      {pendingEntries.length > 0 && (
-        <Card className="p-4">
-          <h3 className="text-sm font-semibold text-foreground mb-3">
-            Pending Approval ({pendingEntries.length})
-          </h3>
-          <div className="space-y-2">
-            {pendingEntries.map((entry) => (
-              <div
-                key={entry.id}
-                className="flex items-center justify-between py-2 px-3 bg-muted/50 rounded-lg"
-              >
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-foreground">{entry.person_name}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {req.kind === 'payment'
-                      ? `$${(entry.amount / 100).toFixed(2)}`
-                      : `${entry.amount} ${req.quota_unit ?? 'units'}`}
-                    {' · '}
-                    {formatDate(entry.occurred_on)}
-                    {entry.note && ` · ${entry.note}`}
-                  </p>
-                </div>
-                <div className="flex items-center gap-1 shrink-0">
-                  <Button
-                    size="icon-xs"
-                    variant="ghost"
-                    onClick={() => handleApprove(entry.id)}
-                    disabled={isPending}
-                    title="Approve"
-                  >
-                    <ThumbsUp size={13} />
-                  </Button>
-                  <Button
-                    size="icon-xs"
-                    variant="ghost"
-                    onClick={() => handleReject(entry.id)}
-                    disabled={isPending}
-                    title="Reject"
-                  >
-                    <ThumbsDown size={13} />
-                  </Button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </Card>
+      {error && (
+        <div role="alert" className={ERROR_BANNER}>
+          {error}
+        </div>
       )}
 
-      <Card>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              {isAttendance && <TableHead className="w-10" />}
-              <TableHead>Name</TableHead>
-              <TableHead>Status</TableHead>
-              {req.kind === 'quota' && <TableHead>Progress</TableHead>}
-              {isPayment && <TableHead>Paid</TableHead>}
-              <TableHead>Completed</TableHead>
-              <TableHead>Note</TableHead>
-              <TableHead className="text-right">Actions</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
+      <div className={`${CARD} px-5 py-5 md:px-6`}>
+        <div className="flex items-baseline justify-between gap-3">
+          <p className="text-sm font-semibold text-foreground">
+            {closedCount} of {assignees.length} finished
+          </p>
+          <p className="text-sm text-muted-foreground tabular-nums">{percent}%</p>
+        </div>
+        <div className="mt-2.5 h-2 rounded-full bg-muted overflow-hidden">
+          <div className="h-full rounded-full bg-brand" style={{ width: `${percent}%` }} />
+        </div>
+        <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-4">
+          {stats.map((s) => (
+            <div key={s.label}>
+              <dd className={`text-2xl font-semibold tracking-tight tabular-nums ${s.tone}`}>
+                {s.value}
+              </dd>
+              <dt className="text-[13px] text-muted-foreground">{s.label}</dt>
+            </div>
+          ))}
+        </dl>
+      </div>
+
+      {pendingEntries.length > 0 && (
+        <section>
+          <h2 className={HEADING}>Waiting for your approval</h2>
+          <ul className={`${CARD} divide-y divide-border overflow-hidden`}>
+            {pendingEntries.map((entry) => (
+              <li
+                key={entry.id}
+                className="flex flex-wrap items-center gap-x-3.5 gap-y-2.5 px-4 py-3 md:flex-nowrap md:px-5"
+              >
+                <MemberAvatar fullName={entry.person_name} size="md" className="shrink-0" />
+                <span className="flex-1 min-w-0">
+                  <span className="block text-sm font-semibold text-foreground truncate">
+                    {entry.person_name}
+                  </span>
+                  <span className="block text-[13px] text-muted-foreground md:truncate">
+                    {[
+                      isPayment ? formatCents(entry.amount) : `${entry.amount} ${unit || 'units'}`,
+                      formatDate(entry.occurred_on),
+                      entry.note,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </span>
+                </span>
+                <span className="flex basis-full items-center gap-2 pl-[50px] md:basis-auto md:pl-0">
+                  <button
+                    type="button"
+                    onClick={() => run(() => rejectProgressEntry({ entryId: entry.id }))}
+                    disabled={isPending}
+                    className={`${ROW_ACTION} ${PILL_QUIET}`}
+                  >
+                    Decline
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => run(() => approveProgressEntry({ entryId: entry.id }))}
+                    disabled={isPending}
+                    className={`${ROW_ACTION} ${PILL_BRAND}`}
+                  >
+                    Approve
+                  </button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section>
+        <div className="mb-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <h2 className="text-base font-semibold tracking-tight">Everyone</h2>
+          {isAttendance && openAssignees.length > 0 && (
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={toggleSelectAll}
+                className={`${ROW_ACTION} ${PILL_QUIET}`}
+              >
+                {allSelected ? 'Clear selection' : 'Select everyone left'}
+              </button>
+              <button
+                type="button"
+                onClick={handleBulkAttendance}
+                disabled={selected.size === 0 || isPending}
+                className={`${ROW_ACTION} ${PILL_BRAND}`}
+              >
+                {selected.size === 0 ? 'Mark present' : `Mark ${selected.size} present`}
+              </button>
+            </div>
+          )}
+        </div>
+
+        {assignees.length === 0 ? (
+          <div className={`${CARD} px-5 py-10 text-center`}>
+            <p className="text-sm font-semibold text-foreground">Nobody has this yet</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              When this requirement is given to members, they show up here.
+            </p>
+          </div>
+        ) : (
+          <ul className={`${CARD} divide-y divide-border overflow-hidden`}>
             {assignees.map((a) => {
-              const isDone = a.status === 'complete' || a.status === 'waived'
-              const isSubmitted = a.status === 'submitted'
+              const closed = isClosed(a.status)
+              const submitted = a.status === 'submitted'
+              const status = STATUS[a.status] ?? { label: a.status, tone: STATUS.pending.tone }
+              const sub = detail(a)
+              const quotaPercent =
+                isQuota && req.quota_target && req.quota_target > 0
+                  ? Math.min((a.progress / req.quota_target) * 100, 100)
+                  : null
+              const canVerify = submitted && req.requires_verification
+              const canPay = isPayment && !closed
+              const canMarkDone = !closed && !submitted && !isPayment
 
               return (
-                <TableRow key={a.id} className={isDone ? 'opacity-60' : ''}>
+                <li
+                  key={a.id}
+                  className="flex flex-wrap items-center gap-x-3.5 gap-y-2.5 px-4 py-3 md:flex-nowrap md:px-5"
+                >
                   {isAttendance && (
-                    <TableCell>
-                      {!isDone && (
-                        <input
-                          type="checkbox"
-                          checked={selected.has(a.id)}
-                          onChange={() => toggleSelect(a.id)}
-                          className="rounded border-input"
-                        />
-                      )}
-                    </TableCell>
+                    <input
+                      type="checkbox"
+                      aria-label={`Select ${a.person_name}`}
+                      checked={selected.has(a.id)}
+                      onChange={() => toggleSelect(a.id)}
+                      disabled={closed}
+                      className="h-4 w-4 shrink-0 rounded border-input accent-brand disabled:opacity-30"
+                    />
                   )}
-                  <TableCell className="font-medium">{a.person_name}</TableCell>
-                  <TableCell>
-                    <Badge variant={statusVariant(a.status)}>
-                      {STATUS_LABELS[a.status] ?? a.status}
-                    </Badge>
-                  </TableCell>
-                  {req.kind === 'quota' && (
-                    <TableCell>
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm">
-                          {a.progress}/{req.quota_target}
-                        </span>
-                        {req.quota_target && req.quota_target > 0 && (
-                          <div className="w-16 h-1.5 bg-muted rounded-full overflow-hidden">
-                            <div
-                              className="h-full bg-brand rounded-full"
-                              style={{
-                                width: `${Math.min((a.progress / req.quota_target) * 100, 100)}%`,
-                              }}
-                            />
-                          </div>
-                        )}
-                      </div>
-                    </TableCell>
-                  )}
-                  {isPayment && (
-                    <TableCell>
-                      <span className="text-sm">
-                        ${(a.progress / 100).toFixed(2)} / $
-                        {((req.amount_cents ?? 0) / 100).toFixed(2)}
+                  <MemberAvatar
+                    fullName={a.person_name}
+                    size="md"
+                    className={`shrink-0 ${closed ? 'opacity-60' : ''}`}
+                  />
+                  <span className="flex-1 min-w-0">
+                    <span
+                      className={`block text-sm font-semibold truncate ${closed ? 'text-muted-foreground' : 'text-foreground'}`}
+                    >
+                      {a.person_name}
+                    </span>
+                    {sub && (
+                      <span className="block text-[13px] text-muted-foreground md:truncate">
+                        {sub}
                       </span>
-                    </TableCell>
-                  )}
-                  <TableCell className="text-sm text-muted-foreground">
-                    {formatDate(a.completed_at)}
-                  </TableCell>
-                  <TableCell className="text-sm text-muted-foreground max-w-[200px] truncate">
-                    {a.note ?? ''}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex items-center justify-end gap-1">
-                      {isSubmitted && req.requires_verification && (
-                        <Button
-                          size="xs"
-                          variant="outline"
-                          onClick={() => handleVerify(a.id)}
+                    )}
+                    {quotaPercent !== null && !closed && (
+                      <span className="mt-1.5 block h-1.5 max-w-[180px] rounded-full bg-muted overflow-hidden">
+                        <span
+                          className="block h-full rounded-full bg-brand"
+                          style={{ width: `${quotaPercent}%` }}
+                        />
+                      </span>
+                    )}
+                  </span>
+                  <span className={`${STATUS_PILL} ${status.tone}`}>{status.label}</span>
+                  {!closed && (
+                    <span
+                      className={`flex basis-full items-center gap-2 md:basis-auto md:pl-0 md:justify-end md:min-w-[190px] ${isAttendance ? 'pl-[80px]' : 'pl-[50px]'}`}
+                    >
+                      {canVerify && (
+                        <button
+                          type="button"
+                          onClick={() => run(() => verifyAssignment({ assignmentId: a.id }))}
                           disabled={isPending}
-                          title="Verify & complete"
+                          className={`${ROW_ACTION} ${PILL_BRAND}`}
                         >
-                          <ShieldCheck size={13} />
-                          Verify
-                        </Button>
+                          Confirm done
+                        </button>
                       )}
-                      {isPayment && !isDone && (
-                        <Button
-                          size="xs"
-                          variant="outline"
+                      {canPay && (
+                        <button
+                          type="button"
                           onClick={() => {
-                            setPaymentTarget(a.id)
+                            setError(null)
+                            setPaymentTarget(a)
                             setPaymentAmount('')
                             setPaymentNote('')
                           }}
                           disabled={isPending}
-                          title="Record payment"
+                          className={`${ROW_ACTION} ${PILL_BRAND}`}
                         >
-                          <DollarSign size={13} />
-                          Pay
-                        </Button>
+                          Record payment
+                        </button>
                       )}
-                      {!isDone && !isSubmitted && !isPayment && (
-                        <Button
-                          size="icon-xs"
-                          variant="ghost"
-                          onClick={() => handleMarkComplete(a.id)}
+                      {canMarkDone && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            run(() =>
+                              updateAssignmentStatus({ assignmentId: a.id, status: 'complete' })
+                            )
+                          }
                           disabled={isPending}
-                          title="Mark complete"
+                          className={`${ROW_ACTION} ${PILL_QUIET}`}
                         >
-                          <Check size={13} />
-                        </Button>
+                          {isAttendance ? 'Mark present' : 'Mark done'}
+                        </button>
                       )}
-                      {!isDone && (
-                        <Button
-                          size="icon-xs"
-                          variant="ghost"
-                          onClick={() => {
-                            setWaiveId(a.id)
-                            setWaiveNote('')
-                          }}
-                          disabled={isPending}
-                          title="Waive"
-                        >
-                          <X size={13} />
-                        </Button>
-                      )}
-                    </div>
-                  </TableCell>
-                </TableRow>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setError(null)
+                          setWaiveTarget(a)
+                          setWaiveNote('')
+                        }}
+                        disabled={isPending}
+                        className={`${ROW_ACTION} text-muted-foreground hover:bg-accent hover:text-foreground`}
+                      >
+                        Waive
+                      </button>
+                    </span>
+                  )}
+                </li>
               )
             })}
-          </TableBody>
-        </Table>
-      </Card>
+          </ul>
+        )}
+      </section>
 
-      {waiveId && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
-          onClick={() => setWaiveId(null)}
-        >
-          <div
-            className="bg-card rounded-xl shadow-xl w-full max-w-sm mx-4 p-6"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3 className="text-base font-semibold text-foreground mb-3">Waive Requirement</h3>
-            <div className="mb-4">
-              <label className="block text-xs font-medium text-muted-foreground mb-1">
-                Reason (optional)
-              </label>
-              <textarea
-                value={waiveNote}
-                onChange={(e) => setWaiveNote(e.target.value)}
-                rows={2}
-                className="w-full px-3 py-2 border border-input rounded-lg text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-brand resize-none"
-                placeholder="Why is this being waived?"
-              />
-            </div>
-            <div className="flex justify-end gap-3">
-              <Button variant="outline" size="sm" onClick={() => setWaiveId(null)}>
+      {waiveTarget && (
+        <FormDialog
+          title={`Waive this for ${waiveTarget.person_name}?`}
+          description="They no longer have to do it, and it counts as finished for them."
+          onClose={() => setWaiveTarget(null)}
+          footer={
+            <>
+              <button
+                type="button"
+                onClick={() => setWaiveTarget(null)}
+                className={`${PILL} ${PILL_QUIET} px-4 py-2`}
+              >
                 Cancel
-              </Button>
-              <Button size="sm" onClick={handleWaive} disabled={isPending}>
+              </button>
+              <button
+                type="button"
+                onClick={handleWaive}
+                disabled={isPending}
+                className={`${PILL} ${PILL_BRAND} px-4 py-2 disabled:opacity-50`}
+              >
                 {isPending ? 'Waiving…' : 'Waive'}
-              </Button>
+              </button>
+            </>
+          }
+        >
+          {error && (
+            <div role="alert" className={ERROR_BANNER}>
+              {error}
             </div>
+          )}
+          <div>
+            <label htmlFor="waive-note" className={FIELD_LABEL}>
+              Reason <span className="font-normal text-muted-foreground">(optional)</span>
+            </label>
+            <textarea
+              id="waive-note"
+              value={waiveNote}
+              onChange={(e) => setWaiveNote(e.target.value)}
+              rows={3}
+              className={`${FIELD_INPUT} resize-none`}
+              placeholder="Why is this being waived?"
+            />
           </div>
-        </div>
+        </FormDialog>
       )}
 
       {paymentTarget && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
-          onClick={() => setPaymentTarget(null)}
-        >
-          <div
-            className="bg-card rounded-xl shadow-xl w-full max-w-sm mx-4 p-6"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3 className="text-base font-semibold text-foreground mb-3">Record Payment</h3>
-            <div className="space-y-3 mb-4">
-              <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1">
-                  Amount ($)
-                </label>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0.01"
-                  value={paymentAmount}
-                  onChange={(e) => setPaymentAmount(e.target.value)}
-                  className="w-full px-3 py-2 border border-input rounded-lg text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-brand"
-                  placeholder="0.00"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1">
-                  Note (optional)
-                </label>
-                <input
-                  type="text"
-                  value={paymentNote}
-                  onChange={(e) => setPaymentNote(e.target.value)}
-                  className="w-full px-3 py-2 border border-input rounded-lg text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-brand"
-                  placeholder="e.g. Check #1234"
-                />
-              </div>
-            </div>
-            <div className="flex justify-end gap-3">
-              <Button variant="outline" size="sm" onClick={() => setPaymentTarget(null)}>
+        <FormDialog
+          title="Record a payment"
+          description={`From ${paymentTarget.person_name}. ${formatCents(paymentTarget.progress)} of ${formatCents(req.amount_cents ?? 0)} paid so far.`}
+          onClose={() => setPaymentTarget(null)}
+          footer={
+            <>
+              <button
+                type="button"
+                onClick={() => setPaymentTarget(null)}
+                className={`${PILL} ${PILL_QUIET} px-4 py-2`}
+              >
                 Cancel
-              </Button>
-              <Button size="sm" onClick={handleRecordPayment} disabled={isPending}>
-                {isPending ? 'Recording…' : 'Record'}
-              </Button>
+              </button>
+              <button
+                type="button"
+                onClick={handleRecordPayment}
+                disabled={isPending || !paymentValid}
+                className={`${PILL} ${PILL_BRAND} px-4 py-2 disabled:opacity-50`}
+              >
+                {isPending ? 'Recording…' : 'Record payment'}
+              </button>
+            </>
+          }
+        >
+          {error && (
+            <div role="alert" className={ERROR_BANNER}>
+              {error}
+            </div>
+          )}
+          <div>
+            <label htmlFor="payment-amount" className={FIELD_LABEL}>
+              Amount
+            </label>
+            <div className="relative">
+              <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
+                $
+              </span>
+              <input
+                id="payment-amount"
+                type="number"
+                inputMode="decimal"
+                step="0.01"
+                min="0.01"
+                value={paymentAmount}
+                onChange={(e) => setPaymentAmount(e.target.value)}
+                className={`${FIELD_INPUT} pl-7`}
+                placeholder="0.00"
+              />
             </div>
           </div>
-        </div>
+          <div>
+            <label htmlFor="payment-note" className={FIELD_LABEL}>
+              Note <span className="font-normal text-muted-foreground">(optional)</span>
+            </label>
+            <input
+              id="payment-note"
+              type="text"
+              value={paymentNote}
+              onChange={(e) => setPaymentNote(e.target.value)}
+              className={FIELD_INPUT}
+              placeholder="e.g. Check #1234"
+            />
+          </div>
+        </FormDialog>
       )}
     </div>
   )

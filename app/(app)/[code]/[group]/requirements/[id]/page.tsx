@@ -36,8 +36,21 @@ export default async function RequirementDetailPage({
   // A requirement from another group must not open under this group's URL.
   if (!requirement || requirement.group_id !== ctx.group.id) {
     return (
-      <div className="p-4 md:p-8">
-        <p className="text-muted-foreground">Requirement not found.</p>
+      <div className="p-4 md:p-8 max-w-[1240px] mx-auto">
+        <div className="rounded-2xl border border-border bg-card px-5 py-10 text-center">
+          <p className="text-sm font-semibold text-foreground">
+            We could not find that requirement
+          </p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            It may have been removed, or it belongs to a different group.
+          </p>
+          <Link
+            href={`${base}/requirements`}
+            className="mt-4 inline-block text-sm font-semibold text-brand hover:underline"
+          >
+            Back to Requirements
+          </Link>
+        </div>
       </div>
     )
   }
@@ -81,7 +94,7 @@ export default async function RequirementDetailPage({
   ])
 
   return (
-    <div className="p-8">
+    <div className="p-4 md:p-8 max-w-[1240px] mx-auto">
       {backLink}
 
       <RequirementDetailView
