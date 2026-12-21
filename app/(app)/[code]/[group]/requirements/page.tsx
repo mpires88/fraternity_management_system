@@ -7,6 +7,7 @@ import { getGroupContext } from '@/dal/group-context'
 import { getOtherTermsDal, getRoleTypeOptionsDal, getSubgroupOptionsDal } from '@/dal/lookups'
 import { getPositionsForGroupDal } from '@/dal/positions'
 import { getActiveTermDal } from '@/dal/recruitment'
+import { getMyRequirementAccessDal, getRequirementManagersDal } from '@/dal/requirement-managers'
 import { getMyAssignments, getRequirementsForGroup } from '@/dal/requirements'
 import { createClient, getAuthUser } from '@/lib/supabase/server'
 import { dateInTimeZone } from '@/lib/utils/dates'
@@ -44,7 +45,15 @@ export default async function RequirementsPage({
   }
 
   const isAdmin = perms.access_level === 'full'
-  const view: 'mine' | 'manage' = isAdmin && viewParam === 'manage' ? 'manage' : 'mine'
+  // Officers and committee members who run a requirement get the second tab
+  // too, limited to the ones they run (Phase 20.1).
+  const myAccess = await getMyRequirementAccessDal(supabase)
+  const allRequirements = await getRequirementsForGroup(supabase, ctx.group.id, activeTerm.id)
+  const requirements = isAdmin
+    ? allRequirements
+    : allRequirements.filter((r) => myAccess.runIds.includes(r.id))
+  const canManage = isAdmin || requirements.length > 0
+  const view: 'mine' | 'manage' = canManage && viewParam === 'manage' ? 'manage' : 'mine'
   const base = `/${orgCode}/${groupSlug}/requirements`
   // Deadlines are chapter dates: sort them into overdue / to do in chapter time
   const timeZone = chapterTimeZone(ctx.effectiveSettings)
@@ -58,12 +67,16 @@ export default async function RequirementsPage({
         </h1>
         <p className="text-sm text-muted-foreground mt-0.5">{activeTerm.name}</p>
       </div>
-      {isAdmin && (
+      {canManage && (
         <SegmentedLinks
           label="Requirements view"
           items={[
             { href: base, label: 'Mine', active: view === 'mine' },
-            { href: `${base}?view=manage`, label: 'Manage', active: view === 'manage' },
+            {
+              href: `${base}?view=manage`,
+              label: isAdmin ? 'Manage' : 'I run',
+              active: view === 'manage',
+            },
           ]}
         />
       )}
@@ -82,8 +95,11 @@ export default async function RequirementsPage({
     )
   }
 
-  const [requirements, roleTypeRows, positionRows, subgroupRows, otherTerms] = await Promise.all([
-    getRequirementsForGroup(supabase, ctx.group.id, activeTerm.id),
+  const [managers, roleTypeRows, positionRows, subgroupRows, otherTerms] = await Promise.all([
+    getRequirementManagersDal(
+      supabase,
+      requirements.map((r) => r.id)
+    ),
     getRoleTypeOptionsDal(supabase, ctx.group.id),
     getPositionsForGroupDal(supabase, ctx.group.id),
     getSubgroupOptionsDal(supabase, ctx.group.id),
@@ -95,6 +111,9 @@ export default async function RequirementsPage({
       {header}
       <ManageRequirements
         requirements={requirements}
+        managers={managers}
+        isAdmin={isAdmin}
+        chairedIds={myAccess.chairedIds}
         groupId={ctx.group.id}
         termId={activeTerm.id}
         termName={activeTerm.name}

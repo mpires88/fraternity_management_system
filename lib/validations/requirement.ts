@@ -25,6 +25,9 @@ export const createRequirementSchema = z
     audience_position_ids: z.array(z.string().uuid()).nullable().optional(),
     audience_subgroup_ids: z.array(z.string().uuid()).nullable().optional(),
     custom_person_ids: z.array(z.string().uuid()).nullable().optional(),
+    /** Who runs it (Phase 20.1): positions and/or subgroups of the same group. */
+    manager_position_ids: z.array(z.string().uuid()).optional(),
+    manager_subgroup_ids: z.array(z.string().uuid()).optional(),
     term_id: z.string().uuid(),
   })
   .refine((d) => d.kind !== 'payment' || (d.amount_cents && d.amount_cents > 0), {
@@ -54,6 +57,9 @@ export const updateRequirementSchema = z.object({
   quota_target: z.number().positive().nullable().optional(),
   quota_unit: z.string().nullable().optional(),
   requires_verification: z.boolean().optional(),
+  /** Admin only. Omit both to leave who runs it unchanged. */
+  manager_position_ids: z.array(z.string().uuid()).optional(),
+  manager_subgroup_ids: z.array(z.string().uuid()).optional(),
 })
 
 export type UpdateRequirementInput = z.infer<typeof updateRequirementSchema>

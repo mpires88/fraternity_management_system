@@ -24,9 +24,11 @@ import { PILL, PILL_BRAND, PILL_QUIET } from '@/components/home/pill-styles'
 import { FIELD_INPUT, FIELD_LABEL, FormDialog } from '@/components/ui/form-dialog'
 import { InfoHint } from '@/components/ui/info-hint'
 import { DeadlineText } from '@/components/ui/zoned-time'
+import type { RequirementManagerRow } from '@/dal/requirement-managers'
 import type { RequirementRow } from '@/dal/requirements'
 import { useOrg } from '@/lib/context/org-context'
 import { isoToZonedDate, zonedDayEndIso, zonedDayStartIso, zoneLongLabel } from '@/lib/utils/dates'
+import { joinNames } from '@/lib/utils/requirement-access'
 
 type AudienceOption = { id: string; name: string }
 
@@ -34,6 +36,12 @@ type TermOption = { id: string; name: string }
 
 type Props = {
   requirements: RequirementRow[]
+  /** Who runs each requirement (positions and subgroups). */
+  managers: RequirementManagerRow[]
+  /** Admins create, archive, copy and choose who runs what. */
+  isAdmin: boolean
+  /** Requirements the viewer chairs: they may edit these without being an admin. */
+  chairedIds: string[]
   groupId: string
   termId: string
   termName: string
@@ -87,6 +95,9 @@ const HELP = 'mt-1.5 text-[13px] text-muted-foreground'
 
 export function ManageRequirements({
   requirements,
+  managers,
+  isAdmin,
+  chairedIds,
   groupId,
   termId,
   termName,
@@ -108,6 +119,7 @@ export function ManageRequirements({
 
   const active = requirements.filter((r) => r.is_active)
   const archived = requirements.filter((r) => !r.is_active)
+  const managersFor = (id: string) => managers.filter((m) => m.requirement_id === id)
 
   function handleArchive() {
     if (!archiving) return
@@ -177,7 +189,7 @@ export function ManageRequirements({
         <div>
           <div className="relative flex items-center gap-2">
             <h2 className="text-base font-semibold tracking-tight text-foreground">
-              This term&rsquo;s requirements
+              {isAdmin ? 'This term’s requirements' : 'Requirements you run'}
             </h2>
             <InfoHint
               label="About managing requirements"
@@ -185,10 +197,12 @@ export function ManageRequirements({
             />
           </div>
           <p className="text-sm text-muted-foreground mt-0.5">
-            {active.length} active &middot; what members owe in {termName}
+            {isAdmin
+              ? `${active.length} active · what members owe in ${termName}`
+              : `${active.length} in ${termName} · you can see everyone’s progress and act on it`}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className={`flex flex-wrap items-center gap-2 ${isAdmin ? '' : 'hidden'}`}>
           {active.length > 0 && (
             <a
               href={`/api/export/requirements?groupId=${groupId}&termId=${termId}&termName=${encodeURIComponent(termName)}`}
@@ -203,18 +217,31 @@ export function ManageRequirements({
               type="button"
               onClick={() => setCloneOpen(!cloneOpen)}
               aria-expanded={cloneOpen}
-              className={`${PILL} ${PILL_QUIET} gap-1.5`}
+              className={`${PILL} ${PILL_QUIET} gap-1.5 max-md:hidden`}
             >
               <Copy size={14} />
               Copy from another term
             </button>
           )}
-          <button type="button" onClick={openCreate} className={`${PILL} ${PILL_BRAND} gap-1.5`}>
+          <button
+            type="button"
+            onClick={openCreate}
+            className={`${PILL} ${PILL_BRAND} gap-1.5 max-md:hidden`}
+          >
             <Plus size={14} />
             New requirement
           </button>
         </div>
       </div>
+
+      {/* Creating and editing is desktop only for now (PLAN Phase 20, decision 15). */}
+      {(isAdmin || chairedIds.length > 0) && (
+        <p className="md:hidden rounded-xl bg-muted px-4 py-3 text-[13px] text-muted-foreground">
+          {isAdmin
+            ? 'Creating and editing requirements is done on a computer. Here you can follow progress and act on it.'
+            : 'Editing a requirement is done on a computer. Here you can follow progress and act on it.'}
+        </p>
+      )}
 
       {error && !dialogOpen && !archiving && (
         <div role="alert" className={ERROR_BANNER}>
@@ -267,9 +294,13 @@ export function ManageRequirements({
 
       {active.length === 0 ? (
         <div className={`${CARD} px-5 py-10 text-center`}>
-          <p className="text-sm font-semibold text-foreground">No requirements this term yet</p>
+          <p className="text-sm font-semibold text-foreground">
+            {isAdmin ? 'No requirements this term yet' : 'Nothing to run right now'}
+          </p>
           <p className="mt-1 text-sm text-muted-foreground">
-            Add the first one{otherTerms.length > 0 ? ', or copy the set from another term' : ''}.
+            {isAdmin
+              ? `Add the first one${otherTerms.length > 0 ? ', or copy the set from another term' : ''}.`
+              : 'Requirements you run that are still active show up here.'}
           </p>
         </div>
       ) : (
@@ -277,6 +308,8 @@ export function ManageRequirements({
           {active.map((req) => {
             const kind = KIND_BY_VALUE.get(req.kind)
             const Icon = kind?.icon ?? ClipboardCheck
+            const runBy = joinNames(managersFor(req.id).map((m) => m.name))
+            const canEdit = isAdmin || chairedIds.includes(req.id)
             const percent =
               req.total_assignments > 0
                 ? Math.round((req.completed_assignments / req.total_assignments) * 100)
@@ -304,6 +337,11 @@ export function ManageRequirements({
                       </>
                     )}
                   </span>
+                  {runBy && (
+                    <span className="mt-1 inline-block max-w-full truncate rounded-full bg-brand/10 px-2.5 py-0.5 text-xs font-semibold text-brand align-top">
+                      Run by {runBy}
+                    </span>
+                  )}
                 </Link>
                 <span className="basis-full pl-[54px] md:basis-auto md:w-[150px] md:shrink-0 md:pl-0">
                   <span className="block text-[13px] text-muted-foreground tabular-nums">
@@ -319,33 +357,42 @@ export function ManageRequirements({
                   </span>
                 </span>
                 <span className="flex basis-full items-center gap-1.5 pl-[54px] md:basis-auto md:gap-2 md:pl-0">
-                  <button
-                    type="button"
-                    onClick={() => openEdit(req)}
-                    className={`${ROW_ACTION} ${PILL_QUIET}`}
-                  >
-                    Edit
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleSync(req)}
-                    disabled={isPending}
-                    title="Give it to members who joined or changed roles since it was created"
-                    className={`${ROW_ACTION} ${PILL_QUIET}`}
-                  >
-                    Update members
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setError(null)
-                      setArchiving(req)
-                    }}
-                    disabled={isPending}
-                    className={`${ROW_ACTION} max-md:px-2 text-muted-foreground hover:bg-accent hover:text-foreground`}
-                  >
-                    Archive
-                  </button>
+                  <Link href={`${pathname}/${req.id}`} className={`${ROW_ACTION} ${PILL_QUIET}`}>
+                    Open
+                  </Link>
+                  {canEdit && (
+                    <button
+                      type="button"
+                      onClick={() => openEdit(req)}
+                      className={`${ROW_ACTION} ${PILL_QUIET} max-md:hidden`}
+                    >
+                      Edit
+                    </button>
+                  )}
+                  {isAdmin && (
+                    <button
+                      type="button"
+                      onClick={() => handleSync(req)}
+                      disabled={isPending}
+                      title="Give it to members who joined or changed roles since it was created"
+                      className={`${ROW_ACTION} ${PILL_QUIET}`}
+                    >
+                      Update members
+                    </button>
+                  )}
+                  {isAdmin && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setError(null)
+                        setArchiving(req)
+                      }}
+                      disabled={isPending}
+                      className={`${ROW_ACTION} max-md:px-2 text-muted-foreground hover:bg-accent hover:text-foreground`}
+                    >
+                      Archive
+                    </button>
+                  )}
                 </span>
               </li>
             )
@@ -413,6 +460,8 @@ export function ManageRequirements({
       {dialogOpen && (
         <RequirementDialog
           editing={editing}
+          isAdmin={isAdmin}
+          currentManagers={editing ? managersFor(editing.id) : []}
           termId={termId}
           roleTypes={roleTypes}
           positions={positions}
@@ -426,6 +475,8 @@ export function ManageRequirements({
 
 type DialogProps = {
   editing: RequirementRow | null
+  isAdmin: boolean
+  currentManagers: RequirementManagerRow[]
   termId: string
   roleTypes: AudienceOption[]
   positions: AudienceOption[]
@@ -447,10 +498,14 @@ type FormState = {
   audience_role_type_ids: string[]
   audience_position_ids: string[]
   audience_subgroup_ids: string[]
+  manager_position_ids: string[]
+  manager_subgroup_ids: string[]
 }
 
 function RequirementDialog({
   editing,
+  isAdmin,
+  currentManagers,
   termId,
   roleTypes,
   positions,
@@ -477,6 +532,8 @@ function RequirementDialog({
     audience_role_type_ids: editing?.audience_role_type_ids ?? [],
     audience_position_ids: editing?.audience_position_ids ?? [],
     audience_subgroup_ids: editing?.audience_subgroup_ids ?? [],
+    manager_position_ids: currentManagers.flatMap((m) => (m.position_id ? [m.position_id] : [])),
+    manager_subgroup_ids: currentManagers.flatMap((m) => (m.subgroup_id ? [m.subgroup_id] : [])),
   })
 
   function update<K extends keyof FormState>(key: K, value: FormState[K]) {
@@ -484,7 +541,12 @@ function RequirementDialog({
   }
 
   function toggleArrayItem(
-    key: 'audience_role_type_ids' | 'audience_position_ids' | 'audience_subgroup_ids',
+    key:
+      | 'audience_role_type_ids'
+      | 'audience_position_ids'
+      | 'audience_subgroup_ids'
+      | 'manager_position_ids'
+      | 'manager_subgroup_ids',
     id: string
   ) {
     setForm((f) => {
@@ -510,6 +572,13 @@ function RequirementDialog({
           quota_target: form.quota_target ? Number(form.quota_target) : null,
           quota_unit: form.quota_unit || null,
           requires_verification: form.requires_verification,
+          // Only an admin chooses who runs it; the chair's edit leaves it alone.
+          ...(isAdmin
+            ? {
+                manager_position_ids: form.manager_position_ids,
+                manager_subgroup_ids: form.manager_subgroup_ids,
+              }
+            : {}),
         })
         if (!result.success) {
           setError(result.error ?? 'Your changes were not saved. Please try again.')
@@ -532,6 +601,8 @@ function RequirementDialog({
             form.assign_to === 'role_types' ? form.audience_role_type_ids : null,
           audience_position_ids: form.assign_to === 'positions' ? form.audience_position_ids : null,
           audience_subgroup_ids: form.assign_to === 'subgroups' ? form.audience_subgroup_ids : null,
+          manager_position_ids: form.manager_position_ids,
+          manager_subgroup_ids: form.manager_subgroup_ids,
           term_id: termId,
         })
         if (!result.success) {
@@ -789,6 +860,34 @@ function RequirementDialog({
             selected={form[audience.key]}
             onToggle={(id) => toggleArrayItem(audience.key, id)}
           />
+        )}
+
+        {isAdmin && (
+          <fieldset className="min-w-0 border-t border-border pt-4">
+            <legend className="sr-only">Who runs it</legend>
+            <p className={FIELD_LABEL}>
+              Who runs it <span className="font-normal text-muted-foreground">(optional)</span>
+            </p>
+            <p className="-mt-1 mb-3 text-[13px] text-muted-foreground">
+              Whoever holds one of these offices, or sits on one of these committees, can see
+              everyone&rsquo;s progress and act on it. The chair can also edit it and excuse people.
+              Admins can always step in.
+            </p>
+            <CheckboxGroup
+              label="Offices"
+              options={positions}
+              selected={form.manager_position_ids}
+              onToggle={(id) => toggleArrayItem('manager_position_ids', id)}
+            />
+            <div className="mt-3">
+              <CheckboxGroup
+                label="Committees and other subgroups"
+                options={subgroups}
+                selected={form.manager_subgroup_ids}
+                onToggle={(id) => toggleArrayItem('manager_subgroup_ids', id)}
+              />
+            </div>
+          </fieldset>
         )}
       </form>
     </FormDialog>

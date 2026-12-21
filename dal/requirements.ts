@@ -53,6 +53,8 @@ export type RequirementDetailRow = {
   progress: number
   completed_at: string | null
   verified_by: string | null
+  /** Who confirmed, marked or excused it — null until an officer acts. */
+  verified_by_name: string | null
   note: string | null
 }
 
@@ -177,7 +179,7 @@ export async function getRequirementDetail(
   const { data } = await supabase
     .from('requirement_assignments')
     .select(
-      'id, person_id, status, progress, completed_at, verified_by, note, persons!requirement_assignments_person_id_fkey(full_name)'
+      'id, person_id, status, progress, completed_at, verified_by, note, persons!requirement_assignments_person_id_fkey(full_name), verifier:persons!requirement_assignments_verified_by_fkey(full_name)'
     )
     .eq('requirement_id', requirementId)
     .order('created_at', { ascending: true })
@@ -192,6 +194,7 @@ export async function getRequirementDetail(
     progress: row.progress ?? 0,
     completed_at: row.completed_at,
     verified_by: row.verified_by,
+    verified_by_name: (row.verifier as { full_name: string } | null)?.full_name ?? null,
     note: row.note,
   }))
 }
@@ -315,44 +318,115 @@ export async function updateAssignmentStatusDal(
   if (!data?.length) throw new UserFacingError('Could not update this requirement')
 }
 
+/** Where an assignment sits: its requirement, that requirement's group, and whose it is. */
+export type AssignmentContext = {
+  assignmentId: string
+  requirementId: string
+  groupId: string
+  personId: string
+}
+
+export async function getAssignmentContextsDal(
+  supabase: DbClient,
+  assignmentIds: string[]
+): Promise<AssignmentContext[]> {
+  if (assignmentIds.length === 0) return []
+  const { data } = await supabase
+    .from('requirement_assignments')
+    .select('id, requirement_id, person_id, requirements!inner(group_id)')
+    .in('id', assignmentIds)
+  return (data ?? []).map((row) => ({
+    assignmentId: row.id,
+    requirementId: row.requirement_id,
+    personId: row.person_id,
+    groupId: (row.requirements as unknown as { group_id: string }).group_id,
+  }))
+}
+
+/** The assignment a progress entry belongs to, or null if it cannot be seen. */
+export async function getProgressEntryAssignmentIdDal(
+  supabase: DbClient,
+  entryId: string
+): Promise<string | null> {
+  const { data } = await supabase
+    .from('requirement_progress_entries')
+    .select('assignment_id')
+    .eq('id', entryId)
+    .maybeSingle()
+  return data?.assignment_id ?? null
+}
+
+const CLOSED_STATUSES = '(complete,waived)'
+
+/** "Already handled by Ben" — for when two officers act on the same item. */
+async function alreadyHandledMessage(supabase: DbClient, assignmentIds: string[]): Promise<string> {
+  const { data } = await supabase
+    .from('requirement_assignments')
+    .select('status, verifier:persons!requirement_assignments_verified_by_fkey(full_name)')
+    .in('id', assignmentIds)
+    .in('status', ['complete', 'waived'])
+    .limit(1)
+  const row = data?.[0]
+  if (!row) return 'Could not update this requirement'
+  const name = (row.verifier as { full_name: string } | null)?.full_name
+  return name
+    ? `Already handled by ${name}. Refresh to see the latest.`
+    : 'Someone already handled this. Refresh to see the latest.'
+}
+
+/**
+ * The officer's part on one assignment: confirm, mark complete, excuse.
+ * Closing an assignment is compare-and-set — if another officer got there
+ * first, nothing changes and the caller is told who did.
+ */
 export async function updateAssignmentOfficerDal(
   supabase: DbClient,
   assignmentId: string,
   updates: { status?: string; note?: string | null; verified_by?: string | null; progress?: number }
 ): Promise<void> {
   const row: Record<string, unknown> = {}
+  const closing = updates.status === 'complete' || updates.status === 'waived'
   if (updates.status) {
     row.status = updates.status
-    if (updates.status === 'complete' || updates.status === 'waived') {
-      row.completed_at = new Date().toISOString()
-    }
+    if (closing) row.completed_at = new Date().toISOString()
   }
   if (updates.note !== undefined) row.note = updates.note
   if (updates.verified_by !== undefined) row.verified_by = updates.verified_by
   if (updates.progress !== undefined) row.progress = updates.progress
 
-  const { data, error } = await supabase
-    .from('requirement_assignments')
-    .update(row)
-    .eq('id', assignmentId)
-    .select('id')
+  let query = supabase.from('requirement_assignments').update(row).eq('id', assignmentId)
+  if (closing) query = query.not('status', 'in', CLOSED_STATUSES)
+  const { data, error } = await query.select('id')
   if (error) throw new UserFacingError(error.message)
-  if (!data?.length) throw new UserFacingError('Could not update this requirement')
+  if (!data?.length) {
+    throw new UserFacingError(
+      closing
+        ? await alreadyHandledMessage(supabase, [assignmentId])
+        : 'Could not update this requirement'
+    )
+  }
 }
 
 export async function bulkMarkAttendanceDal(
   supabase: DbClient,
-  assignmentIds: string[]
+  assignmentIds: string[],
+  markedBy: string
 ): Promise<void> {
-  if (assignmentIds.length === 0) return
+  const ids = [...new Set(assignmentIds)]
+  if (ids.length === 0) return
   const { data, error } = await supabase
     .from('requirement_assignments')
-    .update({ status: 'complete', completed_at: new Date().toISOString() })
-    .in('id', assignmentIds)
+    .update({ status: 'complete', completed_at: new Date().toISOString(), verified_by: markedBy })
+    .in('id', ids)
+    .not('status', 'in', CLOSED_STATUSES)
     .select('id')
   if (error) throw new UserFacingError(error.message)
-  if ((data?.length ?? 0) !== new Set(assignmentIds).size) {
-    throw new UserFacingError('Some attendance could not be marked — refresh and try again')
+  if ((data?.length ?? 0) !== ids.length) {
+    throw new UserFacingError(
+      (data?.length ?? 0) > 0
+        ? 'Some were already marked by someone else. Refresh to see the latest.'
+        : await alreadyHandledMessage(supabase, ids)
+    )
   }
 }
 
@@ -360,11 +434,16 @@ export async function bulkMarkAttendanceDal(
 export async function getAssignmentSubmissionContextDal(
   supabase: DbClient,
   assignmentId: string
-): Promise<{ requirementTitle: string; groupId: string; submitterName: string } | null> {
+): Promise<{
+  requirementId: string
+  requirementTitle: string
+  groupId: string
+  submitterName: string
+} | null> {
   const { data } = await supabase
     .from('requirement_assignments')
     .select(
-      'requirements!inner(title, group_id), persons!requirement_assignments_person_id_fkey(full_name)'
+      'requirement_id, requirements!inner(title, group_id), persons!requirement_assignments_person_id_fkey(full_name)'
     )
     .eq('id', assignmentId)
     .maybeSingle()
@@ -373,6 +452,7 @@ export async function getAssignmentSubmissionContextDal(
   const req = data.requirements as unknown as { title: string; group_id: string }
   const person = data.persons as unknown as { full_name: string } | null
   return {
+    requirementId: data.requirement_id,
     requirementTitle: req.title,
     groupId: req.group_id,
     submitterName: person?.full_name ?? 'A member',
@@ -518,6 +598,8 @@ export async function getPendingEntriesForRequirement(
   requirementId: string
 ): Promise<
   (ProgressEntryRow & {
+    /** Whose assignment the entry counts toward. */
+    person_id: string
     person_name: string
     assignment_progress: number
   })[]
@@ -549,6 +631,7 @@ export async function getPendingEntriesForRequirement(
       logged_by_name: (row.persons as { full_name: string })?.full_name ?? 'Unknown',
       approved_by: row.approved_by,
       created_at: row.created_at,
+      person_id: ra.person_id,
       person_name: ra.persons?.full_name ?? 'Unknown',
       assignment_progress: ra.progress ?? 0,
     }
@@ -589,14 +672,20 @@ export async function approveProgressEntryDal(
   entryId: string,
   approvedBy: string
 ): Promise<void> {
-  const { data: entry, error } = await supabase
+  // Only an entry nobody has approved yet: two officers must not both
+  // "approve" it (and both notify the member).
+  const { data, error } = await supabase
     .from('requirement_progress_entries')
     .update({ approved_by: approvedBy })
     .eq('id', entryId)
+    .is('approved_by', null)
     .select('assignment_id')
-    .single()
 
-  if (error || !entry) throw new UserFacingError(error?.message ?? 'Entry not found')
+  if (error) throw new UserFacingError(error.message)
+  const entry = data?.[0]
+  if (!entry) {
+    throw new UserFacingError('Someone already handled this entry. Refresh to see the latest.')
+  }
   await recomputeAssignmentProgress(supabase, entry.assignment_id)
 }
 
@@ -609,8 +698,16 @@ export async function rejectProgressEntryDal(supabase: DbClient, entryId: string
 
   if (fetchErr || !entry) throw new UserFacingError(fetchErr?.message ?? 'Entry not found')
 
-  const { error } = await supabase.from('requirement_progress_entries').delete().eq('id', entryId)
+  const { data: removed, error } = await supabase
+    .from('requirement_progress_entries')
+    .delete()
+    .eq('id', entryId)
+    .is('approved_by', null)
+    .select('id')
   if (error) throw new UserFacingError(error.message)
+  if (!removed?.length) {
+    throw new UserFacingError('Someone already handled this entry. Refresh to see the latest.')
+  }
 
   await recomputeAssignmentProgress(supabase, entry.assignment_id)
 }

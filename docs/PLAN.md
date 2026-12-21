@@ -6,6 +6,33 @@ this document wins.
 
 ## Progress
 
+- **Phase 20.1 "Run by" built (2026-12-21) — MIGRATION NOT YET PUSHED.**
+  `supabase/migrations/20261221000001_requirement_managers.sql`: table
+  `requirement_managers` (position or subgroup per requirement, same-group
+  trigger), helpers `get_my_subgroup_ids`, `get_my_run_requirement_ids`,
+  `get_my_chaired_requirement_ids`, `get_my_run_assignment_ids`,
+  `get_requirement_runner_person_ids`; assignments/progress-entry policies
+  widened to the people who run it (explicit WITH CHECK); `requirements`
+  UPDATE opened to the chair with a new guard trigger (group/creator frozen
+  for everyone; chair cannot archive or change kind/term); assignment guard
+  lets only the chair/admin excuse. **Proven offline only**
+  (`test/rls-local/applied/requirement_managers.test.sql`, 35 assertions,
+  suite 186/186) — the user still has to run `supabase db push` then
+  `npm run types:db`; until then the new screens fail against the hosted
+  DB. After types are regenerated, drop `untyped()` in
+  `dal/requirement-managers.ts`.
+  App: `lib/utils/requirement-access.ts` (+ tests), `dal/requirement-managers.ts`,
+  `actions/utils/assert-requirement-access.ts`; every officer action now
+  asserts admin-or-runs-it and that the target is in the current group;
+  closing an assignment and approving/declining an entry are
+  compare-and-set ("Already handled by X"); `verified_by` now records who
+  marked complete, marked attendance or excused; submissions notify admins
+  plus everyone who runs it. Screens: "Who runs it" in the requirement form
+  (admins), "Run by …" on rows and the detail header, a second tab "I run"
+  for non-admins who run something, officer view opened to them (no Waive
+  unless chair, own row read-only). Creating/editing is hidden on phones
+  (decision 15). Checked with sample data only; nothing was run signed in.
+
 - **Phase 20 written (2026-12-21, docs only).** The requirements design
   agreed with the user (who runs a requirement, programs, draft → published
   → locked, excuses, review committee, attendance rate, permanent groups,
@@ -4215,7 +4242,9 @@ roll call later becomes the place that same record is filled in.
   "who did it" shown on rows; notifications to everyone who runs it via the
   service role (finding 3). Unit tests for the permission resolution.
 - **20.2 — Excuses.** Rename waive → excuse, reason required, admin/chair
-  only, shown everywhere.
+  only, shown everywhere. **Members can ask for an excuse** (user,
+  2026-12-21): the member writes a reason, the request shows to the chair
+  and admins (and on the review committee's case), who grant or decline.
 - **20.3 — Programs.** `requirement_programs` (group_id, term_id, name,
   firmness, earns_label, default audience, managers); `requirements.program_id`;
   manage screen grouped by program; per-program copy; strict-program version
@@ -4234,6 +4263,14 @@ roll call later becomes the place that same record is filled in.
 - **20.9 — Readiness list and promotion warning.**
 - **20.10 — Review committee.** Settings, referral after grace period,
   cases, decisions, follow-up obligations.
+
+#### Added while building 20.1 (not a user decision — veto if unwanted)
+
+Someone who runs a requirement cannot do the officer's part on **their own**
+assignment (approve their own hours, record their own dues, confirm
+themselves): another officer or an admin does it. Admins keep the
+unrestricted access they already had. Enforced in RLS/triggers and shown on
+the screen ("Yours: another officer confirms it").
 
 #### Open points (proposed defaults — confirm with the user when the sub-phase starts)
 

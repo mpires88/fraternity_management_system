@@ -4,6 +4,7 @@ import { notFound, redirect } from 'next/navigation'
 import { MyRequirementDetail } from '@/components/requirements/my-requirement-detail'
 import { RequirementDetailView } from '@/components/requirements/requirement-detail'
 import { getGroupContext } from '@/dal/group-context'
+import { getMyRequirementAccessDal, getRequirementManagersDal } from '@/dal/requirement-managers'
 import {
   getMyAssignmentForRequirement,
   getPendingEntriesForRequirement,
@@ -13,6 +14,7 @@ import {
 } from '@/dal/requirements'
 import { createClient, getAuthUser } from '@/lib/supabase/server'
 import { dateInTimeZone } from '@/lib/utils/dates'
+import { joinNames, resolveRequirementAccess } from '@/lib/utils/requirement-access'
 import { resolvePermissionsFromContext } from '@/lib/utils/resolve-permissions'
 import { chapterTimeZone } from '@/lib/utils/settings'
 
@@ -65,9 +67,14 @@ export default async function RequirementDetailPage({
     </Link>
   )
 
-  // Members see the requirement and their own standing on it; only admins
-  // get the everyone-at-once view below.
-  if (perms.access_level !== 'full') {
+  // Members see the requirement and their own standing on it; admins and
+  // the people who run it (Phase 20.1) get the everyone-at-once view below.
+  const access = resolveRequirementAccess(
+    id,
+    perms.access_level === 'full',
+    await getMyRequirementAccessDal(supabase)
+  )
+  if (!access.canRun) {
     const assignment = await getMyAssignmentForRequirement(supabase, ctx.person.id, id)
     const entries =
       assignment && requirement.kind === 'quota'
@@ -88,9 +95,10 @@ export default async function RequirementDetailPage({
     )
   }
 
-  const [assignees, pendingEntries] = await Promise.all([
+  const [assignees, pendingEntries, managers] = await Promise.all([
     getRequirementDetail(supabase, id),
     getPendingEntriesForRequirement(supabase, id),
+    getRequirementManagersDal(supabase, [id]),
   ])
 
   return (
@@ -101,6 +109,11 @@ export default async function RequirementDetailPage({
         requirement={requirement}
         assignees={assignees}
         pendingEntries={pendingEntries}
+        runBy={joinNames(managers.map((m) => m.name))}
+        viewerPersonId={ctx.person.id}
+        isAdmin={access.canAdmin}
+        canExcuse={access.canEdit}
+        myListHref={`${base}/requirements`}
       />
     </div>
   )

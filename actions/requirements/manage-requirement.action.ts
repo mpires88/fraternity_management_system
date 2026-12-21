@@ -5,12 +5,20 @@ import {
   createOrgAuthenticatedAction,
 } from '@/actions/utils/action-helpers'
 import { assertGroupAdmin } from '@/actions/utils/assert-group-admin'
+import {
+  assertCanActOnAssignments,
+  assertCanEditRequirement,
+} from '@/actions/utils/assert-requirement-access'
 import { getFullAccessPersonIdsDal } from '@/dal/members'
 import {
   notifyProgressApproved,
   notifyRequirementAssigned,
   notifySubmissionToVerify,
 } from '@/dal/notification-triggers'
+import {
+  getRequirementRunnerPersonIdsDal,
+  setRequirementManagersDal,
+} from '@/dal/requirement-managers'
 import {
   approveProgressEntryDal,
   archiveRequirementDal,
@@ -19,6 +27,7 @@ import {
   createRequirementDal,
   getAssignmentSubmissionContextDal,
   getAudienceContext,
+  getProgressEntryAssignmentIdDal,
   getProgressEntryMetaDal,
   getRequirementById,
   getRequirementsForClone,
@@ -29,6 +38,7 @@ import {
   updateAssignmentStatusDal,
   updateRequirementDal,
 } from '@/dal/requirements'
+import { UserFacingError } from '@/lib/errors'
 import { expandAudience } from '@/lib/utils/requirements'
 import type { CreateRequirementInput, UpdateRequirementInput } from '@/lib/validations/requirement'
 
@@ -51,6 +61,18 @@ export const createRequirement = createOrgAuthenticatedAction<CreateRequirementI
 
     await insertAssignmentsDal(supabase, requirementId, personIds)
 
+    const managerPositionIds = input.manager_position_ids ?? []
+    const managerSubgroupIds = input.manager_subgroup_ids ?? []
+    if (managerPositionIds.length > 0 || managerSubgroupIds.length > 0) {
+      await setRequirementManagersDal(
+        supabase,
+        requirementId,
+        actor.personId,
+        managerPositionIds,
+        managerSubgroupIds
+      )
+    }
+
     const assigneesExceptCreator = personIds.filter((pid) => pid !== actor.personId)
     await notifyRequirementAssigned(
       supabase,
@@ -63,10 +85,24 @@ export const createRequirement = createOrgAuthenticatedAction<CreateRequirementI
 )
 
 export const updateRequirement = createOrgAuthenticatedAction<UpdateRequirementInput, void>(
-  async (supabase, _actor, groupId, input) => {
-    await assertGroupAdmin(supabase, groupId, 'Only group admins can manage requirements')
-    const { id, ...fields } = input
+  async (supabase, actor, groupId, input) => {
+    const { id, manager_position_ids, manager_subgroup_ids, ...fields } = input
+    const access = await assertCanEditRequirement(supabase, groupId, id)
     await updateRequirementDal(supabase, id, fields)
+
+    // Choosing who runs it is admin work; the chair's edit leaves it alone.
+    if (manager_position_ids !== undefined || manager_subgroup_ids !== undefined) {
+      if (!access.canAdmin) {
+        throw new UserFacingError('Only an admin can choose who runs a requirement')
+      }
+      await setRequirementManagersDal(
+        supabase,
+        id,
+        actor.personId,
+        manager_position_ids ?? [],
+        manager_subgroup_ids ?? []
+      )
+    }
   }
 )
 
@@ -88,7 +124,12 @@ export const updateAssignmentStatus = createAuthenticatedAction<AssignmentStatus
     if (input.status === 'submitted') {
       const ctx = await getAssignmentSubmissionContextDal(supabase, input.assignmentId)
       if (ctx) {
-        const officerIds = (await getFullAccessPersonIdsDal(supabase, ctx.groupId)).filter(
+        // Admins plus everyone who runs this requirement.
+        const [adminIds, runnerIds] = await Promise.all([
+          getFullAccessPersonIdsDal(supabase, ctx.groupId),
+          getRequirementRunnerPersonIdsDal(supabase, ctx.requirementId),
+        ])
+        const officerIds = [...new Set([...adminIds, ...runnerIds])].filter(
           (pid) => pid !== actor.personId
         )
 
@@ -105,14 +146,30 @@ export const updateAssignmentStatus = createAuthenticatedAction<AssignmentStatus
   }
 )
 
+type MarkCompleteInput = { assignmentId: string }
+
+/** An officer marks someone else's assignment done (records who did it). */
+export const markAssignmentComplete = createOrgAuthenticatedAction<MarkCompleteInput, void>(
+  async (supabase, actor, groupId, input) => {
+    await assertCanActOnAssignments(supabase, groupId, actor.personId, [input.assignmentId])
+    await updateAssignmentOfficerDal(supabase, input.assignmentId, {
+      status: 'complete',
+      verified_by: actor.personId,
+    })
+  }
+)
+
 type WaiveInput = { assignmentId: string; note: string }
 
 export const waiveAssignment = createOrgAuthenticatedAction<WaiveInput, void>(
-  async (supabase, _actor, groupId, input) => {
-    await assertGroupAdmin(supabase, groupId, 'Only group admins can manage requirements')
+  async (supabase, actor, groupId, input) => {
+    await assertCanActOnAssignments(supabase, groupId, actor.personId, [input.assignmentId], {
+      excuse: true,
+    })
     await updateAssignmentOfficerDal(supabase, input.assignmentId, {
       status: 'waived',
       note: input.note,
+      verified_by: actor.personId,
     })
   }
 )
@@ -121,7 +178,7 @@ type VerifyInput = { assignmentId: string }
 
 export const verifyAssignment = createOrgAuthenticatedAction<VerifyInput, void>(
   async (supabase, actor, groupId, input) => {
-    await assertGroupAdmin(supabase, groupId, 'Only group admins can manage requirements')
+    await assertCanActOnAssignments(supabase, groupId, actor.personId, [input.assignmentId])
     await updateAssignmentOfficerDal(supabase, input.assignmentId, {
       status: 'complete',
       verified_by: actor.personId,
@@ -132,9 +189,9 @@ export const verifyAssignment = createOrgAuthenticatedAction<VerifyInput, void>(
 type BulkAttendanceInput = { assignmentIds: string[] }
 
 export const bulkMarkAttendance = createOrgAuthenticatedAction<BulkAttendanceInput, void>(
-  async (supabase, _actor, groupId, input) => {
-    await assertGroupAdmin(supabase, groupId, 'Only group admins can manage requirements')
-    await bulkMarkAttendanceDal(supabase, input.assignmentIds)
+  async (supabase, actor, groupId, input) => {
+    await assertCanActOnAssignments(supabase, groupId, actor.personId, input.assignmentIds)
+    await bulkMarkAttendanceDal(supabase, input.assignmentIds, actor.personId)
   }
 )
 
@@ -233,7 +290,7 @@ type RecordProgressInput = {
 
 export const recordPayment = createOrgAuthenticatedAction<RecordProgressInput, void>(
   async (supabase, actor, groupId, input) => {
-    await assertGroupAdmin(supabase, groupId, 'Only group admins can manage requirements')
+    await assertCanActOnAssignments(supabase, groupId, actor.personId, [input.assignmentId])
     await createProgressEntryDal(supabase, {
       assignmentId: input.assignmentId,
       amount: input.amount,
@@ -260,9 +317,21 @@ export const logQuotaProgress = createAuthenticatedAction<RecordProgressInput, v
 
 type ApproveEntryInput = { entryId: string }
 
+/** The entry's assignment, after checking the caller may act on it. */
+async function assertCanActOnEntry(
+  supabase: Parameters<typeof assertCanActOnAssignments>[0],
+  groupId: string,
+  actorPersonId: string,
+  entryId: string
+): Promise<void> {
+  const assignmentId = await getProgressEntryAssignmentIdDal(supabase, entryId)
+  if (!assignmentId) throw new UserFacingError('That entry is no longer there. Refresh to see.')
+  await assertCanActOnAssignments(supabase, groupId, actorPersonId, [assignmentId])
+}
+
 export const approveProgressEntry = createOrgAuthenticatedAction<ApproveEntryInput, void>(
   async (supabase, actor, groupId, input) => {
-    await assertGroupAdmin(supabase, groupId, 'Only group admins can manage requirements')
+    await assertCanActOnEntry(supabase, groupId, actor.personId, input.entryId)
     await approveProgressEntryDal(supabase, input.entryId, actor.personId)
 
     const entry = await getProgressEntryMetaDal(supabase, input.entryId)
@@ -281,8 +350,8 @@ export const approveProgressEntry = createOrgAuthenticatedAction<ApproveEntryInp
 type RejectEntryInput = { entryId: string }
 
 export const rejectProgressEntry = createOrgAuthenticatedAction<RejectEntryInput, void>(
-  async (supabase, _actor, groupId, input) => {
-    await assertGroupAdmin(supabase, groupId, 'Only group admins can manage requirements')
+  async (supabase, actor, groupId, input) => {
+    await assertCanActOnEntry(supabase, groupId, actor.personId, input.entryId)
     await rejectProgressEntryDal(supabase, input.entryId)
   }
 )

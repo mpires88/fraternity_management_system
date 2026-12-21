@@ -1,14 +1,15 @@
 'use client'
 
-import { ShieldCheck } from 'lucide-react'
+import { ShieldCheck, Users } from 'lucide-react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState, useTransition } from 'react'
 import {
   approveProgressEntry,
   bulkMarkAttendance,
+  markAssignmentComplete,
   recordPayment,
   rejectProgressEntry,
-  updateAssignmentStatus,
   verifyAssignment,
   waiveAssignment,
 } from '@/actions/requirements/manage-requirement.action'
@@ -36,6 +37,7 @@ type Requirement = {
 }
 
 type PendingEntry = ProgressEntryRow & {
+  person_id: string
   person_name: string
   assignment_progress: number
 }
@@ -44,6 +46,15 @@ type Props = {
   requirement: Requirement
   assignees: RequirementDetailRow[]
   pendingEntries: PendingEntry[]
+  /** Names of the offices and committees that run it; empty = admins only. */
+  runBy: string
+  viewerPersonId: string
+  /** Admins are unrestricted. Everyone else here runs it, and never acts on their own row. */
+  isAdmin: boolean
+  /** Admins and the chair may excuse people. */
+  canExcuse: boolean
+  /** The viewer's own list, where they handle their own part. */
+  myListHref: string
 }
 
 const KIND_LABELS: Record<string, string> = {
@@ -80,7 +91,16 @@ function formatDate(iso: string | null) {
 const isClosed = (status: string) => status === 'complete' || status === 'waived'
 
 /** What an officer sees for one requirement: everyone it was given to, and what each still owes. */
-export function RequirementDetailView({ requirement: req, assignees, pendingEntries }: Props) {
+export function RequirementDetailView({
+  requirement: req,
+  assignees,
+  pendingEntries,
+  runBy,
+  viewerPersonId,
+  isAdmin,
+  canExcuse,
+  myListHref,
+}: Props) {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
@@ -100,10 +120,14 @@ export function RequirementDetailView({ requirement: req, assignees, pendingEntr
   const waivedCount = assignees.filter((a) => a.status === 'waived').length
   const waitingCount = assignees.filter((a) => a.status === 'submitted').length
   const openAssignees = assignees.filter((a) => !isClosed(a.status))
+  /** Someone who runs it handles everyone's part but their own. */
+  const canActOn = (personId: string) => isAdmin || personId !== viewerPersonId
+  const selectable = openAssignees.filter((a) => canActOn(a.person_id))
+  const hasOwnRow = !isAdmin && assignees.some((a) => a.person_id === viewerPersonId)
   const openCount = openAssignees.length - waitingCount
   const closedCount = doneCount + waivedCount
   const percent = assignees.length > 0 ? Math.round((closedCount / assignees.length) * 100) : 0
-  const allSelected = openAssignees.length > 0 && selected.size === openAssignees.length
+  const allSelected = selectable.length > 0 && selected.size === selectable.length
 
   /** Runs an action, shows its error if it fails, and refreshes the list if it works. */
   function run(action: () => Promise<{ success: boolean; error?: string }>, onDone?: () => void) {
@@ -129,7 +153,7 @@ export function RequirementDetailView({ requirement: req, assignees, pendingEntr
   }
 
   function toggleSelectAll() {
-    setSelected(allSelected ? new Set() : new Set(openAssignees.map((a) => a.id)))
+    setSelected(allSelected ? new Set() : new Set(selectable.map((a) => a.id)))
   }
 
   function handleBulkAttendance() {
@@ -174,7 +198,14 @@ export function RequirementDetailView({ requirement: req, assignees, pendingEntr
     if (isQuota && req.quota_target) parts.push(`${a.progress} of ${req.quota_target} ${unit}`)
     if (isPayment)
       parts.push(`${formatCents(a.progress)} of ${formatCents(req.amount_cents ?? 0)} paid`)
-    if (a.status === 'complete' && a.completed_at) parts.push(`Done ${formatDate(a.completed_at)}`)
+    if (a.status === 'complete' && a.completed_at) {
+      parts.push(
+        a.verified_by_name
+          ? `Done ${formatDate(a.completed_at)}, confirmed by ${a.verified_by_name}`
+          : `Done ${formatDate(a.completed_at)}`
+      )
+    }
+    if (a.status === 'waived' && a.verified_by_name) parts.push(`Excused by ${a.verified_by_name}`)
     if (a.note) parts.push(a.note)
     return parts.join(' · ')
   }
@@ -214,12 +245,20 @@ export function RequirementDetailView({ requirement: req, assignees, pendingEntr
             </>
           )}
         </p>
-        {req.requires_verification && (
-          <p className="mt-2 inline-flex items-center gap-1.5 text-[13px] text-muted-foreground">
-            <ShieldCheck size={14} className="text-brand" />
-            An officer confirms each one before it counts as done
-          </p>
-        )}
+        <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1">
+          {runBy && (
+            <p className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground">
+              <Users size={14} className="text-brand" />
+              Run by {runBy}
+            </p>
+          )}
+          {req.requires_verification && (
+            <p className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground">
+              <ShieldCheck size={14} className="text-brand" />
+              An officer confirms each one before it counts as done
+            </p>
+          )}
+        </div>
       </div>
 
       {req.description && (
@@ -228,10 +267,20 @@ export function RequirementDetailView({ requirement: req, assignees, pendingEntr
         </div>
       )}
 
-      {error && (
+      {error && !waiveTarget && !paymentTarget && (
         <div role="alert" className={ERROR_BANNER}>
           {error}
         </div>
+      )}
+
+      {hasOwnRow && (
+        <p className="rounded-xl bg-muted px-4 py-3 text-[13px] text-muted-foreground">
+          You run this requirement and it also applies to you. Another officer confirms your own
+          part.{' '}
+          <Link href={myListHref} className="font-semibold text-brand hover:underline">
+            Go to your own list
+          </Link>
+        </p>
       )}
 
       <div className={`${CARD} px-5 py-5 md:px-6`}>
@@ -280,7 +329,14 @@ export function RequirementDetailView({ requirement: req, assignees, pendingEntr
                       .join(' · ')}
                   </span>
                 </span>
-                <span className="flex basis-full items-center gap-2 pl-[50px] md:basis-auto md:pl-0">
+                {!canActOn(entry.person_id) && (
+                  <span className="basis-full pl-[50px] text-[13px] text-muted-foreground md:basis-auto md:pl-0">
+                    Yours: another officer approves it
+                  </span>
+                )}
+                <span
+                  className={`flex basis-full items-center gap-2 pl-[50px] md:basis-auto md:pl-0 ${canActOn(entry.person_id) ? '' : 'hidden'}`}
+                >
                   <button
                     type="button"
                     onClick={() => run(() => rejectProgressEntry({ entryId: entry.id }))}
@@ -307,7 +363,7 @@ export function RequirementDetailView({ requirement: req, assignees, pendingEntr
       <section>
         <div className="mb-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
           <h2 className="text-base font-semibold tracking-tight">Everyone</h2>
-          {isAttendance && openAssignees.length > 0 && (
+          {isAttendance && selectable.length > 0 && (
             <div className="flex items-center gap-2">
               <button
                 type="button"
@@ -346,6 +402,7 @@ export function RequirementDetailView({ requirement: req, assignees, pendingEntr
                 isQuota && req.quota_target && req.quota_target > 0
                   ? Math.min((a.progress / req.quota_target) * 100, 100)
                   : null
+              const mayAct = canActOn(a.person_id)
               const canVerify = submitted && req.requires_verification
               const canPay = isPayment && !closed
               const canMarkDone = !closed && !submitted && !isPayment
@@ -361,7 +418,7 @@ export function RequirementDetailView({ requirement: req, assignees, pendingEntr
                       aria-label={`Select ${a.person_name}`}
                       checked={selected.has(a.id)}
                       onChange={() => toggleSelect(a.id)}
-                      disabled={closed}
+                      disabled={closed || !mayAct}
                       className="h-4 w-4 shrink-0 rounded border-input accent-brand disabled:opacity-30"
                     />
                   )}
@@ -391,7 +448,12 @@ export function RequirementDetailView({ requirement: req, assignees, pendingEntr
                     )}
                   </span>
                   <span className={`${STATUS_PILL} ${status.tone}`}>{status.label}</span>
-                  {!closed && (
+                  {!closed && !mayAct && (
+                    <span className="basis-full pl-[50px] text-[13px] text-muted-foreground md:basis-auto md:min-w-[190px] md:pl-0 md:text-right">
+                      Yours: another officer confirms it
+                    </span>
+                  )}
+                  {!closed && mayAct && (
                     <span
                       className={`flex basis-full items-center gap-2 md:basis-auto md:pl-0 md:justify-end md:min-w-[190px] ${isAttendance ? 'pl-[80px]' : 'pl-[50px]'}`}
                     >
@@ -423,29 +485,27 @@ export function RequirementDetailView({ requirement: req, assignees, pendingEntr
                       {canMarkDone && (
                         <button
                           type="button"
-                          onClick={() =>
-                            run(() =>
-                              updateAssignmentStatus({ assignmentId: a.id, status: 'complete' })
-                            )
-                          }
+                          onClick={() => run(() => markAssignmentComplete({ assignmentId: a.id }))}
                           disabled={isPending}
                           className={`${ROW_ACTION} ${PILL_QUIET}`}
                         >
                           {isAttendance ? 'Mark present' : 'Mark done'}
                         </button>
                       )}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setError(null)
-                          setWaiveTarget(a)
-                          setWaiveNote('')
-                        }}
-                        disabled={isPending}
-                        className={`${ROW_ACTION} text-muted-foreground hover:bg-accent hover:text-foreground`}
-                      >
-                        Waive
-                      </button>
+                      {canExcuse && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setError(null)
+                            setWaiveTarget(a)
+                            setWaiveNote('')
+                          }}
+                          disabled={isPending}
+                          className={`${ROW_ACTION} text-muted-foreground hover:bg-accent hover:text-foreground`}
+                        >
+                          Waive
+                        </button>
+                      )}
                     </span>
                   )}
                 </li>
