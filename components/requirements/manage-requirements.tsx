@@ -42,6 +42,7 @@ import type { RequirementRow } from '@/dal/requirements'
 import { useOrg } from '@/lib/context/org-context'
 import { isoToZonedDate, zonedDayEndIso, zonedDayStartIso, zoneLongLabel } from '@/lib/utils/dates'
 import { joinNames } from '@/lib/utils/requirement-access'
+import { ENTRY_CONFIRMATION_OPTIONS, type EntryConfirmation } from '@/lib/utils/requirement-entries'
 import {
   effectiveManagerNames,
   FIRMNESS,
@@ -826,6 +827,8 @@ type FormState = {
   quota_target: string
   quota_unit: string
   requires_verification: boolean
+  entry_confirmation: EntryConfirmation
+  count_each_person_once: boolean
   assign_to: string
   audience_role_type_ids: string[]
   audience_status_ids: string[]
@@ -885,6 +888,8 @@ function RequirementDialog({
     quota_target: editing?.quota_target?.toString() ?? '',
     quota_unit: editing?.quota_unit ?? '',
     requires_verification: editing?.requires_verification ?? false,
+    entry_confirmation: editing?.entry_confirmation ?? 'runners',
+    count_each_person_once: editing?.count_each_person_once ?? false,
     // A new requirement starts with its program's "who it is for".
     assign_to: editing?.assign_to ?? startProgram?.assign_to ?? 'all_active',
     audience_role_type_ids:
@@ -1014,6 +1019,14 @@ function RequirementDialog({
           description: form.description || null,
           ...rules,
           quota_unit: form.quota_unit || null,
+          // How entries are confirmed is settled when it is published.
+          ...(editing.kind === 'quota' && (editing.stage === 'draft' || fixing)
+            ? {
+                entry_confirmation: form.entry_confirmation,
+                count_each_person_once:
+                  form.entry_confirmation === 'named_member' && form.count_each_person_once,
+              }
+            : {}),
           ...(editing.stage === 'draft'
             ? {
                 assign_to: form.assign_to as 'all_active',
@@ -1047,7 +1060,14 @@ function RequirementDialog({
           amount_cents: form.amount_dollars ? Math.round(Number(form.amount_dollars) * 100) : null,
           quota_target: form.quota_target ? Number(form.quota_target) : null,
           quota_unit: form.quota_unit || null,
-          requires_verification: form.requires_verification,
+          requires_verification: form.kind === 'quota' ? false : form.requires_verification,
+          ...(form.kind === 'quota'
+            ? {
+                entry_confirmation: form.entry_confirmation,
+                count_each_person_once:
+                  form.entry_confirmation === 'named_member' && form.count_each_person_once,
+              }
+            : {}),
           assign_to: form.assign_to as 'all_active',
           audience_role_type_ids:
             form.assign_to === 'role_types' ? form.audience_role_type_ids : null,
@@ -1337,7 +1357,61 @@ function RequirementDialog({
           </div>
         </div>
 
-        <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-border px-3.5 py-3">
+        {kind === 'quota' && (
+          <fieldset disabled={!isDraft && !fixing} className="space-y-2">
+            <legend className={FIELD_LABEL}>Who confirms each entry</legend>
+            <div className="overflow-hidden rounded-xl border border-border divide-y divide-border">
+              {ENTRY_CONFIRMATION_OPTIONS.map((option) => (
+                <label
+                  key={option.value}
+                  className="flex cursor-pointer items-start gap-2.5 px-3.5 py-2.5 has-[:disabled]:cursor-default"
+                >
+                  <input
+                    type="radio"
+                    name="req-entry-confirmation"
+                    checked={form.entry_confirmation === option.value}
+                    onChange={() => update('entry_confirmation', option.value)}
+                    className="mt-0.5 h-4 w-4 shrink-0 accent-brand"
+                  />
+                  <span>
+                    <span className="block text-sm font-semibold text-foreground">
+                      {option.label}
+                    </span>
+                    <span className="block text-[13px] leading-snug text-muted-foreground">
+                      {option.help}
+                    </span>
+                  </span>
+                </label>
+              ))}
+            </div>
+            {form.entry_confirmation === 'named_member' && (
+              <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-border px-3.5 py-3 has-[:disabled]:cursor-default">
+                <input
+                  type="checkbox"
+                  checked={form.count_each_person_once}
+                  onChange={(e) => update('count_each_person_once', e.target.checked)}
+                  className="mt-0.5 h-4 w-4 shrink-0 rounded border-input accent-brand"
+                />
+                <span>
+                  <span className="block text-sm font-semibold text-foreground">
+                    Each person counts once
+                  </span>
+                  <span className="block text-[13px] leading-snug text-muted-foreground">
+                    A member cannot name the same person twice. Use it for “interview 10 different
+                    brothers”.
+                  </span>
+                </span>
+              </label>
+            )}
+            {!isDraft && !fixing && (
+              <p className={HELP}>This was settled when the requirement was published.</p>
+            )}
+          </fieldset>
+        )}
+
+        <label
+          className={`flex cursor-pointer items-start gap-2.5 rounded-xl border border-border px-3.5 py-3 ${kind === 'quota' ? 'hidden' : ''}`}
+        >
           <input
             type="checkbox"
             checked={form.requires_verification}

@@ -6,6 +6,41 @@ this document wins.
 
 ## Progress
 
+- **2026-12-21 — Phase 20.7: confirmed entries — MIGRATION NOT YET PUSHED.**
+  `supabase/migrations/20261221000013_confirmed_entries.sql` (decision 9).
+  A requirement counted in entries (kind `quota`) now says who confirms
+  each entry: the people who run it (default, as before), the other member
+  named on the entry, or nobody.
+  - Columns `requirements.entry_confirmation` (`none` | `runners` |
+    `named_member`) and `count_each_person_once`; both freeze when the
+    requirement is published (after the fix window). Column
+    `requirement_progress_entries.with_person_id`.
+  - Guards: a named entry needs another current member of the group, never
+    the owner, and only once where the rule says so; only the named member
+    (RPC `confirm_progress_entry`) or an admin can make it count; runners
+    can only remove it. With `none` the entry counts at once.
+  - Progress is now counted in the database (trigger
+    `requirement_progress_entries_recount`); the app-side
+    `recomputeAssignmentProgress` is gone. It completes an open item at the
+    target and never un-completes one.
+  - Readers `get_entries_awaiting_my_confirmation(group)` and
+    `get_entry_partner_options(assignment)`.
+  - App: `lib/utils/requirement-entries.ts` (+tests); form choice "Who
+    confirms each entry" + "Each person counts once" (quota only; the old
+    officer-confirm checkbox is hidden for quota, where it never did
+    anything); "With whom" picker when logging; entry tags on the member's
+    page; "Waiting for you to confirm" card on Requirements (works on
+    phones); "Waiting for the other member" list on the officer page
+    (Remove; admin: Confirm for them). Notifications `entry_to_confirm`,
+    `entry_answered`.
+  - My defaults, user may veto: an admin can confirm on the named member's
+    behalf; "That did not happen" removes the entry (the person can be
+    named again); the confirmation rule cannot be changed by proposal.
+  - Checked: offline RLS suite 577/577 (38 new in
+    `requirement_named_entries.test.sql`), `npm run check`, sample-data
+    screenshots. Not checked: signed in, real actions or notifications,
+    the hosted database.
+
 - **2026-12-21 — Phase 20.5b: change proposals — MIGRATION NOT YET PUSHED.**
   `supabase/migrations/20261221000012_requirement_change_proposals.sql`
   (decision 6). Once a requirement is published and past its fix window,

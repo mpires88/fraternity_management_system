@@ -11,6 +11,8 @@ import {
 } from '@/actions/utils/assert-requirement-access'
 import { getFullAccessPersonIdsDal } from '@/dal/members'
 import {
+  notifyEntryAnswered,
+  notifyEntryToConfirm,
   notifyProgressApproved,
   notifyRequirementAssigned,
   notifySubmissionToVerify,
@@ -29,6 +31,7 @@ import {
   setRequirementProgramDal,
 } from '@/dal/requirement-programs'
 import {
+  answerProgressEntryDal,
   approveProgressEntryDal,
   archiveRequirementDal,
   bulkMarkAttendanceDal,
@@ -36,6 +39,7 @@ import {
   createRequirementDal,
   getAssignmentSubmissionContextDal,
   getAudienceContext,
+  getEntryPartnerOptionsDal,
   getFixWindowHoursDal,
   getProgressEntryAssignmentIdDal,
   getProgressEntryMetaDal,
@@ -146,8 +150,15 @@ export const updateRequirement = createOrgAuthenticatedAction<UpdateRequirementI
       audience_status_ids,
       audience_position_ids,
       audience_subgroup_ids,
+      entry_confirmation,
+      count_each_person_once,
       ...fields
     } = input
+    // How entries are confirmed: a draft, or the short window after publishing.
+    const entryRules = {
+      ...(entry_confirmation === undefined ? {} : { entry_confirmation }),
+      ...(count_each_person_once === undefined ? {} : { count_each_person_once }),
+    }
     const access = await assertCanEditRequirement(supabase, groupId, id)
     const current = await getRequirementById(supabase, id)
     if (!current) throw new UserFacingError('That requirement is no longer there')
@@ -158,7 +169,7 @@ export const updateRequirement = createOrgAuthenticatedAction<UpdateRequirementI
       current.stage === 'published' &&
       inFixWindow(current.published_at, await getFixWindowHoursDal(supabase, groupId), new Date())
     if (fixing) {
-      await updateRequirementDal(supabase, id, fields)
+      await updateRequirementDal(supabase, id, { ...fields, ...entryRules })
     } else if (current.stage === 'published') {
       // Locked: say why before the database refuses (it is the boundary).
       const currentProgramId = (current as { program_id?: string | null }).program_id ?? null
@@ -179,6 +190,16 @@ export const updateRequirement = createOrgAuthenticatedAction<UpdateRequirementI
       }
       const problem = lockedChangeProblem(before, after, program?.firmness === 'strict')
       if (problem) throw new UserFacingError(problem)
+      const stored = current as { entry_confirmation?: string; count_each_person_once?: boolean }
+      if (
+        (entry_confirmation !== undefined && entry_confirmation !== stored.entry_confirmation) ||
+        (count_each_person_once !== undefined &&
+          count_each_person_once !== stored.count_each_person_once)
+      ) {
+        throw new UserFacingError(
+          'How entries are confirmed cannot change once a requirement is published'
+        )
+      }
       if (program_id !== undefined && program_id !== currentProgramId) {
         const target = program_id ? await getProgramByIdDal(supabase, program_id) : null
         if (program?.firmness === 'strict' || target?.firmness === 'strict') {
@@ -197,7 +218,7 @@ export const updateRequirement = createOrgAuthenticatedAction<UpdateRequirementI
             audience_subgroup_ids: assign_to === 'subgroups' ? audience_subgroup_ids : null,
           }
         : {}
-      await updateRequirementDal(supabase, id, { ...fields, ...audience })
+      await updateRequirementDal(supabase, id, { ...fields, ...entryRules, ...audience })
     }
 
     // Moving it between programs changes who runs it: admin work.
@@ -429,6 +450,8 @@ export const cloneRequirementsFromTerm = createOrgAuthenticatedAction<CloneInput
         quota_target: req.quota_target,
         quota_unit: req.quota_unit,
         requires_verification: req.requires_verification,
+        entry_confirmation: req.entry_confirmation,
+        count_each_person_once: req.count_each_person_once,
         assign_to: req.assign_to,
         audience_role_type_ids: req.audience_role_type_ids,
         audience_status_ids: req.audience_status_ids,
@@ -482,8 +505,14 @@ export const recordPayment = createOrgAuthenticatedAction<RecordProgressInput, v
   }
 )
 
-export const logQuotaProgress = createAuthenticatedAction<RecordProgressInput, void>(
+type LogProgressInput = RecordProgressInput & {
+  /** The other member, where the requirement asks the member to name one. */
+  withPersonId?: string | null
+}
+
+export const logQuotaProgress = createAuthenticatedAction<LogProgressInput, void>(
   async (supabase, actor, input) => {
+    // The database decides whether the entry counts yet, and who may be named.
     await createProgressEntryDal(supabase, {
       assignmentId: input.assignmentId,
       amount: input.amount,
@@ -491,9 +520,50 @@ export const logQuotaProgress = createAuthenticatedAction<RecordProgressInput, v
       note: input.note,
       loggedBy: actor.personId,
       approvedBy: null,
+      withPersonId: input.withPersonId ?? null,
     })
+    if (!input.withPersonId) return
+    const context = await getAssignmentSubmissionContextDal(supabase, input.assignmentId)
+    if (context) {
+      await notifyEntryToConfirm(
+        supabase,
+        context.groupId,
+        input.withPersonId,
+        context.submitterName,
+        context.requirementTitle,
+        '/requirements'
+      )
+    }
   }
 )
+
+/** The members the caller can name on an entry for one of their own assignments. */
+export const getEntryPartnerOptions = createAuthenticatedAction<
+  { assignmentId: string },
+  { id: string; name: string }[]
+>(async (supabase, _actor, input) => getEntryPartnerOptionsDal(supabase, input.assignmentId))
+
+/**
+ * The member named on an entry confirms it, or says it did not happen (the
+ * entry is then removed). Only that member: the database checks.
+ */
+export const answerProgressEntry = createAuthenticatedAction<
+  { entryId: string; confirm: boolean },
+  void
+>(async (supabase, actor, input) => {
+  const answer = await answerProgressEntryDal(supabase, input.entryId, input.confirm)
+  if (answer.logged_by !== actor.personId) {
+    await notifyEntryAnswered(
+      supabase,
+      answer.group_id,
+      answer.logged_by,
+      answer.answered_by_name ?? 'The member you named',
+      answer.requirement_title,
+      input.confirm,
+      '/requirements'
+    )
+  }
+})
 
 type ApproveEntryInput = { entryId: string }
 

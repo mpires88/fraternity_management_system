@@ -4,6 +4,8 @@ export const NOTIFICATION_TYPES = {
   REQUIREMENT_ASSIGNED: 'requirement_assigned',
   SUBMISSION_TO_VERIFY: 'submission_to_verify',
   PROGRESS_APPROVED: 'progress_approved',
+  ENTRY_TO_CONFIRM: 'entry_to_confirm',
+  ENTRY_ANSWERED: 'entry_answered',
   DUE_SOON: 'due_soon',
   EXCUSE_REQUESTED: 'excuse_requested',
   EXCUSE_ANSWERED: 'excuse_answered',

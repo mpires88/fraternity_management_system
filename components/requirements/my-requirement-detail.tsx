@@ -8,6 +8,12 @@ import { DeadlineText } from '@/components/ui/zoned-time'
 import type { AssignmentRow, ProgressEntryRow } from '@/dal/requirements'
 import { formatDay } from '@/lib/utils/dates'
 import { bucketChecklist } from '@/lib/utils/home'
+import {
+  type EntryConfirmation,
+  entryAmountLabel,
+  entryConfirmationSummary,
+  entryState,
+} from '@/lib/utils/requirement-entries'
 import type { MyExcuseRequest } from '@/lib/utils/requirement-excuses'
 
 const KIND_LABELS: Record<string, string> = {
@@ -21,7 +27,14 @@ const HEADING = 'text-base font-semibold tracking-tight mb-2.5'
 const CARD = 'rounded-2xl border border-border bg-card'
 
 type Props = {
-  requirement: { title: string; description: string | null; kind: string; due_at: string | null }
+  requirement: {
+    title: string
+    description: string | null
+    kind: string
+    due_at: string | null
+    entry_confirmation?: EntryConfirmation
+    count_each_person_once?: boolean
+  }
   /** the program it is part of, if any */
   program?: ProgramInfo | null
   /** null when the requirement is not assigned to the viewer */
@@ -55,6 +68,13 @@ export function MyRequirementDetail({
     else if (b.overdue.length > 0) tone = 'overdue'
   }
   const unit = assignment?.requirement.quota_unit ?? ''
+  const entrySummary =
+    requirement.kind === 'quota'
+      ? entryConfirmationSummary(
+          requirement.entry_confirmation ?? 'runners',
+          requirement.count_each_person_once ?? false
+        )
+      : null
 
   return (
     <div className="max-w-3xl space-y-7">
@@ -71,6 +91,7 @@ export function MyRequirementDetail({
             </>
           )}
         </p>
+        {entrySummary && <p className="text-sm text-muted-foreground mt-0.5">{entrySummary}</p>}
         {program && (
           <div className="mt-2">
             <ProgramTag program={program} />
@@ -120,18 +141,27 @@ export function MyRequirementDetail({
           <h2 className={HEADING}>What you have logged</h2>
           <ul className={`${CARD} divide-y divide-border overflow-hidden`}>
             {entries.map((e) => (
-              <li key={e.id} className="flex items-center gap-3.5 px-4 py-3 md:px-5">
-                <span className="flex-1 min-w-0">
+              <li
+                key={e.id}
+                className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 px-4 py-3 md:px-5"
+              >
+                <span className="flex-1 min-w-48">
                   <span className="block text-sm font-semibold text-foreground tabular-nums">
-                    {e.amount} {unit}
+                    {entryAmountLabel(e.amount, unit, e.with_person_name)}
                   </span>
                   <span className="block text-[13px] text-muted-foreground truncate">
                     {[formatDay(e.occurred_on), e.note].filter(Boolean).join(' · ')}
                   </span>
                 </span>
-                {e.approved_by === null && (
-                  <span className="rounded-full bg-muted text-muted-foreground text-[11.5px] font-semibold px-2.5 py-1 shrink-0">
-                    Waiting for an officer
+                {entryState(e).label && (
+                  <span
+                    className={`rounded-full text-[11.5px] font-semibold px-2.5 py-1 shrink-0 ${
+                      entryState(e).counts
+                        ? 'bg-success/10 text-success'
+                        : 'bg-muted text-muted-foreground'
+                    }`}
+                  >
+                    {entryState(e).label}
                   </span>
                 )}
               </li>

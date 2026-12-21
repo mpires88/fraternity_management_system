@@ -1,5 +1,6 @@
 import { notFound, redirect } from 'next/navigation'
 import { ChangeProposals } from '@/components/requirements/change-proposals'
+import { EntriesToConfirm } from '@/components/requirements/entries-to-confirm'
 import { ManageRequirements } from '@/components/requirements/manage-requirements'
 import { MyRequirements } from '@/components/requirements/my-requirements'
 import { PageHeader } from '@/components/ui/page-header'
@@ -17,7 +18,11 @@ import { getMyExcuseRequestsDal } from '@/dal/requirement-excuses'
 import { getMyRequirementAccessDal, getRequirementManagersDal } from '@/dal/requirement-managers'
 import { getProgramsForGroupDal, getRequirementProgramIdsDal } from '@/dal/requirement-programs'
 import { getChangeContextDal, getChangeProposalsDal } from '@/dal/requirement-proposals'
-import { getMyAssignments, getRequirementsForGroup } from '@/dal/requirements'
+import {
+  getEntriesAwaitingMeDal,
+  getMyAssignments,
+  getRequirementsForGroup,
+} from '@/dal/requirements'
 import { createClient, getAuthUser } from '@/lib/supabase/server'
 import { dateInTimeZone } from '@/lib/utils/dates'
 import { latestExcuseByAssignment } from '@/lib/utils/requirement-excuses'
@@ -133,6 +138,7 @@ export default async function RequirementsPage({
       <div className="p-4 md:p-8 max-w-[1240px] mx-auto">
         {header}
         <div className="max-w-3xl">
+          <EntriesToConfirm entries={await getEntriesAwaitingMeDal(supabase, ctx.group.id)} />
           {changeProposals}
           <MyRequirements
             assignments={assignments}

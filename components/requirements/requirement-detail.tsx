@@ -25,6 +25,12 @@ import type { PendingExcuseRequest } from '@/dal/requirement-excuses'
 import type { ProgressEntryRow, RequirementDetailRow } from '@/dal/requirements'
 import { todayLocal } from '@/lib/utils/dates'
 import { formatCents } from '@/lib/utils/home'
+import {
+  type EntryConfirmation,
+  entryAmountLabel,
+  entryConfirmationSummary,
+  splitWaitingEntries,
+} from '@/lib/utils/requirement-entries'
 import { EXCUSE_REASON_MAX, excusedLine, isUsableReason } from '@/lib/utils/requirement-excuses'
 
 type Requirement = {
@@ -38,6 +44,8 @@ type Requirement = {
   quota_target: number | null
   quota_unit: string | null
   requires_verification: boolean
+  entry_confirmation?: EntryConfirmation
+  count_each_person_once?: boolean
   assign_to: string
   is_active: boolean
 }
@@ -134,6 +142,14 @@ export function RequirementDetailView({
   const isAttendance = req.kind === 'attendance'
   const isPayment = req.kind === 'payment'
   const isQuota = req.kind === 'quota'
+  // Entries that name another member wait on that member, not on the officers.
+  const waiting = splitWaitingEntries(pendingEntries)
+  const entrySummary = isQuota
+    ? entryConfirmationSummary(
+        req.entry_confirmation ?? 'runners',
+        req.count_each_person_once ?? false
+      )
+    : null
   const unit = req.quota_unit ?? ''
 
   const doneCount = assignees.filter((a) => a.status === 'complete').length
@@ -263,6 +279,7 @@ export function RequirementDetailView({
           {KIND_LABELS[req.kind] ?? req.kind}
           {isPayment && req.amount_cents ? ` · ${formatCents(req.amount_cents)} each` : ''}
           {isQuota && req.quota_target ? ` · ${req.quota_target} ${unit} each` : ''}
+          {entrySummary ? ` · ${entrySummary}` : ''}
           {req.occurs_at && (
             <>
               {' · Held '}
@@ -284,7 +301,7 @@ export function RequirementDetailView({
               Run by {runBy}
             </p>
           )}
-          {req.requires_verification && (
+          {req.requires_verification && !isQuota && (
             <p className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground">
               <ShieldCheck size={14} className="text-brand" />
               An officer confirms each one before it counts as done
@@ -392,11 +409,66 @@ export function RequirementDetailView({
         </section>
       )}
 
-      {pendingEntries.length > 0 && (
+      {waiting.forNamed.length > 0 && (
+        <section>
+          <h2 className={HEADING}>Waiting for the other member</h2>
+          <ul className={`${CARD} divide-y divide-border overflow-hidden`}>
+            {waiting.forNamed.map((entry) => (
+              <li
+                key={entry.id}
+                className="flex flex-wrap items-center gap-x-3.5 gap-y-2.5 px-4 py-3 md:flex-nowrap md:px-5"
+              >
+                <MemberAvatar fullName={entry.person_name} size="md" className="shrink-0" />
+                <span className="flex-1 min-w-0">
+                  <span className="block text-sm font-semibold text-foreground truncate">
+                    {entry.person_name}
+                  </span>
+                  <span className="block text-[13px] text-muted-foreground md:truncate">
+                    {[
+                      entryAmountLabel(entry.amount, unit, entry.with_person_name),
+                      formatDate(entry.occurred_on),
+                      entry.note,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </span>
+                  <span className="block text-[13px] text-muted-foreground">
+                    {entry.with_person_name ?? 'The member named'} has not confirmed it yet
+                  </span>
+                </span>
+                {canActOn(entry.person_id) && (
+                  <span className="flex basis-full items-center gap-2 pl-[50px] md:basis-auto md:pl-0">
+                    <button
+                      type="button"
+                      onClick={() => run(() => rejectProgressEntry({ entryId: entry.id }))}
+                      disabled={isPending}
+                      className={`${ROW_ACTION} ${PILL_QUIET}`}
+                    >
+                      Remove
+                    </button>
+                    {isAdmin && (
+                      <button
+                        type="button"
+                        onClick={() => run(() => approveProgressEntry({ entryId: entry.id }))}
+                        disabled={isPending}
+                        className={`${ROW_ACTION} ${PILL_QUIET}`}
+                      >
+                        Confirm for them
+                      </button>
+                    )}
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {waiting.forOfficers.length > 0 && (
         <section>
           <h2 className={HEADING}>Waiting for your approval</h2>
           <ul className={`${CARD} divide-y divide-border overflow-hidden`}>
-            {pendingEntries.map((entry) => (
+            {waiting.forOfficers.map((entry) => (
               <li
                 key={entry.id}
                 className="flex flex-wrap items-center gap-x-3.5 gap-y-2.5 px-4 py-3 md:flex-nowrap md:px-5"

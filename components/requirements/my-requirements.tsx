@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useState, useTransition } from 'react'
 import {
+  getEntryPartnerOptions,
   logQuotaProgress,
   updateAssignmentStatus,
 } from '@/actions/requirements/manage-requirement.action'
@@ -211,8 +212,12 @@ export function AssignmentItem({
   const [logOpen, setLogOpen] = useState(false)
   const [logAmount, setLogAmount] = useState('')
   const [logNote, setLogNote] = useState('')
+  const [logWith, setLogWith] = useState('')
+  const [partners, setPartners] = useState<{ id: string; name: string }[] | null>(null)
   const [error, setError] = useState('')
   const req = a.requirement
+  // The member names who they did it with; that person confirms the entry.
+  const namesSomeone = req.entry_confirmation === 'named_member'
   const action = rowAction(a)
   const canLog = tone !== 'done' && tone !== 'waiting' && req.kind === 'quota'
   const pill = tone === 'overdue' ? PILL_DESTRUCTIVE : PILL_BRAND
@@ -229,10 +234,24 @@ export function AssignmentItem({
     })
   }
 
+  function openLog() {
+    setLogOpen(true)
+    if (!namesSomeone) return
+    if (!logAmount) setLogAmount('1')
+    startTransition(async () => {
+      const result = await getEntryPartnerOptions({ assignmentId: a.id })
+      setPartners(result.success ? (result.data ?? []) : [])
+    })
+  }
+
   function handleLogProgress() {
     const amount = Number.parseFloat(logAmount)
     if (Number.isNaN(amount) || amount <= 0) {
       setError('Enter an amount above zero')
+      return
+    }
+    if (namesSomeone && !logWith) {
+      setError('Choose who you did it with')
       return
     }
     setError('')
@@ -242,6 +261,7 @@ export function AssignmentItem({
         amount,
         occurredOn: todayLocal(),
         note: logNote || null,
+        withPersonId: namesSomeone ? logWith : null,
       })
       if (!result.success) {
         setError(result.error ?? 'Could not save')
@@ -250,6 +270,8 @@ export function AssignmentItem({
       setLogOpen(false)
       setLogAmount('')
       setLogNote('')
+      setLogWith('')
+      setPartners(null)
       router.refresh()
     })
   }
@@ -321,7 +343,7 @@ export function AssignmentItem({
         {canLog && !logOpen && (
           <button
             type="button"
-            onClick={() => setLogOpen(true)}
+            onClick={openLog}
             className={`${PILL} ${tone === 'overdue' ? PILL_DESTRUCTIVE : PILL_QUIET} shrink-0`}
           >
             Log {req.quota_unit ?? 'progress'}
@@ -344,6 +366,24 @@ export function AssignmentItem({
               className={`${INPUT} w-24`}
             />
           </label>
+          {namesSomeone && (
+            <label className="block min-w-44">
+              <span className="block text-xs text-muted-foreground mb-1">With whom</span>
+              <select
+                value={logWith}
+                onChange={(e) => setLogWith(e.target.value)}
+                disabled={partners === null}
+                className={`${INPUT} w-full`}
+              >
+                <option value="">{partners === null ? 'Loading…' : 'Choose a member'}</option>
+                {(partners ?? []).map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <label className="block flex-1 min-w-40 max-w-sm">
             <span className="block text-xs text-muted-foreground mb-1">Note (optional)</span>
             <input
@@ -369,6 +409,13 @@ export function AssignmentItem({
             Cancel
           </button>
         </div>
+      )}
+      {logOpen && namesSomeone && (
+        <p className="mt-2 ml-[54px] text-[13px] text-muted-foreground">
+          {req.count_each_person_once
+            ? 'They are asked to confirm it. It counts once they do, and each person counts once.'
+            : 'They are asked to confirm it. It counts once they do.'}
+        </p>
       )}
       {error && (
         <p role="alert" className="mt-2 ml-[54px] text-[13px] text-destructive">

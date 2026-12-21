@@ -345,6 +345,45 @@ export async function notifyProgressApproved(
   })
 }
 
+/** A member named someone on an entry: ask that person to confirm it. */
+export async function notifyEntryToConfirm(
+  supabase: DbClient,
+  groupId: string,
+  namedPersonId: string,
+  loggerName: string,
+  requirementTitle: string,
+  featurePath: string
+) {
+  await insertNotifications(supabase, {
+    person_id: namedPersonId,
+    group_id: groupId,
+    type: NOTIFICATION_TYPES.ENTRY_TO_CONFIRM,
+    title: `${loggerName} named you on "${requirementTitle}". Please confirm it`,
+    href: await resolveHref(supabase, groupId, featurePath),
+  })
+}
+
+/** The member named answered: tell the member who logged the entry. */
+export async function notifyEntryAnswered(
+  supabase: DbClient,
+  groupId: string,
+  loggerPersonId: string,
+  namedName: string,
+  requirementTitle: string,
+  confirmed: boolean,
+  featurePath: string
+) {
+  await insertNotifications(supabase, {
+    person_id: loggerPersonId,
+    group_id: groupId,
+    type: NOTIFICATION_TYPES.ENTRY_ANSWERED,
+    title: confirmed
+      ? `${namedName} confirmed your entry on "${requirementTitle}"`
+      : `${namedName} did not confirm your entry on "${requirementTitle}". It was removed`,
+    href: await resolveHref(supabase, groupId, featurePath),
+  })
+}
+
 /** A member asked to be excused: tell the admins and the chair. */
 export async function notifyExcuseRequested(
   supabase: DbClient,

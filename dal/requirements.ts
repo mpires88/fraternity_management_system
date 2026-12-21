@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { DbClient } from '@/dal/types'
 import { UserFacingError } from '@/lib/errors'
+import type { EntryConfirmation } from '@/lib/utils/requirement-entries'
 import type { RequirementStage } from '@/lib/utils/requirement-stage'
 import { groupOwnCandidatesCountAsActive, groupOwnFixWindowHours } from '@/lib/utils/settings'
 
@@ -22,6 +23,10 @@ export type RequirementRow = {
   quota_target: number | null
   quota_unit: string | null
   requires_verification: boolean
+  /** Who confirms each logged entry (Phase 20.7). */
+  entry_confirmation: EntryConfirmation
+  /** With a named member: each person counts once. */
+  count_each_person_once: boolean
   assign_to: string
   audience_role_type_ids: string[] | null
   audience_status_ids: string[] | null
@@ -61,6 +66,8 @@ export type AssignmentRow = {
     quota_target: number | null
     quota_unit: string | null
     requires_verification: boolean
+    entry_confirmation: EntryConfirmation
+    count_each_person_once: boolean
   }
 }
 
@@ -86,15 +93,33 @@ type StageColumns = {
   stage: RequirementStage
   published_at: string | null
   late_reason: string | null
+  entry_confirmation: EntryConfirmation
+  count_each_person_once: boolean
 }
 
-/** Columns from migration 20261221000007, not in the generated types yet. */
+/** Columns from migrations 20261221000007 and …13, not in the generated types yet. */
 function stageColumns(row: unknown): StageColumns {
   const r = row as Partial<StageColumns>
   return {
     stage: r.stage === 'draft' ? 'draft' : 'published',
     published_at: r.published_at ?? null,
     late_reason: r.late_reason ?? null,
+    entry_confirmation:
+      r.entry_confirmation === 'none' || r.entry_confirmation === 'named_member'
+        ? r.entry_confirmation
+        : 'runners',
+    count_each_person_once: r.count_each_person_once ?? false,
+  }
+}
+
+/** The requirement as an assignment row carries it. */
+function assignmentRequirement(row: unknown): AssignmentRow['requirement'] {
+  const r = row as AssignmentRow['requirement']
+  const extra = stageColumns(row)
+  return {
+    ...r,
+    entry_confirmation: extra.entry_confirmation,
+    count_each_person_once: extra.count_each_person_once,
   }
 }
 
@@ -155,22 +180,35 @@ export async function getRequirementsForGroup(
   }))
 }
 
+/** The untyped read of one of the viewer's assignments. */
+type MyAssignmentRecord = {
+  id: string
+  requirement_id: string
+  person_id: string
+  status: string | null
+  progress: number | null
+  completed_at: string | null
+  note: string | null
+  verifier: { full_name: string } | null
+  requirements: unknown
+}
+
 export async function getMyAssignments(
   supabase: DbClient,
   personId: string,
   termId: string
 ): Promise<AssignmentRow[]> {
-  const { data } = await supabase
+  const { data: found } = await untyped(supabase)
     .from('requirement_assignments')
     .select(
-      'id, requirement_id, person_id, status, progress, completed_at, note, verifier:persons!requirement_assignments_verified_by_fkey(full_name), requirements!inner(id, title, kind, due_at, occurs_at, amount_cents, quota_target, quota_unit, requires_verification)'
+      'id, requirement_id, person_id, status, progress, completed_at, note, verifier:persons!requirement_assignments_verified_by_fkey(full_name), requirements!inner(id, title, kind, due_at, occurs_at, amount_cents, quota_target, quota_unit, requires_verification, entry_confirmation, count_each_person_once)'
     )
     .eq('person_id', personId)
     .eq('requirements.term_id', termId)
-    // `voided_at` is not in the generated types yet, hence the cast.
-    .is('voided_at' as 'note', null)
+    .is('voided_at', null)
     .order('created_at', { ascending: true })
 
+  const data = found as MyAssignmentRecord[] | null
   if (!data) return []
 
   return data.map((row) => ({
@@ -181,8 +219,8 @@ export async function getMyAssignments(
     progress: row.progress ?? 0,
     completed_at: row.completed_at,
     note: row.note,
-    verified_by_name: (row.verifier as { full_name: string } | null)?.full_name ?? null,
-    requirement: row.requirements as AssignmentRow['requirement'],
+    verified_by_name: row.verifier?.full_name ?? null,
+    requirement: assignmentRequirement(row.requirements),
   }))
 }
 
@@ -192,15 +230,16 @@ export async function getMyAssignmentForRequirement(
   personId: string,
   requirementId: string
 ): Promise<AssignmentRow | null> {
-  const { data: row } = await supabase
+  const { data: found } = await untyped(supabase)
     .from('requirement_assignments')
     .select(
-      'id, requirement_id, person_id, status, progress, completed_at, note, verifier:persons!requirement_assignments_verified_by_fkey(full_name), requirements!inner(id, title, kind, due_at, occurs_at, amount_cents, quota_target, quota_unit, requires_verification)'
+      'id, requirement_id, person_id, status, progress, completed_at, note, verifier:persons!requirement_assignments_verified_by_fkey(full_name), requirements!inner(id, title, kind, due_at, occurs_at, amount_cents, quota_target, quota_unit, requires_verification, entry_confirmation, count_each_person_once)'
     )
     .eq('person_id', personId)
     .eq('requirement_id', requirementId)
     .maybeSingle()
 
+  const row = found as MyAssignmentRecord | null
   if (!row) return null
 
   return {
@@ -211,8 +250,8 @@ export async function getMyAssignmentForRequirement(
     progress: row.progress ?? 0,
     completed_at: row.completed_at,
     note: row.note,
-    verified_by_name: (row.verifier as { full_name: string } | null)?.full_name ?? null,
-    requirement: row.requirements as AssignmentRow['requirement'],
+    verified_by_name: row.verifier?.full_name ?? null,
+    requirement: assignmentRequirement(row.requirements),
   }
 }
 
@@ -268,6 +307,8 @@ export async function createRequirementDal(
     quota_target?: number | null
     quota_unit?: string | null
     requires_verification?: boolean
+    entry_confirmation?: EntryConfirmation
+    count_each_person_once?: boolean
     assign_to: string
     audience_role_type_ids?: string[] | null
     audience_status_ids?: string[] | null
@@ -292,6 +333,9 @@ export async function createRequirementDal(
       quota_target: input.quota_target ?? null,
       quota_unit: input.quota_unit ?? null,
       requires_verification: input.requires_verification ?? false,
+      entry_confirmation: input.entry_confirmation ?? 'runners',
+      count_each_person_once:
+        input.entry_confirmation === 'named_member' && (input.count_each_person_once ?? false),
       assign_to: input.assign_to,
       audience_role_type_ids: input.audience_role_type_ids ?? null,
       audience_status_ids: input.audience_status_ids ?? null,
@@ -319,6 +363,9 @@ export async function updateRequirementDal(
     quota_target?: number | null
     quota_unit?: string | null
     requires_verification?: boolean
+    /** How entries are confirmed: only while it is a draft or being fixed. */
+    entry_confirmation?: EntryConfirmation
+    count_each_person_once?: boolean
     /** Who it is for: only while it is a draft (the database refuses later). */
     assign_to?: string
     audience_role_type_ids?: string[] | null
@@ -631,6 +678,8 @@ export type CloneableRequirement = {
   quota_target: number | null
   quota_unit: string | null
   requires_verification: boolean
+  entry_confirmation: EntryConfirmation
+  count_each_person_once: boolean
   assign_to: string
   audience_role_type_ids: string[] | null
   audience_status_ids: string[] | null
@@ -646,7 +695,7 @@ export async function getRequirementsForClone(
   const { data } = await untyped(supabase)
     .from('requirements')
     .select(
-      'id, title, description, kind, due_at, occurs_at, amount_cents, quota_target, quota_unit, requires_verification, assign_to, audience_role_type_ids, audience_status_ids, audience_position_ids, audience_subgroup_ids'
+      'id, title, description, kind, due_at, occurs_at, amount_cents, quota_target, quota_unit, requires_verification, entry_confirmation, count_each_person_once, assign_to, audience_role_type_ids, audience_status_ids, audience_position_ids, audience_subgroup_ids'
     )
     .eq('group_id', groupId)
     .eq('term_id', termId)
@@ -666,79 +715,101 @@ export type ProgressEntryRow = {
   logged_by: string
   logged_by_name: string
   approved_by: string | null
+  /** Who confirmed it, when someone has. */
+  approved_by_name: string | null
+  /** The other member named on the entry, if any (Phase 20.7). */
+  with_person_id: string | null
+  with_person_name: string | null
   created_at: string
 }
 
-export async function getProgressEntries(
-  supabase: DbClient,
-  assignmentId: string
-): Promise<ProgressEntryRow[]> {
-  const { data } = await supabase
-    .from('requirement_progress_entries')
-    .select('*, persons!requirement_progress_entries_logged_by_fkey(full_name)')
-    .eq('assignment_id', assignmentId)
-    .order('created_at', { ascending: false })
+const ENTRY_PEOPLE =
+  'logger:persons!requirement_progress_entries_logged_by_fkey(full_name), approver:persons!requirement_progress_entries_approved_by_fkey(full_name), named:persons!requirement_progress_entries_with_person_id_fkey(full_name)'
 
-  if (!data) return []
+type EntryRecord = {
+  id: string
+  assignment_id: string
+  amount: number
+  occurred_on: string
+  note: string | null
+  logged_by: string
+  approved_by: string | null
+  with_person_id: string | null
+  created_at: string
+  logger: { full_name: string } | null
+  approver: { full_name: string } | null
+  named: { full_name: string } | null
+}
 
-  return data.map((row) => ({
+function toEntryRow(row: EntryRecord): ProgressEntryRow {
+  return {
     id: row.id,
     assignment_id: row.assignment_id,
     amount: row.amount,
     occurred_on: row.occurred_on,
     note: row.note,
     logged_by: row.logged_by,
-    logged_by_name: (row.persons as { full_name: string })?.full_name ?? 'Unknown',
+    logged_by_name: row.logger?.full_name ?? 'Unknown',
     approved_by: row.approved_by,
+    approved_by_name: row.approver?.full_name ?? null,
+    with_person_id: row.with_person_id ?? null,
+    with_person_name: row.named?.full_name ?? null,
     created_at: row.created_at,
-  }))
+  }
+}
+
+export async function getProgressEntries(
+  supabase: DbClient,
+  assignmentId: string
+): Promise<ProgressEntryRow[]> {
+  const { data } = await untyped(supabase)
+    .from('requirement_progress_entries')
+    .select(`*, ${ENTRY_PEOPLE}`)
+    .eq('assignment_id', assignmentId)
+    .order('created_at', { ascending: false })
+
+  return ((data ?? []) as EntryRecord[]).map(toEntryRow)
+}
+
+export type PendingEntryRow = ProgressEntryRow & {
+  /** Whose assignment the entry counts toward. */
+  person_id: string
+  person_name: string
+  assignment_progress: number
 }
 
 export async function getPendingEntriesForRequirement(
   supabase: DbClient,
   requirementId: string
-): Promise<
-  (ProgressEntryRow & {
-    /** Whose assignment the entry counts toward. */
-    person_id: string
-    person_name: string
-    assignment_progress: number
-  })[]
-> {
-  const { data } = await supabase
+): Promise<PendingEntryRow[]> {
+  const { data } = await untyped(supabase)
     .from('requirement_progress_entries')
     .select(
-      '*, persons!requirement_progress_entries_logged_by_fkey(full_name), requirement_assignments!inner(person_id, progress, requirement_id, persons!requirement_assignments_person_id_fkey(full_name))'
+      `*, ${ENTRY_PEOPLE}, requirement_assignments!inner(person_id, progress, requirement_id, persons!requirement_assignments_person_id_fkey(full_name))`
     )
     .is('approved_by', null)
     .eq('requirement_assignments.requirement_id', requirementId)
     .order('created_at', { ascending: true })
 
-  if (!data) return []
-
-  return data.map((row) => {
-    const ra = row.requirement_assignments as unknown as {
+  type Row = EntryRecord & {
+    requirement_assignments: {
       person_id: string
-      progress: number
-      persons: { full_name: string }
+      progress: number | null
+      persons: { full_name: string } | null
     }
-    return {
-      id: row.id,
-      assignment_id: row.assignment_id,
-      amount: row.amount,
-      occurred_on: row.occurred_on,
-      note: row.note,
-      logged_by: row.logged_by,
-      logged_by_name: (row.persons as { full_name: string })?.full_name ?? 'Unknown',
-      approved_by: row.approved_by,
-      created_at: row.created_at,
-      person_id: ra.person_id,
-      person_name: ra.persons?.full_name ?? 'Unknown',
-      assignment_progress: ra.progress ?? 0,
-    }
-  })
+  }
+  return ((data ?? []) as Row[]).map((row) => ({
+    ...toEntryRow(row),
+    person_id: row.requirement_assignments.person_id,
+    person_name: row.requirement_assignments.persons?.full_name ?? 'Unknown',
+    assignment_progress: row.requirement_assignments.progress ?? 0,
+  }))
 }
 
+/**
+ * Log an entry. The database keeps the assignment's progress in step
+ * (migration 20261221000013) and decides whether the entry counts yet.
+ */
 export async function createProgressEntryDal(
   supabase: DbClient,
   input: {
@@ -748,9 +819,11 @@ export async function createProgressEntryDal(
     note: string | null
     loggedBy: string
     approvedBy: string | null
+    /** The other member, where the requirement asks for one. */
+    withPersonId?: string | null
   }
 ): Promise<string> {
-  const { data, error } = await supabase
+  const { data, error } = await untyped(supabase)
     .from('requirement_progress_entries')
     .insert({
       assignment_id: input.assignmentId,
@@ -759,13 +832,12 @@ export async function createProgressEntryDal(
       note: input.note,
       logged_by: input.loggedBy,
       approved_by: input.approvedBy,
+      with_person_id: input.withPersonId ?? null,
     })
     .select('id')
     .single()
-  if (error) throw new UserFacingError(error.message)
-
-  await recomputeAssignmentProgress(supabase, input.assignmentId)
-  return data.id
+  if (error || !data) throw new UserFacingError(error?.message ?? 'The entry was not saved')
+  return (data as { id: string }).id
 }
 
 export async function approveProgressEntryDal(
@@ -783,22 +855,12 @@ export async function approveProgressEntryDal(
     .select('assignment_id')
 
   if (error) throw new UserFacingError(error.message)
-  const entry = data?.[0]
-  if (!entry) {
+  if (!data?.[0]) {
     throw new UserFacingError('Someone already handled this entry. Refresh to see the latest.')
   }
-  await recomputeAssignmentProgress(supabase, entry.assignment_id)
 }
 
 export async function rejectProgressEntryDal(supabase: DbClient, entryId: string): Promise<void> {
-  const { data: entry, error: fetchErr } = await supabase
-    .from('requirement_progress_entries')
-    .select('assignment_id')
-    .eq('id', entryId)
-    .single()
-
-  if (fetchErr || !entry) throw new UserFacingError(fetchErr?.message ?? 'Entry not found')
-
   const { data: removed, error } = await supabase
     .from('requirement_progress_entries')
     .delete()
@@ -809,52 +871,65 @@ export async function rejectProgressEntryDal(supabase: DbClient, entryId: string
   if (!removed?.length) {
     throw new UserFacingError('Someone already handled this entry. Refresh to see the latest.')
   }
-
-  await recomputeAssignmentProgress(supabase, entry.assignment_id)
 }
 
-export async function recomputeAssignmentProgress(
+// --- Entries that name another member (Phase 20.7) ---
+
+export type EntryToConfirm = {
+  id: string
+  amount: number
+  occurred_on: string
+  note: string | null
+  created_at: string
+  requirement_id: string
+  requirement_title: string
+  quota_unit: string | null
+  /** The member who logged it and whom it counts for. */
+  person_name: string
+}
+
+/** Entries in this group that wait for the viewer to confirm. */
+export async function getEntriesAwaitingMeDal(
+  supabase: DbClient,
+  groupId: string
+): Promise<EntryToConfirm[]> {
+  const { data } = await untyped(supabase).rpc('get_entries_awaiting_my_confirmation', {
+    p_group_id: groupId,
+  })
+  return (data ?? []) as EntryToConfirm[]
+}
+
+export type EntryPartner = { id: string; name: string }
+
+/** The members the viewer can name on an entry for their own assignment. */
+export async function getEntryPartnerOptionsDal(
   supabase: DbClient,
   assignmentId: string
-): Promise<void> {
-  const { data: assignment } = await supabase
-    .from('requirement_assignments')
-    .select('requirement_id, requirements!inner(kind, amount_cents, quota_target)')
-    .eq('id', assignmentId)
-    .single()
+): Promise<EntryPartner[]> {
+  const { data } = await untyped(supabase).rpc('get_entry_partner_options', {
+    p_assignment_id: assignmentId,
+  })
+  return (data ?? []) as EntryPartner[]
+}
 
-  if (!assignment) return
+export type EntryAnswer = {
+  group_id: string
+  requirement_id: string
+  requirement_title: string
+  logged_by: string
+  answered_by_name: string | null
+}
 
-  const req = assignment.requirements as unknown as {
-    kind: string
-    amount_cents: number | null
-    quota_target: number | null
-  }
-
-  const { data: entries } = await supabase
-    .from('requirement_progress_entries')
-    .select('amount, approved_by')
-    .eq('assignment_id', assignmentId)
-
-  if (!entries) return
-
-  let approvedSum: number
-  if (req.kind === 'payment') {
-    approvedSum = entries.reduce((sum, e) => sum + e.amount, 0)
-  } else {
-    approvedSum = entries
-      .filter((e) => e.approved_by !== null)
-      .reduce((sum, e) => sum + e.amount, 0)
-  }
-
-  const target = req.kind === 'payment' ? (req.amount_cents ?? 0) : (req.quota_target ?? 0)
-  const isComplete = target > 0 && approvedSum >= target
-
-  const updates: Record<string, unknown> = { progress: approvedSum }
-  if (isComplete) {
-    updates.status = 'complete'
-    updates.completed_at = new Date().toISOString()
-  }
-
-  await supabase.from('requirement_assignments').update(updates).eq('id', assignmentId)
+/** The member named confirms the entry, or says it did not happen. */
+export async function answerProgressEntryDal(
+  supabase: DbClient,
+  entryId: string,
+  confirm: boolean
+): Promise<EntryAnswer> {
+  const { data, error } = await untyped(supabase).rpc('confirm_progress_entry', {
+    p_entry_id: entryId,
+    p_confirm: confirm,
+  })
+  if (error || !data) throw new UserFacingError(error?.message ?? 'That did not save')
+  return data as EntryAnswer
 }

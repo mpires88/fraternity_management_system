@@ -29,6 +29,9 @@ export const createRequirementSchema = z
     quota_target: z.number().positive().nullable().optional(),
     quota_unit: z.string().nullable().optional(),
     requires_verification: z.boolean().optional(),
+    /** Who confirms each logged entry (Phase 20.7). */
+    entry_confirmation: z.enum(['none', 'runners', 'named_member']).optional(),
+    count_each_person_once: z.boolean().optional(),
     assign_to: assignToEnum,
     audience_role_type_ids: z.array(z.string().uuid()).nullable().optional(),
     audience_status_ids: z.array(z.string().uuid()).nullable().optional(),
@@ -69,6 +72,9 @@ export const updateRequirementSchema = z.object({
   quota_target: z.number().positive().nullable().optional(),
   quota_unit: z.string().nullable().optional(),
   requires_verification: z.boolean().optional(),
+  /** Only while it is a draft, or in the short window after publishing. */
+  entry_confirmation: z.enum(['none', 'runners', 'named_member']).optional(),
+  count_each_person_once: z.boolean().optional(),
   /** Who it is for can change only while it is a draft. */
   assign_to: z.enum(['all_active', 'role_types', 'statuses', 'positions', 'subgroups']).optional(),
   audience_role_type_ids: z.array(z.string().uuid()).nullable().optional(),
