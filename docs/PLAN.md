@@ -4910,8 +4910,10 @@ first section, not a separate record.
     "Minutes not published yet" on the event, and any admin can publish.
     Nothing publishes itself.
 
-12. **Roll call and approval of the last minutes are always open**
-    sections (user, 2026-12-22): they cannot be closed.
+12. **Roll call, approval of the last minutes and officer reports are
+    always open** sections (user, 2026-12-22): they cannot be closed.
+    So a template section has a kind (roll call / approval / reports /
+    general); only general sections can be closed.
 13. **Mover and seconder are picked from the members marked present**
     (a search-as-you-type list), not typed freely.
 14. **Export to PDF** (user, 2026-12-22): a clean, formal document. While
@@ -4920,6 +4922,18 @@ first section, not a separate record.
     what the person exporting is allowed to read, so closed notes appear
     only in a copy made by someone who can read them, and that copy is
     marked as containing closed-session notes.
+
+15. **The PDF is headed with the public / legal name** (the
+    organization's legal name, e.g. "MIT Chapter of Sigma Nu"), not the
+    in-app designation (user, 2026-12-22).
+16. **Meeting times** (user agreed 2026-12-22): "Start meeting" records the
+    actual call to order and "End meeting" the adjournment, pressed by the
+    note-taker or presiding officer; both stay editable by the note-taker
+    until publication; minutes cannot be published without an adjournment
+    time; the publishing deadline counts from adjournment. They show in
+    roll call, at the foot of the minutes and in the PDF. The check-in
+    window stays on the scheduled times; an attendance-rate meeting counts
+    as over at the recorded adjournment when there is one.
 
 #### Sub-phases (proposed build order)
 
