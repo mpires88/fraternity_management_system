@@ -54,10 +54,11 @@ export function CalendarSync({ token: initialToken }: { token: string | null }) 
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className={`${PILL} ${PILL_QUIET} h-9 gap-1.5`}
+        className={`${PILL} ${PILL_QUIET} h-9 shrink-0 gap-1.5`}
       >
         <CalendarPlus size={16} aria-hidden="true" />
-        Sync to my calendar
+        <span className="md:hidden">Sync</span>
+        <span className="hidden md:inline">Sync to my calendar</span>
       </button>
       {open && (
         <FormDialog

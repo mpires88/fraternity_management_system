@@ -40,7 +40,7 @@ export default async function EventsPage({
 
   return (
     <div className="p-4 md:p-8 max-w-[1240px] mx-auto">
-      <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
+      <div className="mb-6 flex items-start justify-between gap-3">
         <div>
           <h1 className="text-[28px] leading-tight font-semibold tracking-tight text-foreground">
             Events

@@ -6,6 +6,14 @@ this document wins.
 
 ## Progress
 
+- **2026-12-22 — Phase 23.1b: Events toolbar on phones** (user request).
+  "Sync" is a button beside the Events title; New event sits left of
+  the Upcoming / Week / Month switch (a plus sign alone under 390px
+  wide); the category filter is not shown on phones. Desktop unchanged.
+  **User decision:** the one-way subscription link is enough; no Google
+  sign-in that writes to calendars. Checks: `npm run check` green;
+  sample-data screenshot.
+
 - **2026-12-22 — Phase 23.1: events in Google / Apple Calendar —
   MIGRATION NOT YET PUSHED.** Branch `claude/calendar-sync` (from
   `claude/feedback`). `supabase/migrations/20261222000002_calendar_feed_events.sql`.
