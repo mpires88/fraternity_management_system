@@ -11,6 +11,7 @@ import {
   getEventByIdDal,
   getEventCategoryDal,
   getTermForDateDal,
+  setAttendanceTimeDal,
   setEventAttendanceDal,
   startEventCheckinDal,
   stopEventCheckinDal,
@@ -23,6 +24,7 @@ import { UserFacingError } from '@/lib/errors'
 import { canRunCategory, kindForCategory, normalizeCheckinCode } from '@/lib/utils/events'
 import {
   archiveEventCategorySchema,
+  attendanceTimeSchema,
   checkInSchema,
   createEventSchema,
   eventIdSchema,
@@ -168,6 +170,16 @@ export const markAttendance = createValidatedOrgAction(
       input.status,
       input.status === 'excused' ? (input.note ?? null) : null
     )
+  },
+  PATHS
+)
+
+/** Marks a present member as arrived late or as having left the meeting. */
+export const setAttendanceTime = createValidatedOrgAction(
+  attendanceTimeSchema,
+  async (supabase, _actor, groupId, input) => {
+    await assertTakesAttendance(supabase, groupId, input.eventId)
+    await setAttendanceTimeDal(supabase, input.eventId, input.personId, input.what, input.on)
   },
   PATHS
 )

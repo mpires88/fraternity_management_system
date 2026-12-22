@@ -57,10 +57,15 @@ export type MeetingMinutes = {
   audience_statuses?: Named[]
   audience_subgroup?: Named | null
   attendance?: { members: number; present: string[]; excused: string[] }
+  /** when the roll call was taken, who arrived after it and who left early */
+  arrivals?: MeetingArrivals | null
   sections?: MinutesSection[]
   /** the group's members, for handing over; only with `can_assign` */
   members?: Named[]
 }
+
+export type TimedName = { name: string; at: string }
+export type MeetingArrivals = { roll_call_at: string | null; late: TimedName[]; left: TimedName[] }
 
 export type MinutesStage = 'none' | 'handed_over' | 'in_progress' | 'ended' | 'published'
 
@@ -139,4 +144,14 @@ export function meetingTimesProblem(
   if (end > limit) return 'A recorded time cannot be in the future'
   if (end <= start) return 'The meeting ends after it starts'
   return null
+}
+
+/** How many are in the room: marked present and not marked as having left. */
+export function inTheRoom(m: Pick<MeetingMinutes, 'attendance' | 'arrivals'>): number {
+  return Math.max(0, (m.attendance?.present.length ?? 0) - (m.arrivals?.left.length ?? 0))
+}
+
+/** "Alex Rivera (7:25 PM), Ben Okafor (7:40 PM)" */
+export function timedNames(list: TimedName[], time: (iso: string) => string): string {
+  return list.map((p) => `${p.name} (${time(p.at)})`).join(', ')
 }

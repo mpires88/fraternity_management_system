@@ -3,7 +3,7 @@ import type { DbClient } from '@/dal/types'
 import { UserFacingError } from '@/lib/errors'
 import type { AgendaVoteOptions, MeetingAgenda } from '@/lib/utils/agenda'
 import type { CategoryMinutes, MeetingTemplate, TemplateSection } from '@/lib/utils/meetings'
-import type { MeetingMinutes } from '@/lib/utils/minutes'
+import type { MeetingArrivals, MeetingMinutes } from '@/lib/utils/minutes'
 import type {
   SaveMeetingAgendaInput,
   SaveMeetingTemplateInput,
@@ -186,7 +186,12 @@ export async function getMeetingMinutesDal(
   eventId: string
 ): Promise<MeetingMinutes | null> {
   const { data } = await untyped(supabase).rpc('get_meeting_minutes', { p_event_id: eventId })
-  return (data as MeetingMinutes | null) ?? null
+  const minutes = (data as MeetingMinutes | null) ?? null
+  if (!minutes?.can_read) return minutes
+  const { data: arrivals } = await untyped(supabase).rpc('get_meeting_arrivals', {
+    p_event_id: eventId,
+  })
+  return { ...minutes, arrivals: (arrivals as MeetingArrivals | null) ?? null }
 }
 
 /** One of the meeting functions that take only the event. */
@@ -245,4 +250,16 @@ export async function saveMinutesDal(
     p_sections: sections,
   })
   if (error) throw refusal(error, 'The minutes could not be saved')
+}
+
+export async function setRollCallTakenDal(
+  supabase: DbClient,
+  eventId: string,
+  taken: boolean
+): Promise<void> {
+  const { error } = await untyped(supabase).rpc('set_roll_call_taken', {
+    p_event_id: eventId,
+    p_taken: taken,
+  })
+  if (error) throw refusal(error, 'The roll call could not be saved')
 }

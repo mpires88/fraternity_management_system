@@ -6,6 +6,37 @@ this document wins.
 
 ## Progress
 
+- **2026-12-22 — Phase 21.3b: late arrivals, leaving, agenda rights —
+  MIGRATION NOT YET PUSHED.**
+  `supabase/migrations/20261221000020_meeting_arrivals_and_agenda_rights.sql`.
+  User decisions (2026-12-22): arriving late and leaving are both
+  recorded; whether late counts as present is a chapter setting; the
+  presiding officer determines the agenda and admins keep the right to
+  edit it; members can ask for agenda time, requests close a
+  chapter-set time before the meeting (requests are the next task, 21.3c).
+  - `meeting_minutes.roll_call_at` ("Roll call taken",
+    `set_roll_call_taken`). `event_attendance.arrived_late_at` / `.left_at`.
+    A trigger stamps `arrived_late_at` on anyone marked present (by an
+    officer or with the code) after the roll call was taken and before
+    adjournment; `set_attendance_time` sets or clears either mark by hand
+    until the minutes are published. `get_meeting_arrivals` gives readers
+    of the minutes the names and times; `get_event_roster` carries them.
+  - Setting `general.late_counts_as_present` (default true), read in the
+    database by `late_counts_as_present(group)`. When false,
+    `attendance_rate_events` counts a late arrival as absent; changing the
+    setting recounts the group's attendance-rate requirements. Leaving
+    early always counts as attending.
+  - Quorum on the note-taker's screen counts who is in the room (present
+    minus left).
+  - `can_edit_agenda`: presiding officer and admins; whoever writes the
+    minutes only once the meeting has started. (Officers who merely run
+    the category no longer edit the agenda.)
+  - App: Late / Left buttons on the attendance list once the meeting has
+    started, "Roll call taken" on the minutes, late and left lines in the
+    published minutes, "Arriving late" card in Settings > Minutes.
+  - Checks: offline RLS suite 884/884 (18 new); `npm run check` green;
+    sample-data screenshots only. NOT checked: signed in, hosted DB.
+
 - **2026-12-22 — Phase 21.3: minutes — MIGRATION NOT YET PUSHED.**
   `supabase/migrations/20261221000019_meeting_minutes.sql`.
   - `meeting_minutes` (one row per event: draft / published,

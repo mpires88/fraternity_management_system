@@ -52,6 +52,11 @@ BEGIN
   PERFORM end_meeting('ee000000-0000-0000-0000-000000000001');
   PERFORM publish_minutes('ee000000-0000-0000-0000-000000000001');
 END $$;
+CREATE OR REPLACE FUNCTION t.late_setting(p_counts boolean) RETURNS void LANGUAGE sql SECURITY DEFINER AS $$
+  UPDATE groups SET settings = jsonb_set(coalesce(settings, '{}'::jsonb), '{general}',
+    coalesce(settings -> 'general', '{}'::jsonb) || jsonb_build_object('late_counts_as_present', p_counts))
+  WHERE id = '6a000000-0000-0000-0000-000000000001'
+$$;
 CREATE OR REPLACE FUNCTION t.backdate_start(p_event uuid) RETURNS void LANGUAGE sql SECURITY DEFINER AS $$
   UPDATE meeting_minutes SET called_to_order_at = now() - interval '1 hour' WHERE event_id = p_event
 $$;
@@ -67,13 +72,14 @@ SELECT t.login('aa000000-0000-0000-0000-000000000009');
 SELECT t.ok(get_meeting_minutes(:e1) IS NULL, 'an outsider gets nothing');
 SELECT t.login('aa000000-0000-0000-0000-000000000002');
 SELECT t.ok((get_meeting_minutes(:e1) ->> 'can_write')::boolean AND NOT (get_meeting_minutes(:e1) ->> 'can_assign')::boolean, 'the Recorder can write but not hand over');
-SELECT t.ok((get_meeting_agenda(:e1) ->> 'can_edit')::boolean, 'and can change the agenda');
+SELECT t.ok(NOT (get_meeting_agenda(:e1) ->> 'can_edit')::boolean, 'but not change the agenda before the meeting: that is the presiding officer''s');
 SELECT t.ok(jsonb_array_length(get_event_roster(:e1) -> 'members') = 3, 'and take the roll call');
 SELECT t.ok(get_event_roster(:e2) IS NULL, 'but not the attendance of an event without minutes');
 SELECT t.ok(t.rows(format('SELECT save_minutes(%L, %L)', 'ee000000-0000-0000-0000-000000000001', t.notes('ee000000-0000-0000-0000-000000000001', 'x'))) = -1, 'no notes before the meeting starts');
 SELECT t.ok(t.rows('SELECT start_meeting(''ee000000-0000-0000-0000-000000000002'')') = -1, 'no meeting where minutes are not kept');
 SELECT start_meeting(:e1);
 SELECT t.ok(t.mm(:e1, 'called_to_order_at') IS NOT NULL AND t.mm(:e1, 'status') = 'draft', 'starting records the call to order');
+SELECT t.ok((get_meeting_agenda(:e1) ->> 'can_edit')::boolean, 'once the meeting has started the Recorder can change the agenda');
 SELECT t.backdate_start(:e1);
 SELECT start_meeting(:e1);
 SELECT t.ok(t.mm(:e1, 'called_to_order_at')::timestamptz < now() - interval '30 minutes', 'starting twice keeps the first time');
@@ -176,4 +182,49 @@ SELECT start_meeting(:e1);
 SELECT t.backdate_start(:e1);
 SELECT end_meeting(:e1);
 SELECT t.ok(t.rate('bb000000-0000-0000-0000-000000000002') = '20/pending', 'it counts from its recorded adjournment');
+ROLLBACK;
+
+BEGIN;  -- arriving late and leaving
+SELECT t.setup_rate();
+SELECT t.recorder();
+SELECT t.mark_present(:e1, 'bb000000-0000-0000-0000-000000000001');
+SELECT t.login('aa000000-0000-0000-0000-000000000002');
+SELECT t.ok(t.rows('SELECT set_roll_call_taken(''ee000000-0000-0000-0000-000000000001'', true)') = -1, 'no roll call before the meeting starts');
+SELECT start_meeting(:e1);
+SELECT t.ok(t.rows($$SELECT set_attendance_time('ee000000-0000-0000-0000-000000000001', 'bb000000-0000-0000-0000-000000000003', 'left', true)$$) = -1, 'someone who is not present cannot be marked as having left');
+SELECT set_event_attendance(:e1, '{bb000000-0000-0000-0000-000000000002}', 'present');
+SELECT t.ok(jsonb_array_length(get_meeting_arrivals(:e1) -> 'late') = 0, 'before the roll call is taken nobody is late');
+SELECT set_roll_call_taken(:e1, true);
+SELECT t.ok(get_meeting_arrivals(:e1) ->> 'roll_call_at' IS NOT NULL AND (get_event_roster(:e1) ->> 'meeting_started')::boolean, 'the roll call is recorded as taken');
+SELECT set_event_attendance(:e1, '{bb000000-0000-0000-0000-000000000003}', 'present');
+SELECT t.ok(get_meeting_arrivals(:e1) #>> '{late,0,name}' = 'Chapter Alumnus' AND jsonb_array_length(get_meeting_arrivals(:e1) -> 'late') = 1, 'a member marked present after it arrived late');
+SELECT set_attendance_time(:e1, 'bb000000-0000-0000-0000-000000000001', 'left', true);
+SELECT t.ok(get_meeting_arrivals(:e1) #>> '{left,0,name}' = 'Chapter Officer', 'leaving is recorded with its time');
+SELECT set_attendance_time(:e1, 'bb000000-0000-0000-0000-000000000001', 'left', false);
+SELECT t.ok(jsonb_array_length(get_meeting_arrivals(:e1) -> 'left') = 0, 'and can be taken back');
+SELECT set_attendance_time(:e1, :p3, 'late', false);
+SELECT t.ok(jsonb_array_length(get_meeting_arrivals(:e1) -> 'late') = 0, 'a late mark can be taken off');
+SELECT set_attendance_time(:e1, :p3, 'late', true);
+SELECT set_event_attendance(:e1, '{bb000000-0000-0000-0000-000000000003}', 'absent');
+SELECT set_roll_call_taken(:e1, false);
+SELECT set_event_attendance(:e1, '{bb000000-0000-0000-0000-000000000003}', 'present');
+SELECT t.ok(jsonb_array_length(get_meeting_arrivals(:e1) -> 'late') = 0, 'with the roll call reopened, marking present is not late');
+SELECT set_attendance_time(:e1, :p3, 'late', true);
+SELECT t.login('aa000000-0000-0000-0000-000000000003');
+SELECT t.ok(t.rows($$SELECT set_attendance_time('ee000000-0000-0000-0000-000000000001', 'bb000000-0000-0000-0000-000000000003', 'late', false)$$) = -1, 'a member cannot change their own late mark');
+SELECT t.ok(get_meeting_arrivals(:e1) IS NULL, 'or read the arrivals of a draft');
+-- the setting
+SELECT t.login('aa000000-0000-0000-0000-000000000002');
+SELECT t.backdate_start(:e1);
+SELECT end_meeting(:e1);
+SELECT t.ok(t.rate(:p3) = '20/pending', 'late counts as present unless the chapter says otherwise');
+SELECT t.late_setting(false);
+SELECT t.ok(t.rate(:p3) = '0/pending', 'with the setting off, a late arrival counts as absent');
+SELECT t.ok(t.rate('bb000000-0000-0000-0000-000000000002') = '20/pending', 'someone on time is not affected');
+SELECT t.late_setting(true);
+SELECT t.ok(t.rate(:p3) = '20/pending', 'and switching it back recounts');
+SELECT publish_minutes(:e1);
+SELECT t.ok(t.rows($$SELECT set_attendance_time('ee000000-0000-0000-0000-000000000001', 'bb000000-0000-0000-0000-000000000003', 'late', false)$$) = -1, 'the marks are fixed once the minutes are published');
+SELECT t.login('aa000000-0000-0000-0000-000000000003');
+SELECT t.ok(get_meeting_arrivals(:e1) #>> '{late,0,name}' = 'Chapter Alumnus', 'readers of published minutes see who arrived late');
 ROLLBACK;

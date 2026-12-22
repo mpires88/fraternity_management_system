@@ -123,6 +123,12 @@ export const SETTINGS_REGISTRY: SettingDefinition[] = [
     lockable: false,
     national: false,
   },
+  {
+    key: 'general.late_counts_as_present',
+    label: 'A late arrival counts as present',
+    lockable: false,
+    national: false,
+  },
 ]
 
 export type TierValues = {
@@ -664,4 +670,14 @@ export function minutesPublishDays(effective: EffectiveSettings | null | undefin
     value <= MAX_MINUTES_PUBLISH_DAYS
     ? value
     : DEFAULT_MINUTES_PUBLISH_DAYS
+}
+
+/**
+ * Does arriving late at a meeting count as present for attendance-rate
+ * requirements. The group's own setting; the database reads the same stored
+ * value (`late_counts_as_present`).
+ */
+export function lateCountsAsPresent(effective: EffectiveSettings | null | undefined): boolean {
+  const resolved = effective?.['general.late_counts_as_present']
+  return !(resolved?.source === 'group' && resolved.value === false)
 }

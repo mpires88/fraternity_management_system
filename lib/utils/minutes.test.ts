@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  inTheRoom,
   type MinutesSection,
   meetingTimesProblem,
   minutesReaders,
@@ -10,6 +11,7 @@ import {
   quorumShare,
   rollCallLine,
   sectionHasContent,
+  timedNames,
 } from './minutes'
 
 const section = (over: Partial<MinutesSection> = {}): MinutesSection => ({
@@ -153,5 +155,28 @@ describe('meetingTimesProblem', () => {
       /after it starts/
     )
     expect(meetingTimesProblem('x', null, now)).toMatch(/started/)
+  })
+})
+
+describe('inTheRoom and timedNames', () => {
+  it('takes those who left off the count', () => {
+    expect(
+      inTheRoom({
+        attendance: { members: 5, present: ['a', 'b', 'c'], excused: [] },
+        arrivals: { roll_call_at: null, late: [], left: [{ name: 'a', at: 'x' }] },
+      })
+    ).toBe(2)
+    expect(inTheRoom({})).toBe(0)
+  })
+  it('lists names with their times', () => {
+    expect(
+      timedNames(
+        [
+          { name: 'Al', at: '1' },
+          { name: 'Bo', at: '2' },
+        ],
+        (t) => `${t} PM`
+      )
+    ).toBe('Al (1 PM), Bo (2 PM)')
   })
 })

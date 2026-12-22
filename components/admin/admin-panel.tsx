@@ -30,6 +30,7 @@ import { FeatureFlagsTab } from './tabs/feature-flags-tab'
 import { FixWindowCard } from './tabs/fix-window-card'
 import { HandoverCard } from './tabs/handover-card'
 import {
+  LateArrivalCard,
   MeetingTemplatesCard,
   MinutesCard,
   PublishDeadlineCard,
@@ -250,6 +251,7 @@ export function AdminPanel({
                 groupName={groupName}
               />
               <PublishDeadlineCard />
+              <LateArrivalCard />
               <MeetingTemplatesCard templates={meetingTemplates} />
             </div>
           )}

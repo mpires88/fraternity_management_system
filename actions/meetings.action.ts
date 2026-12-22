@@ -15,6 +15,7 @@ import {
   saveMinutesDal,
   setMeetingTimesDal,
   setMinutesTakerDal,
+  setRollCallTakenDal,
   startMeetingAgendaDal,
   startMeetingDal,
   unpublishMinutesDal,
@@ -34,6 +35,7 @@ import {
   saveMinutesSchema,
   setMeetingTimesSchema,
   setMinutesTakerSchema,
+  setRollCallTakenSchema,
   startMeetingAgendaSchema,
   startMeetingSchema,
   unpublishMinutesSchema,
@@ -96,7 +98,8 @@ export const updateCategoryMinutes = createValidatedOrgAction(
 
 // ── Phase 21.2: the agenda ──────────────────────────────────────────────────
 
-const AGENDA_EDITORS_ONLY = 'Only the people who run this meeting can change its agenda'
+const AGENDA_EDITORS_ONLY =
+  'The presiding officer sets the agenda. Whoever takes the minutes can change it once the meeting has started'
 
 /** The agenda of an event of this group, after checking the actor may edit it. */
 async function assertAgendaEditor(supabase: DbClient, groupId: string, eventId: string) {
@@ -172,6 +175,16 @@ export const endMeeting = createValidatedOrgAction(
   async (supabase, _actor, groupId, input) => {
     await assertMinutesWriter(supabase, groupId, input.eventId)
     await endMeetingDal(supabase, input.eventId)
+  },
+  EVENTS
+)
+
+/** Marks the roll call as taken: from then on, a member marked present arrived late. */
+export const setRollCallTaken = createValidatedOrgAction(
+  setRollCallTakenSchema,
+  async (supabase, _actor, groupId, input) => {
+    await assertMinutesWriter(supabase, groupId, input.eventId)
+    await setRollCallTakenDal(supabase, input.eventId, input.taken)
   },
   EVENTS
 )

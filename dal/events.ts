@@ -421,3 +421,20 @@ export async function getTermForDateDal(
   )
   return within?.id ?? terms.find((t) => t.status === 'active')?.id ?? null
 }
+
+/** Marks a present member as arrived late or as having left, or takes the mark off. */
+export async function setAttendanceTimeDal(
+  supabase: DbClient,
+  eventId: string,
+  personId: string,
+  what: 'late' | 'left',
+  on: boolean
+): Promise<void> {
+  const { error } = await untyped(supabase).rpc('set_attendance_time', {
+    p_event_id: eventId,
+    p_person_id: personId,
+    p_what: what,
+    p_on: on,
+  })
+  if (error) throw new UserFacingError(error.message)
+}

@@ -84,6 +84,10 @@ export type RosterMember = {
   method: 'officer' | 'code' | null
   note: string | null
   marked_by_name: string | null
+  /** marked present after the roll call was taken */
+  arrived_late_at?: string | null
+  /** left before the meeting ended */
+  left_at?: string | null
 }
 
 export type EventRoster = {
@@ -91,6 +95,9 @@ export type EventRoster = {
   code: string | null
   checkin_open: boolean
   can_excuse: boolean
+  /** a meeting whose minutes are a started draft: late and left can be marked */
+  meeting_started?: boolean
+  roll_call_at?: string | null
   members: RosterMember[]
 }
 

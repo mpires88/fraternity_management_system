@@ -10,6 +10,7 @@ import {
   saveMinutes,
   setMeetingTimes,
   setMinutesTaker,
+  setRollCallTaken,
   unpublishMinutes,
 } from '@/actions/meetings.action'
 import { PILL, PILL_BRAND, PILL_QUIET } from '@/components/home/pill-styles'
@@ -23,6 +24,7 @@ import {
   zoneShortLabel,
 } from '@/lib/utils/dates'
 import {
+  inTheRoom,
   MAX_ITEM_OUTCOME,
   MAX_RELEASED_NOTE,
   MAX_SECTION_NOTES,
@@ -36,6 +38,7 @@ import {
   quorumShare,
   rollCallLine,
   sectionHasContent,
+  timedNames,
 } from '@/lib/utils/minutes'
 
 const CARD = 'rounded-2xl border border-border bg-card'
@@ -103,19 +106,30 @@ function EventHeader({
 
 /** The roll call as one line, with whether there is a quorum. */
 function RollCall({ minutes }: { minutes: MeetingMinutes }) {
-  const { effectiveSettings } = useOrg()
+  const { effectiveSettings, chapterTimeZone: tz } = useOrg()
+  const { time } = useClock(tz)
   const a = minutes.attendance ?? { members: 0, present: [], excused: [] }
-  const q = quorum(a.present.length, a.members, quorumShare(effectiveSettings))
+  const late = minutes.arrivals?.late ?? []
+  const left = minutes.arrivals?.left ?? []
+  // A quorum is who is in the room now: those who left no longer count.
+  const q = quorum(inTheRoom(minutes), a.members, quorumShare(effectiveSettings))
   return (
     <div>
       <p className="text-sm text-foreground">
         {rollCallLine(a.present.length, a.excused.length, a.members)}
       </p>
+      {late.length > 0 && (
+        <p className="text-[13px] text-muted-foreground">Arrived late: {timedNames(late, time)}</p>
+      )}
+      {left.length > 0 && (
+        <p className="text-[13px] text-muted-foreground">Left: {timedNames(left, time)}</p>
+      )}
       <p
         className={`mt-0.5 inline-flex items-center gap-1.5 text-[13px] font-semibold ${q.met ? 'text-success' : 'text-destructive'}`}
       >
         {q.met ? <Check size={14} /> : <X size={14} />}
-        {q.met ? 'Quorum met' : 'No quorum yet'} ({q.needed} needed)
+        {q.met ? 'Quorum met' : 'No quorum'} ({q.needed} needed
+        {left.length > 0 ? `, ${q.present} in the room` : ''})
       </p>
     </div>
   )
@@ -321,7 +335,33 @@ export function MinutesEditor({
             <div className="space-y-4 p-5">
               {s.kind === 'roll_call' && (
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <RollCall minutes={minutes} />
+                  <div className="min-w-0 max-w-[560px]">
+                    <RollCall minutes={minutes} />
+                    <p className="mt-2 text-[13px] text-muted-foreground">
+                      {minutes.arrivals?.roll_call_at
+                        ? `Roll call taken at ${time(minutes.arrivals.roll_call_at)}. Anyone marked present from now on is recorded as arriving late. `
+                        : 'When everyone who is here has been marked, record the roll call as taken. Anyone marked present after that arrived late. '}
+                      {!ended && (
+                        <button
+                          type="button"
+                          disabled={isPending}
+                          onClick={() =>
+                            step(() =>
+                              setRollCallTaken({
+                                eventId: event.id,
+                                taken: !minutes.arrivals?.roll_call_at,
+                              })
+                            )
+                          }
+                          className="font-semibold text-brand hover:underline"
+                        >
+                          {minutes.arrivals?.roll_call_at
+                            ? 'Reopen the roll call'
+                            : 'Roll call taken'}
+                        </button>
+                      )}
+                    </p>
+                  </div>
                   {attendanceHref && (
                     <Link href={attendanceHref} className={`${PILL} ${PILL_QUIET} gap-1.5`}>
                       <Users size={14} />
@@ -652,6 +692,8 @@ export function MinutesView({
   const sections = minutes.sections ?? []
   const a = minutes.attendance ?? { members: 0, present: [], excused: [] }
   const q = quorum(a.present.length, a.members, quorumShare(effectiveSettings))
+  const late = minutes.arrivals?.late ?? []
+  const left = minutes.arrivals?.left ?? []
 
   function reopen() {
     setError('')
@@ -731,6 +773,8 @@ export function MinutesView({
                       </button>
                     )}
                   </p>
+                  {late.length > 0 && <p>Arrived late: {timedNames(late, time)}.</p>}
+                  {left.length > 0 && <p>Left before adjournment: {timedNames(left, time)}.</p>}
                   {showNames && (
                     <div className="space-y-1 text-[13px] text-muted-foreground">
                       {a.present.length > 0 && <p>Present: {a.present.join(', ')}.</p>}

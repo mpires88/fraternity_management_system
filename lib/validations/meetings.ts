@@ -83,6 +83,8 @@ export const endMeetingSchema = eventIdOnly
 export const publishMinutesSchema = eventIdOnly
 export const unpublishMinutesSchema = eventIdOnly
 
+export const setRollCallTakenSchema = z.object({ eventId: z.string().uuid(), taken: z.boolean() })
+
 export const setMeetingTimesSchema = z.object({
   eventId: z.string().uuid(),
   calledToOrderAt: z.string().datetime({ offset: true }),

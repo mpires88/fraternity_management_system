@@ -49,7 +49,7 @@ import {
   templateProblem,
   usableTemplates,
 } from '@/lib/utils/meetings'
-import { minutesPublishDays } from '@/lib/utils/settings'
+import { lateCountsAsPresent, minutesPublishDays } from '@/lib/utils/settings'
 
 const TAG = 'inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold'
 const HELP = 'mt-1.5 text-[13px] leading-snug text-muted-foreground'
@@ -449,6 +449,78 @@ export function PublishDeadlineCard() {
                   className="sr-only"
                 />
                 {publishDaysLabel(days)}
+              </label>
+            )
+          })}
+        </fieldset>
+        {message && (
+          <p
+            role={message.ok ? 'status' : 'alert'}
+            className={`text-[13px] font-semibold ${message.ok ? 'text-emerald-700 dark:text-emerald-400' : 'text-destructive'}`}
+          >
+            {message.text}
+          </p>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
+const LATE_KEY = 'general.late_counts_as_present'
+
+/** Whether arriving late at a meeting still counts as attending it. */
+export function LateArrivalCard() {
+  const { effectiveSettings } = useOrg()
+  const router = useRouter()
+  const saved = lateCountsAsPresent(effectiveSettings)
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
+  const [isPending, startTransition] = useTransition()
+
+  function choose(value: boolean) {
+    if (value === saved) return
+    setMessage(null)
+    startTransition(async () => {
+      const result = await updateGroupSettings({ set: { [LATE_KEY]: value } })
+      if (!result.success) {
+        setMessage({ ok: false, text: result.error ?? 'Could not save' })
+        return
+      }
+      setMessage({ ok: true, text: 'Saved' })
+      router.refresh()
+    })
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Arriving late</CardTitle>
+        <CardDescription>
+          A member marked present after the roll call was taken is recorded as arriving late, with
+          the time. This decides whether that still counts as attending, for requirements that ask
+          for a share of meetings. Leaving early is recorded too and always counts as attending.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        <fieldset disabled={isPending} className="flex min-w-0 flex-wrap gap-2">
+          <legend className="sr-only">A late arrival counts as</legend>
+          {[
+            { value: true, label: 'Counts as present' },
+            { value: false, label: 'Counts as absent' },
+          ].map((choice) => {
+            const on = choice.value === saved
+            return (
+              <label
+                key={choice.label}
+                className={`cursor-pointer rounded-full border px-4 py-2 text-sm font-semibold transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand/40 ${on ? 'border-brand bg-brand/5 text-foreground' : 'border-border text-muted-foreground hover:bg-accent'}`}
+              >
+                <input
+                  type="radio"
+                  name="late-counts"
+                  checked={on}
+                  onChange={() => choose(choice.value)}
+                  className="sr-only"
+                />
+                {choice.label}
               </label>
             )
           })}
