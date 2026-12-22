@@ -4,7 +4,13 @@ import { ArrowDown, ArrowUp, Lock, Plus, Trash2, Vote } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState, useTransition } from 'react'
-import { saveMeetingAgenda, startMeetingAgenda } from '@/actions/meetings.action'
+import {
+  saveMeetingAgenda,
+  setMinutesTaker,
+  startMeeting,
+  startMeetingAgenda,
+} from '@/actions/meetings.action'
+import { HandOverDialog } from '@/components/events/meeting-minutes'
 import { PILL, PILL_BRAND, PILL_QUIET } from '@/components/home/pill-styles'
 import { FIELD_INPUT } from '@/components/ui/form-dialog'
 import type { EventWithCategory } from '@/dal/events'
@@ -29,6 +35,7 @@ import {
 } from '@/lib/utils/agenda'
 import { formatInZone, zoneShortLabel } from '@/lib/utils/dates'
 import { canBeClosed, MAX_SECTION_TITLE, moveSection } from '@/lib/utils/meetings'
+import { type MeetingMinutes, minutesStage } from '@/lib/utils/minutes'
 
 const CARD = 'rounded-2xl border border-border bg-card'
 const TAG = 'rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap'
@@ -75,6 +82,8 @@ export function MeetingAgenda({
   options,
   groupName,
   attendanceHref,
+  minutes,
+  minutesHref,
 }: {
   event: EventWithCategory
   agenda: Agenda
@@ -83,13 +92,21 @@ export function MeetingAgenda({
   groupName: string
   /** where attendance is taken, for the people who run the event */
   attendanceHref: string | null
+  /** where the minutes of this meeting stand, as the viewer may know it */
+  minutes: MeetingMinutes | null
+  /** the event's own address: the minutes once the meeting has started */
+  minutesHref: string
 }) {
   const router = useRouter()
   const { chapterTimeZone: tz } = useOrg()
   const [isPending, startTransition] = useTransition()
   const [draft, setDraft] = useState<DraftSection[] | null>(null)
   const [error, setError] = useState('')
+  const [handingOver, setHandingOver] = useState(false)
 
+  const stage = minutes ? minutesStage(minutes) : 'none'
+  const canStart =
+    agenda.exists && minutes?.can_write === true && (stage === 'none' || stage === 'handed_over')
   const sections = agenda.sections ?? []
   const upcoming = new Date(event.starts_at) > new Date()
   const when = `${formatInZone(event.starts_at, tz, {
@@ -169,14 +186,42 @@ export function MeetingAgenda({
                 <button
                   type="button"
                   onClick={() => setDraft(toDraft(sections))}
-                  className={`${PILL} ${attendanceHref ? PILL_QUIET : PILL_BRAND}`}
+                  className={`${PILL} ${PILL_QUIET}`}
                 >
                   Edit agenda
                 </button>
               )}
               {attendanceHref && (
-                <Link href={attendanceHref} className={`${PILL} ${PILL_BRAND}`}>
+                <Link
+                  href={attendanceHref}
+                  className={`${PILL} ${canStart || stage !== 'none' ? PILL_QUIET : PILL_BRAND}`}
+                >
                   Take attendance
+                </Link>
+              )}
+              {canStart && (
+                <button
+                  type="button"
+                  disabled={isPending}
+                  onClick={() =>
+                    run(
+                      () => startMeeting({ eventId: event.id }),
+                      () => router.push(minutesHref)
+                    )
+                  }
+                  className={`${PILL} ${PILL_BRAND} disabled:opacity-60`}
+                >
+                  Start meeting
+                </button>
+              )}
+              {minutes?.can_write && (stage === 'in_progress' || stage === 'ended') && (
+                <Link href={minutesHref} className={`${PILL} ${PILL_BRAND}`}>
+                  Back to the minutes
+                </Link>
+              )}
+              {stage === 'published' && minutes?.can_read && (
+                <Link href={minutesHref} className={`${PILL} ${PILL_BRAND}`}>
+                  Read the minutes
                 </Link>
               )}
             </>
@@ -185,6 +230,17 @@ export function MeetingAgenda({
       </div>
 
       {error && <p className={ERROR}>{error}</p>}
+
+      {!editing && !minutes?.can_write && stage !== 'none' && stage !== 'handed_over' && (
+        <p className="rounded-xl border border-border bg-muted/50 px-4 py-3 text-sm text-foreground">
+          {stage === 'in_progress' && 'This meeting is in progress.'}
+          {stage === 'ended' && 'The meeting has ended. Its minutes are not published yet.'}
+          {stage === 'published' &&
+            (minutes?.can_read
+              ? 'The minutes of this meeting are published.'
+              : 'The minutes of this meeting are published for a narrower group.')}
+        </p>
+      )}
 
       {!agenda.exists ? (
         <div className={`${CARD} px-5 py-10 text-center`}>
@@ -279,8 +335,20 @@ export function MeetingAgenda({
                 <div>
                   <dt className="text-[13px] text-muted-foreground">Minutes taken by</dt>
                   <dd className="font-semibold text-foreground">
-                    {agenda.minutes_by ?? 'The presiding officer'}
+                    {minutes?.note_taker?.name ?? agenda.minutes_by ?? 'The presiding officer'}
+                    {minutes?.note_taker && (
+                      <span className="font-normal text-muted-foreground"> (this meeting)</span>
+                    )}
                   </dd>
+                  {minutes?.can_assign && stage !== 'published' && (
+                    <button
+                      type="button"
+                      onClick={() => setHandingOver(true)}
+                      className="mt-1 text-[13px] font-semibold text-brand hover:underline"
+                    >
+                      Hand to someone else for this meeting
+                    </button>
+                  )}
                 </div>
                 <div>
                   <dt className="text-[13px] text-muted-foreground">Closed sections</dt>
@@ -290,6 +358,20 @@ export function MeetingAgenda({
             </div>
           </aside>
         </div>
+      )}
+
+      {handingOver && minutes && (
+        <HandOverDialog
+          minutes={minutes}
+          busy={isPending}
+          onClose={() => setHandingOver(false)}
+          onSave={(personId) =>
+            run(
+              () => setMinutesTaker({ eventId: event.id, personId }),
+              () => setHandingOver(false)
+            )
+          }
+        />
       )}
     </div>
   )

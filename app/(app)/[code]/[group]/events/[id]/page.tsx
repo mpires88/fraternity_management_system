@@ -3,17 +3,21 @@ import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { EventAttendance } from '@/components/events/event-attendance'
 import { MeetingAgenda } from '@/components/events/meeting-agenda'
+import { MinutesEditor, MinutesView } from '@/components/events/meeting-minutes'
 import { getEventAccessDal, getEventDetailDal, getEventRosterDal } from '@/dal/events'
 import { getGroupContext } from '@/dal/group-context'
-import { getAgendaVoteOptionsDal, getMeetingAgendaDal } from '@/dal/meetings'
+import { getAgendaVoteOptionsDal, getMeetingAgendaDal, getMeetingMinutesDal } from '@/dal/meetings'
 import { createClient, getAuthUser } from '@/lib/supabase/server'
+import { closedReaders } from '@/lib/utils/agenda'
 import { canRunCategory } from '@/lib/utils/events'
 import { groupNamesFromContext } from '@/lib/utils/group-names'
 
 /**
- * One event. A meeting shows its agenda to everyone in the group;
- * `?view=attendance` is the attendance screen for the people who run it,
- * which is also what an event without an agenda opens on.
+ * One event. A meeting shows its agenda to everyone in the group, and once
+ * it has started its minutes: the draft to the people who write them, the
+ * published minutes to their readers. `?view=agenda` goes back to the
+ * agenda; `?view=attendance` is the attendance screen for the people who
+ * run the event, which is also what an event without an agenda opens on.
  */
 export default async function EventPage({
   params,
@@ -35,24 +39,60 @@ export default async function EventPage({
   // An event from another group must not open under this group's address.
   if (!event || event.group_id !== ctx.group.id) notFound()
 
-  const [agenda, access] = await Promise.all([
+  const [agenda, access, minutes] = await Promise.all([
     getMeetingAgendaDal(supabase, id),
     getEventAccessDal(supabase, ctx.group.id),
+    getMeetingMinutesDal(supabase, id),
   ])
-  const canRun = canRunCategory(access, event.category_id)
+  // Whoever writes the minutes takes the roll call too.
+  const canRun = canRunCategory(access, event.category_id) || minutes?.can_write === true
   // An agenda that exists, or one its writers can start.
   const hasAgenda = agenda !== null && (agenda.exists || (agenda.can_edit && agenda.keeps_minutes))
   const showAgenda = hasAgenda && view !== 'attendance'
+  const groupName = groupNamesFromContext(ctx).short
+  const eventHref = `${eventsHref}/${id}`
+  const attendanceHref = canRun && event.takes_attendance ? `${eventHref}?view=attendance` : null
+  // The minutes take over the event's page once the meeting has started.
+  const started = minutes?.can_read === true && minutes.called_to_order_at !== null
+  const showMinutes =
+    showAgenda &&
+    view !== 'agenda' &&
+    started &&
+    (minutes.status === 'published' || minutes.can_write)
 
   const back = (
     <Link
-      href={showAgenda || !hasAgenda ? eventsHref : `${eventsHref}/${id}`}
+      href={(showAgenda && !(started && view === 'agenda')) || !hasAgenda ? eventsHref : eventHref}
       className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground mb-6"
     >
       <ArrowLeft size={14} />
-      {showAgenda || !hasAgenda ? 'Back to Events' : 'Back to the agenda'}
+      {(showAgenda && !(started && view === 'agenda')) || !hasAgenda
+        ? 'Back to Events'
+        : started
+          ? 'Back to the minutes'
+          : 'Back to the agenda'}
     </Link>
   )
+
+  if (showMinutes && agenda && minutes) {
+    const shared = {
+      event,
+      minutes,
+      groupName,
+      closedReaders: closedReaders(agenda, groupName),
+      agendaHref: `${eventHref}?view=agenda`,
+    }
+    return (
+      <div className="p-4 md:p-8 max-w-[1240px] mx-auto">
+        {back}
+        {minutes.status === 'published' ? (
+          <MinutesView {...shared} />
+        ) : (
+          <MinutesEditor {...shared} attendanceHref={attendanceHref} />
+        )}
+      </div>
+    )
+  }
 
   if (showAgenda && agenda) {
     const options = agenda.can_edit
@@ -65,10 +105,10 @@ export default async function EventPage({
           event={event}
           agenda={agenda}
           options={options}
-          groupName={groupNamesFromContext(ctx).short}
-          attendanceHref={
-            canRun && event.takes_attendance ? `${eventsHref}/${id}?view=attendance` : null
-          }
+          groupName={groupName}
+          attendanceHref={attendanceHref}
+          minutes={minutes}
+          minutesHref={eventHref}
         />
       </div>
     )

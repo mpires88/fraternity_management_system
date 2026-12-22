@@ -6,6 +6,49 @@ this document wins.
 
 ## Progress
 
+- **2026-12-22 — Phase 21.3: minutes — MIGRATION NOT YET PUSHED.**
+  `supabase/migrations/20261221000019_meeting_minutes.sql`.
+  - `meeting_minutes` (one row per event: draft / published,
+    called_to_order_at, adjourned_at, note_taker_id for a one-meeting
+    hand-over, published_at/by). The text lives on the agenda rows:
+    `meeting_sections.notes`, `.released_note` (what a closed section lets
+    every reader know) and `meeting_items.outcome`. No direct access.
+  - `can_write_minutes`: the office the kind of meeting names, the
+    presiding officer, the person handed this meeting, admins.
+    `can_read_minutes`: writers always; others only once published, if
+    their role (`can_view_minutes`) and status
+    (`override_can_view_minutes`) allow minutes at all, and if they are in
+    the kind's audience. A closed section's notes and items go only to
+    `can_read_closed_sections`; everyone else gets "closed session held"
+    and the released note.
+  - `start_meeting` / `end_meeting` record call to order and adjournment;
+    `set_meeting_times` corrects them until publication (decision 16).
+    `save_minutes` saves text only; `publish_minutes` needs the
+    adjournment; `unpublish_minutes` takes them back to a draft (21.5 will
+    lock approved minutes). `set_minutes_taker` is the hand-over
+    (presiding officer or admin). `get_meeting_minutes` reads.
+  - Changed from earlier phases: `can_run_event` now also covers whoever
+    writes the minutes (roll call is theirs to take); `can_edit_agenda`
+    includes them and is false once minutes are published;
+    `attendance_rate_events` counts a meeting as over at its recorded
+    adjournment (trigger `meeting_minutes_recount_rates`).
+  - Quorum is worked out in the app from the roll call and the existing
+    `governance.quorum` share: members x share, rounded up
+    (`lib/utils/minutes.ts`). "Members" = current, non-expelled members.
+  - App: `lib/utils/minutes.ts` (+ tests), minutes parts of
+    `lib/validations/meetings.ts`, `dal/meetings.ts`,
+    `actions/meetings.action.ts`; `components/events/meeting-minutes.tsx`
+    (note-taker's screen with autosave, published view, times and
+    hand-over dialogs). `/events/[id]` shows the minutes once the meeting
+    has started (`?view=agenda` for the agenda).
+  - Not built here: structured motions and counts (21.4; for now the
+    result is typed under the item), approval of the last minutes (21.5; a
+    plain notes box, published minutes always say "not yet approved"), the
+    deadline hand-over and any notification (21.6), PDF (21.7).
+  - Checks: offline RLS suite 866/866 (56 new,
+    `test/rls-local/applied/zz_meeting_minutes.test.sql`); `npm run check`
+    green; sample-data screenshots only. NOT checked: signed in, hosted DB.
+
 - **2026-12-22 — Phase 21.2: the agenda — MIGRATION NOT YET PUSHED.**
   `supabase/migrations/20261221000018_meeting_agenda.sql`.
   - `meeting_sections` (event, position, title, kind, is_closed) and

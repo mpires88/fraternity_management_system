@@ -17,6 +17,7 @@ import {
   updateEventCategoryDal,
   updateGroupEventDal,
 } from '@/dal/events'
+import { getMeetingMinutesDal } from '@/dal/meetings'
 import type { DbClient } from '@/dal/types'
 import { UserFacingError } from '@/lib/errors'
 import { canRunCategory, kindForCategory, normalizeCheckinCode } from '@/lib/utils/events'
@@ -58,6 +59,22 @@ async function assertRunsEvent(supabase: DbClient, groupId: string, eventId: str
     throw new UserFacingError('That event is not on this calendar')
   }
   if (!canRunCategory(access, event.category_id)) {
+    throw new UserFacingError('You do not run this event')
+  }
+  return event
+}
+
+/** Attendance is also taken by whoever writes the minutes of the meeting. */
+async function assertTakesAttendance(supabase: DbClient, groupId: string, eventId: string) {
+  const [event, access, minutes] = await Promise.all([
+    getEventByIdDal(supabase, eventId),
+    getEventAccessDal(supabase, groupId),
+    getMeetingMinutesDal(supabase, eventId),
+  ])
+  if (!event || event.group_id !== groupId) {
+    throw new UserFacingError('That event is not on this calendar')
+  }
+  if (!canRunCategory(access, event.category_id) && !minutes?.can_write) {
     throw new UserFacingError('You do not run this event')
   }
   return event
@@ -143,7 +160,7 @@ export const archiveEventCategory = createValidatedOrgAction(
 export const markAttendance = createValidatedOrgAction(
   markAttendanceSchema,
   async (supabase, _actor, groupId, input) => {
-    await assertRunsEvent(supabase, groupId, input.eventId)
+    await assertTakesAttendance(supabase, groupId, input.eventId)
     await setEventAttendanceDal(
       supabase,
       input.eventId,
@@ -159,7 +176,7 @@ export const markAttendance = createValidatedOrgAction(
 export const startEventCheckin = createValidatedOrgAction(
   eventIdSchema,
   async (supabase, _actor, groupId, input) => {
-    await assertRunsEvent(supabase, groupId, input.eventId)
+    await assertTakesAttendance(supabase, groupId, input.eventId)
     return startEventCheckinDal(supabase, input.eventId)
   },
   PATHS
@@ -168,7 +185,7 @@ export const startEventCheckin = createValidatedOrgAction(
 export const stopEventCheckin = createValidatedOrgAction(
   eventIdSchema,
   async (supabase, _actor, groupId, input) => {
-    await assertRunsEvent(supabase, groupId, input.eventId)
+    await assertTakesAttendance(supabase, groupId, input.eventId)
     await stopEventCheckinDal(supabase, input.eventId)
   },
   PATHS

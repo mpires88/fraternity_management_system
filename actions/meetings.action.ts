@@ -5,22 +5,38 @@ import { assertGroupAdmin } from '@/actions/utils/assert-group-admin'
 import { getEventDetailDal } from '@/dal/events'
 import {
   archiveMeetingTemplateDal,
+  endMeetingDal,
   getMeetingAgendaDal,
+  getMeetingMinutesDal,
   getMeetingTemplateGroupDal,
+  publishMinutesDal,
   saveMeetingAgendaDal,
   saveMeetingTemplateDal,
+  saveMinutesDal,
+  setMeetingTimesDal,
+  setMinutesTakerDal,
   startMeetingAgendaDal,
+  startMeetingDal,
+  unpublishMinutesDal,
   updateCategoryMinutesDal,
 } from '@/dal/meetings'
 import type { DbClient } from '@/dal/types'
 import { UserFacingError } from '@/lib/errors'
 import { type AgendaSection, agendaProblem } from '@/lib/utils/agenda'
 import { audienceProblem, templateProblem } from '@/lib/utils/meetings'
+import { meetingTimesProblem } from '@/lib/utils/minutes'
 import {
   archiveMeetingTemplateSchema,
+  endMeetingSchema,
+  publishMinutesSchema,
   saveMeetingAgendaSchema,
   saveMeetingTemplateSchema,
+  saveMinutesSchema,
+  setMeetingTimesSchema,
+  setMinutesTakerSchema,
   startMeetingAgendaSchema,
+  startMeetingSchema,
+  unpublishMinutesSchema,
   updateCategoryMinutesSchema,
 } from '@/lib/validations/meetings'
 
@@ -122,4 +138,96 @@ export const startMeetingAgenda = createValidatedOrgAction(
     await startMeetingAgendaDal(supabase, input.eventId)
   },
   { revalidatePaths: ['/events'] }
+)
+
+// ── Phase 21.3: minutes ─────────────────────────────────────────────────────
+
+const MINUTES_WRITERS_ONLY = 'Only the people who take the minutes of this meeting can do that'
+const EVENTS = { revalidatePaths: ['/events'] }
+
+/** The minutes of an event of this group, after checking the actor may write them. */
+async function assertMinutesWriter(supabase: DbClient, groupId: string, eventId: string) {
+  const event = await getEventDetailDal(supabase, eventId)
+  if (!event || event.group_id !== groupId) {
+    throw new UserFacingError('That event is not part of this group')
+  }
+  const minutes = await getMeetingMinutesDal(supabase, eventId)
+  if (!minutes?.can_write) throw new UserFacingError(MINUTES_WRITERS_ONLY)
+  return minutes
+}
+
+/** Records the call to order. */
+export const startMeeting = createValidatedOrgAction(
+  startMeetingSchema,
+  async (supabase, _actor, groupId, input) => {
+    await assertMinutesWriter(supabase, groupId, input.eventId)
+    await startMeetingDal(supabase, input.eventId)
+  },
+  EVENTS
+)
+
+/** Records the adjournment. */
+export const endMeeting = createValidatedOrgAction(
+  endMeetingSchema,
+  async (supabase, _actor, groupId, input) => {
+    await assertMinutesWriter(supabase, groupId, input.eventId)
+    await endMeetingDal(supabase, input.eventId)
+  },
+  EVENTS
+)
+
+/** Corrects the recorded times; a null adjournment reopens the meeting. */
+export const setMeetingTimes = createValidatedOrgAction(
+  setMeetingTimesSchema,
+  async (supabase, _actor, groupId, input) => {
+    await assertMinutesWriter(supabase, groupId, input.eventId)
+    const problem = meetingTimesProblem(input.calledToOrderAt, input.adjournedAt)
+    if (problem) throw new UserFacingError(problem)
+    await setMeetingTimesDal(supabase, input.eventId, input.calledToOrderAt, input.adjournedAt)
+  },
+  EVENTS
+)
+
+/** Hands the note-taking of one meeting to a member, or takes it back. */
+export const setMinutesTaker = createValidatedOrgAction(
+  setMinutesTakerSchema,
+  async (supabase, _actor, groupId, input) => {
+    const minutes = await assertMinutesWriter(supabase, groupId, input.eventId)
+    if (!minutes.can_assign) {
+      throw new UserFacingError('Only the presiding officer can hand the minutes to someone else')
+    }
+    await setMinutesTakerDal(supabase, input.eventId, input.personId)
+  },
+  EVENTS
+)
+
+/** Saves the draft: the notes of each section and what was decided on each item. */
+export const saveMinutes = createValidatedOrgAction(
+  saveMinutesSchema,
+  async (supabase, _actor, groupId, input) => {
+    await assertMinutesWriter(supabase, groupId, input.eventId)
+    await saveMinutesDal(supabase, input.eventId, input.sections)
+  }
+)
+
+export const publishMinutes = createValidatedOrgAction(
+  publishMinutesSchema,
+  async (supabase, _actor, groupId, input) => {
+    const minutes = await assertMinutesWriter(supabase, groupId, input.eventId)
+    if (!minutes.adjourned_at) {
+      throw new UserFacingError('End the meeting before publishing its minutes')
+    }
+    await publishMinutesDal(supabase, input.eventId)
+  },
+  EVENTS
+)
+
+/** Takes published minutes back to a draft. */
+export const unpublishMinutes = createValidatedOrgAction(
+  unpublishMinutesSchema,
+  async (supabase, _actor, groupId, input) => {
+    await assertMinutesWriter(supabase, groupId, input.eventId)
+    await unpublishMinutesDal(supabase, input.eventId)
+  },
+  EVENTS
 )

@@ -3,9 +3,11 @@ import type { DbClient } from '@/dal/types'
 import { UserFacingError } from '@/lib/errors'
 import type { AgendaVoteOptions, MeetingAgenda } from '@/lib/utils/agenda'
 import type { CategoryMinutes, MeetingTemplate, TemplateSection } from '@/lib/utils/meetings'
+import type { MeetingMinutes } from '@/lib/utils/minutes'
 import type {
   SaveMeetingAgendaInput,
   SaveMeetingTemplateInput,
+  SaveMinutesInput,
   UpdateCategoryMinutesInput,
 } from '@/lib/validations/meetings'
 
@@ -174,4 +176,73 @@ export async function saveMeetingAgendaDal(
 export async function startMeetingAgendaDal(supabase: DbClient, eventId: string): Promise<void> {
   const { error } = await untyped(supabase).rpc('start_meeting_agenda', { p_event_id: eventId })
   if (error) throw refusal(error, 'The agenda could not be started')
+}
+
+// ── Phase 21.3: minutes (migration 20261221000019) ──────────────────────────
+
+/** The minutes as the viewer may see them; null when the event is not theirs to see. */
+export async function getMeetingMinutesDal(
+  supabase: DbClient,
+  eventId: string
+): Promise<MeetingMinutes | null> {
+  const { data } = await untyped(supabase).rpc('get_meeting_minutes', { p_event_id: eventId })
+  return (data as MeetingMinutes | null) ?? null
+}
+
+/** One of the meeting functions that take only the event. */
+async function meetingStep(
+  supabase: DbClient,
+  fn: 'start_meeting' | 'end_meeting' | 'publish_minutes' | 'unpublish_minutes',
+  eventId: string,
+  fallback: string
+): Promise<void> {
+  const { error } = await untyped(supabase).rpc(fn, { p_event_id: eventId })
+  if (error) throw refusal(error, fallback)
+}
+
+export const startMeetingDal = (supabase: DbClient, eventId: string) =>
+  meetingStep(supabase, 'start_meeting', eventId, 'The meeting could not be started')
+export const endMeetingDal = (supabase: DbClient, eventId: string) =>
+  meetingStep(supabase, 'end_meeting', eventId, 'The meeting could not be ended')
+export const publishMinutesDal = (supabase: DbClient, eventId: string) =>
+  meetingStep(supabase, 'publish_minutes', eventId, 'The minutes could not be published')
+export const unpublishMinutesDal = (supabase: DbClient, eventId: string) =>
+  meetingStep(supabase, 'unpublish_minutes', eventId, 'The minutes could not be reopened')
+
+export async function setMeetingTimesDal(
+  supabase: DbClient,
+  eventId: string,
+  calledToOrderAt: string,
+  adjournedAt: string | null
+): Promise<void> {
+  const { error } = await untyped(supabase).rpc('set_meeting_times', {
+    p_event_id: eventId,
+    p_called_to_order_at: calledToOrderAt,
+    p_adjourned_at: adjournedAt,
+  })
+  if (error) throw refusal(error, 'The times could not be saved')
+}
+
+export async function setMinutesTakerDal(
+  supabase: DbClient,
+  eventId: string,
+  personId: string | null
+): Promise<void> {
+  const { error } = await untyped(supabase).rpc('set_minutes_taker', {
+    p_event_id: eventId,
+    p_person_id: personId,
+  })
+  if (error) throw refusal(error, 'The minutes could not be handed over')
+}
+
+export async function saveMinutesDal(
+  supabase: DbClient,
+  eventId: string,
+  sections: SaveMinutesInput['sections']
+): Promise<void> {
+  const { error } = await untyped(supabase).rpc('save_minutes', {
+    p_event_id: eventId,
+    p_sections: sections,
+  })
+  if (error) throw refusal(error, 'The minutes could not be saved')
 }

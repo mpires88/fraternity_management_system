@@ -14,6 +14,7 @@ import {
   MINUTES_AUDIENCES,
   SECTION_KINDS,
 } from '@/lib/utils/meetings'
+import { MAX_ITEM_OUTCOME, MAX_RELEASED_NOTE, MAX_SECTION_NOTES } from '@/lib/utils/minutes'
 
 const sectionSchema = z.object({
   title: z.string().trim().min(1, 'Every section needs a title').max(MAX_SECTION_TITLE),
@@ -75,3 +76,42 @@ export const saveMeetingAgendaSchema = z.object({
 export type SaveMeetingAgendaInput = z.infer<typeof saveMeetingAgendaSchema>
 
 export const startMeetingAgendaSchema = z.object({ eventId: z.string().uuid() })
+
+const eventIdOnly = z.object({ eventId: z.string().uuid() })
+export const startMeetingSchema = eventIdOnly
+export const endMeetingSchema = eventIdOnly
+export const publishMinutesSchema = eventIdOnly
+export const unpublishMinutesSchema = eventIdOnly
+
+export const setMeetingTimesSchema = z.object({
+  eventId: z.string().uuid(),
+  calledToOrderAt: z.string().datetime({ offset: true }),
+  adjournedAt: z.string().datetime({ offset: true }).nullable(),
+})
+
+export const setMinutesTakerSchema = z.object({
+  eventId: z.string().uuid(),
+  personId: z.string().uuid().nullable(),
+})
+
+export const saveMinutesSchema = z.object({
+  eventId: z.string().uuid(),
+  sections: z
+    .array(
+      z.object({
+        id: z.string().uuid(),
+        notes: z.string().max(MAX_SECTION_NOTES).nullable(),
+        released_note: z.string().max(MAX_RELEASED_NOTE).nullable(),
+        items: z
+          .array(
+            z.object({
+              id: z.string().uuid(),
+              outcome: z.string().max(MAX_ITEM_OUTCOME).nullable(),
+            })
+          )
+          .max(MAX_SECTION_ITEMS),
+      })
+    )
+    .max(MAX_AGENDA_SECTIONS),
+})
+export type SaveMinutesInput = z.infer<typeof saveMinutesSchema>
