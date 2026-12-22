@@ -50,7 +50,7 @@ export function PositionsTab({ settings }: { settings: AdminSettingsData }) {
   for (const p of settings.positions) {
     const t = p.type ?? 'other'
     if (!byType.has(t)) byType.set(t, [])
-    byType.get(t)?.push(p)
+    byType.get(t)!.push(p)
   }
 
   const checklist = coreOfficeChecklist(
