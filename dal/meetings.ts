@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { notifyMinutesReminders } from '@/dal/notification-triggers'
 import type { DbClient } from '@/dal/types'
 import { UserFacingError } from '@/lib/errors'
 import type { AgendaVoteOptions, MeetingAgenda } from '@/lib/utils/agenda'
@@ -6,6 +7,7 @@ import type { AgendaRequests } from '@/lib/utils/agenda-requests'
 import type { CategoryMinutes, MeetingTemplate, TemplateSection } from '@/lib/utils/meetings'
 import type { MeetingArrivals, MeetingMinutes } from '@/lib/utils/minutes'
 import type { MinutesApproval } from '@/lib/utils/minutes-approval'
+import type { MinutesDeadline, ReminderKind } from '@/lib/utils/minutes-deadline'
 import type { MeetingMotions } from '@/lib/utils/motions'
 import type {
   SaveMeetingAgendaInput,
@@ -197,10 +199,14 @@ export async function getMeetingMinutesDal(
   const { data: approval } = await untyped(supabase).rpc('get_minutes_approval', {
     p_event_id: eventId,
   })
+  const { data: deadline } = await untyped(supabase).rpc('get_minutes_deadline', {
+    p_event_id: eventId,
+  })
   return {
     ...minutes,
     arrivals: (arrivals as MeetingArrivals | null) ?? null,
     approval: (approval as MinutesApproval | null) ?? null,
+    deadline: (deadline as MinutesDeadline | null) ?? null,
   }
 }
 
@@ -438,4 +444,35 @@ export async function addMinutesCorrectionDal(
     p_body: body,
   })
   if (error) throw refusal(error, 'The correction could not be saved')
+}
+
+// ── Phase 21.6: the publishing deadline ─────────────────────────────────────
+
+/** Everyone who can read a meeting's published minutes; empty unless the caller writes them. */
+export async function getMinutesReaderIdsDal(
+  supabase: DbClient,
+  eventId: string
+): Promise<string[]> {
+  const { data } = await untyped(supabase).rpc('minutes_reader_ids', { p_event_id: eventId })
+  return ((data as string[] | null) ?? []).filter(Boolean)
+}
+
+type ReminderRow = {
+  event_id: string
+  group_id: string
+  title: string
+  person_id: string
+  kind: ReminderKind
+}
+
+/**
+ * The daily run (service role only): reminds note-takers a day before the
+ * deadline, passes late drafts to the presiding officer and keeps reminding
+ * until they are published. In the app only; nothing publishes itself.
+ */
+export async function runMinutesRemindersDal(supabase: DbClient): Promise<number> {
+  const { data, error } = await untyped(supabase).rpc('run_minutes_reminders')
+  const rows = error ? [] : ((data as ReminderRow[] | null) ?? [])
+  if (rows.length > 0) await notifyMinutesReminders(supabase, rows)
+  return rows.length
 }

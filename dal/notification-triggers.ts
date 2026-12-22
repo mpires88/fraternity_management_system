@@ -4,6 +4,7 @@ import { NOTIFICATION_TYPES } from '@/lib/constants/notifications'
 import { logger } from '@/lib/logging'
 import type { Database } from '@/lib/supabase/types'
 import { buildGroupHref } from '@/lib/utils/hrefs'
+import { minutesReminderTitle, type ReminderKind } from '@/lib/utils/minutes-deadline'
 
 const log = logger.child({ feature: 'notifications' })
 
@@ -527,6 +528,59 @@ export async function notifyAgendaRequestAnswered(
       : `Your agenda request "${requestTitle}" was declined`,
     href: await resolveHref(supabase, groupId, featurePath),
   })
+}
+
+/** Tells the people who can read a meeting's minutes that they are published. */
+export async function notifyMinutesPublished(
+  supabase: DbClient,
+  groupId: string,
+  eventId: string,
+  meetingTitle: string,
+  personIds: string[]
+) {
+  if (personIds.length === 0) return
+  const href = await resolveHref(supabase, groupId, `/events/${eventId}`)
+  await insertNotifications(
+    supabase,
+    personIds.map((pid) => ({
+      person_id: pid,
+      group_id: groupId,
+      type: NOTIFICATION_TYPES.MINUTES_PUBLISHED,
+      group_key: `${NOTIFICATION_TYPES.MINUTES_PUBLISHED}:${eventId}`,
+      title: `The minutes of "${meetingTitle}" are published`,
+      href,
+    }))
+  )
+}
+
+/** The publishing-deadline reminders the daily run decided on. */
+export async function notifyMinutesReminders(
+  supabase: DbClient,
+  rows: {
+    event_id: string
+    group_id: string
+    title: string
+    person_id: string
+    kind: ReminderKind
+  }[]
+) {
+  const hrefs = new Map<string, string>()
+  for (const row of rows) {
+    if (!hrefs.has(row.event_id)) {
+      hrefs.set(row.event_id, await resolveHref(supabase, row.group_id, `/events/${row.event_id}`))
+    }
+  }
+  await insertNotifications(
+    supabase,
+    rows.map((row) => ({
+      person_id: row.person_id,
+      group_id: row.group_id,
+      type: NOTIFICATION_TYPES.MINUTES_DUE,
+      group_key: `${NOTIFICATION_TYPES.MINUTES_DUE}:${row.event_id}`,
+      title: minutesReminderTitle(row.kind, row.title),
+      href: hrefs.get(row.event_id),
+    }))
+  )
 }
 
 // ── Issues ─────────────────────────────────────────────────────────────────

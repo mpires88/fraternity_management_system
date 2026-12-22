@@ -12,6 +12,7 @@ export const MAX_RELEASED_NOTE = 2000
 export const MAX_ITEM_OUTCOME = 4000
 
 import type { MinutesApproval } from './minutes-approval'
+import type { MinutesDeadline } from './minutes-deadline'
 
 export type MinutesItem = {
   id: string
@@ -63,6 +64,8 @@ export type MeetingMinutes = {
   arrivals?: MeetingArrivals | null
   /** whether these minutes are approved, and what this meeting approved */
   approval?: MinutesApproval | null
+  /** where the publishing deadline stands; only for whoever writes the minutes */
+  deadline?: MinutesDeadline | null
   sections?: MinutesSection[]
   /** the group's members, for handing over; only with `can_assign` */
   members?: Named[]

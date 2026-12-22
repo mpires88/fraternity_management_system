@@ -6,6 +6,35 @@ this document wins.
 
 ## Progress
 
+- **2026-12-22 — Phase 21.6: publishing deadline and reminders — MIGRATION
+  NOT YET PUSHED.**
+  `supabase/migrations/20261221000024_minutes_deadline_reminders.sql`.
+  - `run_minutes_reminders()` (service role; called by the daily cron
+    `/api/cron/reminders`): a day before the deadline the note-taker is
+    reminded once; when it passes the draft goes to the presiding officer
+    (told once, the note-taker told too); then both are reminded every
+    three days until it is published. Nothing publishes itself. A deadline
+    of 0 days chases nobody. Marks on `meeting_minutes`
+    (`due_reminded_at`, `passed_on_at`, `overdue_reminded_at`), cleared
+    when the adjournment time changes.
+  - Note-taker = the member handed the meeting, else the holders of the
+    office its kind names, else the presiding officer
+    (`minutes_note_taker_ids`).
+  - `get_minutes_deadline` drives the notice at the foot of the
+    note-taker's screen (due date; once late, who has it now).
+  - `minutes_reader_ids`: on publishing, everyone who can read the
+    minutes gets a notification (in the app only).
+  - Notifications are in the app only: no email (types `minutes_due`,
+    `minutes_published`).
+  - App: `lib/utils/minutes-deadline.ts` (+ tests),
+    `runMinutesRemindersDal`, `notifyMinutesReminders`,
+    `notifyMinutesPublished`.
+  - Checks: offline RLS suite 999/999 (19 new,
+    `zz_minutes_deadline.test.sql`); `npm run check` green; one
+    sample-data screenshot. NOT checked: the cron route itself, real
+    notification inserts, signed in, hosted DB. Not built: "vote opened"
+    notification, 21.7 PDF export.
+
 - **2026-12-22 — Phase 21.5: approval of the last minutes — MIGRATION NOT
   YET PUSHED.** `supabase/migrations/20261221000023_minutes_approval.sql`.
   - `meeting_minutes.approved_at / approved_by / approved_at_event_id /

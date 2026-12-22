@@ -17,6 +17,7 @@ import {
   getMeetingMinutesDal,
   getMeetingMotionsDal,
   getMeetingTemplateGroupDal,
+  getMinutesReaderIdsDal,
   openMotionVoteDal,
   publishMinutesDal,
   requestAgendaTimeDal,
@@ -34,7 +35,7 @@ import {
   updateCategoryMinutesDal,
   withdrawAgendaRequestDal,
 } from '@/dal/meetings'
-import { notifyAgendaRequestAnswered } from '@/dal/notification-triggers'
+import { notifyAgendaRequestAnswered, notifyMinutesPublished } from '@/dal/notification-triggers'
 import type { DbClient } from '@/dal/types'
 import { UserFacingError } from '@/lib/errors'
 import { type AgendaSection, agendaProblem } from '@/lib/utils/agenda'
@@ -249,12 +250,24 @@ export const saveMinutes = createValidatedOrgAction(
 
 export const publishMinutes = createValidatedOrgAction(
   publishMinutesSchema,
-  async (supabase, _actor, groupId, input) => {
+  async (supabase, actor, groupId, input) => {
     const minutes = await assertMinutesWriter(supabase, groupId, input.eventId)
     if (!minutes.adjourned_at) {
       throw new UserFacingError('End the meeting before publishing its minutes')
     }
     await publishMinutesDal(supabase, input.eventId)
+    // Same group, in the app only: tell the people who can now read them.
+    const [event, readers] = await Promise.all([
+      getEventDetailDal(supabase, input.eventId),
+      getMinutesReaderIdsDal(supabase, input.eventId),
+    ])
+    await notifyMinutesPublished(
+      supabase,
+      groupId,
+      input.eventId,
+      event?.title ?? 'the meeting',
+      readers.filter((id) => id !== actor.personId)
+    )
   },
   EVENTS
 )

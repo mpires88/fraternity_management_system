@@ -47,6 +47,7 @@ import {
   timedNames,
 } from '@/lib/utils/minutes'
 import { approvalTag, approvedHereLine } from '@/lib/utils/minutes-approval'
+import { deadlineNotice } from '@/lib/utils/minutes-deadline'
 import { type MeetingMotions, motionRecorded } from '@/lib/utils/motions'
 
 const CARD = 'rounded-2xl border border-border bg-card'
@@ -182,7 +183,14 @@ export function MinutesEditor({
   latest.current = sections
 
   const ended = minutes.adjourned_at !== null
-  const deadline = publishDeadline(minutes.adjourned_at, minutes.publish_days ?? 0)
+  const due = publishDeadline(minutes.adjourned_at, minutes.publish_days ?? 0)
+  const notice = deadlineNotice(
+    minutes.deadline ??
+      (due
+        ? { due_at: due.toISOString(), passed_on: false, presiding: [], i_preside: false }
+        : null),
+    day
+  )
   const readers = minutesReaders(minutes, groupName)
   const hasClosed = sections.some((s) => s.is_closed)
 
@@ -469,21 +477,15 @@ export function MinutesEditor({
           </section>
         ))}
 
-        <div className={`${CARD} flex flex-wrap items-center justify-between gap-4 p-5`}>
-          <div className="min-w-0">
+        <div
+          className={`${CARD} flex flex-wrap items-center justify-between gap-4 p-5 ${notice.late ? 'border-warning/50 bg-warning/5' : ''}`}
+        >
+          <div className="min-w-0 max-w-[640px]">
             <p className="text-sm font-semibold text-foreground">
-              {!ended
-                ? 'End the meeting to publish'
-                : deadline
-                  ? `Publish by ${day(deadline)}`
-                  : 'Publish when the minutes are ready'}
+              {ended ? notice.title : 'End the meeting to publish'}
             </p>
             <p className="text-[13px] text-muted-foreground">
-              {!ended
-                ? 'The minutes need the time the meeting was adjourned.'
-                : deadline
-                  ? 'You can keep this as a draft until then. After that it is the presiding officer’s to finish and publish.'
-                  : 'They stay a draft until someone publishes them.'}
+              {ended ? notice.body : 'The minutes need the time the meeting was adjourned.'}
             </p>
           </div>
           <div className="flex gap-2">
