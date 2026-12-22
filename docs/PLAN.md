@@ -6,6 +6,11 @@ this document wins.
 
 ## Progress
 
+- **2026-12-22 — Phase 21 (meetings: agenda, minutes, votes) designed, not
+  built.** Branch `claude/meeting-minutes` (from `6bd74dd`). The user's
+  decisions and a proposed build order are in §14 "Phase 21". Next task:
+  21.0 screen designs. No code or schema changed.
+
 - **2026-12-21 — Phase 20.10: review committee — MIGRATION NOT YET PUSHED.**
   `supabase/migrations/20261221000016_requirement_review_committee.sql`
   (decision 8). This finishes Phase 20 except minutes (parked).
@@ -4838,6 +4843,99 @@ the screen ("Yours: another officer confirms it").
 - Finishing a program only shows "finished"; it never changes status by
   itself.
 - Whether position-based executive board members are always voting.
+
+### Phase 21 — Meetings: agenda, minutes, votes (DESIGN AGREED with the user 2026-12-22; nothing built)
+
+Captured from a design discussion on 2026-12-21/22. The decisions are the
+user's and are not to be relitigated. **Tables and names are proposals**:
+each sub-phase that changes schema or RLS still needs the §0 confirmation
+of its migration. One sub-phase per task, in order. Everything stays
+group-generic (a housing corporation's board meeting works the same way).
+This replaces the "Explicitly parked (revisit with minutes)" note of
+Phase 20 and the parked "Meetings module" line; elections stay parked.
+
+**The general form.** A meeting is an event. Its *agenda* is an ordered list
+of sections made before the meeting; its *minutes* are the same sections
+filled in during and after it. Roll call (the attendance of 20.8) is the
+first section, not a separate record.
+
+#### Decisions (user, 2026-12-21/22)
+
+1. **Minutes live on the event.** Only events whose category takes
+   attendance get them. Attendance is part of the minutes.
+2. **Who takes minutes** is a setting per event category ("minutes taken
+   by": an office; for the pilot the Recorder). The presiding officer can
+   always write them and can hand the job to someone else for one meeting.
+3. **Who can read them is a chapter setting, per event category**:
+   everyone in the group, people with chosen statuses/roles, or only those
+   who were present. "Less is more": one audience for a set of minutes.
+   The note-taker always sees a line at the top naming who will be able to
+   read what they write ("These minutes will be readable by …").
+4. **Two levels only.** Each section is open or closed. Open sections go
+   to the meeting's audience. Closed sections go to one narrower audience
+   chosen for that meeting (chosen statuses, those present, or a named
+   subgroup); everyone else sees only "Closed session held" and any
+   results the body releases. No audience per section.
+5. **Minutes record what was done, not what was said** (Robert's Rules):
+   motions, who moved and seconded, results. The screen says so.
+6. **Votes are structured.** A motion has wording, mover, seconder, the
+   counts (for / against / abstain) and a result. Each vote is either
+   counted by hand (the note-taker enters totals) or opened for members to
+   vote in the app, limited to those marked present. Both are available.
+   App votes reuse Polls (methods, quorum, secret ballots), not a second
+   voting engine.
+7. **Agenda.** Built on the event before the meeting so members know what
+   will be discussed and which votes are planned. An existing poll, a
+   hand-written motion, or an automatic vote (for example a requirement
+   change waiting for the executive board, 20.5b) can be put on the agenda
+   of a coming meeting. Elections, when built, go on an agenda the same way.
+8. **Templates.** A built-in template (roll call, approval of the last
+   minutes, officer reports, old business, new business, announcements),
+   plus templates the group creates; a category has a default template.
+   During a meeting sections can be added, removed and reordered.
+9. **Quorum** is established from the roll call, using the existing
+   `governance.quorum` setting.
+10. **Approving the last minutes: the Robert's Rules default.** A standing
+    item after roll call. Anyone present may correct or approve, whether or
+    not they were at the last meeting. Normally no counted vote: the
+    note-taker records "approved" or "approved as corrected" with the
+    corrections; a counted vote is available when a correction is disputed
+    (majority). No separate passing-rule setting. Approved minutes are
+    locked; later corrections are dated notes.
+11. **Publishing deadline** is a chapter setting: a number of days after
+    the meeting ends. Until then the note-taker may keep a draft. After it,
+    the draft passes to the presiding officer (if different) to finish and
+    publish. If that is missed too, **it stays a draft** and reminders
+    continue (assistant's recommendation, not objected to); members see
+    "Minutes not published yet" on the event, and any admin can publish.
+    Nothing publishes itself.
+
+#### Sub-phases (proposed build order)
+
+- **21.0 — Screen designs (no schema).** Sample-data mock-ups of the
+  agenda on an event, the note-taker's screen during a meeting, a motion,
+  published minutes as a member sees them (with a closed section), and the
+  settings card, for the user to approve first.
+- **21.1 — Settings and templates.** Per category: minutes taken by,
+  audience, default template; group: publishing deadline. Template tables.
+- **21.2 — Agenda.** Sections on an event from a template; items; planned
+  votes linked from Polls and change proposals; members read it.
+- **21.3 — Minutes.** Draft / published / approved; the audience and
+  closed-section rules in RLS (finding 2: explicit WITH CHECK); the
+  note-taker's banner; roll call section backed by `event_attendance`.
+- **21.4 — Motions and votes.** Hand-counted results and in-app votes for
+  those present (Polls).
+- **21.5 — Approval of the last minutes** and dated corrections.
+- **21.6 — Publishing deadline**: hand-over to the presiding officer and
+  reminders (in-app; cron).
+
+#### Open points (proposed defaults — confirm when the sub-phase starts)
+
+- Who may add agenda items: whoever runs the category, the presiding
+  officer and admins; members cannot (they ask an officer).
+- Whether a published-but-not-yet-approved set of minutes is marked
+  "Not yet approved" to readers (proposed: yes).
+- Action items born from minutes (owner + due date) stay parked.
 
 ## 15. Future considerations (beyond the approved 9–16 roadmap; captured 2026-07-23)
 
