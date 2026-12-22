@@ -164,7 +164,7 @@ export function AppSidebar() {
         {nav.sections.map((section, index) => (
           <div key={section.label}>
             {!collapsed && (
-              <p className="px-2.5 pt-3 pb-1 text-[10px] font-semibold tracking-wider uppercase text-muted-foreground/60">
+              <p className="px-2.5 pt-3 pb-1 text-[10px] font-semibold tracking-wider uppercase text-muted-foreground/80">
                 {section.label}
               </p>
             )}

@@ -7,23 +7,28 @@ import {
 import { assertGroupAdmin } from '@/actions/utils/assert-group-admin'
 import {
   activateTermDal,
+  createPositionDal,
   createTermDal,
   deletePositionDal,
   deleteRoleTypeDal,
   deleteStatusDefinitionDal,
   deleteTermDefinitionDal,
+  getPositionKeysDal,
+  setCoreOfficeDal,
   updateGroupSettingsDal,
   updateOrgDetailsDal,
-  upsertPositionDal,
+  updatePositionDal,
   upsertRoleTypeDal,
   upsertStatusDefinitionDal,
   upsertTermDefinitionDal,
 } from '@/dal/admin'
 import { resolveGroupSettingsDal } from '@/dal/platform-settings'
 import { UserFacingError } from '@/lib/errors'
+import { positionSlug } from '@/lib/utils/core-offices'
 import { orgCodeProblem } from '@/lib/utils/hrefs'
 import { withRushPeriod } from '@/lib/utils/navigation'
 import { applyGroupSettingsWrite } from '@/lib/utils/settings'
+import { setCoreOfficeSchema, upsertPositionSchema } from '@/lib/validations/position'
 import {
   groupSettingsSchema,
   groupSettingsWriteSchema,
@@ -164,23 +169,49 @@ export const deleteStatusDefinition = createOrgAuthenticatedAction<DeleteByIdInp
 
 // ── Positions ───────────────────────────────────────────────────────────────
 
-type UpsertPositionInput = {
-  id?: string
-  title: string
-  slug: string
-  type: string
-  permission_level: string
-  officer_selection: string
-  has_budget: boolean
-  display_order: number
-}
-
-export const upsertPosition = createOrgAuthenticatedAction<UpsertPositionInput, void>(
-  async (supabase, _actor, groupId, input) => upsertPositionDal(supabase, groupId, input)
+export const upsertPosition = createValidatedOrgAction(
+  upsertPositionSchema,
+  async (supabase, _actor, groupId, input) => {
+    await assertGroupAdmin(supabase, groupId, 'Only group admins can change positions')
+    const { id, ...fields } = input
+    const existing = await getPositionKeysDal(supabase, groupId)
+    if (id) {
+      if (!existing.some((p) => p.id === id)) {
+        throw new UserFacingError('That position is not in this group.')
+      }
+      await updatePositionDal(supabase, groupId, id, fields)
+      return
+    }
+    await createPositionDal(supabase, groupId, {
+      ...fields,
+      slug: positionSlug(
+        fields.title,
+        existing.map((p) => p.slug)
+      ),
+      display_order: (existing.length + 1) * 10,
+    })
+  }
 )
 
 export const deletePosition = createOrgAuthenticatedAction<DeleteByIdInput, void>(
-  async (supabase, _actor, _groupId, input) => deletePositionDal(supabase, input.id)
+  async (supabase, _actor, groupId, input) => {
+    await assertGroupAdmin(supabase, groupId, 'Only group admins can change positions')
+    const target = (await getPositionKeysDal(supabase, groupId)).find((p) => p.id === input.id)
+    if (!target) throw new UserFacingError('That position is not in this group.')
+    if (target.is_locked || target.system_role_id) {
+      throw new UserFacingError('A core office cannot be deleted. It can be renamed.')
+    }
+    await deletePositionDal(supabase, groupId, input.id)
+  }
+)
+
+/** Sets up a core office: with `positionId`, an existing position becomes it. */
+export const setCoreOffice = createValidatedOrgAction(
+  setCoreOfficeSchema,
+  async (supabase, _actor, groupId, input) => {
+    await assertGroupAdmin(supabase, groupId, 'Only group admins can set up core offices')
+    await setCoreOfficeDal(supabase, groupId, input.roleSlug, input.positionId ?? null)
+  }
 )
 
 // ── Term Definitions ──────────────────────────────────────────────────────────

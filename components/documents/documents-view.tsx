@@ -135,12 +135,15 @@ export function DocumentsView({ documents, toSign, isAdmin, groupName }: Props) 
             <ul className={LIST}>
               {toSign.map((item) => (
                 <li key={item.signatureId}>
-                  <Link href={`${pathname}/${item.documentId}`} className={ROW}>
+                  <Link
+                    href={`${pathname}/${item.documentId}`}
+                    className={`${ROW} flex-wrap gap-y-2.5 md:flex-nowrap`}
+                  >
                     <span className={`${TILE} bg-brand/10 text-brand`}>
                       <PenLine size={18} />
                     </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-[15px] font-semibold text-foreground truncate">
+                    <span className="min-w-0 flex-1 max-md:basis-[calc(100%-54px)]">
+                      <span className="block text-[15px] font-semibold text-foreground truncate max-md:whitespace-normal">
                         {item.title}
                       </span>
                       <span className="block text-[13px] text-muted-foreground">
@@ -153,7 +156,9 @@ export function DocumentsView({ documents, toSign, isAdmin, groupName }: Props) 
                         )}
                       </span>
                     </span>
-                    <span className={`${PILL} ${PILL_BRAND}`}>Review and sign</span>
+                    <span className={`${PILL} ${PILL_BRAND} max-md:ml-[54px]`}>
+                      Review and sign
+                    </span>
                   </Link>
                 </li>
               ))}

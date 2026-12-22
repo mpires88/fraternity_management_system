@@ -216,12 +216,12 @@ export function ProspectTable({
           const open = expandedId === p.id
           return (
             <li key={p.id}>
-              <div className="flex items-center gap-3.5 px-4 py-3.5 md:px-5">
+              <div className="flex flex-col gap-2.5 px-4 py-3.5 md:flex-row md:items-center md:gap-3.5 md:px-5">
                 <button
                   type="button"
                   onClick={() => toggleExpand(p.id)}
                   aria-expanded={open}
-                  className="group flex min-w-0 flex-1 items-center gap-3.5 text-left"
+                  className="group flex w-full min-w-0 items-center gap-3.5 text-left md:w-auto md:flex-1"
                 >
                   <MemberAvatar src={photoUrls[p.id] ?? null} fullName={p.full_name} size="md" />
                   <span className="min-w-0 flex-1">
@@ -256,7 +256,7 @@ export function ProspectTable({
                   />
                 </button>
 
-                <div className="flex shrink-0 items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2 pl-[54px] empty:hidden md:shrink-0 md:flex-nowrap md:pl-0">
                   {p.poll_id ? (
                     <Link href={`${basePath}/polls`} className={QUIET}>
                       See bid vote

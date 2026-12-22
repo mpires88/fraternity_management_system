@@ -189,10 +189,25 @@ export function MembersTable({
             <thead>
               <tr className="border-b border-border bg-muted/40">
                 <SortHeader label="Name" sortKey="name" {...sortProps} />
-                <SortHeader label="Number" sortKey="number" className="w-28" {...sortProps} />
+                <SortHeader
+                  label="Number"
+                  sortKey="number"
+                  className="hidden w-28 md:table-cell"
+                  {...sortProps}
+                />
                 <SortHeader label="Role" sortKey="role" {...sortProps} />
-                <SortHeader label="Status" sortKey="status" {...sortProps} />
-                <SortHeader label="Email" sortKey="email" {...sortProps} />
+                <SortHeader
+                  label="Status"
+                  sortKey="status"
+                  className="hidden md:table-cell"
+                  {...sortProps}
+                />
+                <SortHeader
+                  label="Email"
+                  sortKey="email"
+                  className="hidden md:table-cell"
+                  {...sortProps}
+                />
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -222,16 +237,16 @@ export function MembersTable({
                       </span>
                     </Link>
                   </td>
-                  <td className="px-5 py-3 text-muted-foreground tabular-nums">
+                  <td className="hidden px-5 py-3 text-muted-foreground tabular-nums md:table-cell">
                     {m.person.member_number ? `#${m.person.member_number}` : ''}
                   </td>
                   <td className="px-5 py-3">
                     <RolePill name={m.role_type.name} color={m.role_type.color} />
                   </td>
-                  <td className="px-5 py-3">
+                  <td className="hidden px-5 py-3 md:table-cell">
                     <StatusPill name={m.status_definition.name} color={m.status_definition.color} />
                   </td>
-                  <td className="px-5 py-3 text-[13px] text-muted-foreground">
+                  <td className="hidden px-5 py-3 text-[13px] text-muted-foreground md:table-cell">
                     {m.chapter_email ?? m.person.school_email}
                   </td>
                 </tr>

@@ -74,7 +74,7 @@ export function BrandColorProvider({ children }: { children: React.ReactNode }) 
       `.dark{`,
       `--brand:${v.brandDark};`,
       `--brand-hover:${v.brandHoverDark};`,
-      `--brand-foreground:${v.brandForeground};`,
+      `--brand-foreground:${v.brandForegroundDark};`,
       `--accent:${v.accentDark};`,
       `--accent-foreground:${v.accentForegroundDark};`,
       `--sidebar:${v.sidebarDark};`,

@@ -7,13 +7,21 @@ import {
 import { DEFAULT_TIME_ZONE } from './dates'
 import {
   applyGroupSettingsWrite,
+  boardTieRule,
+  boardVoteRule,
+  candidatesCountAsActive,
+  changeApprover,
+  changeNoticeDays,
   chapterTimeZone,
   checkOverseerSettings,
   DEFAULT_HANDOVER_DAYS,
   describeSettingsTier,
   type EffectiveSettings,
   extractLockedJson,
+  fixWindowHours,
   flattenSettingsJson,
+  groupOwnCandidatesCountAsActive,
+  groupOwnFixWindowHours,
   groupOwnTimeZone,
   handoverDays,
   mergeNationalSettingsSections,
@@ -604,5 +612,111 @@ describe('groupOwnTimeZone', () => {
       group: { values: flattenSettingsJson(stored) },
     })
     expect(groupOwnTimeZone(stored)).toBe(chapterTimeZone(effective))
+  })
+})
+
+describe('candidates count as active members', () => {
+  const KEY = 'general.candidates_count_as_active'
+
+  it('is yes until the chapter says no', () => {
+    expect(candidatesCountAsActive(null)).toBe(true)
+    expect(candidatesCountAsActive({})).toBe(true)
+    expect(
+      candidatesCountAsActive({ [KEY]: { value: true, source: 'group', locked: false } })
+    ).toBe(true)
+    expect(
+      candidatesCountAsActive({ [KEY]: { value: false, source: 'group', locked: false } })
+    ).toBe(false)
+  })
+
+  it('ignores a value from any tier above the group', () => {
+    expect(
+      candidatesCountAsActive({ [KEY]: { value: false, source: 'national', locked: true } })
+    ).toBe(true)
+  })
+
+  it('reads the same answer from the stored group settings', () => {
+    expect(groupOwnCandidatesCountAsActive(null)).toBe(true)
+    expect(groupOwnCandidatesCountAsActive({ general: {} })).toBe(true)
+    expect(groupOwnCandidatesCountAsActive({ general: { candidates_count_as_active: 'no' } })).toBe(
+      true
+    )
+    expect(
+      groupOwnCandidatesCountAsActive({ general: { candidates_count_as_active: false } })
+    ).toBe(false)
+  })
+
+  it('is written into the general section', () => {
+    const r = applyGroupSettingsWrite(
+      { settings: {}, terminology: {} },
+      {},
+      { set: { [KEY]: false } }
+    )
+    expect(r.ok && r.settings.general).toEqual({ candidates_count_as_active: false })
+  })
+})
+
+describe('fix window hours', () => {
+  const eff = (value: unknown): EffectiveSettings => ({
+    'general.requirement_fix_hours': { value, source: 'group', locked: false },
+  })
+
+  it('is 48 until the group says otherwise, or when the value is not sane', () => {
+    expect(fixWindowHours(null)).toBe(48)
+    expect(groupOwnFixWindowHours({ general: {} })).toBe(48)
+    for (const bad of ['24', 1.5, -1, 169, null]) {
+      expect(fixWindowHours(eff(bad))).toBe(48)
+      expect(groupOwnFixWindowHours({ general: { requirement_fix_hours: bad } })).toBe(48)
+    }
+  })
+
+  it('accepts 0 (locked right away) through a week', () => {
+    expect(fixWindowHours(eff(0))).toBe(0)
+    expect(fixWindowHours(eff(168))).toBe(168)
+    expect(groupOwnFixWindowHours({ general: { requirement_fix_hours: 24 } })).toBe(24)
+  })
+
+  it('ignores a value from a tier above the group', () => {
+    expect(
+      fixWindowHours({
+        'general.requirement_fix_hours': { value: 0, source: 'national', locked: true },
+      })
+    ).toBe(48)
+  })
+})
+
+describe('change proposal settings (20.5b)', () => {
+  const own = (key: string, value: unknown): EffectiveSettings => ({
+    [key]: { value, source: 'group', locked: false },
+  })
+
+  it('default to the presiding officer, a majority of the board, a tie fails, 7 days', () => {
+    expect(changeApprover(null)).toBe('presiding_officer')
+    expect(boardVoteRule({})).toBe('majority_all')
+    expect(boardTieRule(undefined)).toBe('fails')
+    expect(changeNoticeDays(null)).toBe(7)
+  })
+
+  it("read the group's own choice", () => {
+    expect(changeApprover(own('general.requirement_change_approver', 'exec_board'))).toBe(
+      'exec_board'
+    )
+    expect(boardVoteRule(own('general.board_vote_rule', 'two_thirds'))).toBe('two_thirds')
+    expect(boardTieRule(own('general.board_tie_rule', 'presiding_decides'))).toBe(
+      'presiding_decides'
+    )
+    expect(changeNoticeDays(own('general.requirement_change_notice_days', 0))).toBe(0)
+  })
+
+  it('fall back on anything that is not a known choice or comes from above', () => {
+    expect(changeApprover(own('general.requirement_change_approver', 'anyone'))).toBe(
+      'presiding_officer'
+    )
+    expect(changeNoticeDays(own('general.requirement_change_notice_days', 31))).toBe(7)
+    expect(
+      boardVoteRule({
+        'general.board_vote_rule': { value: 'unanimous', source: 'national', locked: true },
+      })
+    ).toBe('majority_all')
   })
 })

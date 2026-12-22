@@ -20,7 +20,7 @@ export const PRIORITY_COLORS: Record<string, string> = {
   low: 'bg-muted text-muted-foreground',
   medium: 'bg-muted text-muted-foreground',
   high: 'bg-amber-100 text-amber-900 dark:bg-amber-900/30 dark:text-amber-300',
-  emergency: 'bg-destructive text-white',
+  emergency: 'bg-destructive text-destructive-foreground',
 }
 
 export const PRIORITY_LABELS: Record<string, string> = {

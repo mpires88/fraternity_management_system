@@ -50,6 +50,7 @@ export type PaletteVars = {
   brandForeground: string
   brandDark: string
   brandHoverDark: string
+  brandForegroundDark: string
   accent: string
   accentForeground: string
   accentDark: string
@@ -64,6 +65,15 @@ function foregroundFor(l: number): string {
   return l > 0.6 ? 'oklch(0.145 0 0)' : 'oklch(1 0 0)'
 }
 
+/**
+ * Brand lightness on a dark background. Lifted from the light-mode colour,
+ * with a floor so a very dark brand (black, navy) stays readable as text and
+ * as a button, and a ceiling so a pale one does not glare.
+ */
+function darkBrandLightness(l: number): number {
+  return Math.min(0.85, Math.max(0.68, l + 0.15))
+}
+
 export function hexToPaletteVars(colors: string[]): PaletteVars {
   const primary = hexToOklch(colors[0])
   const secondary = colors[1] ? hexToOklch(colors[1]) : null
@@ -76,8 +86,9 @@ export function hexToPaletteVars(colors: string[]): PaletteVars {
     brand: oklchToCss(primary.l, primary.c, primary.h),
     brandHover: oklchToCss(Math.max(0, primary.l - 0.07), primary.c, primary.h),
     brandForeground: foregroundFor(primary.l),
-    brandDark: oklchToCss(Math.min(1, primary.l + 0.15), primary.c, primary.h),
-    brandHoverDark: oklchToCss(Math.min(1, primary.l + 0.1), primary.c, primary.h),
+    brandDark: oklchToCss(darkBrandLightness(primary.l), primary.c, primary.h),
+    brandHoverDark: oklchToCss(darkBrandLightness(primary.l) - 0.06, primary.c, primary.h),
+    brandForegroundDark: foregroundFor(darkBrandLightness(primary.l)),
     accent: oklchToCss(0.96, accentSource.c * 0.15, accentSource.h),
     accentForeground: oklchToCss(0.25, accentSource.c * 0.3, accentSource.h),
     accentDark: oklchToCss(0.25, accentSource.c * 0.15, accentSource.h),
@@ -95,14 +106,16 @@ export function hexToBrandVars(hex: string): {
   brandForeground: string
   brandDark: string
   brandHoverDark: string
+  brandForegroundDark: string
 } {
   const { l, c, h } = hexToOklch(hex)
   return {
     brand: oklchToCss(l, c, h),
     brandHover: oklchToCss(Math.max(0, l - 0.07), c, h),
     brandForeground: foregroundFor(l),
-    brandDark: oklchToCss(Math.min(1, l + 0.15), c, h),
-    brandHoverDark: oklchToCss(Math.min(1, l + 0.1), c, h),
+    brandDark: oklchToCss(darkBrandLightness(l), c, h),
+    brandHoverDark: oklchToCss(darkBrandLightness(l) - 0.06, c, h),
+    brandForegroundDark: foregroundFor(darkBrandLightness(l)),
   }
 }
 

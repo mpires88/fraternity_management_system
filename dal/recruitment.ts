@@ -140,6 +140,7 @@ export async function getConversionLookupsDal(
       .select('id, name')
       .eq('group_id', groupId)
       .eq('subgroup_type', 'new_member_class')
+      .is('archived_at', null)
       .order('name'),
     supabase
       .from('status_definitions')

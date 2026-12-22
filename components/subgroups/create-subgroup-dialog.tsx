@@ -3,14 +3,15 @@
 import { Plus } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useState, useTransition } from 'react'
-import { createSubgroup } from '@/actions/subgroups/manage-subgroup.action'
+import { createSubgroup, restoreSubgroup } from '@/actions/subgroups/manage-subgroup.action'
 import { PILL, PILL_BRAND, PILL_QUIET } from '@/components/home/pill-styles'
 import { FIELD_INPUT, FIELD_LABEL, FormDialog } from '@/components/ui/form-dialog'
 import { SUBGROUP_TYPE_LABELS } from '@/lib/constants/labels'
 import { ERROR_BANNER, MEMBERSHIP_HELP, MEMBERSHIP_LABELS } from './subgroup-labels'
 
 const SUBGROUP_TYPES = Object.entries(SUBGROUP_TYPE_LABELS)
-  .filter(([key]) => key !== 'family_line') // can't manually create family lines
+  // Family lines are not made by hand; the executive board is made at setup.
+  .filter(([key]) => key !== 'family_line' && key !== 'exec_board')
   .map(([value, label]) => ({ value, label }))
 
 const MEMBERSHIP_TYPES = ['appointed', 'elected', 'open', 'invite_only']
@@ -41,6 +42,22 @@ function CreateSubgroupDialog({ onClose }: { onClose: () => void }) {
   const [type, setType] = useState('committee')
   const [membership, setMembership] = useState('appointed')
   const [isPrivate, setIsPrivate] = useState(false)
+  // Subgroups are never duplicated: an archived one with this name comes back instead.
+  const [archived, setArchived] = useState<{ subgroupId: string; name: string } | null>(null)
+
+  function bringBack() {
+    if (!archived) return
+    setError('')
+    startTransition(async () => {
+      const result = await restoreSubgroup({ subgroupId: archived.subgroupId })
+      if (!result.success) {
+        setError(result.error ?? 'Could not bring it back. Please try again.')
+        return
+      }
+      router.refresh()
+      onClose()
+    })
+  }
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -54,6 +71,10 @@ function CreateSubgroupDialog({ onClose }: { onClose: () => void }) {
       })
       if (!result.success) {
         setError(result.error ?? 'Could not create the subgroup. Please try again.')
+        return
+      }
+      if (result.data?.status === 'archived_match') {
+        setArchived({ subgroupId: result.data.subgroupId, name: result.data.name })
         return
       }
       router.refresh()
@@ -72,14 +93,25 @@ function CreateSubgroupDialog({ onClose }: { onClose: () => void }) {
           <button type="button" onClick={onClose} className={`${PILL} ${PILL_QUIET} px-4 py-2`}>
             Cancel
           </button>
-          <button
-            type="submit"
-            form="create-subgroup"
-            disabled={isPending || !name.trim()}
-            className={`${PILL} ${PILL_BRAND} px-4 py-2 disabled:opacity-50`}
-          >
-            {isPending ? 'Creating…' : 'Create subgroup'}
-          </button>
+          {archived ? (
+            <button
+              type="button"
+              onClick={bringBack}
+              disabled={isPending}
+              className={`${PILL} ${PILL_BRAND} px-4 py-2 disabled:opacity-50`}
+            >
+              {isPending ? 'Bringing back…' : `Bring back ${archived.name}`}
+            </button>
+          ) : (
+            <button
+              type="submit"
+              form="create-subgroup"
+              disabled={isPending || !name.trim()}
+              className={`${PILL} ${PILL_BRAND} px-4 py-2 disabled:opacity-50`}
+            >
+              {isPending ? 'Creating…' : 'Create subgroup'}
+            </button>
+          )}
         </>
       }
     >
@@ -87,6 +119,16 @@ function CreateSubgroupDialog({ onClose }: { onClose: () => void }) {
         {error && (
           <div role="alert" className={ERROR_BANNER}>
             {error}
+          </div>
+        )}
+        {archived && (
+          <div
+            role="status"
+            className="rounded-xl border border-warning/30 bg-warning/10 px-4 py-3 text-sm text-foreground"
+          >
+            <span className="font-semibold">{archived.name} already exists and is archived.</span> A
+            name is used once, so it is not created again. Bring it back with its members and
+            history, or choose another name.
           </div>
         )}
         <div>
@@ -97,7 +139,11 @@ function CreateSubgroupDialog({ onClose }: { onClose: () => void }) {
             id="sg-name"
             type="text"
             value={name}
-            onChange={(e) => setName(e.target.value)}
+            onChange={(e) => {
+              setName(e.target.value)
+              setArchived(null)
+            }}
+            maxLength={80}
             required
             placeholder="Social Committee"
             className={FIELD_INPUT}

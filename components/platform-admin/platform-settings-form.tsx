@@ -134,7 +134,7 @@ export function PlatformSettingsForm({ settings }: { settings: PlatformSettingsR
               </div>
             )}
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="support-email">Support email</Label>
               <Input
@@ -215,7 +215,7 @@ export function PlatformSettingsForm({ settings }: { settings: PlatformSettingsR
               />
             </div>
           ))}
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {GOVERNANCE_KEYS.map((def) => (
               <div key={def.key} className="space-y-2">
                 <Label htmlFor={def.key}>{def.label}</Label>

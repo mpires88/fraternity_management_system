@@ -1,6 +1,7 @@
 import type { DbClient } from '@/dal/types'
 import { UserFacingError } from '@/lib/errors'
 import type { Json } from '@/lib/supabase/types'
+import type { CoreRole } from '@/lib/utils/core-offices'
 
 export type AdminSettingsData = {
   org: {
@@ -58,7 +59,11 @@ export type AdminSettingsData = {
     max_holders: number | null
     display_order: number | null
     is_locked: boolean | null
+    /** The office keeps a committee it leads (Phase 20.6b). */
+    has_committee?: boolean | null
   }[]
+  /** The platform's core offices, in display order. */
+  coreRoles: CoreRole[]
   termDefinitions: {
     id: string
     name: string
@@ -97,7 +102,7 @@ export async function getAdminSettings(
 
   if (!group) return null
 
-  const [orgRes, affRes, statusRes, posRes, termDefRes, termsRes] = await Promise.all([
+  const [orgRes, affRes, statusRes, posRes, termDefRes, termsRes, coreRes] = await Promise.all([
     supabase
       .from('organizations')
       .select('id, name, legal_name, slug, code, org_type, features')
@@ -117,6 +122,11 @@ export async function getAdminSettings(
       .eq('group_id', groupId)
       .order('year', { ascending: false })
       .order('starts_on', { ascending: false }),
+    supabase
+      .from('system_position_roles')
+      .select('id, slug, default_name, requires_feature, display_order')
+      .eq('is_core', true)
+      .order('display_order'),
   ])
 
   if (!orgRes.data) return null
@@ -130,6 +140,7 @@ export async function getAdminSettings(
     roleTypes: (affRes.data ?? []) as AdminSettingsData['roleTypes'],
     statusDefinitions: (statusRes.data ?? []) as AdminSettingsData['statusDefinitions'],
     positions: (posRes.data ?? []) as AdminSettingsData['positions'],
+    coreRoles: (coreRes.data ?? []) as CoreRole[],
     termDefinitions: (termDefRes.data ?? []) as AdminSettingsData['termDefinitions'],
     terms: (termsRes.data ?? []) as AdminSettingsData['terms'],
   }
@@ -321,38 +332,92 @@ export async function deleteStatusDefinitionDal(supabase: DbClient, id: string):
   if (error) throw new UserFacingError(error.message)
 }
 
-export async function upsertPositionDal(
-  supabase: DbClient,
-  groupId: string,
-  input: {
-    id?: string
-    title: string
-    slug: string
-    type: string
-    permission_level: string
-    officer_selection: string
-    has_budget: boolean
-    display_order: number
-  }
-): Promise<void> {
-  const { id, ...fields } = input
-
-  const { error } = id
-    ? await supabase
-        .from('positions')
-        .update({ ...fields, group_id: groupId })
-        .eq('id', id)
-    : await supabase.from('positions').insert({ ...fields, group_id: groupId })
-
-  if (error) throw new UserFacingError(error.message)
+export type PositionFields = {
+  title: string
+  type: string
+  permission_level: string
+  officer_selection: string
+  has_budget: boolean
+  has_committee: boolean
 }
 
-export async function deletePositionDal(supabase: DbClient, id: string): Promise<void> {
-  const { data: pos } = await supabase.from('positions').select('is_locked').eq('id', id).single()
-  if (pos?.is_locked) throw new UserFacingError('Cannot delete locked position')
+/** Group, slug and core-office link of the group's positions. */
+export async function getPositionKeysDal(
+  supabase: DbClient,
+  groupId: string
+): Promise<{ id: string; slug: string; is_locked: boolean; system_role_id: string | null }[]> {
+  const { data } = await supabase
+    .from('positions')
+    .select('id, slug, is_locked, system_role_id')
+    .eq('group_id', groupId)
+  return (data ?? []).map((p) => ({ ...p, is_locked: p.is_locked === true }))
+}
 
-  const { error } = await supabase.from('positions').delete().eq('id', id)
-  if (error) throw new UserFacingError(error.message)
+export async function createPositionDal(
+  supabase: DbClient,
+  groupId: string,
+  fields: PositionFields & { slug: string; display_order: number }
+): Promise<void> {
+  const { error } = await supabase.from('positions').insert({ ...fields, group_id: groupId })
+  if (error) throw new UserFacingError(positionError(error))
+}
+
+export async function updatePositionDal(
+  supabase: DbClient,
+  groupId: string,
+  id: string,
+  fields: PositionFields
+): Promise<void> {
+  const { data, error } = await supabase
+    .from('positions')
+    .update(fields)
+    .eq('id', id)
+    .eq('group_id', groupId)
+    .select('id')
+  if (error) throw new UserFacingError(positionError(error))
+  if (!data?.length) throw new UserFacingError('That position could not be changed.')
+}
+
+export async function deletePositionDal(
+  supabase: DbClient,
+  groupId: string,
+  id: string
+): Promise<void> {
+  const { data, error } = await supabase
+    .from('positions')
+    .delete()
+    .eq('id', id)
+    .eq('group_id', groupId)
+    .select('id')
+  if (error) throw new UserFacingError(positionError(error))
+  if (!data?.length) throw new UserFacingError('That position could not be deleted.')
+}
+
+/** Sets up one core office: links an existing position, or adds the office. */
+export async function setCoreOfficeDal(
+  supabase: DbClient,
+  groupId: string,
+  roleSlug: string,
+  positionId: string | null
+): Promise<void> {
+  const { error } = await supabase.rpc('set_core_office', {
+    p_group_id: groupId,
+    p_role_slug: roleSlug,
+    p_position_id: positionId ?? undefined,
+  })
+  if (error) throw new UserFacingError(positionError(error))
+}
+
+function positionError(error: { code?: string; message: string }): string {
+  if (error.code === '23503') {
+    return 'This position has been held by someone or leads a subgroup, so it has to stay.'
+  }
+  if (error.code === '23505') {
+    return /core office/.test(error.message)
+      ? error.message
+      : 'There is already a position or subgroup with that name.'
+  }
+  return error.message
 }
 
 // ── Term Definitions ──────────────────────────────────────────────────────────

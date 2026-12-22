@@ -31,6 +31,20 @@ export const groupGeneralSettingsSchema = z
     time_zone: timeZoneField,
     // Days an outgoing officer keeps access after rollover (0 = none)
     handover_days: z.number().int().min(0).max(60).optional(),
+    // Candidates get the "All active members" requirements (false = they do not)
+    candidates_count_as_active: z.boolean().optional(),
+    // Hours after publishing in which an admin can still correct a requirement
+    requirement_fix_hours: z.number().int().min(0).max(168).optional(),
+    // Phase 20.5b: harder changes to published requirements
+    requirement_change_approver: z.enum(['presiding_officer', 'exec_board']).optional(),
+    requirement_change_notice_days: z.number().int().min(0).max(30).optional(),
+    board_vote_rule: z
+      .enum(['majority_all', 'majority_voting', 'two_thirds', 'unanimous'])
+      .optional(),
+    board_tie_rule: z.enum(['fails', 'presiding_decides']).optional(),
+    // Phase 20.10: the review committee (absent = off) and its grace period
+    review_committee_subgroup_id: z.string().uuid().optional(),
+    review_grace_days: z.number().int().min(0).max(60).optional(),
   })
   .strict()
 

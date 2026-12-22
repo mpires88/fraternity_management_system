@@ -43,6 +43,7 @@ export async function getSubgroupOptionsDal(
     .from('subgroups')
     .select('id, name')
     .eq('group_id', groupId)
+    .is('archived_at', null)
     .order('name')
   return data ?? []
 }

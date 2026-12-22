@@ -100,7 +100,7 @@ export function ChangeRequestsTab({ requests }: { requests: ChangeRequest[] }) {
                     </p>
                   )}
                 </div>
-                <div className="flex shrink-0 items-center gap-2">
+                <div className="flex shrink-0 items-center gap-2 max-md:w-full max-md:justify-end">
                   <button
                     type="button"
                     onClick={() => handleReview(cr.id, 'rejected')}

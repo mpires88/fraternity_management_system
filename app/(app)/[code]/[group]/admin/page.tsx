@@ -2,8 +2,10 @@ import { notFound, redirect } from 'next/navigation'
 import { AdminPanel } from '@/components/admin/admin-panel'
 import { getAdminSettings } from '@/dal/admin'
 import { getPendingChangeRequests } from '@/dal/change-requests'
+import { getEventCategoriesDal } from '@/dal/events'
 import { getGroupContext } from '@/dal/group-context'
 import { getAssignableMembersDal } from '@/dal/housing'
+import { getSubgroupOptionsDal } from '@/dal/lookups'
 import { getOverseerTierDal } from '@/dal/platform-settings'
 import { getPositionsForGroupDal } from '@/dal/positions'
 import { isPlatformAdmin } from '@/lib/auth/org-context'
@@ -13,10 +15,13 @@ import { resolvePermissionsFromContext } from '@/lib/utils/resolve-permissions'
 
 export default async function AdminPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ code: string; group: string }>
+  searchParams: Promise<{ tab?: string }>
 }) {
   const { code: orgCode, group: groupSlug } = await params
+  const { tab } = await searchParams
   const supabase = await createClient()
   const user = await getAuthUser()
   if (!user) redirect('/login')
@@ -27,13 +32,24 @@ export default async function AdminPage({
 
   if (perms.access_level !== 'full') notFound()
 
-  const [settings, changeRequests, isSuperUser, positions, members, overseer] = await Promise.all([
+  const [
+    settings,
+    changeRequests,
+    isSuperUser,
+    positions,
+    members,
+    overseer,
+    eventCategories,
+    subgroups,
+  ] = await Promise.all([
     getAdminSettings(supabase, ctx.group.id),
     getPendingChangeRequests(supabase, ctx.group.id),
     isPlatformAdmin(supabase),
     getPositionsForGroupDal(supabase, ctx.group.id),
     getAssignableMembersDal(supabase, ctx.group.id),
     getOverseerTierDal(supabase, ctx.group.id),
+    getEventCategoriesDal(supabase, ctx.group.id),
+    getSubgroupOptionsDal(supabase, ctx.group.id),
   ])
   if (!settings) notFound()
 
@@ -50,11 +66,14 @@ export default async function AdminPage({
       </div>
 
       <AdminPanel
+        initialTab={tab}
         settings={settings}
         isSuperUser={isSuperUser}
         changeRequests={changeRequests}
         positions={positions}
         members={members}
+        eventCategories={eventCategories}
+        subgroups={subgroups}
         effectiveSettings={ctx.effectiveSettings}
         nationalName={ctx.parentOrg?.name ?? null}
         overseerName={overseer?.overseerName ?? null}

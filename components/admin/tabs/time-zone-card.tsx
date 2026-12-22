@@ -9,6 +9,7 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  SettingsSelect,
 } from '@/components/admin/settings-card'
 import { useOrg } from '@/lib/context/org-context'
 import { formatInZone, zoneLongLabel } from '@/lib/utils/dates'
@@ -31,9 +32,6 @@ export function allTimeZones(): string[] {
   const supported = (Intl as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf
   return supported ? supported('timeZone') : COMMON_TIME_ZONES
 }
-
-const INPUT =
-  'px-3 py-2 rounded-xl border border-border bg-background text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-brand/40'
 
 /**
  * The chapter's time zone (Phase 19). Officers enter deadlines and event times
@@ -91,13 +89,13 @@ export function TimeZoneCard() {
       </CardHeader>
       <CardContent className="space-y-3">
         <div className="flex flex-wrap items-end gap-3">
-          <label className="flex flex-col gap-1.5 text-[13px] font-semibold text-foreground">
+          <label className="flex min-w-0 flex-col gap-1.5 text-[13px] font-semibold text-foreground max-sm:w-full">
             Chapter time zone
-            <select
+            <SettingsSelect
               value={draft}
               disabled={locked || isPending}
               onChange={(e) => setDraft(e.target.value)}
-              className={INPUT}
+              className="max-sm:w-full"
             >
               <optgroup label="United States">
                 {COMMON_TIME_ZONES.map((z) => (
@@ -113,7 +111,7 @@ export function TimeZoneCard() {
                   </option>
                 ))}
               </optgroup>
-            </select>
+            </SettingsSelect>
           </label>
           <button
             type="button"

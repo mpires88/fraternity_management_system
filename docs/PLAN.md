@@ -6,6 +6,772 @@ this document wins.
 
 ## Progress
 
+- **2026-12-22 — Migrations `20261221000001`–`…18` applied to PRODUCTION
+  (user "yes"); PR #8 open, not merged.**
+  - Dry run listed exactly those 18; all applied without error.
+  - After: migration list matches; persons 401, memberships 400, positions
+    31, assignments 244 (all unchanged); Commander is still the one
+    presiding position; an internal function called with the public key
+    is refused (42501).
+  - Not checked: the live site signed in. Until PR #8 is merged, the live
+    code is main's, running on the new schema.
+  - Found in production (read-only): every officer assignment ended by
+    2025-05-15 and the Chapter has no term after Spring 2026, so nobody
+    holds an office. Approvals by the presiding officer need a current
+    term and a Commander entered. Vercel preview database: still unknown
+    (previews are behind Vercel sign-in).
+
+- **2026-12-22 — Walkthrough findings 1–5 fixed (user "yes") — MIGRATION
+  NOT YET PUSHED.**
+  `supabase/migrations/20261221000018_presiding_follows_role_and_proposal_previous.sql`.
+  1. *Presiding office:* a trigger makes `is_presiding_officer` follow the
+     presiding core role, and positions already linked are backfilled. The
+     "nobody holds the presiding office" message now says where to set the
+     office up and where to enter who holds it.
+  2. *Decided changes:* a proposal stores the rules as they were when it
+     was made (`previous`); the card reads "from" there once it is decided
+     (`proposalBefore`). Proposals made earlier have none and read as before.
+  3. *Check-in:* the code box is its own component (`EventCheckIn`), used
+     in the calendar pop-up and now on the event's own page for members.
+  4. *Officers page* opens Settings on Positions (`/admin?tab=positions`;
+     any section can be opened this way).
+  5. *"Waiting for you"* also counts members with an entry to approve or a
+     request to be excused.
+  - Checked: `npm run check` (531 tests), offline suite 721 passed in both
+    modes (3 new assertions), types regenerated. In the running app on
+    the local database: a member checked in from the event page; the
+    Officers link opened Positions; "Waiting for you" read 1 with an
+    entry waiting; a change approved by board vote read "$120 → $130";
+    the presiding flag stayed on when switched off by hand. Not seen on
+    screen: the last tweak, which hides "from" on a change decided
+    before `previous` existed (local test rows only; none in production).
+
+- **2026-12-22 — Phase 20 walked through signed in, on the local Docker
+  database (production build, port 3101).** First signed-in check of Phase
+  20. As officer, member and admin test logins, with real actions:
+  - **Worked:** draft → publish (members told once); excuse with a reason;
+    mark done; member logs hours → officer approves; member asks to be
+    excused → officer declines with a note; fix-window, approver and
+    review-committee settings save; review committee refers overdue items,
+    a decision (follow-up fine) is recorded and shown to the member; core
+    office "Add it"; executive board seats by office and members by hand;
+    event with attendance, marking present, check-in code (wrong code
+    refused, right one accepted); late publish and a harder change both go
+    for approval — by the presiding officer, and by a board vote (2 of 2
+    yes applied the change); programs; attendance-rate requirement as a
+    draft. Every step sent the expected notification. No server errors.
+  - **Found, NOT fixed:**
+    1. A position linked to the presiding core office can have
+       `is_presiding_officer = false` (the local seed makes one). Then
+       "nobody holds the presiding office" and no screen can set it — the
+       message says "Settings, Positions", which has no such control.
+       Check the real chapter's positions before pushing 20261221000011.
+    2. A decided change shows the new value twice ("$120 → $120"): it
+       compares with the requirement as it is now, not as it was.
+    3. A member who opens an event's own page gets no check-in box (it is
+       only in the calendar pop-up), though the officer screen says
+       "Members open this event and type it in."
+    4. Officers page: "Change officers in Settings" opens General, not
+       Positions.
+    5. Officer view of a requirement: "Waiting for you 0" while one entry
+       and one excuse request were waiting.
+    6. Local only: the seed's made-up ids (`00000000-5eed-0…`) fail the
+       forms' uuid check ("Choose a category", "Invalid UUID"). Rows the
+       app creates are fine.
+  - **Not tried:** rollover, status audiences, voiding on status change,
+    confirmed (named-member) entries, readiness list, attendance-rate
+    counting after publishing, "change of status" decisions, phone width,
+    anything on the hosted database. The President assignment and the
+    presiding flag were set by hand in the local database for the test.
+
+- **2026-12-21 — Types regenerated from the local database; untyped
+  workarounds removed.** `lib/supabase/types.ts` now comes from the local
+  Docker schema (through `20261221000016`), so the Phase 20 tables and
+  functions are type-checked. The `untyped(supabase)` view is gone from the
+  nine DAL files (one deliberate use stays in `replaceManagers`, which
+  serves two tables). Optional function arguments now pass `undefined`
+  where they passed `null` (every such argument defaults to NULL).
+  - **Bug the types exposed, fixed:** `getSubgroupBySlug` embedded
+    `positions(title)`; since `subgroup_positions` (20261221000010) there
+    are two links between subgroups and positions, the API refused the
+    query and a subgroup's page came back not found. The head-position
+    link is now named.
+  - Offline suite: file order depended on the shell's locale
+    (`run.sh` now sets `LC_ALL=C`). With that, 715 passed, 3 failed —
+    a real gap: `REVOKE ALL … FROM PUBLIC` does not remove the execute
+    right Supabase grants `anon` and `authenticated` by default, so 17
+    functions meant to be internal (among them `apply_requirement_change`,
+    `sync_requirement_assignments`, `requirement_effective_managers`)
+    could be called by anyone, signed in or not. Confirmed on the local
+    stack with the public key alone.
+  - **Fixed (user "yes"), MIGRATION NOT YET PUSHED:**
+    `supabase/migrations/20261221000017_internal_functions_no_api_access.sql`
+    revokes those 17 from `anon` and `authenticated` (service role keeps
+    them). Nothing a signed-in person runs directly calls them (no policy,
+    view, invoker function or app code). Applied locally only: offline
+    suite 718 passed, both modes; persona suite 45/45; seed runs; the
+    no-login calls are now refused. `generate_organization_code` is one
+    of the 17 and is ALREADY in production with the gap, so production
+    stays exposed on that one until this migration is pushed.
+
+- **2026-12-21 — Phase 20.10: review committee — MIGRATION NOT YET PUSHED.**
+  `supabase/migrations/20261221000016_requirement_review_committee.sql`
+  (decision 8). This finishes Phase 20 except minutes (parked).
+  - Settings (group's own): `general.review_committee_subgroup_id` (absent
+    = off) and `general.review_grace_days` (default 7, 0–60). Card "Review
+    committee" in Settings → Requirements. SQL twins
+    `review_committee_subgroup`, `review_grace`.
+  - Tables `requirement_review_cases` (one per member per term; open /
+    waiting / closed), `requirement_review_items` (an assignment is referred
+    once, ever), `requirement_review_decisions` (every decision kept);
+    `requirements.review_case_id` marks a follow-up. Read: the member, the
+    admins, the committee. No direct writes.
+  - `refer_overdue_requirements(group)`: refers published, active, non-void
+    assignments still unfinished past due date + grace (attendance rates
+    with no due date: the day after the term ends; other undated
+    requirements are never referred); reopens a parked case whose date ran
+    out with something still owed; closes a case with nothing left owed.
+    Idempotent. Called by the cron route (all groups, service role) and by
+    the Requirements and Review pages (one group).
+  - `decide_review_case(...)`: committee members only, never their own
+    case, only an open case, note required. no_action closes; new_deadline
+    parks until the date; follow_up creates a published payment or task for
+    that member only, run by the committee, in the same case, and parks
+    until its due date (the decision is the approval: it uses the
+    `app.approved_change` door of 20.5b); status_change updates the
+    member's active memberships directly and closes.
+  - Readers `get_review_cases(group)` (committee and admins; never the
+    caller's own case; `can_decide` only for committee members) and
+    `get_my_review_cases(group)`.
+  - App: `lib/utils/review.ts` (+ tests), `dal/requirement-review.ts`,
+    `actions/requirements/review.action.ts`, page
+    `/requirements/review` (segment "Review" with the open count on the
+    Requirements header), decision dialog, and a card on the member's own
+    Requirements page. In-app notifications: member referred, committee has
+    cases waiting, member told of a decision.
+  - Checks: offline RLS suite 718/718 (46 new,
+    `test/rls-local/applied/zz_review_committee.test.sql`); `npm run check`
+    green; sample-data screenshots only. NOT checked: signed in, hosted DB,
+    the notifications, the cron call.
+  - Defaults to confirm: admins can read cases but only committee members
+    decide; a case closes by itself when everything on it is finished; a
+    pending excuse request does not hold back a referral (the committee
+    sees it); the committee's note is shown to the member; a follow-up
+    belongs to the case's term, so one created after that term ended shows
+    on the case card but not in the member's current-term list; turning the
+    committee on refers everything already overdue in every term.
+
+- **2026-12-21 — Phase 20.9: readiness list and promotion warning — no
+  schema change.** (decision 7)
+  - Readiness list per program at
+    `/[code]/[group]/requirements/programs/[id]`, reached from a
+    "Readiness" button on each program header of the manage screen. For
+    each person: finished / excused and why / missing (with how far along
+    and an Overdue tag), people with the most missing first. Admins see the
+    whole program; someone who runs only some of its requirements sees those
+    (and is told so); anyone else gets "not found". Only published, active
+    requirements; void items are skipped.
+  - Warning in the Edit member dialog: when an admin changes the role or
+    status, it lists what the member has not finished this term ("Alex has
+    2 unfinished items") and the button reads "Save anyway". It never
+    blocks. Action `getUnfinishedItems` (admin only).
+  - Code: `lib/utils/readiness.ts` (+ tests), `getProgramReadinessDal`,
+    `getUnfinishedItemsDal`, `getTermNameDal` in `dal/requirements.ts`,
+    `components/requirements/program-readiness.tsx`.
+  - Checks: `npm run check` green; sample-data screenshots only. The two
+    new reads rely on the existing row rules (admins and runners read
+    assignments) and were NOT run against a database, signed in or offline.
+  - Defaults to confirm: the warning covers the active term only and every
+    unfinished requirement, not just candidate programs; requirements
+    outside any program have no readiness list; the recruitment "prospect"
+    flow has no warning (it is not a status change of a member).
+
+- **2026-12-21 — Phase 20.8b: attendance-rate requirements — MIGRATION NOT
+  YET PUSHED.**
+  `supabase/migrations/20261221000015_attendance_rate_requirements.sql`
+  (decision 10).
+  - New requirement kind `attendance_rate`. The share (1–100) is stored in
+    `quota_target`, so the existing publish/lock/proposal rules cover it
+    ("a higher target" needs approval). New column
+    `requirements.rate_category_id` (null = every event that takes
+    attendance); it must be the group's own category and freezes at
+    publishing (after the fix window).
+  - Counting is in the database: `attendance_rate_events` /
+    `attendance_rate_counts` (events of the requirement's group and term
+    that take attendance and are over — past their end, or three hours
+    after the start with no end; from the member's first `started_at` in the
+    group; excused absences left out; rate rounded down; nothing counted =
+    100%). `recount_attendance_rate` writes the rate to
+    `requirement_assignments.progress` and marks it complete only once the
+    requirement has closed (due date, else the day after the term ends) with
+    the rate met; a completed one is never reopened. Triggers recount on
+    attendance marks, on event add/move/remove, and on a new assignment;
+    `refresh_attendance_rates(group)` is called by the two requirements
+    pages because time passing changes a rate with no write. **The Home
+    page does not call it**, so its line can lag until a requirements page
+    is opened.
+  - Readers: `get_attendance_rate_detail(assignment)` (own, admin, runner)
+    and `get_attendance_rate_summary(requirement)` (admin, runner).
+  - App: `lib/utils/attendance-rate.ts` (+ tests); form option "Attendance
+    rate" with share and "Which events count"; member page lists the events
+    counted and how many more are needed; officer page shows each member's
+    count and "At the mark" / "Below N%", with no "Mark done" (Excuse stays).
+  - Checks: offline RLS suite 672/672 (33 new,
+    `test/rls-local/applied/zz_event_attendance_rate.test.sql`);
+    `npm run check` green; sample-data screenshots only. Not checked signed
+    in or against the hosted DB.
+  - Left open: a member who ends the term below the mark simply stays open
+    (what follows is 20.10, the review committee); the term-end completion
+    happens when someone next opens a requirements page, not on a schedule.
+
+- **2026-12-21 — Phase 20.8a: event categories and attendance — MIGRATION
+  NOT YET PUSHED.**
+  `supabase/migrations/20261221000014_event_categories_and_attendance.sql`
+  (decisions 10 and 11, without the attendance-rate requirement: that is
+  20.8b).
+  - `event_categories` gains `slug`, `is_preset`, `takes_attendance`,
+    `run_by_position_id`, `archived_at`, `display_order`. Nine presets per
+    group (list in `event_category_presets`; made for existing groups and by
+    trigger for new ones; a category already there under the same name is
+    adopted). Presets can be renamed, not archived or deleted; names are
+    unique per group, archived ones included; admins write, nothing is
+    deleted.
+  - Who runs a category: holders of its position
+    (`get_my_run_event_category_ids`); a chapter meeting with no position
+    chosen is run by the presiding officer. They, and admins, create/edit/
+    delete events in it (`events_*` policies, explicit WITH CHECK;
+    `guard_event_write` freezes `group_id` and checks the category).
+    `events.takes_attendance` starts from the category.
+  - Attendance: `event_attendance` (present | excused; no row = not there)
+    and `event_checkin_codes`, both written only through
+    `set_event_attendance`, `start_event_checkin`, `stop_event_checkin`,
+    `check_in_to_event`; reader `get_event_roster`; `get_my_event_access`.
+    The code works from 15 minutes before the start to the end (3 hours
+    when no end is set). An excused absence needs a reason; at a chapter
+    meeting only the presiding officer (or an admin) excuses.
+  - App: `lib/utils/events.ts` (+tests), `lib/validations/events.ts`,
+    `actions/events.action.ts`, `dal/events.ts`; Events page gets "New
+    event", edit/remove, the member's own mark and code check-in; new page
+    `/events/[id]` for taking attendance; Settings → Calendar → Events
+    (categories card). This is the first general way to create events: until
+    now only recruitment events could be made.
+  - My defaults, user may veto: an admin can also excuse at a chapter
+    meeting; the three meeting presets take attendance by default, the rest
+    do not; a new event's term is the term its date falls in, else the
+    active one; attendance changes are not written to the audit log;
+    recruitment events made from the Recruitment page keep having no
+    category.
+  - Checked: offline RLS suite 639/639 (62 new in
+    `zz_event_attendance.test.sql`), `npm run check`, sample-data
+    screenshots at 1440 and 390. Not checked: signed in, real actions, the
+    hosted database (existing rows in `event_categories` there are adopted
+    by name or left as added categories).
+
+- **2026-12-21 — Phase 20.7: confirmed entries — MIGRATION NOT YET PUSHED.**
+  `supabase/migrations/20261221000013_confirmed_entries.sql` (decision 9).
+  A requirement counted in entries (kind `quota`) now says who confirms
+  each entry: the people who run it (default, as before), the other member
+  named on the entry, or nobody.
+  - Columns `requirements.entry_confirmation` (`none` | `runners` |
+    `named_member`) and `count_each_person_once`; both freeze when the
+    requirement is published (after the fix window). Column
+    `requirement_progress_entries.with_person_id`.
+  - Guards: a named entry needs another current member of the group, never
+    the owner, and only once where the rule says so; only the named member
+    (RPC `confirm_progress_entry`) or an admin can make it count; runners
+    can only remove it. With `none` the entry counts at once.
+  - Progress is now counted in the database (trigger
+    `requirement_progress_entries_recount`); the app-side
+    `recomputeAssignmentProgress` is gone. It completes an open item at the
+    target and never un-completes one.
+  - Readers `get_entries_awaiting_my_confirmation(group)` and
+    `get_entry_partner_options(assignment)`.
+  - App: `lib/utils/requirement-entries.ts` (+tests); form choice "Who
+    confirms each entry" + "Each person counts once" (quota only; the old
+    officer-confirm checkbox is hidden for quota, where it never did
+    anything); "With whom" picker when logging; entry tags on the member's
+    page; "Waiting for you to confirm" card on Requirements (works on
+    phones); "Waiting for the other member" list on the officer page
+    (Remove; admin: Confirm for them). Notifications `entry_to_confirm`,
+    `entry_answered`.
+  - My defaults, user may veto: an admin can confirm on the named member's
+    behalf; "That did not happen" removes the entry (the person can be
+    named again); the confirmation rule cannot be changed by proposal.
+  - Checked: offline RLS suite 577/577 (38 new in
+    `requirement_named_entries.test.sql`), `npm run check`, sample-data
+    screenshots. Not checked: signed in, real actions or notifications,
+    the hosted database.
+
+- **2026-12-21 — Phase 20.5b: change proposals — MIGRATION NOT YET PUSHED.**
+  `supabase/migrations/20261221000012_requirement_change_proposals.sql`
+  (decision 6). Once a requirement is published and past its fix window,
+  making it harder (earlier or new date, higher amount or target, officer
+  confirmation on) or adding a requirement to a term that is already
+  published is a proposal with a reason.
+  - **Behaviour change:** an admin can no longer publish a late addition
+    with just a reason (20.5a); `guard_requirement_publish` now refuses it
+    without an approved proposal. The manage screen's Publish step sends
+    the drafts for approval instead (`proposeLateAdditions`).
+  - Tables `requirement_change_proposals` (one open per requirement; the
+    approver, vote rule and tie rule are copied in when proposed, so a
+    later settings change does not affect an open one) and
+    `requirement_change_votes`. No write policies: everything goes through
+    `propose_/withdraw_/decide_/vote_requirement_change`. An approved
+    change is applied inside the database (`apply_requirement_change`,
+    flag `app.approved_change` read by the two guards).
+  - Who: an admin proposes anything; the chair proposes changes to what
+    they run, not additions. The presiding officer (holder of a position
+    with `is_presiding_officer`) decides, or the board's voting members
+    vote (`subgroup_current_members`); a vote can be changed until decided
+    and is decided the moment the outcome is certain
+    (`board_vote_outcome`). A tie fails, or goes to the presiding officer.
+    Visible to admins, the people who run the requirement, the proposer,
+    the presiding officer and voting board members; not to other members.
+  - Four new chapter settings, the group's own, in `settings.general`:
+    `requirement_change_approver` (presiding officer, default | board
+    vote), `requirement_change_notice_days` (0–30, default 7),
+    `board_vote_rule` (majority of the whole board, default | more yes
+    than no | two thirds | unanimous), `board_tie_rule` (fails, default |
+    presiding officer decides). Settings → Rules → Requirements ("Changes
+    after publishing") and → Voting ("Executive board votes").
+  - App: `actions/requirements/change-proposal.action.ts`,
+    `dal/requirement-proposals.ts`, `lib/utils/requirement-proposals.ts`
+    (+tests); card "Changes waiting for approval" on the Requirements page
+    in both views (works on phones: deciding is not set-up work); the edit
+    form turns a harder save into "Send for approval" with a reason; row
+    tags "Change waiting" / "Waiting for approval". Notices: deciders when
+    proposed (and the presiding officer on a tie), the proposer on the
+    outcome, and the members who hold the requirement when approved, with
+    the reason.
+  - **Decided without asking (veto if unwanted):** notice period default 7
+    days, checked when proposed and again when approved; "two thirds" and
+    "unanimous" count those who vote, "majority" defaults to the whole
+    board; a strict program takes no proposals at all; who a requirement
+    is for still never changes after publishing (not proposable); the
+    presiding officer may approve their own proposal; no deadline on a
+    vote (withdraw it if it stalls); proposals are hidden from ordinary
+    members until approved.
+  - Checked: offline RLS suite 539/539 (84 new, mostly
+    `requirement_stage_proposals.test.sql`), `npm run check`, sample-data
+    screenshots at 1440 and 390. NOT checked: signed in, real actions,
+    notices, the hosted database.
+
+- **2026-12-21 — Chapter setup is desktop only (user decision).** On a phone
+  the Settings page shows a short note and only "Profile changes" (my call:
+  answering those is day-to-day work, not setup); every setup section is
+  hidden below `md`. Display only, like requirement creation: the actions
+  are still guarded by admin checks, not by screen size. Checked with
+  sample data at 390 and 1440; not checked signed in.
+
+- **2026-12-21 — Phase 20.6b: core offices and office committees —
+  MIGRATION NOT YET PUSHED.**
+  `supabase/migrations/20261221000011_core_offices_and_committees.sql`:
+  - Core list on `system_position_roles` (`is_core`, `requires_feature`,
+    `display_order`): president, vice president, secretary, treasurer for
+    every group; new member educator and recruitment chair with the
+    `recruitment` feature; social chair with `events`; house manager with
+    `house`. Two roles added (`new_member_educator`, `social_chair`);
+    "Rush Chair" default name is now "Recruitment Chair".
+  - A core office can be renamed, never deleted or unlinked
+    (`guard_position_write`; `positions_update` has WITH CHECK; a position
+    cannot change group). A NEW group gets its core offices by trigger.
+    **Existing groups are not auto-filled** (my default, so nothing appears
+    next to offices a chapter already has under its own names): an admin
+    sets each one up in Settings → Positions with "Use an existing
+    position" or "Add it" (`set_core_office` RPC).
+  - `positions.has_committee`: on creates "<title> Committee" under
+    Subgroups, led by the office (holder manages members, as in 20.6a); off
+    archives it; on again brings the same one back with its members. The
+    committee cannot be archived or re-led by hand
+    (`subgroups.office_position_id`). Deleting an ordinary office keeps its
+    committee, archived.
+  - App: `upsertPosition`/`deletePosition` now assert group admin, check the
+    row is in the group and that a row changed (they did neither before);
+    slug is made server-side and no longer collides on a repeated title.
+    Positions tab: "Core offices" card, core/committee tags, locked
+    positions are now editable, "Has a committee" tick box.
+  - Checked: offline RLS suite 455/455 (36 new in `core_offices.test.sql`),
+    `npm run check`, sample-data screenshots at 1440 and 390. NOT checked:
+    signed in, real actions, the hosted database.
+  - Known gap: the subgroup page still shows Archive for an office
+    committee; the database refuses it with a message. Turning a feature on
+    later does not add its core office by itself; it shows as "Not set up
+    yet".
+
+- **2026-12-21 — Phase 20.6a: permanent subgroups and the executive board —
+  MIGRATION NOT YET PUSHED.** `supabase/migrations/20261221000010_permanent_subgroups.sql`:
+  - Subgroups are archived, never deleted (`archived_at`/`archived_by`, no
+    delete policy); a name is unique per group, archived ones included
+    (`subgroups_group_name_key`; duplicates that exist at deploy get " (2)").
+    Creating a name that matches an archived one offers "Bring it back".
+  - Every group has one locked `exec_board` subgroup: backfilled for existing
+    groups (a subgroup already called "Executive Board" is adopted), made by
+    trigger for new groups, renamable, cannot be archived or change kind.
+  - Members = current holders of ticked positions (`subgroup_positions`) +
+    hand-added people with `subgroup_members.is_voting`.
+    `subgroup_current_members(subgroup)` is the one definition (used for the
+    board vote in 20.5b). **My default for the open point: someone there by
+    position always votes** (confirm with the user).
+  - SECURITY FIX found on the way: any member of a group could create,
+    rename and delete subgroups and add/remove anyone (RLS was "is in the
+    group"; the actions had no check). Now: subgroup rows admin only; member
+    lists by admins, the holder of the subgroup's head position (not the
+    executive board), or the rush chair for a new member class
+    (`get_my_managed_subgroup_ids()`); only people in the group can be added;
+    actions authorize and validate (`lib/validations/subgroup.ts`).
+  - `get_my_subgroup_ids()` now counts by-position members and skips archived
+    subgroups, so "run by a subgroup" works for them. NOT YET: a requirement
+    "for a subgroup" (`requirement_audience_person_ids`) still counts
+    hand-added members only, and still counts an archived subgroup's members.
+  - Screens: subgroup list (Permanent tag, Archived section for admins),
+    detail (Rename, Archive, Bring back, "Members by office" checklist,
+    Voting / Non-voting switch on boards). Rename/archive/offices are desktop
+    only. Someone who left and is re-added comes back on the same row.
+  Checked: offline RLS suite 419/419 (39 new), `npm run check`, sample-data
+  screenshots at 1440 and 390 px. Not checked signed in or on the hosted DB.
+  NEXT (20.6b): core offices + the per-office "has a committee" switch.
+
+- **2026-12-21 — Settings page tidy-up** (user said yes to four points). No
+  schema change. (1) One saving rule: pill/radio choices save on click; typed
+  fields and dropdowns get one Save per card (Wording and Voting no longer have
+  a Save on every row). (2) Voting rules are picked in plain words (Half,
+  60%, Two thirds, Three quarters, 80%, 90%, Everyone) instead of typed as
+  0–1 decimals; the stored value is unchanged (two thirds = 0.667) and a value
+  not on the list still shows. (3) The settings column is capped at
+  `md:max-w-3xl`. (4) `SettingsSelect` (`components/admin/settings-card.tsx`):
+  dropdown with the app's field look, used for time zone and voting.
+  NOTICED, not fixed: `governance.quorum` is stored and editable but no code
+  reads it (polls take their own quorum). Checked: sample-data screenshots at
+  1440 and 390 px, `npm run check`; saving not tried signed in.
+
+- **2026-12-21 — Settings page reorganised** (user: "work on the chapter admin
+  page and make sure that's organized and everything we want is there"). No
+  schema change. The left menu is grouped: **Chapter** (General = names + time
+  zone; Wording; Features, platform admins only), **People** (Roles, Statuses,
+  Positions, Profile changes), **Calendar** (Terms + rush period; New term
+  rollover + officer handover, moved from General), **Rules** (Requirements =
+  candidates count as active + time to correct a published requirement, moved
+  from General; Voting = bid threshold + quorum, split out of "Wording and
+  voting rules"). `TerminologyTab` takes a `section` prop. A new setting goes
+  in the section it is about, not on General.
+  **Chapter settings the user has decided on that are NOT on the page yet,
+  because the feature behind each is not built** (add each with its sub-phase,
+  in the section named):
+  - Rules → Requirements: ~~who approves a harder change~~ (built, 20.5b);
+    review committee (which subgroup, may be
+    off) and grace period in days — 20.10.
+  - ~~Rules → Voting: what passes an executive board vote; what a tie means~~ (built, 20.5b).
+  - People → Positions: core offices that can be renamed but not deleted;
+    per-office "has a committee" switch; which positions sit on the executive
+    board, plus hand-added members marked voting or non-voting — 20.6.
+  - ~~Calendar (new "Events" section): event categories (preset + added ones),
+    who runs each, "attendance is taken"~~ (built, 20.8a).
+  - Minute-taker — parked with minutes.
+  - Still open from 2026-12-12: fixed owning level for four keys (national:
+    new-member label, bid threshold; chapter: room-draw label, quorum). Today
+    every one of them can still be set at any level with a lock.
+  Checked: sample-data screenshots at 1440 and 390 px, `npm run check`.
+
+- **2026-12-21 — Phase 20.5a: the fix window is a chapter setting** (user
+  decision; they first said "keep it fixed", then corrected that). Setting
+  `general.requirement_fix_hours` (whole hours, 0–168, default 48, 0 = locked the
+  moment it is published), the group's own: not set or locked from above. Card
+  "Correcting published requirements" in Settings → organization tab (choices:
+  none, 24 hours, 48 hours, 3 days, 1 week). Database reads it in
+  `requirement_fix_window(group_id)` (migration
+  `20261221000009_requirement_fix_window_setting.sql`, replaces the no-argument
+  version of 000008); app reads it via `fixWindowHours` / `groupOwnFixWindowHours`
+  (`lib/utils/settings.ts`). Changing the setting also applies to requirements
+  already published. **MIGRATION NOT YET PUSHED** (covers 20261221000001–9).
+  Checked: offline RLS suite, `npm run check`; not checked signed in.
+
+- **2026-12-21 — Phase 20.5a: 48-hour fix window after publishing** (user decision).
+  For 48 hours after a requirement is published an admin can still correct it:
+  dates, amount, target, officer confirmation, archive, program, strict programs
+  included. Never after publishing: kind, term, who it is for, going back to a
+  draft. A chair gets no extra rights. "Late addition needs a reason" and "strict
+  program is closed" now start when something in the term/program was published
+  more than 48 hours ago (was: an earlier day). This replaces the "no correction
+  window" behaviour of the 20.5a entry below. Migration
+  `20261221000008_requirement_fix_window.sql` (`requirement_fix_window()`, mirrored
+  by `FIX_WINDOW_HOURS` in `lib/utils/requirement-stage.ts`). Members are not told
+  about a correction. **MIGRATION NOT YET PUSHED** (run `supabase db push`, then
+  `npm run types:db`; covers 20261221000001–8). Checked: offline RLS suite 374/374,
+  `npm run check`; not checked signed in or against the hosted database.
+
+- **Phase 20.5a "Draft → published → locked" built (2026-12-21) — MIGRATION
+  NOT YET PUSHED.** First half of 20.5; change proposals + the approver
+  settings are 20.5b (the executive-board vote needs 20.6).
+  `supabase/migrations/20261221000007_requirement_stage.sql`:
+  `requirements.stage` (draft|published; existing rows = published),
+  `published_at`, `published_by`, `late_reason`; members and overseers do
+  not see drafts (RLS; admins and the people who run it do); drafts are
+  never handed out (`sync_requirement_assignments`); `guard_requirement_publish`
+  (admin only; never back to draft; a late addition — the term already has
+  requirements published on an earlier UTC day — needs a reason; a strict
+  program published on an earlier day takes no new requirement);
+  `guard_requirement_write` now locks a published requirement FOR EVERYONE,
+  admins included: easier is allowed (later/removed date, lower
+  amount/target, confirmation off, archive), harder is refused (earlier or
+  newly set date, higher amount/target, confirmation on, any change to who
+  it is for, kind, term, un-archive); in a strict program only title and
+  details change (no archive, no move in or out); a strict program cannot
+  be made flexible once published. Excuses unaffected. **Proven offline
+  only** (`test/rls-local/applied/requirement_stage.test.sql`, 42
+  assertions; suite 364/364). App: new requirements and copies are drafts
+  (no assignments, no notices); `publishRequirements` action (admin) hands
+  them out and sends ONE notice per person (reason included when late);
+  manage screen shows Draft pills, a "n drafts not published yet" banner
+  with a Publish step and confirmation; who-it-is-for is editable while a
+  draft; a locked edit is explained before saving
+  (`lib/utils/requirement-stage.ts`, the TS twin of the guard). A
+  requirement the system makes itself (housing payments) and a "chosen
+  people" one are published at once, as before. **Decided without asking
+  (veto if unwanted):** publishing locks immediately — "published" and
+  "locked" are one state, there is no correction window; strict blocks
+  easier changes and archiving too; until 20.5b a harder change has no
+  path at all. NOT verified: signed in, hosted DB, real actions,
+  notifications.
+- **Phase 20.4c "All active members leaves out Away and Alumni" built
+  (2026-12-21) — MIGRATION NOT YET PUSHED.** User decision 2026-12-21.
+  `supabase/migrations/20261221000006_requirement_active_excludes_away_alumni.sql`
+  re-creates `requirement_audience_person_ids`: `all_active` skips status
+  slugs `expelled`, `away`, `alumni`, `alumni_brother` (TS twin:
+  `NOT_ACTIVE_STATUS_SLUGS`); a chapter's own extra statuses still count.
+  A one-off statement voids the unfinished all-member items those people
+  already hold in active terms (adds and deletes nothing). "Chosen roles"
+  is unchanged (skips only expelled). Offline suite 322/322. **Watch:** a
+  group whose members ALL carry an alumni status (an alumni chapter) gets
+  nobody from "All active members" — use "Chosen statuses" there; raise
+  with the user if such a group starts using requirements.
+- **Phase 20.4b "Void on leaving + candidates count as active" built
+  (2026-12-21) — MIGRATION NOT YET PUSHED.** User decisions 2026-12-21:
+  (1) a chapter setting decides whether a candidate/pledge is considered
+  active and has the same requirements as an active brother; (2) someone who
+  drops out mid-term keeps their items as they are, but they are void and
+  have no future repercussions.
+  `supabase/migrations/20261221000005_requirement_void_and_candidate_setting.sql`:
+  `requirement_assignments.voided_at`; `requirement_audience_person_ids`
+  reads `groups.settings.general.candidates_count_as_active` (missing = yes,
+  the behaviour before; only "All active members" is affected, status slug
+  `candidate`); `sync_requirement_assignments` now also voids UNFINISHED
+  items of people no longer in the audience (active term only; finished
+  items untouched; progress and status kept; a waiting excuse request is
+  closed) and un-voids them when the person is back in; new triggers on
+  `position_assignments` DELETE and on the setting changing; the assignment
+  guard lets only the sync (or an admin) change `voided_at`. **Proven
+  offline only** (`test/rls-local/applied/requirement_void.test.sql`, 23
+  assertions; suite 316/316). App: setting card "Candidates and
+  requirements" in Settings (`general.candidates_count_as_active`, group's
+  own, not lockable); `expandAudience` honours it; void items are left out
+  of every count, hidden from the member's own list, listed under "No longer
+  counts" on the officer view, exported as `void`. **Later phases must skip
+  void items** (20.9 readiness, 20.10 review committee referral). Not
+  built: a "left the chapter" action — today someone leaves an audience by
+  a status change, being expelled, or leaving an office/committee
+  (`ended_at` is honoured but no screen sets it). NOT verified: signed in, hosted DB.
+- **Phase 20.4 "Status audience + automatic assignment" built (2026-12-21) —
+  MIGRATION NOT YET PUSHED.**
+  `supabase/migrations/20261221000004_requirement_audience_auto_assign.sql`:
+  `audience_status_ids` + `'statuses'` in the `assign_to` check on
+  `requirements` and `requirement_programs`; internal
+  `requirement_audience_person_ids(requirement)` (the SQL twin of
+  `expandAudience` — keep the two in step) and
+  `sync_requirement_assignments(group, person?)`, both service-role only;
+  triggers on `group_memberships` (insert, status/role/ended change),
+  `position_assignments` (insert), `subgroup_members` (insert, left_at) and
+  `terms` (becoming active). Rules: only the group's ACTIVE term is touched
+  (earlier terms are history); add-only, nobody loses a requirement or its
+  progress automatically; a requirement whose date has passed is not given
+  to late arrivals; archived and "chosen people" requirements are skipped; a
+  failure is logged and never blocks the membership change. No notification
+  is sent for an automatic assignment (added without being asked: the
+  past-date skip — veto if unwanted). **Proven offline only**
+  (`test/rls-local/applied/requirement_audience.test.sql`, 31 assertions;
+  whole suite 293/293; the three earlier requirement test setups now clear
+  the auto-made assignments before making their own). App: "Chosen statuses"
+  in the requirement and program forms (page loads `getStatusOptionsDal`),
+  `describeAudience` names the choice in lists ("Status: Candidate"),
+  `expandAudience` handles statuses, copy between terms carries them.
+  `dal/requirements.ts` has an `untyped()` shim for the new column (drop
+  after `npm run types:db`). NOT verified: signed in, hosted DB, real
+  actions. **User step:** `supabase db push`, then `npm run types:db`.
+  **User note (2026-12-21):** programs can change from one term or year to
+  the next and that must never affect earlier requirements; a brother here
+  for 8 terms has 8 separate chapter-meeting requirements. This is how it
+  works: programs, requirements and assignments belong to ONE term; copying
+  makes new rows; nothing automatic touches a term that is not active.
+  **Still open:** what happens to OPEN items when someone leaves an
+  audience mid-term (today: nothing, they keep them).
+- **Phase 20.3 "Programs" built (2026-12-21) — MIGRATION NOT YET PUSHED.**
+  `supabase/migrations/20261221000003_requirement_programs.sql`: tables
+  `requirement_programs` (per group + term; name unique among active ones;
+  firmness flexible|strict; earns label; default "who it is for"; archived,
+  never deleted) and `requirement_program_managers`; `requirements.program_id`
+  (same group and term, trigger-checked; only admins move a requirement
+  between programs); internal `requirement_effective_managers()` — a
+  requirement that names nobody to run it is run by its program's offices
+  and committees, naming someone on the requirement replaces them — and the
+  four 20.1/20.2 helpers now read it. Admin-only writes on programs.
+  **Proven offline only** (`test/rls-local/applied/requirement_programs.test.sql`,
+  38 assertions, suite 262/262). The user still has to run
+  `supabase db push` then `npm run types:db` (covers 20.1–20.3); then drop
+  `untyped()` in `dal/requirement-programs.ts` too.
+  App: `lib/utils/requirement-programs.ts` (+ tests),
+  `dal/requirement-programs.ts`, `actions/requirements/program.action.ts`
+  (create / update / archive — archiving a program archives its
+  requirements); requirement create/update take `program_id`; copy from
+  another term now copies programs (reusing one of the same name), keeps
+  each requirement in its program, copies who runs it, and can copy one
+  program only. Screens: manage list grouped into program cards (name,
+  Flexible/Strict, For / Run by / Earns, icon actions) plus "Not in a
+  program"; New program / Edit program window; Program picker in the
+  requirement form (prefills who it is for); "Your programs" with "n of m
+  done" on the member's list; "Part of X" on requirement pages. Program
+  create/edit is desktop only (decision 15).
+  **NOT built, belongs to later steps:** Strict does not lock anything yet
+  (20.5 draft → published → locked); per-class version pinning (needs 20.4
+  status/class audiences); the chair editing a program (admins only for
+  now). Checked with sample data only; nothing was run signed in.
+
+- **Phase 20.2 "Excuses" built (2026-12-21) — MIGRATION NOT YET PUSHED.**
+  `supabase/migrations/20261221000002_requirement_excuse_requests.sql`:
+  table `requirement_excuse_requests` (one waiting request per assignment;
+  pending / granted / declined / withdrawn; kept, never deleted), helpers
+  `get_my_excusable_assignment_ids`, `get_requirement_chair_person_ids`;
+  guard trigger (member can only ask on their own open requirement and take
+  it back; only an admin or the chair answers; the decider is always the
+  person acting; a chair cannot answer their own); granting excuses the
+  assignment in the same transaction with the member's reason; finishing an
+  assignment another way closes its waiting request; the assignment guard
+  now refuses an excuse without a reason, admins included. The stored
+  status stays `waived`; every screen and the spreadsheet say "Excused".
+  **Proven offline only** (`test/rls-local/applied/requirement_excuses.test.sql`,
+  38 assertions, suite 224/224). The user still has to run
+  `supabase db push` then `npm run types:db` (covers 20.1 and 20.2); then
+  drop `untyped()` in `dal/requirement-excuses.ts` too.
+  App: `lib/utils/requirement-excuses.ts` (+ tests),
+  `dal/requirement-excuses.ts`, `actions/requirements/excuse.action.ts`
+  (`excuseAssignment` replaces `waiveAssignment`; `requestExcuse`,
+  `withdrawExcuseRequest`, `grantExcuseRequest`, `declineExcuseRequest`),
+  two notification types (asked → admins + chair; answered → the member).
+  Screens: officer view has "Asked to be excused" with Excuse / Decline
+  (optional note) and a required reason on Excuse; rows show "Excused by X:
+  reason"; the member's requirement page has "Cannot do this one?" (ask,
+  waiting, take it back, declined + ask again) and the member's list shows
+  where a request stands. `?view=mine` on a requirement page shows your own
+  part even if you run it. Committee members who are not the chair do not
+  see requests or reasons. NOT built: undoing an excuse; the review
+  committee's view of requests (20.10). Checked with sample data only.
+
+- **Requirements manage list: icon-only row actions (2026-12-21, user
+  request).** Open / Edit / Update members / Archive on each row are now
+  small round icon buttons with `aria-label` and a hover `title`
+  (`components/requirements/manage-requirements.tsx`). Checked with sample
+  data at desktop and 390px.
+
+- **Phase 20.1 "Run by" built (2026-12-21) — MIGRATION NOT YET PUSHED.**
+  `supabase/migrations/20261221000001_requirement_managers.sql`: table
+  `requirement_managers` (position or subgroup per requirement, same-group
+  trigger), helpers `get_my_subgroup_ids`, `get_my_run_requirement_ids`,
+  `get_my_chaired_requirement_ids`, `get_my_run_assignment_ids`,
+  `get_requirement_runner_person_ids`; assignments/progress-entry policies
+  widened to the people who run it (explicit WITH CHECK); `requirements`
+  UPDATE opened to the chair with a new guard trigger (group/creator frozen
+  for everyone; chair cannot archive or change kind/term); assignment guard
+  lets only the chair/admin excuse. **Proven offline only**
+  (`test/rls-local/applied/requirement_managers.test.sql`, 35 assertions,
+  suite 186/186) — the user still has to run `supabase db push` then
+  `npm run types:db`; until then the new screens fail against the hosted
+  DB. After types are regenerated, drop `untyped()` in
+  `dal/requirement-managers.ts`.
+  App: `lib/utils/requirement-access.ts` (+ tests), `dal/requirement-managers.ts`,
+  `actions/utils/assert-requirement-access.ts`; every officer action now
+  asserts admin-or-runs-it and that the target is in the current group;
+  closing an assignment and approving/declining an entry are
+  compare-and-set ("Already handled by X"); `verified_by` now records who
+  marked complete, marked attendance or excused; submissions notify admins
+  plus everyone who runs it. Screens: "Who runs it" in the requirement form
+  (admins), "Run by …" on rows and the detail header, a second tab "I run"
+  for non-admins who run something, officer view opened to them (no Waive
+  unless chair, own row read-only). Creating/editing is hidden on phones
+  (decision 15). Checked with sample data only; nothing was run signed in.
+
+- **Phase 20 written (2026-12-21, docs only).** The requirements design
+  agreed with the user (who runs a requirement, programs, draft → published
+  → locked, excuses, review committee, attendance rate, permanent groups,
+  core offices) is recorded as "Phase 20" below, with ordered sub-phases.
+  Nothing is built. Schema sketches there are proposals; each sub-phase
+  still needs its migration confirmed. Minutes are parked. Creating
+  requirements is desktop only for now.
+
+- **Requirements manage screen restyled (2026-12-21, UI only).**
+  `components/requirements/manage-requirements.tsx`: the table became a card
+  list (kind icon, title link, "Kind · who it is for · due", finished bar,
+  worded Edit / Update members / Archive). Create/edit moved to `FormDialog`
+  with visible labels; kind is four choice cards with a one-line explanation
+  each; roles/positions/subgroups are chips, and Create stays disabled until
+  one is chosen. Archive now asks first. Archive, Update members and Copy
+  show their errors (they were ignored before) and a success note. Wording:
+  "Clone from term" → "Copy from another term", "Export CSV" → "Download
+  spreadsheet", "chapter time" → the zone name (group-generic). No
+  action/DAL change. Checked with sample data only (desktop, phone, dark
+  pop-up); no real action was run.
+
+- **Officer view of one requirement restyled (2026-12-21, UI only).**
+  `components/requirements/requirement-detail.tsx` rewritten in the shared
+  design language: 28px header with a plain sub-line, a summary card (bar +
+  Done / Waiting for you / Still open / Waived counts), "Waiting for your
+  approval" entries with Approve/Decline, and an "Everyone" list with
+  avatars, status pills and worded actions (Confirm done, Record payment,
+  Mark done/present, Waive) instead of icon-only buttons. The two hand-rolled
+  overlays became `FormDialog`s. Every action now shows its error
+  (`role="alert"`) instead of silently refreshing. No action/DAL change.
+  Checked with sample data only (all four kinds, phone width, payment
+  pop-up); no real action was run.
+
+- **Dark mode pass (2026-12-21, UI only).** All 29 restyled screens plus
+  sign-in, reset password and the landing page were shot in dark mode with
+  sample data, with a script measuring text contrast against its real
+  background. Fixed: (1) filled brand buttons were white on a light indigo
+  (3.6:1) — dark `--brand` is now 0.68 lightness with dark text (default in
+  `app/globals.css`, per-palette in `lib/utils/color.ts`); (2) a very dark
+  organization colour (black, navy) stayed near-black in dark mode, so links
+  and buttons vanished — dark brand lightness now has a floor of 0.68 and a
+  ceiling of 0.85, and `brandForegroundDark` is computed for it (unit-tested);
+  (3) red buttons and pills were white on light red (2.9:1) — new
+  `--destructive-foreground` token, dark text in dark mode; (4) sidebar
+  section labels, the "Not started" pill and the national colour preview name
+  (drawn in the brand colour, invisible when black). Re-run: no text under
+  3.6:1 on any screen. Light mode is unchanged. Not checked: pop-up forms in
+  dark mode beyond the shared frame, and the other three colour palettes.
+
+- **Phone-width pass: dialogs and Issues (2026-12-21, UI only).** Opened
+  every pop-up form at 390px with sample data (subgroup, issue, reimbursement,
+  budget, invite, prospect, add as member, poll, document, resident) plus the
+  Issues manage panel and the emergency "Report sent. Now call." screen.
+  Fixed in the shared frame (`components/ui/form-dialog.tsx`): the button bar
+  stays in view while a long form scrolls, content can no longer push the
+  window wider than the screen (the emergency screen was cut off on the
+  right, hiding the phone number and Done), height uses `dvh`, and the close
+  button is a 40px target on phones. `app/globals.css`: form fields are 16px
+  on phone-sized screens so iPhone Safari does not zoom on tap. Issues: the
+  tap-to-call button is larger and the manager's name wraps. This closes the
+  "not done" part of the Issues phone note below (urgency cards stack, dialog
+  height, tap targets were all looked at). Not checked: the multi-step poll
+  wizard past step 1, ballot and results windows, a real phone.
+
+- **Phone-width pass (2026-12-21, UI only).** Every restyled page was shot
+  at 390px with sample data. Fixed: recruitment prospect rows and poll rows
+  (action buttons overlapped the name; they now sit on their own line),
+  reimbursement cards (amount, status and button move under the text), budget
+  and to-sign document rows (titles wrap), members table (phone shows name and
+  role only, no sideways scroll), Settings time zone picker (ran off the
+  card), housing stat tiles, platform admin chapters table and two-column
+  forms, plus a back-to-the-app link in the platform admin phone nav. All
+  changes are gated below the `md`/`sm` breakpoints; desktop is unchanged.
+  Not done: the Issues changes noted earlier for mobile, dialogs, dark mode.
+
 - **Development moved to a local Docker database (2026-12-20, USER DECISION —
   replaces "dev and prod are one database", 2026-12-12).** The user: "move
   all development accounts to dockers and keep them off of production. The
@@ -4086,6 +4852,197 @@ home in California the deadline would be 4pm for them."
   housing contract + payment surfaces.
 - **19.6 Server output in the recipient's zone**: reminder cron and notification/
   email text use personal ?? chapter zone.
+
+### Phase 20 — Requirements: who runs them, programs, life cycle, review (APPROVED IN PRINCIPLE by the user 2026-12-21)
+
+Captured from a design discussion with the user on 2026-12-21. The decisions
+below are the user's and are not to be relitigated. **The table/column
+sketches are proposals**: each sub-phase that changes schema or RLS still
+needs the §0 "stop and ask" confirmation of its migration before it is
+written. Build one sub-phase per task, in order; each must leave today's
+requirements working unchanged (a requirement with nobody named to run it
+behaves exactly as now: admins only).
+
+**The general form.** A program answers: *who must do what, by when, to earn
+or keep what.* Examples the design must cover without special-casing any
+group type:
+
+| Program | For | Firm? | Earns |
+|---|---|---|---|
+| New Member Program | status Candidate | Strict | Eligible for initiation |
+| Chapter obligations (dues, service, attendance) | Brothers | Flexible | Good standing |
+| Move-in checklist (housing corp) | Residents | Strict | Cleared to move in |
+| Officer handover | Outgoing officers | Flexible | Nothing, just tracked |
+
+#### Decisions (user, 2026-12-21)
+
+1. **Run by.** A requirement or a program is run by one or more positions
+   and/or subgroups (committees). Anyone who currently holds one of those
+   positions, or is a member of one of those subgroups, can see everyone's
+   progress and act on it (approve, mark complete, record payments). Access
+   follows the office/committee at turnover. Two holders of one position
+   (e.g. two house managers) are equals. All committee members are equal for
+   acting. Every action records who did it; a second person acting on the
+   same item gets "already handled by X" (compare-and-set, recurring finding
+   1) and no second notification.
+2. **Editing.** Only admins and the chair can edit a requirement (title, due
+   date, target, who it is for). Chair = holder(s) of a position it is run
+   by, or the holder of the `head_position_id` of a subgroup it is run by (no
+   head position set → admins only). **Only admins create and archive**
+   requirements and programs; the chair cannot add new ones.
+3. **Excuses.** An admin or the chair (not other committee members) can
+   excuse a person from one item, in strict programs too, and must record a
+   reason. It shows as "Excused" (distinct from Done) with who and why,
+   everywhere progress is shown. (Today's "Waive" becomes this.)
+4. **Who it is for.** Add status as an audience alongside all
+   active/roles/positions/subgroups. Support both status and a new member
+   class subgroup; default to status. Status/role audiences are kept current
+   automatically (no "Update members" press needed).
+5. **Programs.** A named set of requirements with defaults for who it is for
+   and who runs it (a single requirement may differ), a firmness setting
+   (*Flexible*: the people who run it act freely; *Strict*: nothing changes
+   once started, and each candidate class keeps the version it started
+   with), and an optional "what finishing earns" label. Progress is shown
+   across the set ("7 of 12"). Copy from another term works per program;
+   the copy is freely editable while it is a draft.
+6. **Life cycle: draft → published → locked.** Requirements for a term are
+   built as drafts (members see nothing), published in one deliberate step
+   (members are told once), then locked. After locking, *easier* changes
+   (later due date, lower target, excuse) are free; *harder* changes (add a
+   requirement, raise a target, earlier due date, wider audience) are
+   proposals with a reason that need approval, and affected members are
+   notified with the reason and a minimum notice period.
+   - Group setting **who approves**: the presiding officer, or a vote of the
+     executive board.
+   - Group setting **what passes** an executive board vote (majority of the
+     whole board / majority of those voting / two-thirds / unanimous) and
+     **what a tie means** (fails / presiding officer decides). Default: tie
+     fails.
+7. **Candidates.** Candidate requirements are non-negotiable and inform the
+   membership vote. The app does **not** block promoting an unfinished
+   candidate: it shows a readiness list (finished / excused and why /
+   missing) for the head of candidate education, and warns on the status
+   change ("Alex has 2 unfinished items") and lets it proceed. "If the
+   brothers approve someone without complete obligations then that's their
+   choice."
+8. **Unfinished obligations go to a review committee.** Group settings:
+   which subgroup reviews (for the pilot: the Honor Board, chaired by the
+   Sentinel position; may be off) and a **grace period** in days after the
+   due date before someone is referred. The committee sees member, what is
+   unfinished, how overdue, any excuses; records a decision with a note: no
+   action / new deadline / a follow-up obligation for that person only (a
+   fine = payment, or a task, with its own due date, run by the committee) /
+   change of status. The committee's decision is itself the approval for the
+   follow-up (no president/exec step). A committee member on the list cannot
+   see or decide their own case. The member is told they were referred and
+   why. Cases are visible to the committee, admins and that member only. An
+   unfinished follow-up returns to the same case, not a new one. The
+   recorded decision applies a status change directly.
+9. **How progress is recorded.** Four ways: an officer marks it; the member
+   says it is done; the member logs entries toward a number; automatic (from
+   attendance or payments). Per requirement: what an entry records (amount,
+   date, note, optionally another member) and who confirms each entry
+   (nobody / the people who run it / the other member named). **A claim that
+   names another person must be confirmed by that person**; unconfirmed
+   entries do not count; each named person counts once where the requirement
+   says so (e.g. "interview 10 brothers").
+10. **Attendance.** Events record which members attended: an officer marks
+    it, and members can check themselves in with a code that is valid only
+    during the event; the officer can override. New requirement kind
+    *attendance rate*: "attend at least N% of events in [a category | all]
+    this term", filled automatically. Only events that have happened count;
+    a member is measured from their join date; an excused absence is removed
+    from the count. For chapter meetings the presiding officer grants
+    excused absences.
+11. **Event categories.** A preset is created at setup (Chapter meeting,
+    Executive board meeting, Committee meeting, Community service,
+    Philanthropy, Social, Recruitment, Ritual, Other); presets can be
+    renamed, not removed. Admins can add, rename and archive others. Per
+    category: who runs it (position; for chapter meetings the pilot uses the
+    presiding officer) and an "attendance is taken" switch.
+12. **Permanent groups.** Every group gets an executive board (or
+    equivalent, renamable, may be empty) at setup; it cannot be removed. Its
+    members are the holders of positions an admin ticks, plus hand-added
+    people each marked voting or non-voting; votes count voting members.
+    Subgroups are never deleted and never duplicated: they are archived, and
+    names are unique within a group including archived ones (creating a name
+    that matches an archived subgroup offers to bring it back with its
+    history).
+13. **Core offices.** President, Vice President, Secretary, Treasurer, New
+    Member Educator, Social Chair, Recruitment Chair, and House Manager only
+    if the group has a house: cannot be deleted, can be renamed to the
+    organization's title (Commander, Recorder, …). This extends the existing
+    `system_position_roles` list (which lacks New Member Educator and Social
+    Chair) — verify every core office is created and locked at setup.
+14. **Office committees.** A per-position switch set when creating or
+    editing an office, off by default: "has a committee". When on, the
+    office has exactly one committee, which stays with the office through
+    turnover; the holder adds members and runs it.
+15. **Creating and editing requirements and programs is desktop only** for
+    now. On phones the manage list is read-only for those actions (acting on
+    members' progress still works on phones).
+
+#### Explicitly parked (revisit with minutes)
+
+Writing/approving minutes; the minute-taker setting (default Secretary; the
+presiding officer can reassign for one meeting); roll call as the first
+section of the minutes; the simple "draft, then approved at the next
+meeting" flow (user chose this over the fuller SPEC workflow). Until then,
+attendance at a meeting is marked on the event by whoever runs the category;
+roll call later becomes the place that same record is filled in.
+
+#### Sub-phases (build order)
+
+- **20.0 — Desktop screen designs (no schema).** Sample-data mock-ups of the
+  manage screen with programs, the requirement/program form, the readiness
+  list and the review committee, for the user to approve before 20.1.
+- **20.1 — Run by.** `requirement_managers` (requirement_id, position_id |
+  subgroup_id). SECURITY DEFINER helper `get_my_managed_requirement_ids()`;
+  RLS on assignments/progress entries widened to it with explicit WITH CHECK;
+  actions assert admin-or-runs-it (finding 5); edit asserts admin-or-chair;
+  "who did it" shown on rows; notifications to everyone who runs it via the
+  service role (finding 3). Unit tests for the permission resolution.
+- **20.2 — Excuses.** Rename waive → excuse, reason required, admin/chair
+  only, shown everywhere. **Members can ask for an excuse** (user,
+  2026-12-21): the member writes a reason, the request shows to the chair
+  and admins (and on the review committee's case), who grant or decline.
+- **20.3 — Programs.** `requirement_programs` (group_id, term_id, name,
+  firmness, earns_label, default audience, managers); `requirements.program_id`;
+  manage screen grouped by program; per-program copy; strict-program version
+  pinning per class.
+- **20.4 — Status audience + automatic assignment.** `audience_status_ids`;
+  assignment sync on membership/status/position/subgroup change; what
+  happens when someone leaves the audience mid-program (keep finished, drop
+  open — proposed, confirm with the user).
+- **20.5 — Draft → published → locked + change proposals.** Group settings
+  for approver, vote rule and tie rule; proposals; notices.
+- **20.6 — Permanent groups and core offices.** Executive board at setup,
+  members by position + hand-added with voting flag; archive-not-delete and
+  unique names for subgroups; core office list; office committees.
+- **20.7 — Entries that name another member, confirmed by them.**
+- **20.8 — Event categories + attendance + attendance-rate requirements.**
+- **20.9 — Readiness list and promotion warning.**
+- **20.10 — Review committee.** Settings, referral after grace period,
+  cases, decisions, follow-up obligations.
+
+#### Added while building 20.1 (not a user decision — veto if unwanted)
+
+Someone who runs a requirement cannot do the officer's part on **their own**
+assignment (approve their own hours, record their own dues, confirm
+themselves): another officer or an admin does it. Admins keep the
+unrestricted access they already had. Enforced in RLS/triggers and shown on
+the screen ("Yours: another officer confirms it").
+
+#### Open points (proposed defaults — confirm with the user when the sub-phase starts)
+
+- ~~Audience change mid-program~~ — settled by the user 2026-12-21: nothing
+  is dropped; unfinished items stay as they are but are void.
+- ~~A program that runs past one term carries open items~~ — settled by
+  the user 2026-12-21: programs and requirements belong to one term; each
+  term has its own, and earlier terms are never changed.
+- Finishing a program only shows "finished"; it never changes status by
+  itself.
+- Whether position-based executive board members are always voting.
 
 ## 15. Future considerations (beyond the approved 9–16 roadmap; captured 2026-07-23)
 

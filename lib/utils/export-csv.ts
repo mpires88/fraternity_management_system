@@ -3,6 +3,7 @@ type AssignmentExportRow = {
   requirement_title: string
   kind: string
   status: string
+  voided?: boolean
   progress: number
   amount_cents: number | null
   quota_target: number | null
@@ -49,6 +50,8 @@ export function buildRequirementsCsv(rows: AssignmentExportRow[]): string {
     let progressStr: string
     if (r.kind === 'payment') {
       progressStr = `$${(r.progress / 100).toFixed(2)}`
+    } else if (r.kind === 'attendance_rate') {
+      progressStr = `${r.progress}%`
     } else if (r.kind === 'quota') {
       progressStr = `${r.progress}`
     } else {
@@ -58,6 +61,8 @@ export function buildRequirementsCsv(rows: AssignmentExportRow[]): string {
     let targetStr: string
     if (r.kind === 'payment' && r.amount_cents) {
       targetStr = `$${(r.amount_cents / 100).toFixed(2)}`
+    } else if (r.kind === 'attendance_rate' && r.quota_target) {
+      targetStr = `${r.quota_target}%`
     } else if (r.kind === 'quota' && r.quota_target) {
       targetStr = `${r.quota_target} ${r.quota_unit ?? ''}`
     } else {
@@ -69,7 +74,9 @@ export function buildRequirementsCsv(rows: AssignmentExportRow[]): string {
         escapeCell(r.person_name),
         escapeCell(r.requirement_title),
         escapeCell(r.kind),
-        escapeCell(r.status),
+        // The stored value is still 'waived'; everyone reads it as excused.
+        // Void = they left before finishing; kept for the record, counts for nothing.
+        escapeCell(r.voided ? 'void' : r.status === 'waived' ? 'excused' : r.status),
         escapeCell(progressStr),
         escapeCell(targetStr.trim()),
         escapeCell(formatDate(r.due_at)),

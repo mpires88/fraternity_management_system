@@ -57,6 +57,64 @@ export const SETTINGS_REGISTRY: SettingDefinition[] = [
     lockable: false,
     national: false,
   },
+  // Whether candidates count as active members for "All active members"
+  // requirements. The chapter's own call (user decision 2026-12-21).
+  {
+    key: 'general.candidates_count_as_active',
+    label: 'Candidates count as active members',
+    lockable: false,
+    national: false,
+  },
+  // Hours after publishing in which an admin can still correct a
+  // requirement. The chapter's own call (user decision 2026-12-21).
+  {
+    key: 'general.requirement_fix_hours',
+    label: 'Time to correct a published requirement',
+    lockable: false,
+    national: false,
+  },
+  // Phase 20.5b: who approves a harder change to a published requirement,
+  // how the executive board votes, and how much warning members get. The
+  // chapter's own calls (user decisions 2026-12-21).
+  {
+    key: 'general.requirement_change_approver',
+    label: 'Who approves a harder requirement change',
+    lockable: false,
+    national: false,
+  },
+  {
+    key: 'general.requirement_change_notice_days',
+    label: 'Notice before a requirement change takes effect',
+    lockable: false,
+    national: false,
+  },
+  {
+    key: 'general.board_vote_rule',
+    label: 'What passes an executive board vote',
+    lockable: false,
+    national: false,
+  },
+  {
+    key: 'general.board_tie_rule',
+    label: 'What a tied executive board vote means',
+    lockable: false,
+    national: false,
+  },
+  // Phase 20.10: which subgroup reviews unfinished obligations (absent =
+  // off) and how long after the due date before someone is referred. The
+  // chapter's own calls (user decision 2026-12-21).
+  {
+    key: 'general.review_committee_subgroup_id',
+    label: 'Review committee',
+    lockable: false,
+    national: false,
+  },
+  {
+    key: 'general.review_grace_days',
+    label: 'Days after the due date before a referral',
+    lockable: false,
+    national: false,
+  },
 ]
 
 export type TierValues = {
@@ -436,4 +494,146 @@ export function handoverDays(effective: EffectiveSettings | null | undefined): n
     value <= MAX_HANDOVER_DAYS
     ? value
     : DEFAULT_HANDOVER_DAYS
+}
+
+/** The status slug of a candidate / pledge / new member. */
+export const CANDIDATE_STATUS_SLUG = 'candidate'
+
+/**
+ * Whether candidates count as active members, and so get every requirement
+ * that is for "All active members" (user decision 2026-12-21). Yes until the
+ * chapter says otherwise, which is how it worked before the setting existed.
+ * Read straight from the group's stored `settings`: no tier above the group
+ * sets it, and the SQL twin `requirement_audience_person_ids` reads the same
+ * place.
+ */
+export function groupOwnCandidatesCountAsActive(groupSettings: unknown): boolean {
+  const general = isRecord(groupSettings) ? groupSettings.general : null
+  return !(isRecord(general) && general.candidates_count_as_active === false)
+}
+
+/** The same, from resolved settings (only the group's own value counts). */
+export function candidatesCountAsActive(effective: EffectiveSettings | null | undefined): boolean {
+  const resolved = effective?.['general.candidates_count_as_active']
+  return !(resolved?.source === 'group' && resolved.value === false)
+}
+
+/** Platform default for `general.requirement_fix_hours`. */
+export const DEFAULT_FIX_WINDOW_HOURS = 48
+export const MAX_FIX_WINDOW_HOURS = 168
+
+const saneFixHours = (value: unknown): number =>
+  typeof value === 'number' &&
+  Number.isInteger(value) &&
+  value >= 0 &&
+  value <= MAX_FIX_WINDOW_HOURS
+    ? value
+    : DEFAULT_FIX_WINDOW_HOURS
+
+/**
+ * How many hours after publishing an admin can still correct a requirement
+ * (user decision 2026-12-21). 0 = locked the moment it is published. Read
+ * straight from the group's stored `settings`: no tier above the group sets
+ * it, and the SQL twin `requirement_fix_window(group_id)` reads the same place.
+ */
+export function groupOwnFixWindowHours(groupSettings: unknown): number {
+  const general = isRecord(groupSettings) ? groupSettings.general : null
+  return saneFixHours(isRecord(general) ? general.requirement_fix_hours : undefined)
+}
+
+/** The same, from resolved settings (only the group's own value counts). */
+export function fixWindowHours(effective: EffectiveSettings | null | undefined): number {
+  const resolved = effective?.['general.requirement_fix_hours']
+  return saneFixHours(resolved?.source === 'group' ? resolved.value : undefined)
+}
+
+/*
+ * Phase 20.5b: change proposals. The group's own settings; the database
+ * reads the same stored values (`group_general_choice`,
+ * `requirement_change_notice`, migration 20261221000012).
+ */
+
+export const CHANGE_APPROVERS = ['presiding_officer', 'exec_board'] as const
+export type ChangeApprover = (typeof CHANGE_APPROVERS)[number]
+export const BOARD_VOTE_RULES = [
+  'majority_all',
+  'majority_voting',
+  'two_thirds',
+  'unanimous',
+] as const
+export type BoardVoteRule = (typeof BOARD_VOTE_RULES)[number]
+export const BOARD_TIE_RULES = ['fails', 'presiding_decides'] as const
+export type BoardTieRule = (typeof BOARD_TIE_RULES)[number]
+
+export const DEFAULT_CHANGE_NOTICE_DAYS = 7
+export const MAX_CHANGE_NOTICE_DAYS = 30
+
+function ownChoice<T extends string>(
+  effective: EffectiveSettings | null | undefined,
+  key: string,
+  allowed: readonly T[],
+  fallback: T
+): T {
+  const resolved = effective?.[key]
+  const value = resolved?.source === 'group' ? resolved.value : undefined
+  return allowed.includes(value as T) ? (value as T) : fallback
+}
+
+/** Who approves a harder change: the presiding officer unless the group chose the board. */
+export function changeApprover(effective: EffectiveSettings | null | undefined): ChangeApprover {
+  return ownChoice(
+    effective,
+    'general.requirement_change_approver',
+    CHANGE_APPROVERS,
+    'presiding_officer'
+  )
+}
+
+export function boardVoteRule(effective: EffectiveSettings | null | undefined): BoardVoteRule {
+  return ownChoice(effective, 'general.board_vote_rule', BOARD_VOTE_RULES, 'majority_all')
+}
+
+export function boardTieRule(effective: EffectiveSettings | null | undefined): BoardTieRule {
+  return ownChoice(effective, 'general.board_tie_rule', BOARD_TIE_RULES, 'fails')
+}
+
+/** Days of warning members get before a date set by an approved change. */
+export function changeNoticeDays(effective: EffectiveSettings | null | undefined): number {
+  const resolved = effective?.['general.requirement_change_notice_days']
+  const value = resolved?.source === 'group' ? resolved.value : undefined
+  return typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= 0 &&
+    value <= MAX_CHANGE_NOTICE_DAYS
+    ? value
+    : DEFAULT_CHANGE_NOTICE_DAYS
+}
+
+/*
+ * Phase 20.10: the review committee. The group's own settings; the database
+ * reads the same stored values (`review_committee_subgroup`, `review_grace`,
+ * migration 20261221000016).
+ */
+export const DEFAULT_REVIEW_GRACE_DAYS = 7
+export const MAX_REVIEW_GRACE_DAYS = 60
+
+/** The subgroup that reviews unfinished obligations; null = off. */
+export function reviewCommitteeSubgroupId(
+  effective: EffectiveSettings | null | undefined
+): string | null {
+  const resolved = effective?.['general.review_committee_subgroup_id']
+  const value = resolved?.source === 'group' ? resolved.value : undefined
+  return typeof value === 'string' && value.length > 0 ? value : null
+}
+
+/** Days after the due date before someone is referred. */
+export function reviewGraceDays(effective: EffectiveSettings | null | undefined): number {
+  const resolved = effective?.['general.review_grace_days']
+  const value = resolved?.source === 'group' ? resolved.value : undefined
+  return typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= 0 &&
+    value <= MAX_REVIEW_GRACE_DAYS
+    ? value
+    : DEFAULT_REVIEW_GRACE_DAYS
 }

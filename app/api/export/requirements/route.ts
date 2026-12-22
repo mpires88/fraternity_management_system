@@ -41,9 +41,7 @@ export async function GET(request: NextRequest) {
   const reqIds = requirements.map((r) => r.id)
   const { data: assignments } = await supabase
     .from('requirement_assignments')
-    .select(
-      'requirement_id, status, progress, completed_at, note, persons!requirement_assignments_person_id_fkey(full_name)'
-    )
+    .select('*, persons!requirement_assignments_person_id_fkey(full_name)')
     .in('requirement_id', reqIds)
     .order('created_at')
 
@@ -60,6 +58,7 @@ export async function GET(request: NextRequest) {
       requirement_title: req?.title ?? '',
       kind: req?.kind ?? '',
       status: a.status ?? 'pending',
+      voided: Boolean(a.voided_at),
       progress: a.progress ?? 0,
       amount_cents: req?.amount_cents ?? null,
       quota_target: req?.quota_target ?? null,

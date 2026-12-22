@@ -1,31 +1,38 @@
 'use client'
 
-import { Check, CheckCheck, DollarSign, ShieldCheck, ThumbsDown, ThumbsUp, X } from 'lucide-react'
+import { Layers, ShieldCheck, Users } from 'lucide-react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState, useTransition } from 'react'
 import {
+  declineExcuseRequest,
+  excuseAssignment,
+  grantExcuseRequest,
+} from '@/actions/requirements/excuse.action'
+import {
   approveProgressEntry,
   bulkMarkAttendance,
+  markAssignmentComplete,
   recordPayment,
   rejectProgressEntry,
-  updateAssignmentStatus,
   verifyAssignment,
-  waiveAssignment,
 } from '@/actions/requirements/manage-requirement.action'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
+import { PILL, PILL_BRAND, PILL_QUIET } from '@/components/home/pill-styles'
+import { MemberAvatar } from '@/components/shared/member-avatar'
+import { FIELD_INPUT, FIELD_LABEL, FormDialog } from '@/components/ui/form-dialog'
 import { ChapterDayText, DeadlineText } from '@/components/ui/zoned-time'
+import type { PendingExcuseRequest } from '@/dal/requirement-excuses'
 import type { ProgressEntryRow, RequirementDetailRow } from '@/dal/requirements'
+import { type RateSummaryRow, rateCountsLine, rateRuleLabel } from '@/lib/utils/attendance-rate'
 import { todayLocal } from '@/lib/utils/dates'
+import { formatCents } from '@/lib/utils/home'
+import {
+  type EntryConfirmation,
+  entryAmountLabel,
+  entryConfirmationSummary,
+  splitWaitingEntries,
+} from '@/lib/utils/requirement-entries'
+import { EXCUSE_REASON_MAX, excusedLine, isUsableReason } from '@/lib/utils/requirement-excuses'
 
 type Requirement = {
   id: string
@@ -38,11 +45,17 @@ type Requirement = {
   quota_target: number | null
   quota_unit: string | null
   requires_verification: boolean
+  entry_confirmation?: EntryConfirmation
+  count_each_person_once?: boolean
   assign_to: string
   is_active: boolean
 }
 
+/** What the requirement pages show about the program a requirement is in. */
+export type ProgramInfo = { name: string; firmness: string; earns_label: string | null }
+
 type PendingEntry = ProgressEntryRow & {
+  person_id: string
   person_name: string
   assignment_progress: number
 }
@@ -50,52 +63,136 @@ type PendingEntry = ProgressEntryRow & {
 type Props = {
   requirement: Requirement
   assignees: RequirementDetailRow[]
+  /** People who left the audience before finishing. Shown, never counted. */
+  voided?: RequirementDetailRow[]
   pendingEntries: PendingEntry[]
+  /** Members who asked to be excused. Only admins and the chair are sent any. */
+  excuseRequests: PendingExcuseRequest[]
+  /** The program it is part of, if any. */
+  program: ProgramInfo | null
+  /** Names of the offices and committees that run it; empty = admins only. */
+  runBy: string
+  viewerPersonId: string
+  /** Admins are unrestricted. Everyone else here runs it, and never acts on their own row. */
+  isAdmin: boolean
+  /** Admins and the chair may excuse people. */
+  canExcuse: boolean
+  /** The viewer's own part of this requirement. */
+  myPartHref: string
+  /** attendance rate: each member's count, by assignment id */
+  rateSummary?: Record<string, RateSummaryRow>
+  /** attendance rate: the category whose events count; null = all */
+  rateCategoryName?: string | null
 }
 
-const STATUS_LABELS: Record<string, string> = {
-  pending: 'Pending',
-  in_progress: 'In Progress',
-  submitted: 'Submitted',
-  complete: 'Complete',
-  waived: 'Waived',
+const KIND_LABELS: Record<string, string> = {
+  task: 'Task',
+  payment: 'Payment',
+  attendance: 'Attendance',
+  quota: 'Quota',
+  attendance_rate: 'Attendance rate',
 }
 
-function statusVariant(s: string): 'default' | 'secondary' | 'outline' | 'destructive' {
-  switch (s) {
-    case 'complete':
-      return 'secondary'
-    case 'waived':
-      return 'outline'
-    case 'submitted':
-      return 'default'
-    default:
-      return 'outline'
-  }
+const STATUS_PILL = 'rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap shrink-0'
+
+const STATUS: Record<string, { label: string; tone: string }> = {
+  pending: { label: 'Not started', tone: 'bg-muted text-muted-foreground' },
+  in_progress: { label: 'In progress', tone: 'bg-brand/10 text-brand' },
+  submitted: { label: 'Waiting for you', tone: 'bg-warning/15 text-warning' },
+  complete: { label: 'Done', tone: 'bg-success/15 text-success' },
+  waived: { label: 'Excused', tone: 'bg-muted text-muted-foreground' },
 }
+
+const HEADING = 'text-base font-semibold tracking-tight mb-2.5'
+const CARD = 'rounded-2xl border border-border bg-card'
+const ERROR_BANNER =
+  'rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive'
+const ROW_ACTION = `${PILL} px-3 py-1 text-xs disabled:opacity-50`
 
 function formatDate(iso: string | null) {
-  if (!iso) return '—'
+  if (!iso) return ''
   // A bare date (occurred_on) is a calendar day, not an instant: parsing it as
   // UTC midnight showed the day before in US zones
   const timeZone = /^\d{4}-\d{2}-\d{2}$/.test(iso) ? 'UTC' : undefined
   return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone })
 }
 
-export function RequirementDetailView({ requirement: req, assignees, pendingEntries }: Props) {
+const isClosed = (status: string) => status === 'complete' || status === 'waived'
+
+/** What an officer sees for one requirement: everyone it was given to, and what each still owes. */
+export function RequirementDetailView({
+  requirement: req,
+  assignees,
+  voided = [],
+  pendingEntries,
+  excuseRequests,
+  program,
+  runBy,
+  viewerPersonId,
+  isAdmin,
+  canExcuse,
+  myPartHref,
+  rateSummary,
+  rateCategoryName,
+}: Props) {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
+  const [error, setError] = useState<string | null>(null)
   const [selected, setSelected] = useState<Set<string>>(new Set())
-  const [waiveId, setWaiveId] = useState<string | null>(null)
-  const [waiveNote, setWaiveNote] = useState('')
-  const [paymentTarget, setPaymentTarget] = useState<string | null>(null)
+  const [excuseTarget, setExcuseTarget] = useState<RequirementDetailRow | null>(null)
+  const [excuseReason, setExcuseReason] = useState('')
+  const [declineTarget, setDeclineTarget] = useState<PendingExcuseRequest | null>(null)
+  const [declineNote, setDeclineNote] = useState('')
+  const [paymentTarget, setPaymentTarget] = useState<RequirementDetailRow | null>(null)
   const [paymentAmount, setPaymentAmount] = useState('')
   const [paymentNote, setPaymentNote] = useState('')
 
-  const completed = assignees.filter((a) => a.status === 'complete' || a.status === 'waived')
   const isAttendance = req.kind === 'attendance'
   const isPayment = req.kind === 'payment'
-  const pendingAssignees = assignees.filter((a) => a.status !== 'complete' && a.status !== 'waived')
+  const isQuota = req.kind === 'quota'
+  const isRate = req.kind === 'attendance_rate'
+  // Entries that name another member wait on that member, not on the officers.
+  const waiting = splitWaitingEntries(pendingEntries)
+  const entrySummary = isQuota
+    ? entryConfirmationSummary(
+        req.entry_confirmation ?? 'runners',
+        req.count_each_person_once ?? false
+      )
+    : null
+  const unit = req.quota_unit ?? ''
+
+  const doneCount = assignees.filter((a) => a.status === 'complete').length
+  const waivedCount = assignees.filter((a) => a.status === 'waived').length
+  const openAssignees = assignees.filter((a) => !isClosed(a.status))
+  // Waiting on the officers: a finished item to confirm, an entry to approve,
+  // or a request to be excused.
+  const askedIds = new Set(excuseRequests.map((r) => r.assignment_id))
+  const entryPersonIds = new Set(waiting.forOfficers.map((e) => e.person_id))
+  const waitingCount = openAssignees.filter(
+    (a) => a.status === 'submitted' || askedIds.has(a.id) || entryPersonIds.has(a.person_id)
+  ).length
+  /** Someone who runs it handles everyone's part but their own. */
+  const canActOn = (personId: string) => isAdmin || personId !== viewerPersonId
+  const selectable = openAssignees.filter((a) => canActOn(a.person_id))
+  const hasOwnRow = !isAdmin && assignees.some((a) => a.person_id === viewerPersonId)
+  const openCount = openAssignees.length - waitingCount
+  const closedCount = doneCount + waivedCount
+  const percent = assignees.length > 0 ? Math.round((closedCount / assignees.length) * 100) : 0
+  const allSelected = selectable.length > 0 && selected.size === selectable.length
+
+  /** Runs an action, shows its error if it fails, and refreshes the list if it works. */
+  function run(action: () => Promise<{ success: boolean; error?: string }>, onDone?: () => void) {
+    setError(null)
+    startTransition(async () => {
+      const result = await action()
+      if (!result.success) {
+        setError(result.error ?? 'That did not work. Please try again.')
+        return
+      }
+      onDone?.()
+      router.refresh()
+    })
+  }
 
   function toggleSelect(id: string) {
     setSelected((prev) => {
@@ -107,396 +204,717 @@ export function RequirementDetailView({ requirement: req, assignees, pendingEntr
   }
 
   function toggleSelectAll() {
-    if (selected.size === pendingAssignees.length) {
-      setSelected(new Set())
-    } else {
-      setSelected(new Set(pendingAssignees.map((a) => a.id)))
-    }
+    setSelected(allSelected ? new Set() : new Set(selectable.map((a) => a.id)))
   }
 
   function handleBulkAttendance() {
     const ids = [...selected]
     if (ids.length === 0) return
-    startTransition(async () => {
-      await bulkMarkAttendance({ assignmentIds: ids })
-      setSelected(new Set())
-      router.refresh()
-    })
+    run(
+      () => bulkMarkAttendance({ assignmentIds: ids }),
+      () => setSelected(new Set())
+    )
   }
 
-  function handleMarkComplete(assignmentId: string) {
-    startTransition(async () => {
-      await updateAssignmentStatus({ assignmentId, status: 'complete' })
-      router.refresh()
-    })
+  function handleExcuse() {
+    if (!excuseTarget || !isUsableReason(excuseReason)) return
+    const assignmentId = excuseTarget.id
+    run(
+      () => excuseAssignment({ assignmentId, reason: excuseReason }),
+      () => setExcuseTarget(null)
+    )
   }
 
-  function handleVerify(assignmentId: string) {
-    startTransition(async () => {
-      await verifyAssignment({ assignmentId })
-      router.refresh()
-    })
+  function handleDecline() {
+    if (!declineTarget) return
+    const requestId = declineTarget.id
+    run(
+      () => declineExcuseRequest({ requestId, note: declineNote.trim() || null }),
+      () => setDeclineTarget(null)
+    )
   }
 
-  function handleWaive() {
-    if (!waiveId) return
-    startTransition(async () => {
-      await waiveAssignment({ assignmentId: waiveId, note: waiveNote })
-      setWaiveId(null)
-      setWaiveNote('')
-      router.refresh()
-    })
-  }
+  const paymentCents = Math.round(Number.parseFloat(paymentAmount) * 100)
+  const paymentValid = !Number.isNaN(paymentCents) && paymentCents > 0
 
   function handleRecordPayment() {
-    if (!paymentTarget) return
-    const cents = Math.round(Number.parseFloat(paymentAmount) * 100)
-    if (Number.isNaN(cents) || cents <= 0) return
-    startTransition(async () => {
-      await recordPayment({
-        assignmentId: paymentTarget,
-        amount: cents,
-        occurredOn: todayLocal(),
-        note: paymentNote || null,
-      })
-      setPaymentTarget(null)
-      setPaymentAmount('')
-      setPaymentNote('')
-      router.refresh()
-    })
+    if (!paymentTarget || !paymentValid) return
+    const assignmentId = paymentTarget.id
+    run(
+      () =>
+        recordPayment({
+          assignmentId,
+          amount: paymentCents,
+          occurredOn: todayLocal(),
+          note: paymentNote || null,
+        }),
+      () => setPaymentTarget(null)
+    )
   }
 
-  function handleApprove(entryId: string) {
-    startTransition(async () => {
-      await approveProgressEntry({ entryId })
-      router.refresh()
-    })
+  /** The line under a person's name: how far along they are, and any note. */
+  function detail(a: RequirementDetailRow): string {
+    const parts: string[] = []
+    if (isQuota && req.quota_target) parts.push(`${a.progress} of ${req.quota_target} ${unit}`)
+    if (isRate) {
+      const counts = rateSummary?.[a.id]
+      parts.push(counts ? rateCountsLine(counts) : `${a.progress}%`)
+    }
+    if (isPayment)
+      parts.push(`${formatCents(a.progress)} of ${formatCents(req.amount_cents ?? 0)} paid`)
+    if (a.status === 'complete' && a.completed_at) {
+      parts.push(
+        a.verified_by_name
+          ? `Done ${formatDate(a.completed_at)}, confirmed by ${a.verified_by_name}`
+          : `Done ${formatDate(a.completed_at)}`
+      )
+    }
+    if (a.status === 'waived') parts.push(excusedLine(a.verified_by_name, a.note))
+    else if (a.note) parts.push(a.note)
+    return parts.join(' · ')
   }
 
-  function handleReject(entryId: string) {
-    startTransition(async () => {
-      await rejectProgressEntry({ entryId })
-      router.refresh()
-    })
-  }
+  const stats = [
+    { label: 'Done', value: doneCount, tone: 'text-success' },
+    { label: 'Waiting for you', value: waitingCount, tone: 'text-warning' },
+    { label: 'Still open', value: openCount, tone: 'text-foreground' },
+    { label: 'Excused', value: waivedCount, tone: 'text-muted-foreground' },
+  ]
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-7">
       <div>
-        <div className="flex items-center gap-3">
-          <h1 className="text-2xl font-bold text-foreground">{req.title}</h1>
-          <Badge variant="outline">{req.kind}</Badge>
-          {!req.is_active && <Badge variant="destructive">Archived</Badge>}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          <h1 className="text-[28px] leading-tight font-semibold tracking-tight text-foreground">
+            {req.title}
+          </h1>
+          {!req.is_active && (
+            <span className={`${STATUS_PILL} bg-muted text-muted-foreground`}>Archived</span>
+          )}
         </div>
-        {req.description && <p className="text-sm text-muted-foreground mt-1">{req.description}</p>}
-        <div className="flex items-center gap-4 mt-3 text-sm text-muted-foreground">
-          {req.due_at && (
-            <span>
-              Due <DeadlineText iso={req.due_at} />
-            </span>
-          )}
+        <p className="text-sm text-muted-foreground mt-0.5">
+          {KIND_LABELS[req.kind] ?? req.kind}
+          {isPayment && req.amount_cents ? ` · ${formatCents(req.amount_cents)} each` : ''}
+          {isQuota && req.quota_target ? ` · ${req.quota_target} ${unit} each` : ''}
+          {isRate ? ` · ${rateRuleLabel(req.quota_target, rateCategoryName ?? null)}` : ''}
+          {entrySummary ? ` · ${entrySummary}` : ''}
           {req.occurs_at && (
-            <span>
-              Event <ChapterDayText iso={req.occurs_at} />
-            </span>
+            <>
+              {' · Held '}
+              <ChapterDayText iso={req.occurs_at} />
+            </>
           )}
-          {isPayment && req.amount_cents && <span>${(req.amount_cents / 100).toFixed(2)}</span>}
-          {req.kind === 'quota' && req.quota_target && (
-            <span>
-              Target: {req.quota_target} {req.quota_unit ?? ''}
-            </span>
+          {req.due_at && (
+            <>
+              {' · Due '}
+              <DeadlineText iso={req.due_at} />
+            </>
           )}
-          {req.requires_verification && (
-            <span className="flex items-center gap-1">
-              <ShieldCheck size={13} />
-              Requires verification
-            </span>
+        </p>
+        <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1">
+          {program && <ProgramTag program={program} />}
+          {runBy && (
+            <p className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground">
+              <Users size={14} className="text-brand" />
+              Run by {runBy}
+            </p>
           )}
-          <span>
-            {completed.length}/{assignees.length} complete
-          </span>
+          {req.requires_verification && !isQuota && (
+            <p className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground">
+              <ShieldCheck size={14} className="text-brand" />
+              An officer confirms each one before it counts as done
+            </p>
+          )}
         </div>
       </div>
 
-      {isAttendance && pendingAssignees.length > 0 && (
-        <div className="flex items-center gap-3">
-          <Button onClick={handleBulkAttendance} disabled={selected.size === 0 || isPending}>
-            <CheckCheck size={14} data-icon="inline-start" />
-            Mark {selected.size} present
-          </Button>
-          <Button variant="outline" size="sm" onClick={toggleSelectAll}>
-            {selected.size === pendingAssignees.length ? 'Deselect all' : 'Select all pending'}
-          </Button>
+      {req.description && (
+        <div className={`${CARD} max-w-3xl px-5 py-4 text-sm text-foreground whitespace-pre-wrap`}>
+          {req.description}
         </div>
       )}
 
-      {pendingEntries.length > 0 && (
-        <Card className="p-4">
-          <h3 className="text-sm font-semibold text-foreground mb-3">
-            Pending Approval ({pendingEntries.length})
-          </h3>
-          <div className="space-y-2">
-            {pendingEntries.map((entry) => (
-              <div
-                key={entry.id}
-                className="flex items-center justify-between py-2 px-3 bg-muted/50 rounded-lg"
-              >
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-foreground">{entry.person_name}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {req.kind === 'payment'
-                      ? `$${(entry.amount / 100).toFixed(2)}`
-                      : `${entry.amount} ${req.quota_unit ?? 'units'}`}
-                    {' · '}
-                    {formatDate(entry.occurred_on)}
-                    {entry.note && ` · ${entry.note}`}
-                  </p>
-                </div>
-                <div className="flex items-center gap-1 shrink-0">
-                  <Button
-                    size="icon-xs"
-                    variant="ghost"
-                    onClick={() => handleApprove(entry.id)}
-                    disabled={isPending}
-                    title="Approve"
-                  >
-                    <ThumbsUp size={13} />
-                  </Button>
-                  <Button
-                    size="icon-xs"
-                    variant="ghost"
-                    onClick={() => handleReject(entry.id)}
-                    disabled={isPending}
-                    title="Reject"
-                  >
-                    <ThumbsDown size={13} />
-                  </Button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </Card>
+      {error && !excuseTarget && !declineTarget && !paymentTarget && (
+        <div role="alert" className={ERROR_BANNER}>
+          {error}
+        </div>
       )}
 
-      <Card>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              {isAttendance && <TableHead className="w-10" />}
-              <TableHead>Name</TableHead>
-              <TableHead>Status</TableHead>
-              {req.kind === 'quota' && <TableHead>Progress</TableHead>}
-              {isPayment && <TableHead>Paid</TableHead>}
-              <TableHead>Completed</TableHead>
-              <TableHead>Note</TableHead>
-              <TableHead className="text-right">Actions</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
+      {hasOwnRow && (
+        <p className="rounded-xl bg-muted px-4 py-3 text-[13px] text-muted-foreground">
+          You run this requirement and it also applies to you. Another officer confirms your own
+          part.{' '}
+          <Link href={myPartHref} className="font-semibold text-brand hover:underline">
+            See your own part
+          </Link>
+        </p>
+      )}
+
+      <div className={`${CARD} px-5 py-5 md:px-6`}>
+        <div className="flex items-baseline justify-between gap-3">
+          <p className="text-sm font-semibold text-foreground">
+            {closedCount} of {assignees.length} finished
+          </p>
+          <p className="text-sm text-muted-foreground tabular-nums">{percent}%</p>
+        </div>
+        <div className="mt-2.5 h-2 rounded-full bg-muted overflow-hidden">
+          <div className="h-full rounded-full bg-brand" style={{ width: `${percent}%` }} />
+        </div>
+        <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-4">
+          {stats.map((s) => (
+            <div key={s.label}>
+              <dd className={`text-2xl font-semibold tracking-tight tabular-nums ${s.tone}`}>
+                {s.value}
+              </dd>
+              <dt className="text-[13px] text-muted-foreground">{s.label}</dt>
+            </div>
+          ))}
+        </dl>
+      </div>
+
+      {excuseRequests.length > 0 && (
+        <section>
+          <h2 className={HEADING}>Asked to be excused</h2>
+          <ul className={`${CARD} divide-y divide-border overflow-hidden`}>
+            {excuseRequests.map((request) => (
+              <li
+                key={request.id}
+                className="flex flex-wrap items-start gap-x-3.5 gap-y-2.5 px-4 py-3.5 md:flex-nowrap md:px-5"
+              >
+                <MemberAvatar fullName={request.person_name} size="md" className="shrink-0" />
+                <span className="flex-1 min-w-0">
+                  <span className="block text-sm font-semibold text-foreground">
+                    {request.person_name}
+                    <span className="ml-2 text-[13px] font-normal text-muted-foreground">
+                      asked {formatDate(request.created_at)}
+                    </span>
+                  </span>
+                  <span className="mt-0.5 block text-sm text-foreground whitespace-pre-wrap break-words">
+                    {request.reason}
+                  </span>
+                </span>
+                {canActOn(request.person_id) ? (
+                  <span className="flex basis-full items-center gap-2 pl-[50px] md:basis-auto md:pl-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setError(null)
+                        setDeclineTarget(request)
+                        setDeclineNote('')
+                      }}
+                      disabled={isPending}
+                      className={`${ROW_ACTION} ${PILL_QUIET}`}
+                    >
+                      Decline
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => run(() => grantExcuseRequest({ requestId: request.id }))}
+                      disabled={isPending}
+                      className={`${ROW_ACTION} ${PILL_BRAND}`}
+                    >
+                      Excuse
+                    </button>
+                  </span>
+                ) : (
+                  <span className="basis-full pl-[50px] text-[13px] text-muted-foreground md:basis-auto md:pl-0">
+                    Yours: another officer answers it
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {waiting.forNamed.length > 0 && (
+        <section>
+          <h2 className={HEADING}>Waiting for the other member</h2>
+          <ul className={`${CARD} divide-y divide-border overflow-hidden`}>
+            {waiting.forNamed.map((entry) => (
+              <li
+                key={entry.id}
+                className="flex flex-wrap items-center gap-x-3.5 gap-y-2.5 px-4 py-3 md:flex-nowrap md:px-5"
+              >
+                <MemberAvatar fullName={entry.person_name} size="md" className="shrink-0" />
+                <span className="flex-1 min-w-0">
+                  <span className="block text-sm font-semibold text-foreground truncate">
+                    {entry.person_name}
+                  </span>
+                  <span className="block text-[13px] text-muted-foreground md:truncate">
+                    {[
+                      entryAmountLabel(entry.amount, unit, entry.with_person_name),
+                      formatDate(entry.occurred_on),
+                      entry.note,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </span>
+                  <span className="block text-[13px] text-muted-foreground">
+                    {entry.with_person_name ?? 'The member named'} has not confirmed it yet
+                  </span>
+                </span>
+                {canActOn(entry.person_id) && (
+                  <span className="flex basis-full items-center gap-2 pl-[50px] md:basis-auto md:pl-0">
+                    <button
+                      type="button"
+                      onClick={() => run(() => rejectProgressEntry({ entryId: entry.id }))}
+                      disabled={isPending}
+                      className={`${ROW_ACTION} ${PILL_QUIET}`}
+                    >
+                      Remove
+                    </button>
+                    {isAdmin && (
+                      <button
+                        type="button"
+                        onClick={() => run(() => approveProgressEntry({ entryId: entry.id }))}
+                        disabled={isPending}
+                        className={`${ROW_ACTION} ${PILL_QUIET}`}
+                      >
+                        Confirm for them
+                      </button>
+                    )}
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {waiting.forOfficers.length > 0 && (
+        <section>
+          <h2 className={HEADING}>Waiting for your approval</h2>
+          <ul className={`${CARD} divide-y divide-border overflow-hidden`}>
+            {waiting.forOfficers.map((entry) => (
+              <li
+                key={entry.id}
+                className="flex flex-wrap items-center gap-x-3.5 gap-y-2.5 px-4 py-3 md:flex-nowrap md:px-5"
+              >
+                <MemberAvatar fullName={entry.person_name} size="md" className="shrink-0" />
+                <span className="flex-1 min-w-0">
+                  <span className="block text-sm font-semibold text-foreground truncate">
+                    {entry.person_name}
+                  </span>
+                  <span className="block text-[13px] text-muted-foreground md:truncate">
+                    {[
+                      isPayment ? formatCents(entry.amount) : `${entry.amount} ${unit || 'units'}`,
+                      formatDate(entry.occurred_on),
+                      entry.note,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </span>
+                </span>
+                {!canActOn(entry.person_id) && (
+                  <span className="basis-full pl-[50px] text-[13px] text-muted-foreground md:basis-auto md:pl-0">
+                    Yours: another officer approves it
+                  </span>
+                )}
+                <span
+                  className={`flex basis-full items-center gap-2 pl-[50px] md:basis-auto md:pl-0 ${canActOn(entry.person_id) ? '' : 'hidden'}`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => run(() => rejectProgressEntry({ entryId: entry.id }))}
+                    disabled={isPending}
+                    className={`${ROW_ACTION} ${PILL_QUIET}`}
+                  >
+                    Decline
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => run(() => approveProgressEntry({ entryId: entry.id }))}
+                    disabled={isPending}
+                    className={`${ROW_ACTION} ${PILL_BRAND}`}
+                  >
+                    Approve
+                  </button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section>
+        <div className="mb-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <h2 className="text-base font-semibold tracking-tight">Everyone</h2>
+          {isAttendance && selectable.length > 0 && (
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={toggleSelectAll}
+                className={`${ROW_ACTION} ${PILL_QUIET}`}
+              >
+                {allSelected ? 'Clear selection' : 'Select everyone left'}
+              </button>
+              <button
+                type="button"
+                onClick={handleBulkAttendance}
+                disabled={selected.size === 0 || isPending}
+                className={`${ROW_ACTION} ${PILL_BRAND}`}
+              >
+                {selected.size === 0 ? 'Mark present' : `Mark ${selected.size} present`}
+              </button>
+            </div>
+          )}
+        </div>
+
+        {assignees.length === 0 ? (
+          <div className={`${CARD} px-5 py-10 text-center`}>
+            <p className="text-sm font-semibold text-foreground">Nobody has this yet</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              When this requirement is given to members, they show up here.
+            </p>
+          </div>
+        ) : (
+          <ul className={`${CARD} divide-y divide-border overflow-hidden`}>
             {assignees.map((a) => {
-              const isDone = a.status === 'complete' || a.status === 'waived'
-              const isSubmitted = a.status === 'submitted'
+              const closed = isClosed(a.status)
+              const submitted = a.status === 'submitted'
+              // A rate is never "not started": say where the member stands.
+              const status =
+                isRate && !closed
+                  ? a.progress >= (req.quota_target ?? 0)
+                    ? { label: 'At the mark', tone: 'bg-success/15 text-success' }
+                    : {
+                        label: `Below ${req.quota_target ?? 0}%`,
+                        tone: 'bg-warning/15 text-warning',
+                      }
+                  : (STATUS[a.status] ?? { label: a.status, tone: STATUS.pending.tone })
+              const sub = detail(a)
+              const quotaPercent =
+                isQuota && req.quota_target && req.quota_target > 0
+                  ? Math.min((a.progress / req.quota_target) * 100, 100)
+                  : isRate
+                    ? Math.min(a.progress, 100)
+                    : null
+              const mayAct = canActOn(a.person_id)
+              const canVerify = submitted && req.requires_verification
+              const canPay = isPayment && !closed
+              // A rate is counted from event attendance, never marked by hand.
+              const canMarkDone = !closed && !submitted && !isPayment && !isRate
 
               return (
-                <TableRow key={a.id} className={isDone ? 'opacity-60' : ''}>
+                <li
+                  key={a.id}
+                  className="flex flex-wrap items-center gap-x-3.5 gap-y-2.5 px-4 py-3 md:flex-nowrap md:px-5"
+                >
                   {isAttendance && (
-                    <TableCell>
-                      {!isDone && (
-                        <input
-                          type="checkbox"
-                          checked={selected.has(a.id)}
-                          onChange={() => toggleSelect(a.id)}
-                          className="rounded border-input"
-                        />
-                      )}
-                    </TableCell>
+                    <input
+                      type="checkbox"
+                      aria-label={`Select ${a.person_name}`}
+                      checked={selected.has(a.id)}
+                      onChange={() => toggleSelect(a.id)}
+                      disabled={closed || !mayAct}
+                      className="h-4 w-4 shrink-0 rounded border-input accent-brand disabled:opacity-30"
+                    />
                   )}
-                  <TableCell className="font-medium">{a.person_name}</TableCell>
-                  <TableCell>
-                    <Badge variant={statusVariant(a.status)}>
-                      {STATUS_LABELS[a.status] ?? a.status}
-                    </Badge>
-                  </TableCell>
-                  {req.kind === 'quota' && (
-                    <TableCell>
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm">
-                          {a.progress}/{req.quota_target}
-                        </span>
-                        {req.quota_target && req.quota_target > 0 && (
-                          <div className="w-16 h-1.5 bg-muted rounded-full overflow-hidden">
-                            <div
-                              className="h-full bg-brand rounded-full"
-                              style={{
-                                width: `${Math.min((a.progress / req.quota_target) * 100, 100)}%`,
-                              }}
-                            />
-                          </div>
-                        )}
-                      </div>
-                    </TableCell>
-                  )}
-                  {isPayment && (
-                    <TableCell>
-                      <span className="text-sm">
-                        ${(a.progress / 100).toFixed(2)} / $
-                        {((req.amount_cents ?? 0) / 100).toFixed(2)}
+                  <MemberAvatar
+                    fullName={a.person_name}
+                    size="md"
+                    className={`shrink-0 ${closed ? 'opacity-60' : ''}`}
+                  />
+                  <span className="flex-1 min-w-0">
+                    <span
+                      className={`block text-sm font-semibold truncate ${closed ? 'text-muted-foreground' : 'text-foreground'}`}
+                    >
+                      {a.person_name}
+                    </span>
+                    {sub && (
+                      <span className="block text-[13px] text-muted-foreground md:truncate">
+                        {sub}
                       </span>
-                    </TableCell>
+                    )}
+                    {quotaPercent !== null && !closed && (
+                      <span className="mt-1.5 block h-1.5 max-w-[180px] rounded-full bg-muted overflow-hidden">
+                        <span
+                          className="block h-full rounded-full bg-brand"
+                          style={{ width: `${quotaPercent}%` }}
+                        />
+                      </span>
+                    )}
+                  </span>
+                  {askedIds.has(a.id) && !closed && (
+                    <span className={`${STATUS_PILL} bg-warning/15 text-warning`}>
+                      Asked to be excused
+                    </span>
                   )}
-                  <TableCell className="text-sm text-muted-foreground">
-                    {formatDate(a.completed_at)}
-                  </TableCell>
-                  <TableCell className="text-sm text-muted-foreground max-w-[200px] truncate">
-                    {a.note ?? ''}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex items-center justify-end gap-1">
-                      {isSubmitted && req.requires_verification && (
-                        <Button
-                          size="xs"
-                          variant="outline"
-                          onClick={() => handleVerify(a.id)}
+                  <span className={`${STATUS_PILL} ${status.tone}`}>{status.label}</span>
+                  {!closed && !mayAct && (
+                    <span className="basis-full pl-[50px] text-[13px] text-muted-foreground md:basis-auto md:min-w-[190px] md:pl-0 md:text-right">
+                      Yours: another officer confirms it
+                    </span>
+                  )}
+                  {!closed && mayAct && (
+                    <span
+                      className={`flex basis-full items-center gap-2 md:basis-auto md:pl-0 md:justify-end md:min-w-[190px] ${isAttendance ? 'pl-[80px]' : 'pl-[50px]'}`}
+                    >
+                      {canVerify && (
+                        <button
+                          type="button"
+                          onClick={() => run(() => verifyAssignment({ assignmentId: a.id }))}
                           disabled={isPending}
-                          title="Verify & complete"
+                          className={`${ROW_ACTION} ${PILL_BRAND}`}
                         >
-                          <ShieldCheck size={13} />
-                          Verify
-                        </Button>
+                          Confirm done
+                        </button>
                       )}
-                      {isPayment && !isDone && (
-                        <Button
-                          size="xs"
-                          variant="outline"
+                      {canPay && (
+                        <button
+                          type="button"
                           onClick={() => {
-                            setPaymentTarget(a.id)
+                            setError(null)
+                            setPaymentTarget(a)
                             setPaymentAmount('')
                             setPaymentNote('')
                           }}
                           disabled={isPending}
-                          title="Record payment"
+                          className={`${ROW_ACTION} ${PILL_BRAND}`}
                         >
-                          <DollarSign size={13} />
-                          Pay
-                        </Button>
+                          Record payment
+                        </button>
                       )}
-                      {!isDone && !isSubmitted && !isPayment && (
-                        <Button
-                          size="icon-xs"
-                          variant="ghost"
-                          onClick={() => handleMarkComplete(a.id)}
+                      {canMarkDone && (
+                        <button
+                          type="button"
+                          onClick={() => run(() => markAssignmentComplete({ assignmentId: a.id }))}
                           disabled={isPending}
-                          title="Mark complete"
+                          className={`${ROW_ACTION} ${PILL_QUIET}`}
                         >
-                          <Check size={13} />
-                        </Button>
+                          {isAttendance ? 'Mark present' : 'Mark done'}
+                        </button>
                       )}
-                      {!isDone && (
-                        <Button
-                          size="icon-xs"
-                          variant="ghost"
+                      {canExcuse && (
+                        <button
+                          type="button"
                           onClick={() => {
-                            setWaiveId(a.id)
-                            setWaiveNote('')
+                            setError(null)
+                            setExcuseTarget(a)
+                            setExcuseReason('')
                           }}
                           disabled={isPending}
-                          title="Waive"
+                          className={`${ROW_ACTION} text-muted-foreground hover:bg-accent hover:text-foreground`}
                         >
-                          <X size={13} />
-                        </Button>
+                          Excuse
+                        </button>
                       )}
-                    </div>
-                  </TableCell>
-                </TableRow>
+                    </span>
+                  )}
+                </li>
               )
             })}
-          </TableBody>
-        </Table>
-      </Card>
+          </ul>
+        )}
+      </section>
 
-      {waiveId && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
-          onClick={() => setWaiveId(null)}
-        >
-          <div
-            className="bg-card rounded-xl shadow-xl w-full max-w-sm mx-4 p-6"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3 className="text-base font-semibold text-foreground mb-3">Waive Requirement</h3>
-            <div className="mb-4">
-              <label className="block text-xs font-medium text-muted-foreground mb-1">
-                Reason (optional)
-              </label>
-              <textarea
-                value={waiveNote}
-                onChange={(e) => setWaiveNote(e.target.value)}
-                rows={2}
-                className="w-full px-3 py-2 border border-input rounded-lg text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-brand resize-none"
-                placeholder="Why is this being waived?"
-              />
-            </div>
-            <div className="flex justify-end gap-3">
-              <Button variant="outline" size="sm" onClick={() => setWaiveId(null)}>
+      {voided.length > 0 && (
+        <section className="mt-8">
+          <h2 className="text-base font-semibold text-foreground">No longer counts</h2>
+          <p className="mt-0.5 mb-3 text-[13px] text-muted-foreground">
+            This stopped applying to these people before they finished: they left, or changed
+            status, office or committee. Their record is kept as it was, it is not part of the
+            totals above, and nothing follows from it.
+          </p>
+          <ul className={`${CARD} divide-y divide-border overflow-hidden`}>
+            {voided.map((a) => (
+              <li
+                key={a.id}
+                className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 md:px-5"
+              >
+                <MemberAvatar fullName={a.person_name} size="md" className="shrink-0" />
+                <span className="min-w-0 flex-1 text-sm font-semibold text-muted-foreground">
+                  {a.person_name}
+                </span>
+                <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold text-muted-foreground">
+                  Void
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {excuseTarget && (
+        <FormDialog
+          title={`Excuse ${excuseTarget.person_name}?`}
+          description="They no longer have to do this one. It shows as Excused, with your name and the reason, to them and to the officers."
+          onClose={() => setExcuseTarget(null)}
+          footer={
+            <>
+              <button
+                type="button"
+                onClick={() => setExcuseTarget(null)}
+                className={`${PILL} ${PILL_QUIET} px-4 py-2`}
+              >
                 Cancel
-              </Button>
-              <Button size="sm" onClick={handleWaive} disabled={isPending}>
-                {isPending ? 'Waiving…' : 'Waive'}
-              </Button>
+              </button>
+              <button
+                type="button"
+                onClick={handleExcuse}
+                disabled={isPending || !isUsableReason(excuseReason)}
+                className={`${PILL} ${PILL_BRAND} px-4 py-2 disabled:opacity-50`}
+              >
+                {isPending ? 'Saving…' : 'Excuse'}
+              </button>
+            </>
+          }
+        >
+          {error && (
+            <div role="alert" className={ERROR_BANNER}>
+              {error}
             </div>
+          )}
+          <div>
+            <label htmlFor="excuse-reason" className={FIELD_LABEL}>
+              Reason
+            </label>
+            <textarea
+              id="excuse-reason"
+              value={excuseReason}
+              onChange={(e) => setExcuseReason(e.target.value)}
+              rows={3}
+              maxLength={EXCUSE_REASON_MAX}
+              required
+              className={`${FIELD_INPUT} resize-none`}
+              placeholder="e.g. Studying abroad this term"
+            />
           </div>
-        </div>
+        </FormDialog>
+      )}
+
+      {declineTarget && (
+        <FormDialog
+          title={`Decline ${declineTarget.person_name}’s request?`}
+          description="The requirement stays open for them. They are told it was declined and can ask again."
+          onClose={() => setDeclineTarget(null)}
+          footer={
+            <>
+              <button
+                type="button"
+                onClick={() => setDeclineTarget(null)}
+                className={`${PILL} ${PILL_QUIET} px-4 py-2`}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleDecline}
+                disabled={isPending}
+                className={`${PILL} ${PILL_BRAND} px-4 py-2 disabled:opacity-50`}
+              >
+                {isPending ? 'Saving…' : 'Decline request'}
+              </button>
+            </>
+          }
+        >
+          {error && (
+            <div role="alert" className={ERROR_BANNER}>
+              {error}
+            </div>
+          )}
+          <p className="rounded-xl bg-muted px-4 py-3 text-sm text-foreground whitespace-pre-wrap break-words">
+            {declineTarget.reason}
+          </p>
+          <div>
+            <label htmlFor="decline-note" className={FIELD_LABEL}>
+              Note to them <span className="font-normal text-muted-foreground">(optional)</span>
+            </label>
+            <textarea
+              id="decline-note"
+              value={declineNote}
+              onChange={(e) => setDeclineNote(e.target.value)}
+              rows={3}
+              maxLength={EXCUSE_REASON_MAX}
+              className={`${FIELD_INPUT} resize-none`}
+              placeholder="e.g. You can make it up at the January event"
+            />
+          </div>
+        </FormDialog>
       )}
 
       {paymentTarget && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
-          onClick={() => setPaymentTarget(null)}
-        >
-          <div
-            className="bg-card rounded-xl shadow-xl w-full max-w-sm mx-4 p-6"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3 className="text-base font-semibold text-foreground mb-3">Record Payment</h3>
-            <div className="space-y-3 mb-4">
-              <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1">
-                  Amount ($)
-                </label>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0.01"
-                  value={paymentAmount}
-                  onChange={(e) => setPaymentAmount(e.target.value)}
-                  className="w-full px-3 py-2 border border-input rounded-lg text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-brand"
-                  placeholder="0.00"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1">
-                  Note (optional)
-                </label>
-                <input
-                  type="text"
-                  value={paymentNote}
-                  onChange={(e) => setPaymentNote(e.target.value)}
-                  className="w-full px-3 py-2 border border-input rounded-lg text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-brand"
-                  placeholder="e.g. Check #1234"
-                />
-              </div>
-            </div>
-            <div className="flex justify-end gap-3">
-              <Button variant="outline" size="sm" onClick={() => setPaymentTarget(null)}>
+        <FormDialog
+          title="Record a payment"
+          description={`From ${paymentTarget.person_name}. ${formatCents(paymentTarget.progress)} of ${formatCents(req.amount_cents ?? 0)} paid so far.`}
+          onClose={() => setPaymentTarget(null)}
+          footer={
+            <>
+              <button
+                type="button"
+                onClick={() => setPaymentTarget(null)}
+                className={`${PILL} ${PILL_QUIET} px-4 py-2`}
+              >
                 Cancel
-              </Button>
-              <Button size="sm" onClick={handleRecordPayment} disabled={isPending}>
-                {isPending ? 'Recording…' : 'Record'}
-              </Button>
+              </button>
+              <button
+                type="button"
+                onClick={handleRecordPayment}
+                disabled={isPending || !paymentValid}
+                className={`${PILL} ${PILL_BRAND} px-4 py-2 disabled:opacity-50`}
+              >
+                {isPending ? 'Recording…' : 'Record payment'}
+              </button>
+            </>
+          }
+        >
+          {error && (
+            <div role="alert" className={ERROR_BANNER}>
+              {error}
+            </div>
+          )}
+          <div>
+            <label htmlFor="payment-amount" className={FIELD_LABEL}>
+              Amount
+            </label>
+            <div className="relative">
+              <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
+                $
+              </span>
+              <input
+                id="payment-amount"
+                type="number"
+                inputMode="decimal"
+                step="0.01"
+                min="0.01"
+                value={paymentAmount}
+                onChange={(e) => setPaymentAmount(e.target.value)}
+                className={`${FIELD_INPUT} pl-7`}
+                placeholder="0.00"
+              />
             </div>
           </div>
-        </div>
+          <div>
+            <label htmlFor="payment-note" className={FIELD_LABEL}>
+              Note <span className="font-normal text-muted-foreground">(optional)</span>
+            </label>
+            <input
+              id="payment-note"
+              type="text"
+              value={paymentNote}
+              onChange={(e) => setPaymentNote(e.target.value)}
+              className={FIELD_INPUT}
+              placeholder="e.g. Check #1234"
+            />
+          </div>
+        </FormDialog>
       )}
     </div>
+  )
+}
+
+/** "Part of New Member Program · Strict" — shared by the officer's and the member's page. */
+export function ProgramTag({ program }: { program: ProgramInfo }) {
+  return (
+    <p className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground">
+      <Layers size={14} className="text-brand" />
+      Part of {program.name}
+      {program.firmness === 'strict' && (
+        <span className="rounded-full bg-foreground px-2 py-0.5 text-[11px] font-semibold text-background">
+          Strict
+        </span>
+      )}
+    </p>
   )
 }

@@ -11,6 +11,7 @@ import Link from 'next/link'
 import type { SubgroupListItem } from '@/dal/subgroups'
 import { getSubgroupTypeLabel } from '@/lib/constants/labels'
 import { CreateSubgroupButton } from './create-subgroup-dialog'
+import { RestoreSubgroupButton } from './subgroup-admin-actions'
 import { membersText, TAG, TYPE_ORDER } from './subgroup-labels'
 
 export const TYPE_ICONS: Record<string, LucideIcon> = {
@@ -35,8 +36,11 @@ export function SubgroupList({
   canManage: boolean
   terminology?: Record<string, string> | null
 }) {
+  // Archived ones are kept, never deleted; only admins see them, at the bottom.
+  const archived = subgroups.filter((sg) => sg.archived_at)
+  const active = subgroups.filter((sg) => !sg.archived_at)
   const grouped = new Map<string, SubgroupListItem[]>()
-  for (const sg of subgroups) {
+  for (const sg of active) {
     const type = sg.subgroup_type ?? 'other'
     grouped.set(type, [...(grouped.get(type) ?? []), sg])
   }
@@ -54,14 +58,14 @@ export function SubgroupList({
             Subgroups
           </h1>
           <p className="text-sm text-muted-foreground mt-1 max-w-xl">
-            {subgroups.length} subgroup{subgroups.length !== 1 ? 's' : ''} · The smaller teams
-            inside this group, like committees and boards.
+            {active.length} subgroup{active.length !== 1 ? 's' : ''} · The smaller teams inside this
+            group, like committees and boards.
           </p>
         </div>
         {canManage && <CreateSubgroupButton />}
       </div>
 
-      {subgroups.length === 0 ? (
+      {active.length === 0 ? (
         <div className="rounded-2xl border border-border bg-card px-6 py-12 text-center">
           <p className="text-[15px] font-semibold text-foreground">No subgroups yet</p>
           <p className="text-sm text-muted-foreground mt-0.5 max-w-md mx-auto">
@@ -103,6 +107,7 @@ export function SubgroupList({
                             {sg.head && ` · Led by ${sg.head.full_name}`}
                           </div>
                         </div>
+                        {sg.is_locked && <span className={`${TAG} shrink-0`}>Permanent</span>}
                         {sg.is_private && <span className={`${TAG} shrink-0`}>Private</span>}
                         <ChevronRight
                           size={16}
@@ -116,6 +121,36 @@ export function SubgroupList({
             )
           })}
         </div>
+      )}
+
+      {canManage && archived.length > 0 && (
+        <section className="mt-8">
+          <h2 className="text-base font-semibold tracking-tight text-foreground">
+            Archived <span className="font-normal text-muted-foreground">{archived.length}</span>
+          </h2>
+          <p className="mt-0.5 mb-2.5 text-[13px] text-muted-foreground">
+            Kept with their members and history. A name is used once, so bring one back rather than
+            making it again.
+          </p>
+          <ul className="divide-y divide-border rounded-2xl border border-border bg-card">
+            {archived.map((sg) => (
+              <li key={sg.id} className="flex flex-wrap items-center gap-3 px-4 py-3 md:px-5">
+                <Link href={`${base}/subgroups/${sg.slug}`} className="group min-w-0 flex-1">
+                  <span className="block truncate text-sm font-semibold text-foreground group-hover:underline">
+                    {sg.name}
+                  </span>
+                  <span className="block truncate text-[13px] text-muted-foreground">
+                    {sg.subgroup_type
+                      ? getSubgroupTypeLabel(sg.subgroup_type, terminology)
+                      : 'Other'}{' '}
+                    · {membersText(sg.member_count)}
+                  </span>
+                </Link>
+                <RestoreSubgroupButton subgroupId={sg.id} name={sg.name} quiet />
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
     </div>
   )

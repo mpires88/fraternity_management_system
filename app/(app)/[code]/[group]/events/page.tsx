@@ -1,6 +1,11 @@
 import { notFound, redirect } from 'next/navigation'
 import { EventsCalendar } from '@/components/events/events-calendar'
-import { getCategoriesForGroupDal, getEventsWithCategoriesDal } from '@/dal/events'
+import {
+  getEventAccessDal,
+  getEventCategoriesDal,
+  getEventsWithCategoriesDal,
+  getMyAttendanceDal,
+} from '@/dal/events'
 import { getGroupContext } from '@/dal/group-context'
 import { createClient, getAuthUser } from '@/lib/supabase/server'
 import { groupNamesFromContext } from '@/lib/utils/group-names'
@@ -17,10 +22,16 @@ export default async function EventsPage({
   const ctx = await getGroupContext(supabase, { orgCode, groupSlug }, user.id)
   if (!ctx) notFound()
 
-  const [events, categories] = await Promise.all([
+  const [events, categories, access] = await Promise.all([
     getEventsWithCategoriesDal(supabase, ctx.group.id),
-    getCategoriesForGroupDal(supabase, ctx.group.id),
+    getEventCategoriesDal(supabase, ctx.group.id),
+    getEventAccessDal(supabase, ctx.group.id),
   ])
+  const myAttendance = await getMyAttendanceDal(
+    supabase,
+    ctx.person.id,
+    events.filter((e) => e.takes_attendance).map((e) => e.id)
+  )
 
   return (
     <div className="p-4 md:p-8 max-w-[1240px] mx-auto">
@@ -32,7 +43,13 @@ export default async function EventsPage({
           Everything on the {groupNamesFromContext(ctx).short} calendar.
         </p>
       </div>
-      <EventsCalendar events={events} categories={categories} />
+      <EventsCalendar
+        events={events}
+        categories={categories}
+        access={access}
+        myAttendance={myAttendance}
+        baseHref={`/${orgCode}/${groupSlug}/events`}
+      />
     </div>
   )
 }

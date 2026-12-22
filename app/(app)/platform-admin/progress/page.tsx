@@ -156,7 +156,7 @@ const STATUS_STYLES: Record<
   },
   'not-started': {
     bg: 'bg-zinc-500/10',
-    text: 'text-zinc-500',
+    text: 'text-muted-foreground',
     label: 'Not started',
     ringColor: 'ring-zinc-500/30',
   },
@@ -389,7 +389,7 @@ export default function ProgressPage() {
           label="Database ready"
           accent="text-blue-600 dark:text-blue-400"
         />
-        <SummaryCard value={notStarted} label="Not started" accent="text-zinc-500" />
+        <SummaryCard value={notStarted} label="Not started" accent="text-muted-foreground" />
       </div>
 
       <div className={`${PA_PANEL} overflow-hidden`}>
