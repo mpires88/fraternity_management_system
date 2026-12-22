@@ -46,7 +46,12 @@ import {
   sectionHasContent,
   timedNames,
 } from '@/lib/utils/minutes'
-import { approvalTag, approvedHereLine } from '@/lib/utils/minutes-approval'
+import {
+  approvalTag,
+  approvedHereLine,
+  type MinutesRef,
+  notPublishedLine,
+} from '@/lib/utils/minutes-approval'
 import { deadlineNotice } from '@/lib/utils/minutes-deadline'
 import { type MeetingMotions, motionRecorded } from '@/lib/utils/motions'
 
@@ -155,6 +160,7 @@ export function MinutesEditor({
   agendaHref,
   attendanceHref,
   motions = null,
+  notPublished = [],
   eventsHref = '',
 }: {
   /** the group's events address, to link the minutes waiting for approval */
@@ -163,6 +169,8 @@ export function MinutesEditor({
   minutes: MeetingMinutes
   /** the motions of this meeting and the members present to pick from */
   motions?: MeetingMotions | null
+  /** earlier meetings whose minutes were not published in time to be approved here */
+  notPublished?: MinutesRef[]
   groupName: string
   /** who reads closed sections, e.g. "members with the status Active" */
   closedReaders: string
@@ -439,6 +447,8 @@ export function MinutesEditor({
                   approval={minutes.approval}
                   eventsHref={eventsHref}
                   day={date}
+                  notPublished={notPublished}
+                  ended={ended}
                 />
               )}
               {s.kind !== 'roll_call' && (
@@ -723,10 +733,13 @@ export function MinutesView({
   closedReaders,
   agendaHref,
   motions = null,
+  notPublished = [],
 }: {
   event: EventWithCategory
   minutes: MeetingMinutes
   motions?: MeetingMotions | null
+  /** earlier meetings whose minutes were not published in time to be approved here */
+  notPublished?: MinutesRef[]
   groupName: string
   closedReaders: string
   agendaHref: string
@@ -871,9 +884,13 @@ export function MinutesView({
                         {approvedHereLine(m, date)}
                       </p>
                     ))}
+                  {s.kind === 'approval' &&
+                    notPublished.map((m) => (
+                      <p key={m.event_id}>{notPublishedLine(m, date, true)}</p>
+                    ))}
                   {s.notes?.trim() && <p className="whitespace-pre-line">{s.notes}</p>}
                   {s.kind !== 'roll_call' &&
-                    !(s.kind === 'approval' && approvedHere.length > 0) &&
+                    !(s.kind === 'approval' && approvedHere.length + notPublished.length > 0) &&
                     !sectionHasContent(s) &&
                     !s.items.some((i) => motionRecorded(motions?.motions[i.id])) && (
                       <p className="text-muted-foreground">Nothing recorded.</p>

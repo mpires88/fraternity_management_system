@@ -6,6 +6,22 @@ this document wins.
 
 ## Progress
 
+- **2026-12-22 — Phase 21.5b: the approval item shows what waits —
+  MIGRATION NOT YET PUSHED.**
+  `supabase/migrations/20261221000025_minutes_waiting.sql`.
+  - `get_minutes_waiting(event)`, for everyone who sees the agenda: the
+    published, unapproved minutes of earlier meetings of the same kind
+    (with a link for those who may read them), and earlier meetings held
+    but not published in time. Not limited to the term: the last minutes
+    of one term wait for the first meeting of the next. A backlog is
+    approved set by set at any later meeting.
+  - Shown on the agenda's approval item, on the note-taker's approval
+    section, and in the published minutes ("The minutes of … were not
+    published in time to be approved"), fixed as of adjournment.
+  - Checks: offline RLS suite 1006/1006 (7 new,
+    `zz_minutes_waiting.test.sql`); `npm run check` green; sample-data
+    screenshots. NOT checked: signed in, hosted DB.
+
 - **2026-12-22 — Phase 21.6: publishing deadline and reminders — MIGRATION
   NOT YET PUSHED.**
   `supabase/migrations/20261221000024_minutes_deadline_reminders.sql`.

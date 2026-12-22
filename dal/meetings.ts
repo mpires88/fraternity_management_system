@@ -6,7 +6,7 @@ import type { AgendaVoteOptions, MeetingAgenda } from '@/lib/utils/agenda'
 import type { AgendaRequests } from '@/lib/utils/agenda-requests'
 import type { CategoryMinutes, MeetingTemplate, TemplateSection } from '@/lib/utils/meetings'
 import type { MeetingArrivals, MeetingMinutes } from '@/lib/utils/minutes'
-import type { MinutesApproval } from '@/lib/utils/minutes-approval'
+import type { MinutesApproval, MinutesWaiting } from '@/lib/utils/minutes-approval'
 import type { MinutesDeadline, ReminderKind } from '@/lib/utils/minutes-deadline'
 import type { MeetingMotions } from '@/lib/utils/motions'
 import type {
@@ -475,4 +475,13 @@ export async function runMinutesRemindersDal(supabase: DbClient): Promise<number
   const rows = error ? [] : ((data as ReminderRow[] | null) ?? [])
   if (rows.length > 0) await notifyMinutesReminders(supabase, rows)
   return rows.length
+}
+
+/** What the approval item of a meeting is about; null for anyone outside the group. */
+export async function getMinutesWaitingDal(
+  supabase: DbClient,
+  eventId: string
+): Promise<MinutesWaiting | null> {
+  const { data } = await untyped(supabase).rpc('get_minutes_waiting', { p_event_id: eventId })
+  return (data as MinutesWaiting | null) ?? null
 }

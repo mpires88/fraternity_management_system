@@ -39,6 +39,7 @@ import type { AgendaRequests } from '@/lib/utils/agenda-requests'
 import { formatInZone, zoneShortLabel } from '@/lib/utils/dates'
 import { canBeClosed, MAX_SECTION_TITLE, moveSection } from '@/lib/utils/meetings'
 import { type MeetingMinutes, minutesStage } from '@/lib/utils/minutes'
+import { type MinutesWaiting, notPublishedLine } from '@/lib/utils/minutes-approval'
 import type { MeetingMotions } from '@/lib/utils/motions'
 
 const CARD = 'rounded-2xl border border-border bg-card'
@@ -90,7 +91,13 @@ export function MeetingAgenda({
   minutesHref,
   requests = null,
   motions = null,
+  waiting = null,
+  eventsHref = '',
 }: {
+  /** the earlier minutes this meeting is to approve */
+  waiting?: MinutesWaiting | null
+  /** the group's events address, to link those minutes */
+  eventsHref?: string
   event: EventWithCategory
   agenda: Agenda
   /** the polls and requirement changes that can be added; only for editors */
@@ -127,6 +134,7 @@ export function MeetingAgenda({
     minute: '2-digit',
   })} ${zoneShortLabel(tz, new Date(event.starts_at))}`
   const readers = closedReaders(agenda, groupName)
+  const dateOf = (iso: string) => formatInZone(iso, tz, { month: 'long', day: 'numeric' })
 
   function run(action: () => Promise<{ success: boolean; error?: string }>, after?: () => void) {
     setError('')
@@ -306,6 +314,34 @@ export function MeetingAgenda({
                         : `Readable by ${readers} only.`}
                     </p>
                   )}
+                  {s.kind === 'approval' &&
+                    waiting &&
+                    stage !== 'ended' &&
+                    stage !== 'published' && (
+                      <ul className="mt-2 space-y-1 pl-10 text-sm text-foreground">
+                        {waiting.waiting.map((m) => (
+                          <li key={m.event_id}>
+                            Minutes of {dateOf(m.starts_at)}
+                            {m.can_read && (
+                              <>
+                                {' · '}
+                                <Link
+                                  href={`${eventsHref}/${m.event_id}`}
+                                  className="font-semibold text-brand hover:underline"
+                                >
+                                  Read them
+                                </Link>
+                              </>
+                            )}
+                          </li>
+                        ))}
+                        {waiting.not_published.map((m) => (
+                          <li key={m.event_id} className="text-[13px] text-muted-foreground">
+                            {notPublishedLine(m, dateOf, false)}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                   {s.items.length > 0 && (
                     <ul className="mt-2 space-y-2 pl-10">
                       {s.items.map((item) => (

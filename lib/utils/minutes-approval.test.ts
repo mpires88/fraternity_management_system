@@ -5,6 +5,7 @@ import {
   approvedHereLine,
   correctionProblem,
   type MinutesApproval,
+  notPublishedLine,
 } from './minutes-approval'
 
 const approval = (over: Partial<MinutesApproval> = {}): MinutesApproval => ({
@@ -48,6 +49,18 @@ describe('approvedHereLine', () => {
     ).toBe('The minutes of March 3 were approved as corrected: The balance was $4,210.')
     expect(approvedHereLine(here({ approval: 'corrected' }), day)).toBe(
       'The minutes of March 3 were approved as corrected.'
+    )
+  })
+})
+
+describe('notPublishedLine', () => {
+  const m = { event_id: 'e', title: 'Chapter meeting', starts_at: '2026-03-03T23:00:00Z' }
+  it('speaks of now before the meeting and of then after it', () => {
+    expect(notPublishedLine(m, () => 'March 3', false)).toBe(
+      'The minutes of March 3 are not published yet, so they cannot be approved.'
+    )
+    expect(notPublishedLine(m, () => 'March 3', true)).toBe(
+      'The minutes of March 3 were not published in time to be approved.'
     )
   })
 })

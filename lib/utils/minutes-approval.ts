@@ -29,6 +29,26 @@ export type MinutesApproval = {
   to_approve: MinutesRef[]
 }
 
+/** What a meeting's approval item is about, for everyone who sees its agenda. */
+export type MinutesWaiting = {
+  /** published minutes of earlier meetings still to be approved */
+  waiting: (MinutesRef & { can_read: boolean })[]
+  /** earlier meetings whose minutes were not published in time */
+  not_published: MinutesRef[]
+}
+
+/** "The minutes of March 3 are not published yet, so they cannot be approved today." */
+export function notPublishedLine(
+  m: MinutesRef,
+  day: (iso: string) => string,
+  /** the meeting that could not approve them is over */
+  past: boolean
+): string {
+  return past
+    ? `The minutes of ${day(m.starts_at)} were not published in time to be approved.`
+    : `The minutes of ${day(m.starts_at)} are not published yet, so they cannot be approved.`
+}
+
 export const MAX_CORRECTION = 2000
 
 /** The tag beside the title of published minutes. */

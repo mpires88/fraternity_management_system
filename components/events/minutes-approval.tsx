@@ -14,6 +14,7 @@ import {
   type MinutesApproval,
   type MinutesCorrection,
   type MinutesRef,
+  notPublishedLine,
 } from '@/lib/utils/minutes-approval'
 
 const SMALL = 'h-9 px-3.5 text-[13px]'
@@ -31,9 +32,15 @@ export function ApprovalRecorder({
   approval,
   eventsHref,
   day,
+  notPublished = [],
+  ended = false,
 }: {
   eventId: string
   approval: MinutesApproval
+  /** earlier meetings whose minutes are still a draft */
+  notPublished?: MinutesRef[]
+  /** this meeting is adjourned */
+  ended?: boolean
   /** the group's events address: each set of minutes is at `${eventsHref}/${id}` */
   eventsHref: string
   day: (iso: string) => string
@@ -57,8 +64,16 @@ export function ApprovalRecorder({
     })
   }
 
+  const missing = notPublished.map((m) => (
+    <p key={m.event_id} className="rounded-xl bg-warning/10 px-4 py-3 text-[13px] text-foreground">
+      {notPublishedLine(m, day, ended)} This is recorded in these minutes.
+    </p>
+  ))
+
   if (approval.to_approve.length === 0 && approval.approved_here.length === 0) {
-    return (
+    return missing.length > 0 ? (
+      missing
+    ) : (
       <p className="text-[13px] text-muted-foreground">
         No published minutes of an earlier meeting are waiting for approval.
       </p>
@@ -133,6 +148,7 @@ export function ApprovalRecorder({
           </li>
         ))}
       </ul>
+      {missing}
       {error && !correcting && (
         <p role="alert" className={ERROR}>
           {error}

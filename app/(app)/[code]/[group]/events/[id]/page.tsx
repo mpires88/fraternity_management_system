@@ -12,6 +12,7 @@ import {
   getMeetingAgendaDal,
   getMeetingMinutesDal,
   getMeetingMotionsDal,
+  getMinutesWaitingDal,
 } from '@/dal/meetings'
 import { createClient, getAuthUser } from '@/lib/supabase/server'
 import { closedReaders } from '@/lib/utils/agenda'
@@ -45,12 +46,13 @@ export default async function EventPage({
   // An event from another group must not open under this group's address.
   if (!event || event.group_id !== ctx.group.id) notFound()
 
-  const [agenda, access, minutes, requests, motions] = await Promise.all([
+  const [agenda, access, minutes, requests, motions, waiting] = await Promise.all([
     getMeetingAgendaDal(supabase, id),
     getEventAccessDal(supabase, ctx.group.id),
     getMeetingMinutesDal(supabase, id),
     getAgendaRequestsDal(supabase, id),
     getMeetingMotionsDal(supabase, id),
+    getMinutesWaitingDal(supabase, id),
   ])
   // Whoever writes the minutes takes the roll call too.
   const canRun = canRunCategory(access, event.category_id) || minutes?.can_write === true
@@ -87,6 +89,7 @@ export default async function EventPage({
       event,
       minutes,
       motions,
+      notPublished: waiting?.not_published ?? [],
       groupName,
       closedReaders: closedReaders(agenda, groupName),
       agendaHref: `${eventHref}?view=agenda`,
@@ -120,6 +123,8 @@ export default async function EventPage({
           minutesHref={eventHref}
           requests={agenda.exists ? requests : null}
           motions={motions}
+          waiting={waiting}
+          eventsHref={eventsHref}
         />
       </div>
     )
