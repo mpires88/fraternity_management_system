@@ -6,6 +6,11 @@ this document wins.
 
 ## Progress
 
+- **2026-12-22 — Decision: no "vote opened" notification.** Members voting
+  at a meeting are in the room and see the vote on their agenda screen
+  within seconds; a notification is not wanted (user decision). Do not
+  build it. With this, Phase 21 is complete.
+
 - **2026-12-22 — Phase 21.7: minutes as a PDF.** No schema change.
   - `/[code]/[group]/events/[id]/minutes` (route group `(print)`, outside
     the app frame): the published minutes as a letter-size document,
