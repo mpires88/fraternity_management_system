@@ -509,6 +509,26 @@ export async function notifyExcuseAnswered(
   })
 }
 
+/** Tells a member what became of their request for agenda time. */
+export async function notifyAgendaRequestAnswered(
+  supabase: DbClient,
+  groupId: string,
+  personId: string,
+  requestTitle: string,
+  accepted: boolean,
+  featurePath: string
+) {
+  await insertNotifications(supabase, {
+    person_id: personId,
+    group_id: groupId,
+    type: NOTIFICATION_TYPES.AGENDA_REQUEST_ANSWERED,
+    title: accepted
+      ? `"${requestTitle}" is on the agenda`
+      : `Your agenda request "${requestTitle}" was declined`,
+    href: await resolveHref(supabase, groupId, featurePath),
+  })
+}
+
 // ── Issues ─────────────────────────────────────────────────────────────────
 
 export async function notifyIssueReported(

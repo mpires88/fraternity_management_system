@@ -83,6 +83,30 @@ export const endMeetingSchema = eventIdOnly
 export const publishMinutesSchema = eventIdOnly
 export const unpublishMinutesSchema = eventIdOnly
 
+export const requestAgendaTimeSchema = z.object({
+  eventId: z.string().uuid(),
+  kind: z.enum(['report', 'topic', 'motion']),
+  title: z.string().trim().min(1, 'Say what you need the time for').max(160),
+  note: z.string().trim().max(500).nullable().optional(),
+})
+
+export const withdrawAgendaRequestSchema = z.object({
+  eventId: z.string().uuid(),
+  requestId: z.string().uuid(),
+})
+
+export const decideAgendaRequestSchema = z
+  .object({
+    eventId: z.string().uuid(),
+    requestId: z.string().uuid(),
+    accept: z.boolean(),
+    sectionId: z.string().uuid().nullable().optional(),
+    reason: z.string().trim().max(500).nullable().optional(),
+  })
+  .refine((d) => (d.accept ? Boolean(d.sectionId) : (d.reason ?? '').length >= 3), {
+    message: 'Choose a section to accept, or give a reason to decline',
+  })
+
 export const setRollCallTakenSchema = z.object({ eventId: z.string().uuid(), taken: z.boolean() })
 
 export const setMeetingTimesSchema = z.object({

@@ -124,6 +124,12 @@ export const SETTINGS_REGISTRY: SettingDefinition[] = [
     national: false,
   },
   {
+    key: 'general.agenda_request_hours',
+    label: 'Hours before a meeting that agenda requests close',
+    lockable: false,
+    national: false,
+  },
+  {
     key: 'general.late_counts_as_present',
     label: 'A late arrival counts as present',
     lockable: false,
@@ -680,4 +686,17 @@ export function minutesPublishDays(effective: EffectiveSettings | null | undefin
 export function lateCountsAsPresent(effective: EffectiveSettings | null | undefined): boolean {
   const resolved = effective?.['general.late_counts_as_present']
   return !(resolved?.source === 'group' && resolved.value === false)
+}
+
+/**
+ * Hours before a meeting at which members' requests for agenda time close
+ * (0 = open until it starts). The group's own setting; the database reads
+ * the same stored value (`agenda_request_hours`, default 24).
+ */
+export function agendaRequestHours(effective: EffectiveSettings | null | undefined): number {
+  const resolved = effective?.['general.agenda_request_hours']
+  const value = resolved?.source === 'group' ? resolved.value : null
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 168
+    ? value
+    : 24
 }

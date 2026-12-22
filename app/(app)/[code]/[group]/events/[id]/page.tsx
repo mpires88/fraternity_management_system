@@ -6,7 +6,12 @@ import { MeetingAgenda } from '@/components/events/meeting-agenda'
 import { MinutesEditor, MinutesView } from '@/components/events/meeting-minutes'
 import { getEventAccessDal, getEventDetailDal, getEventRosterDal } from '@/dal/events'
 import { getGroupContext } from '@/dal/group-context'
-import { getAgendaVoteOptionsDal, getMeetingAgendaDal, getMeetingMinutesDal } from '@/dal/meetings'
+import {
+  getAgendaRequestsDal,
+  getAgendaVoteOptionsDal,
+  getMeetingAgendaDal,
+  getMeetingMinutesDal,
+} from '@/dal/meetings'
 import { createClient, getAuthUser } from '@/lib/supabase/server'
 import { closedReaders } from '@/lib/utils/agenda'
 import { canRunCategory } from '@/lib/utils/events'
@@ -39,10 +44,11 @@ export default async function EventPage({
   // An event from another group must not open under this group's address.
   if (!event || event.group_id !== ctx.group.id) notFound()
 
-  const [agenda, access, minutes] = await Promise.all([
+  const [agenda, access, minutes, requests] = await Promise.all([
     getMeetingAgendaDal(supabase, id),
     getEventAccessDal(supabase, ctx.group.id),
     getMeetingMinutesDal(supabase, id),
+    getAgendaRequestsDal(supabase, id),
   ])
   // Whoever writes the minutes takes the roll call too.
   const canRun = canRunCategory(access, event.category_id) || minutes?.can_write === true
@@ -109,6 +115,7 @@ export default async function EventPage({
           attendanceHref={attendanceHref}
           minutes={minutes}
           minutesHref={eventHref}
+          requests={agenda.exists ? requests : null}
         />
       </div>
     )

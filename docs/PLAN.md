@@ -6,6 +6,33 @@ this document wins.
 
 ## Progress
 
+- **2026-12-22 — Phase 21.3c: requests for agenda time — MIGRATION NOT
+  YET PUSHED.** `supabase/migrations/20261221000021_agenda_requests.sql`.
+  - `meeting_requests` (event, person, kind report / topic / motion, title,
+    note, pending / accepted / declined, decline_reason, item_id). No direct
+    access. `meeting_items.requested_by` marks an item that came from one.
+  - Any member of the group can ask (`request_agenda_time`, 5 waiting per
+    member per meeting) and withdraw a waiting request. The presiding
+    officer or an admin (`can_assign_minutes`) answers with
+    `decide_agenda_request`: accept into a section of that meeting (added at
+    its end; a motion becomes a motion item, the rest discussion items) or
+    decline with a reason. `get_agenda_requests`: a member gets their own
+    requests, deciders also the waiting list, everyone the "Requested by"
+    names of accepted items they can see.
+  - Requests close `general.agenda_request_hours` before the scheduled start
+    (default 24, 0 = until the meeting starts; `agenda_request_hours(group)`),
+    and in any case once the meeting is called to order.
+  - App: `lib/utils/agenda-requests.ts` (+ tests),
+    `components/events/agenda-requests.tsx` (card on the agenda, ask /
+    accept / decline dialogs), "Requests for agenda time" card in Settings >
+    Minutes. The member is notified in the app of the answer
+    (`agenda_request_answered`). The presiding officer is NOT notified of a
+    new request; they see it on the agenda.
+  - Checks: offline RLS suite 914/914 (30 new,
+    `test/rls-local/applied/zz_meeting_requests.test.sql`); `npm run check`
+    green; sample-data screenshots only. NOT checked: signed in, hosted DB,
+    the notification insert.
+
 - **2026-12-22 — Phase 21.3b: late arrivals, leaving, agenda rights —
   MIGRATION NOT YET PUSHED.**
   `supabase/migrations/20261221000020_meeting_arrivals_and_agenda_rights.sql`.

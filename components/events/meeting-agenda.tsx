@@ -10,6 +10,7 @@ import {
   startMeeting,
   startMeetingAgenda,
 } from '@/actions/meetings.action'
+import { AgendaRequestsCard } from '@/components/events/agenda-requests'
 import { HandOverDialog } from '@/components/events/meeting-minutes'
 import { PILL, PILL_BRAND, PILL_QUIET } from '@/components/home/pill-styles'
 import { FIELD_INPUT } from '@/components/ui/form-dialog'
@@ -33,6 +34,7 @@ import {
   plannedVotes,
   voteLabel,
 } from '@/lib/utils/agenda'
+import type { AgendaRequests } from '@/lib/utils/agenda-requests'
 import { formatInZone, zoneShortLabel } from '@/lib/utils/dates'
 import { canBeClosed, MAX_SECTION_TITLE, moveSection } from '@/lib/utils/meetings'
 import { type MeetingMinutes, minutesStage } from '@/lib/utils/minutes'
@@ -84,6 +86,7 @@ export function MeetingAgenda({
   attendanceHref,
   minutes,
   minutesHref,
+  requests = null,
 }: {
   event: EventWithCategory
   agenda: Agenda
@@ -96,6 +99,8 @@ export function MeetingAgenda({
   minutes: MeetingMinutes | null
   /** the event's own address: the minutes once the meeting has started */
   minutesHref: string
+  /** members' requests for time, as the viewer may see them */
+  requests?: AgendaRequests | null
 }) {
   const router = useRouter()
   const { chapterTimeZone: tz } = useOrg()
@@ -310,6 +315,11 @@ export function MeetingAgenda({
                                 {item.note}
                               </span>
                             )}
+                            {item.id && requests?.requested_by[item.id] && (
+                              <span className="block text-[13px] text-muted-foreground">
+                                Requested by {requests.requested_by[item.id]}
+                              </span>
+                            )}
                           </span>
                           {isVote(item) && (
                             <span
@@ -329,6 +339,9 @@ export function MeetingAgenda({
           </section>
 
           <aside className="space-y-4">
+            {requests && (
+              <AgendaRequestsCard eventId={event.id} requests={requests} sections={sections} />
+            )}
             <VotesCard sections={sections} />
             <div className={`${CARD} p-5 text-sm`}>
               <dl className="space-y-3">

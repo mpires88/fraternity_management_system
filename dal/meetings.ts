@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { DbClient } from '@/dal/types'
 import { UserFacingError } from '@/lib/errors'
 import type { AgendaVoteOptions, MeetingAgenda } from '@/lib/utils/agenda'
+import type { AgendaRequests } from '@/lib/utils/agenda-requests'
 import type { CategoryMinutes, MeetingTemplate, TemplateSection } from '@/lib/utils/meetings'
 import type { MeetingArrivals, MeetingMinutes } from '@/lib/utils/minutes'
 import type {
@@ -262,4 +263,59 @@ export async function setRollCallTakenDal(
     p_taken: taken,
   })
   if (error) throw refusal(error, 'The roll call could not be saved')
+}
+
+// ── Phase 21.3c: requests for agenda time ───────────────────────────────────
+
+/** This meeting's requests as the viewer may see them; null when it takes none. */
+export async function getAgendaRequestsDal(
+  supabase: DbClient,
+  eventId: string
+): Promise<AgendaRequests | null> {
+  const { data } = await untyped(supabase).rpc('get_agenda_requests', { p_event_id: eventId })
+  return (data as AgendaRequests | null) ?? null
+}
+
+export async function requestAgendaTimeDal(
+  supabase: DbClient,
+  eventId: string,
+  kind: string,
+  title: string,
+  note: string | null
+): Promise<void> {
+  const { error } = await untyped(supabase).rpc('request_agenda_time', {
+    p_event_id: eventId,
+    p_kind: kind,
+    p_title: title,
+    p_note: note,
+  })
+  if (error) throw refusal(error, 'The request could not be sent')
+}
+
+export async function withdrawAgendaRequestDal(
+  supabase: DbClient,
+  requestId: string
+): Promise<void> {
+  const { error } = await untyped(supabase).rpc('withdraw_agenda_request', {
+    p_request_id: requestId,
+  })
+  if (error) throw refusal(error, 'The request could not be withdrawn')
+}
+
+/** Accepts into a section or declines with a reason. Returns who asked and for what. */
+export async function decideAgendaRequestDal(
+  supabase: DbClient,
+  requestId: string,
+  accept: boolean,
+  sectionId: string | null,
+  reason: string | null
+): Promise<{ person_id: string; title: string; event_id: string; group_id: string }> {
+  const { data, error } = await untyped(supabase).rpc('decide_agenda_request', {
+    p_request_id: requestId,
+    p_accept: accept,
+    p_section_id: sectionId,
+    p_reason: reason,
+  })
+  if (error || !data) throw refusal(error ?? { message: '' }, 'The request could not be answered')
+  return data as { person_id: string; title: string; event_id: string; group_id: string }
 }

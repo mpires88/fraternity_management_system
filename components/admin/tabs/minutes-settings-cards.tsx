@@ -22,6 +22,7 @@ import {
 } from '@/components/admin/settings-card'
 import { FIELD_INPUT, FIELD_LABEL, FormDialog } from '@/components/ui/form-dialog'
 import { useOrg } from '@/lib/context/org-context'
+import { requestHoursLabel } from '@/lib/utils/agenda-requests'
 import {
   AUDIENCE_CHOICE_LABELS,
   type AudienceChoice,
@@ -49,7 +50,7 @@ import {
   templateProblem,
   usableTemplates,
 } from '@/lib/utils/meetings'
-import { lateCountsAsPresent, minutesPublishDays } from '@/lib/utils/settings'
+import { agendaRequestHours, lateCountsAsPresent, minutesPublishDays } from '@/lib/utils/settings'
 
 const TAG = 'inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold'
 const HELP = 'mt-1.5 text-[13px] leading-snug text-muted-foreground'
@@ -449,6 +450,79 @@ export function PublishDeadlineCard() {
                   className="sr-only"
                 />
                 {publishDaysLabel(days)}
+              </label>
+            )
+          })}
+        </fieldset>
+        {message && (
+          <p
+            role={message.ok ? 'status' : 'alert'}
+            className={`text-[13px] font-semibold ${message.ok ? 'text-emerald-700 dark:text-emerald-400' : 'text-destructive'}`}
+          >
+            {message.text}
+          </p>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
+const REQUEST_KEY = 'general.agenda_request_hours'
+const REQUEST_HOUR_CHOICES = [0, 12, 24, 48, 72]
+
+/** How long before a meeting members' requests for agenda time close. */
+export function AgendaRequestsCard() {
+  const { effectiveSettings } = useOrg()
+  const router = useRouter()
+  const saved = agendaRequestHours(effectiveSettings)
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
+  const [isPending, startTransition] = useTransition()
+  const choices = REQUEST_HOUR_CHOICES.includes(saved)
+    ? REQUEST_HOUR_CHOICES
+    : [...REQUEST_HOUR_CHOICES, saved].sort((a, b) => a - b)
+
+  function choose(value: number) {
+    if (value === saved) return
+    setMessage(null)
+    startTransition(async () => {
+      const result = await updateGroupSettings({ set: { [REQUEST_KEY]: value } })
+      if (!result.success) {
+        setMessage({ ok: false, text: result.error ?? 'Could not save' })
+        return
+      }
+      setMessage({ ok: true, text: 'Saved' })
+      router.refresh()
+    })
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Requests for agenda time</CardTitle>
+        <CardDescription>
+          Any member can ask the presiding officer for time at a meeting: to give a report, discuss
+          a matter or make a motion. The presiding officer adds it to the agenda or declines it with
+          a reason. This is when requests close, so the agenda can settle before the meeting.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        <fieldset disabled={isPending} className="flex min-w-0 flex-wrap gap-2">
+          <legend className="sr-only">Requests close</legend>
+          {choices.map((hours) => {
+            const on = hours === saved
+            return (
+              <label
+                key={hours}
+                className={`cursor-pointer rounded-full border px-4 py-2 text-sm font-semibold transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand/40 ${on ? 'border-brand bg-brand/5 text-foreground' : 'border-border text-muted-foreground hover:bg-accent'}`}
+              >
+                <input
+                  type="radio"
+                  name="agenda-request-hours"
+                  checked={on}
+                  onChange={() => choose(hours)}
+                  className="sr-only"
+                />
+                {requestHoursLabel(hours)}
               </label>
             )
           })}

@@ -5,11 +5,14 @@ import { assertGroupAdmin } from '@/actions/utils/assert-group-admin'
 import { getEventDetailDal } from '@/dal/events'
 import {
   archiveMeetingTemplateDal,
+  decideAgendaRequestDal,
   endMeetingDal,
+  getAgendaRequestsDal,
   getMeetingAgendaDal,
   getMeetingMinutesDal,
   getMeetingTemplateGroupDal,
   publishMinutesDal,
+  requestAgendaTimeDal,
   saveMeetingAgendaDal,
   saveMeetingTemplateDal,
   saveMinutesDal,
@@ -20,7 +23,9 @@ import {
   startMeetingDal,
   unpublishMinutesDal,
   updateCategoryMinutesDal,
+  withdrawAgendaRequestDal,
 } from '@/dal/meetings'
+import { notifyAgendaRequestAnswered } from '@/dal/notification-triggers'
 import type { DbClient } from '@/dal/types'
 import { UserFacingError } from '@/lib/errors'
 import { type AgendaSection, agendaProblem } from '@/lib/utils/agenda'
@@ -28,8 +33,10 @@ import { audienceProblem, templateProblem } from '@/lib/utils/meetings'
 import { meetingTimesProblem } from '@/lib/utils/minutes'
 import {
   archiveMeetingTemplateSchema,
+  decideAgendaRequestSchema,
   endMeetingSchema,
   publishMinutesSchema,
+  requestAgendaTimeSchema,
   saveMeetingAgendaSchema,
   saveMeetingTemplateSchema,
   saveMinutesSchema,
@@ -40,6 +47,7 @@ import {
   startMeetingSchema,
   unpublishMinutesSchema,
   updateCategoryMinutesSchema,
+  withdrawAgendaRequestSchema,
 } from '@/lib/validations/meetings'
 
 const ADMINS_ONLY = 'Only group admins can change meeting settings'
@@ -241,6 +249,72 @@ export const unpublishMinutes = createValidatedOrgAction(
   async (supabase, _actor, groupId, input) => {
     await assertMinutesWriter(supabase, groupId, input.eventId)
     await unpublishMinutesDal(supabase, input.eventId)
+  },
+  EVENTS
+)
+
+// ── Phase 21.3c: requests for agenda time ───────────────────────────────────
+
+/** The event, after checking it is this group's. */
+async function assertGroupEvent(supabase: DbClient, groupId: string, eventId: string) {
+  const event = await getEventDetailDal(supabase, eventId)
+  if (!event || event.group_id !== groupId) {
+    throw new UserFacingError('That event is not part of this group')
+  }
+  return event
+}
+
+/** A member asks the presiding officer for time on the agenda. */
+export const requestAgendaTime = createValidatedOrgAction(
+  requestAgendaTimeSchema,
+  async (supabase, _actor, groupId, input) => {
+    await assertGroupEvent(supabase, groupId, input.eventId)
+    const requests = await getAgendaRequestsDal(supabase, input.eventId)
+    if (!requests?.open) throw new UserFacingError('Requests for this meeting are closed')
+    await requestAgendaTimeDal(supabase, input.eventId, input.kind, input.title, input.note || null)
+  },
+  EVENTS
+)
+
+/** The member takes a waiting request back. */
+export const withdrawAgendaRequest = createValidatedOrgAction(
+  withdrawAgendaRequestSchema,
+  async (supabase, _actor, groupId, input) => {
+    await assertGroupEvent(supabase, groupId, input.eventId)
+    await withdrawAgendaRequestDal(supabase, input.requestId)
+  },
+  EVENTS
+)
+
+/** The presiding officer accepts a request into a section or declines it. */
+export const decideAgendaRequest = createValidatedOrgAction(
+  decideAgendaRequestSchema,
+  async (supabase, actor, groupId, input) => {
+    await assertGroupEvent(supabase, groupId, input.eventId)
+    const requests = await getAgendaRequestsDal(supabase, input.eventId)
+    if (!requests?.can_decide) {
+      throw new UserFacingError('Only the presiding officer decides what goes on the agenda')
+    }
+    if (!requests.waiting.some((r) => r.id === input.requestId)) {
+      throw new UserFacingError('That request has already been answered')
+    }
+    const decided = await decideAgendaRequestDal(
+      supabase,
+      input.requestId,
+      input.accept,
+      input.accept ? (input.sectionId ?? null) : null,
+      input.accept ? null : (input.reason ?? null)
+    )
+    if (decided.person_id !== actor.personId) {
+      await notifyAgendaRequestAnswered(
+        supabase,
+        groupId,
+        decided.person_id,
+        decided.title,
+        input.accept,
+        `/events/${input.eventId}?view=agenda`
+      )
+    }
   },
   EVENTS
 )

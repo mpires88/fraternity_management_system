@@ -9,6 +9,7 @@ export const NOTIFICATION_TYPES = {
   DUE_SOON: 'due_soon',
   EXCUSE_REQUESTED: 'excuse_requested',
   EXCUSE_ANSWERED: 'excuse_answered',
+  AGENDA_REQUEST_ANSWERED: 'agenda_request_answered',
   REQUIREMENT_CHANGE_PROPOSED: 'requirement_change_proposed',
   REQUIREMENT_CHANGE_DECIDED: 'requirement_change_decided',
   REQUIREMENT_CHANGED: 'requirement_changed',
