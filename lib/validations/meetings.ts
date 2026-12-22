@@ -107,6 +107,37 @@ export const decideAgendaRequestSchema = z
     message: 'Choose a section to accept, or give a reason to decline',
   })
 
+const motionItem = { eventId: z.string().uuid(), itemId: z.string().uuid() }
+const votesCount = z.number().int().min(0).max(99999).nullable().optional()
+
+export const saveMotionSchema = z.object({
+  ...motionItem,
+  wording: z.string().trim().max(2000).nullable().optional(),
+  movedBy: z.string().uuid().nullable().optional(),
+  secondedBy: z.string().uuid().nullable().optional(),
+  how: z.enum(['voice', 'counted']),
+  passing: z.enum(['majority', 'two_thirds']),
+  votesFor: votesCount,
+  votesAgainst: votesCount,
+  votesAbstain: votesCount,
+  result: z.enum(['adopted', 'failed', 'tabled', 'withdrawn']).nullable().optional(),
+})
+
+export const openMotionVoteSchema = z.object({
+  ...motionItem,
+  secret: z.boolean(),
+  passing: z.enum(['majority', 'two_thirds']),
+})
+
+export const motionItemSchema = z.object(motionItem)
+
+export const castMotionVoteSchema = z.object({
+  ...motionItem,
+  choice: z.enum(['yes', 'no', 'abstain']),
+})
+
+export type SaveMotionInput = z.infer<typeof saveMotionSchema>
+
 export const setRollCallTakenSchema = z.object({ eventId: z.string().uuid(), taken: z.boolean() })
 
 export const setMeetingTimesSchema = z.object({

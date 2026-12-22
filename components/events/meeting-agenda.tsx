@@ -12,6 +12,7 @@ import {
 } from '@/actions/meetings.action'
 import { AgendaRequestsCard } from '@/components/events/agenda-requests'
 import { HandOverDialog } from '@/components/events/meeting-minutes'
+import { MeetingVotesCard } from '@/components/events/meeting-motions'
 import { PILL, PILL_BRAND, PILL_QUIET } from '@/components/home/pill-styles'
 import { FIELD_INPUT } from '@/components/ui/form-dialog'
 import type { EventWithCategory } from '@/dal/events'
@@ -38,6 +39,7 @@ import type { AgendaRequests } from '@/lib/utils/agenda-requests'
 import { formatInZone, zoneShortLabel } from '@/lib/utils/dates'
 import { canBeClosed, MAX_SECTION_TITLE, moveSection } from '@/lib/utils/meetings'
 import { type MeetingMinutes, minutesStage } from '@/lib/utils/minutes'
+import type { MeetingMotions } from '@/lib/utils/motions'
 
 const CARD = 'rounded-2xl border border-border bg-card'
 const TAG = 'rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap'
@@ -87,6 +89,7 @@ export function MeetingAgenda({
   minutes,
   minutesHref,
   requests = null,
+  motions = null,
 }: {
   event: EventWithCategory
   agenda: Agenda
@@ -101,6 +104,8 @@ export function MeetingAgenda({
   minutesHref: string
   /** members' requests for time, as the viewer may see them */
   requests?: AgendaRequests | null
+  /** the votes open at this meeting, while it is going on */
+  motions?: MeetingMotions | null
 }) {
   const router = useRouter()
   const { chapterTimeZone: tz } = useOrg()
@@ -339,6 +344,7 @@ export function MeetingAgenda({
           </section>
 
           <aside className="space-y-4">
+            {stage === 'in_progress' && <MeetingVotesCard eventId={event.id} motions={motions} />}
             {requests && (
               <AgendaRequestsCard eventId={event.id} requests={requests} sections={sections} />
             )}

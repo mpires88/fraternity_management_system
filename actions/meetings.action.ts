@@ -5,17 +5,23 @@ import { assertGroupAdmin } from '@/actions/utils/assert-group-admin'
 import { getEventDetailDal } from '@/dal/events'
 import {
   archiveMeetingTemplateDal,
+  cancelMotionVoteDal,
+  castMotionVoteDal,
+  closeMotionVoteDal,
   decideAgendaRequestDal,
   endMeetingDal,
   getAgendaRequestsDal,
   getMeetingAgendaDal,
   getMeetingMinutesDal,
+  getMeetingMotionsDal,
   getMeetingTemplateGroupDal,
+  openMotionVoteDal,
   publishMinutesDal,
   requestAgendaTimeDal,
   saveMeetingAgendaDal,
   saveMeetingTemplateDal,
   saveMinutesDal,
+  saveMotionDal,
   setMeetingTimesDal,
   setMinutesTakerDal,
   setRollCallTakenDal,
@@ -33,13 +39,17 @@ import { audienceProblem, templateProblem } from '@/lib/utils/meetings'
 import { meetingTimesProblem } from '@/lib/utils/minutes'
 import {
   archiveMeetingTemplateSchema,
+  castMotionVoteSchema,
   decideAgendaRequestSchema,
   endMeetingSchema,
+  motionItemSchema,
+  openMotionVoteSchema,
   publishMinutesSchema,
   requestAgendaTimeSchema,
   saveMeetingAgendaSchema,
   saveMeetingTemplateSchema,
   saveMinutesSchema,
+  saveMotionSchema,
   setMeetingTimesSchema,
   setMinutesTakerSchema,
   setRollCallTakenSchema,
@@ -315,6 +325,92 @@ export const decideAgendaRequest = createValidatedOrgAction(
         `/events/${input.eventId}?view=agenda`
       )
     }
+  },
+  EVENTS
+)
+
+// ── Phase 21.4: motions and votes ───────────────────────────────────────────
+
+/** The motion on this agenda item, after checking the actor writes this meeting's minutes. */
+async function assertMotionWriter(
+  supabase: DbClient,
+  groupId: string,
+  eventId: string,
+  itemId: string
+) {
+  await assertMinutesWriter(supabase, groupId, eventId)
+  const motions = await getMeetingMotionsDal(supabase, eventId)
+  const motion = motions?.motions[itemId]
+  if (!motion) throw new UserFacingError("That motion is not on this meeting's agenda")
+  return motion
+}
+
+/** Records a motion: wording, mover, seconder, and a voice vote or a hand count. */
+export const saveMotion = createValidatedOrgAction(
+  saveMotionSchema,
+  async (supabase, _actor, groupId, input) => {
+    const motion = await assertMotionWriter(supabase, groupId, input.eventId, input.itemId)
+    if (motion.vote_open) {
+      throw new UserFacingError('Voting is open on this motion. Close the vote first')
+    }
+    await saveMotionDal(supabase, input.itemId, {
+      wording: input.wording || null,
+      moved_by: input.movedBy ?? null,
+      seconded_by: input.secondedBy ?? null,
+      how: input.how,
+      passing: input.passing,
+      votes_for: input.votesFor ?? null,
+      votes_against: input.votesAgainst ?? null,
+      votes_abstain: input.votesAbstain ?? null,
+      result: input.result ?? null,
+    })
+  },
+  EVENTS
+)
+
+/** Opens the vote in the app for the members in the room. */
+export const openMotionVote = createValidatedOrgAction(
+  openMotionVoteSchema,
+  async (supabase, _actor, groupId, input) => {
+    await assertMotionWriter(supabase, groupId, input.eventId, input.itemId)
+    await openMotionVoteDal(supabase, input.itemId, input.secret, input.passing)
+  },
+  { revalidatePaths: ['/events', '/polls'] }
+)
+
+/** Closes the vote and records its count and result on the motion. */
+export const closeMotionVote = createValidatedOrgAction(
+  motionItemSchema,
+  async (supabase, _actor, groupId, input) => {
+    await assertMotionWriter(supabase, groupId, input.eventId, input.itemId)
+    await closeMotionVoteDal(supabase, input.itemId)
+  },
+  { revalidatePaths: ['/events', '/polls'] }
+)
+
+/** Calls off a vote that is still open; its ballots are discarded. */
+export const cancelMotionVote = createValidatedOrgAction(
+  motionItemSchema,
+  async (supabase, _actor, groupId, input) => {
+    await assertMotionWriter(supabase, groupId, input.eventId, input.itemId)
+    await cancelMotionVoteDal(supabase, input.itemId)
+  },
+  { revalidatePaths: ['/events', '/polls'] }
+)
+
+/** A member in the room votes on an open motion. */
+export const castMotionVote = createValidatedOrgAction(
+  castMotionVoteSchema,
+  async (supabase, _actor, groupId, input) => {
+    await assertGroupEvent(supabase, groupId, input.eventId)
+    const motions = await getMeetingMotionsDal(supabase, input.eventId)
+    const motion = motions?.motions[input.itemId]
+    if (!motion?.vote_open) throw new UserFacingError('Voting is not open on this motion')
+    if (!motions?.in_the_room) {
+      throw new UserFacingError('Only members marked present at this meeting can vote')
+    }
+    if (motion.i_voted) throw new UserFacingError('You have already voted on this motion')
+    await castMotionVoteDal(supabase, input.itemId, input.choice)
   },
   EVENTS
 )

@@ -6,6 +6,50 @@ this document wins.
 
 ## Progress
 
+- **2026-12-22 — Phase 21.4: motions and votes — MIGRATION NOT YET
+  PUSHED.** `supabase/migrations/20261221000022_meeting_motions.sql`.
+  - `meeting_motions` (one per agenda item of kind `motion`): wording,
+    moved_by, seconded_by, how (voice / counted / app), passing (majority /
+    two_thirds), votes_for / against / abstain, result (adopted / failed /
+    tabled / withdrawn), poll_id. No direct access.
+  - `save_motion` (whoever writes the minutes, draft, meeting started):
+    mover and seconder must be marked present (decision 13) and differ; a
+    hand count works out the result (`motion_passes`: abstentions count
+    neither way; majority = more for than against; two thirds = at least
+    twice as many for as against).
+  - App votes reuse Polls (decision 6). `open_motion_vote` makes a
+    published, open Yes / No poll (plurality, or supermajority for two
+    thirds; `private` when secret) with the members in the room as
+    participants; `cast_motion_vote` (yes / no / abstain, once);
+    `close_motion_vote` counts it onto the motion; `cancel_motion_vote`
+    discards an open vote. Trigger `votes_meeting_guard` holds a meeting's
+    poll to members marked present who have not left, with no proxies,
+    also when voting from the Polls page. A closed section's poll is titled
+    "Vote in closed session" and is archived when it closes, because polls
+    are listed to the whole group. A meeting cannot end or be published
+    with a vote open; a motion removed from the agenda takes its open vote
+    with it.
+  - `get_meeting_motions`: writers get everything plus the members
+    present; readers of published minutes get the record; other members
+    only a vote open right now; a closed section's motions only for its
+    readers.
+  - App: `lib/utils/motions.ts` (+ tests),
+    `components/events/meeting-motions.tsx` (the note-taker's motion card,
+    Yes / No / Abstain, "Vote now" card on the agenda while the meeting is
+    going on; the page re-reads itself every 10 seconds), motions in the
+    published minutes.
+  - Not built: linking a motion's result to anything else (a requirement
+    change or an existing poll on the agenda is still decided where it
+    was); notifying members that a vote opened; a revote in the app.
+    Known: after a public (not secret) app vote, who voted which way is
+    readable on the Polls page, as for any public poll; counts of a closed
+    section's archived poll are readable by a group member who has its
+    link (no wording).
+  - Checks: offline RLS suite 956/956 (42 new,
+    `test/rls-local/applied/zz_meeting_votes.test.sql`); `npm run check`
+    green; sample-data screenshots only. NOT checked: signed in, hosted DB,
+    two people voting at once.
+
 - **2026-12-22 — Phase 21.3c: requests for agenda time — MIGRATION NOT
   YET PUSHED.** `supabase/migrations/20261221000021_agenda_requests.sql`.
   - `meeting_requests` (event, person, kind report / topic / motion, title,

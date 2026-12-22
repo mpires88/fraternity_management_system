@@ -5,6 +5,7 @@ import type { AgendaVoteOptions, MeetingAgenda } from '@/lib/utils/agenda'
 import type { AgendaRequests } from '@/lib/utils/agenda-requests'
 import type { CategoryMinutes, MeetingTemplate, TemplateSection } from '@/lib/utils/meetings'
 import type { MeetingArrivals, MeetingMinutes } from '@/lib/utils/minutes'
+import type { MeetingMotions } from '@/lib/utils/motions'
 import type {
   SaveMeetingAgendaInput,
   SaveMeetingTemplateInput,
@@ -318,4 +319,75 @@ export async function decideAgendaRequestDal(
   })
   if (error || !data) throw refusal(error ?? { message: '' }, 'The request could not be answered')
   return data as { person_id: string; title: string; event_id: string; group_id: string }
+}
+
+// ── Phase 21.4: motions and votes ───────────────────────────────────────────
+
+/** The motions of a meeting as the viewer may see them; null for outsiders. */
+export async function getMeetingMotionsDal(
+  supabase: DbClient,
+  eventId: string
+): Promise<MeetingMotions | null> {
+  const { data } = await untyped(supabase).rpc('get_meeting_motions', { p_event_id: eventId })
+  return (data as MeetingMotions | null) ?? null
+}
+
+export type MotionToSave = {
+  wording: string | null
+  moved_by: string | null
+  seconded_by: string | null
+  how: 'voice' | 'counted'
+  passing: 'majority' | 'two_thirds'
+  votes_for: number | null
+  votes_against: number | null
+  votes_abstain: number | null
+  result: string | null
+}
+
+export async function saveMotionDal(
+  supabase: DbClient,
+  itemId: string,
+  motion: MotionToSave
+): Promise<void> {
+  const { error } = await untyped(supabase).rpc('save_motion', {
+    p_item_id: itemId,
+    p_motion: motion,
+  })
+  if (error) throw refusal(error, 'The motion could not be saved')
+}
+
+export async function openMotionVoteDal(
+  supabase: DbClient,
+  itemId: string,
+  secret: boolean,
+  passing: string
+): Promise<void> {
+  const { error } = await untyped(supabase).rpc('open_motion_vote', {
+    p_item_id: itemId,
+    p_secret: secret,
+    p_passing: passing,
+  })
+  if (error) throw refusal(error, 'The vote could not be opened')
+}
+
+export async function closeMotionVoteDal(supabase: DbClient, itemId: string): Promise<void> {
+  const { error } = await untyped(supabase).rpc('close_motion_vote', { p_item_id: itemId })
+  if (error) throw refusal(error, 'The vote could not be closed')
+}
+
+export async function cancelMotionVoteDal(supabase: DbClient, itemId: string): Promise<void> {
+  const { error } = await untyped(supabase).rpc('cancel_motion_vote', { p_item_id: itemId })
+  if (error) throw refusal(error, 'The vote could not be called off')
+}
+
+export async function castMotionVoteDal(
+  supabase: DbClient,
+  itemId: string,
+  choice: string
+): Promise<void> {
+  const { error } = await untyped(supabase).rpc('cast_motion_vote', {
+    p_item_id: itemId,
+    p_choice: choice,
+  })
+  if (error) throw refusal(error, 'Your vote could not be recorded')
 }

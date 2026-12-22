@@ -13,6 +13,7 @@ import {
   setRollCallTaken,
   unpublishMinutes,
 } from '@/actions/meetings.action'
+import { MotionLine, MotionRecorder } from '@/components/events/meeting-motions'
 import { PILL, PILL_BRAND, PILL_QUIET } from '@/components/home/pill-styles'
 import { FIELD_INPUT, FIELD_LABEL, FormDialog } from '@/components/ui/form-dialog'
 import type { EventWithCategory } from '@/dal/events'
@@ -40,6 +41,7 @@ import {
   sectionHasContent,
   timedNames,
 } from '@/lib/utils/minutes'
+import { type MeetingMotions, motionRecorded } from '@/lib/utils/motions'
 
 const CARD = 'rounded-2xl border border-border bg-card'
 const TAG = 'rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap'
@@ -143,9 +145,12 @@ export function MinutesEditor({
   closedReaders,
   agendaHref,
   attendanceHref,
+  motions = null,
 }: {
   event: EventWithCategory
   minutes: MeetingMinutes
+  /** the motions of this meeting and the members present to pick from */
+  motions?: MeetingMotions | null
   groupName: string
   /** who reads closed sections, e.g. "members with the status Active" */
   closedReaders: string
@@ -370,27 +375,45 @@ export function MinutesEditor({
                   )}
                 </div>
               )}
-              {s.items.map((item) => (
-                <label key={item.id} className="block">
-                  <span className={FIELD_LABEL}>
-                    {item.title}
-                    {item.kind !== 'topic' && (
-                      <span className={`${TAG} ml-2 bg-brand/10 text-brand`}>Vote</span>
+              {s.items.map((item) => {
+                const motion = item.kind === 'motion' ? motions?.motions[item.id] : undefined
+                return (
+                  <div key={item.id}>
+                    <p className={FIELD_LABEL}>
+                      {item.title}
+                      {item.kind !== 'topic' && (
+                        <span className={`${TAG} ml-2 bg-brand/10 text-brand`}>Vote</span>
+                      )}
+                    </p>
+                    {motion && motions && (
+                      <div className="mb-2 mt-1">
+                        <MotionRecorder
+                          eventId={event.id}
+                          itemId={item.id}
+                          motion={motion}
+                          motions={motions}
+                          secretByDefault={s.is_closed}
+                          ended={ended}
+                        />
+                      </div>
                     )}
-                  </span>
-                  <textarea
-                    value={item.outcome ?? ''}
-                    maxLength={MAX_ITEM_OUTCOME}
-                    placeholder={
-                      item.kind === 'topic'
-                        ? 'What was reported or decided'
-                        : 'Who moved and seconded, the count, and the result'
-                    }
-                    onChange={(e) => patchItem(s.id, item.id, e.target.value)}
-                    className={TEXTAREA}
-                  />
-                </label>
-              ))}
+                    <textarea
+                      value={item.outcome ?? ''}
+                      maxLength={MAX_ITEM_OUTCOME}
+                      aria-label={motion ? `Anything else about ${item.title}` : item.title}
+                      placeholder={
+                        motion
+                          ? 'Anything else to record about this motion (optional)'
+                          : item.kind === 'topic'
+                            ? 'What was reported or decided'
+                            : 'The result of the vote'
+                      }
+                      onChange={(e) => patchItem(s.id, item.id, e.target.value)}
+                      className={TEXTAREA}
+                    />
+                  </div>
+                )
+              })}
               {s.kind !== 'roll_call' && (
                 <label className="block">
                   <span className={FIELD_LABEL}>
@@ -676,9 +699,11 @@ export function MinutesView({
   groupName,
   closedReaders,
   agendaHref,
+  motions = null,
 }: {
   event: EventWithCategory
   minutes: MeetingMinutes
+  motions?: MeetingMotions | null
   groupName: string
   closedReaders: string
   agendaHref: string
@@ -793,16 +818,22 @@ export function MinutesView({
               ) : (
                 <>
                   {s.items
-                    .filter((i) => i.outcome?.trim())
-                    .map((i) => (
-                      <p key={i.id} className="whitespace-pre-line">
-                        <span className="font-semibold">{i.title}.</span> {i.outcome}
-                      </p>
-                    ))}
+                    .filter((i) => i.outcome?.trim() || motionRecorded(motions?.motions[i.id]))
+                    .map((i) => {
+                      const motion = motions?.motions[i.id]
+                      return (
+                        <p key={i.id} className="whitespace-pre-line">
+                          <span className="font-semibold">{i.title}.</span>{' '}
+                          {motionRecorded(motion) && <MotionLine motion={motion} />} {i.outcome}
+                        </p>
+                      )
+                    })}
                   {s.notes?.trim() && <p className="whitespace-pre-line">{s.notes}</p>}
-                  {s.kind !== 'roll_call' && !sectionHasContent(s) && (
-                    <p className="text-muted-foreground">Nothing recorded.</p>
-                  )}
+                  {s.kind !== 'roll_call' &&
+                    !sectionHasContent(s) &&
+                    !s.items.some((i) => motionRecorded(motions?.motions[i.id])) && (
+                      <p className="text-muted-foreground">Nothing recorded.</p>
+                    )}
                 </>
               )}
               {s.is_closed && s.released_note?.trim() && (
