@@ -1,6 +1,6 @@
 'use client'
 
-import { ArrowDown, ArrowUp, ArrowUpDown, GitBranch, Search, Send } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpDown, GitBranch, Inbox, Search, Send } from 'lucide-react'
 import Link from 'next/link'
 import { useMemo, useState } from 'react'
 import { PILL, PILL_QUIET } from '@/components/home/pill-styles'
@@ -24,6 +24,7 @@ export function MembersTable({
   canInvite,
   roleTypes,
   logins = [],
+  joinRequests = 0,
 }: {
   members: MemberRow[]
   base: string
@@ -31,6 +32,8 @@ export function MembersTable({
   roleTypes: RoleOption[]
   /** each member's sign-in state; only the group's admins are given it */
   logins?: MemberLogin[]
+  /** requests to join that are waiting for an admin */
+  joinRequests?: number
 }) {
   const [search, setSearch] = useState('')
   const [notSignedInOnly, setNotSignedInOnly] = useState(false)
@@ -130,11 +133,22 @@ export function MembersTable({
             {membersText(members.length)} · Select someone to see their profile.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Link href={`${base}/members/family-lines`} className={`${PILL} ${PILL_QUIET} gap-1.5`}>
             <GitBranch size={14} aria-hidden="true" />
             Family lines
           </Link>
+          {canInvite && (
+            <Link href={`${base}/members/requests`} className={`${PILL} ${PILL_QUIET} gap-1.5`}>
+              <Inbox size={14} aria-hidden="true" />
+              Requests to join
+              {joinRequests > 0 && (
+                <span className="rounded-full bg-brand px-1.5 text-[11px] leading-5 font-semibold text-brand-foreground tabular-nums">
+                  {joinRequests}
+                </span>
+              )}
+            </Link>
+          )}
           {canInvite && <InviteMemberButton roleTypes={roleTypes} />}
         </div>
       </div>

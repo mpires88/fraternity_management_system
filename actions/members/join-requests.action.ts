@@ -1,0 +1,68 @@
+'use server'
+
+import { createOptionalAuthAction, createValidatedOrgAction } from '@/actions/utils/action-helpers'
+import { assertGroupAdmin } from '@/actions/utils/assert-group-admin'
+import { decideJoinRequestDal, setJoinLinkDal, submitJoinRequestDal } from '@/dal/join-requests'
+import { createServiceRoleClient } from '@/lib/supabase/service-role'
+import {
+  decideJoinRequestSchema,
+  joinRequestSchema,
+  setJoinLinkSchema,
+} from '@/lib/validations/member'
+
+/** Turn the group's open join link on or off, or replace its address. */
+export const setJoinLink = createValidatedOrgAction(
+  setJoinLinkSchema,
+  async (supabase, _actor, groupId, input) => {
+    await assertGroupAdmin(supabase, groupId, 'Only group admins can change the join link')
+    return setJoinLinkDal(supabase, groupId, input.action)
+  },
+  { revalidatePaths: ['/members/requests'] }
+)
+
+/**
+ * Link a request to a roster profile (returns the invite link to send to
+ * the person) or decline it. The database checks the request is this
+ * admin's group's and still waiting.
+ */
+export const decideJoinRequest = createValidatedOrgAction(
+  decideJoinRequestSchema,
+  async (supabase, _actor, groupId, input) => {
+    await assertGroupAdmin(supabase, groupId, 'Only group admins can decide a request to join')
+    const token = await decideJoinRequestDal(
+      supabase,
+      input.requestId,
+      input.action,
+      input.action === 'link' ? input.personId : null
+    )
+    return { claimPath: token ? `/claim/${token}` : null }
+  },
+  { revalidatePaths: ['/members/requests', '/members'] }
+)
+
+/**
+ * The public form. The sender has no account, so this writes with the
+ * service role; the database checks the link is on and limits how many
+ * requests it takes. The answer never says whether a profile matched.
+ */
+export const submitJoinRequest = createOptionalAuthAction(
+  async (_supabase, _user, input: Record<string, unknown>) => {
+    const parsed = joinRequestSchema.safeParse(input)
+    if (!parsed.success) {
+      return { error: parsed.error.issues[0]?.message ?? 'Check what you entered.' }
+    }
+    const { token, website, ...fields } = parsed.data
+    // A filled-in hidden field means a robot: say thanks and keep nothing.
+    if (website) return { ok: true }
+    const result = await submitJoinRequestDal(createServiceRoleClient(), token, fields)
+    if (result === 'ok') return { ok: true }
+    return {
+      error:
+        result === 'closed'
+          ? 'This link is no longer open. Ask an officer for the current one.'
+          : result === 'busy'
+            ? 'A lot of requests came in today. Please try again tomorrow.'
+            : 'Check what you entered and try again.',
+    }
+  }
+)

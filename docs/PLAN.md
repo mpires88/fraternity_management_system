@@ -6,6 +6,41 @@ this document wins.
 
 ## Progress
 
+- **2026-12-22 — Phase 24.2: the group's open join link and requests to
+  join — MIGRATION NOT YET PUSHED.** Branch `claude/member-invites`.
+  `supabase/migrations/20261222000004_join_requests.sql`.
+  - For members and alumni who cannot be reached by an email on file.
+    Admins turn on one shared link (`/join/<token>`, public). The visitor
+    fills in a form (name, current email, and whatever they remember) and
+    is told only "an officer will review this" — never whether a profile
+    matched. No account is made at this point.
+  - Admins review at `/members/requests` (linked from the Members page,
+    with a count): each request shows up to three roster profiles nobody
+    has signed in to, scored and with reasons, plus a roster search; they
+    link it to a profile or decline. Linking issues a 24.1 invite link
+    addressed to the email the person gave, which the admin sends.
+  - **User decisions:** only chapter admins decide; a request can only be
+    linked to an existing profile or declined (never makes a profile);
+    every request waits for an admin, however strong the match.
+  - `group_join_links`, `join_requests` (select: group admins; no direct
+    writes); `set_join_link`, `decide_join_request` (admins),
+    `get_join_link_info`, `submit_join_request` (service role; 30 requests
+    a day per link, one waiting request per email, hidden robot field).
+    Scoring is pure TypeScript: `lib/utils/join-requests.ts` (+ tests).
+    `dal/join-requests.ts`, `actions/members/join-requests.action.ts`,
+    `components/join/join-request-form.tsx`,
+    `components/members/join-requests-manager.tsx`; `/join/` added to the
+    public paths in `middleware.ts`.
+  - Changed from the design discussed: the visitor does not create an
+    account before asking (fewer stray accounts; the email is proven when
+    they use the link sent to it).
+  - Checks: offline RLS suite 1073/1073 (21 new,
+    `zz_member_join_requests.test.sql`); `npm run check` green;
+    sample-data screenshots. NOT checked: signed in; the public form
+    against the hosted database.
+  - Not built: telling the person they were declined; an email sent by
+    the site (admins still copy links by hand).
+
 - **2026-12-22 — Phase 24.1: invite members whose profile already
   exists — MIGRATION NOT YET PUSHED.** Branch `claude/member-invites`
   (from `claude/calendar-sync`).
