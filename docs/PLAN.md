@@ -6,6 +6,35 @@ this document wins.
 
 ## Progress
 
+- **2026-12-22 — Phase 23.1: events in Google / Apple Calendar —
+  MIGRATION NOT YET PUSHED.** Branch `claude/calendar-sync` (from
+  `claude/feedback`). `supabase/migrations/20261222000002_calendar_feed_events.sql`.
+  User request: calendar events sync to Google or Apple Calendar,
+  "some details of the meeting without the functionality".
+  - How: a subscription link, not a Google/Apple sign-in. Each person's
+    existing private link (`notification_preferences.calendar_feed_token`,
+    `/api/calendar/[token]`, until now requirement deadlines only) also
+    carries the events of every group they are in now. One-way; the
+    calendar app re-reads it on its own schedule.
+  - Each entry: title, start and end (1 hour when no end), place,
+    category and group, the description, and a link to the event in the
+    app. Nothing else: no agenda, minutes, attendance or votes.
+  - `get_calendar_feed(token)` (service role only; events from 60 days
+    back to 2 years ahead, groups the person is in now).
+    `lib/utils/calendar-feed.ts` (+ tests), `lib/utils/ics.ts` gained
+    timed entries, LOCATION, DTSTAMP and line folding,
+    `dal/calendar-feed.ts`.
+  - UI: "Sync to my calendar" on the Events page
+    (`components/events/calendar-sync.tsx`): Add to Google, Add to Apple,
+    copy link, make a new link.
+  - Checks: offline RLS suite 1037/1037 (10 new,
+    `zz_personal_calendar_feed.test.sql`); `npm run check` green;
+    sample-data screenshots. NOT checked: signed in; a real Google or
+    Apple Calendar subscribing to the link (needs the deployed site and
+    `NEXT_PUBLIC_APP_URL` set there).
+  - Not built: writing to a calendar through a Google sign-in; a choice
+    of which groups or categories to include; RSVP from the calendar.
+
 - **2026-12-22 — Phase 22.1c: feedback outside a group.** The form no
   longer needs a group (`groupId` prop, null outside one). A floating
   "Feedback" button on the chapter chooser (`/home`), the group chooser

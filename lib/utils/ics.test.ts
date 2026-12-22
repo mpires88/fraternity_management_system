@@ -70,4 +70,42 @@ describe('buildIcs', () => {
     expect(ics).toContain('\r\n')
     expect(ics).not.toMatch(/[^\r]\n/)
   })
+
+  it('writes a timed event in UTC with its place', () => {
+    const ics = buildIcs('Cal', [
+      {
+        uid: 'e@chapter',
+        summary: 'Chapter meeting',
+        dtstart: '2026-09-08T19:00:00-04:00',
+        dtend: '2026-09-09T00:30:00+00:00',
+        timed: true,
+        location: 'Chapter room; 2nd floor',
+        lastModified: '2026-09-01T12:00:00Z',
+      },
+    ])
+    expect(ics).toContain('DTSTART:20260908T230000Z')
+    expect(ics).toContain('DTEND:20260909T003000Z')
+    expect(ics).toContain('LOCATION:Chapter room\\; 2nd floor')
+    expect(ics).toContain('DTSTAMP:20260901T120000Z')
+    expect(ics).toContain('LAST-MODIFIED:20260901T120000Z')
+  })
+
+  it('stamps every entry', () => {
+    const ics = buildIcs(
+      'Cal',
+      [{ uid: 'a@chapter', summary: 'Dues', dtstart: '2026-07-01' }],
+      new Date('2026-06-01T08:00:00Z')
+    )
+    expect(ics).toContain('DTSTAMP:20260601T080000Z')
+  })
+
+  it('folds long lines to 75 bytes', () => {
+    const ics = buildIcs('Cal', [
+      { uid: 'a@chapter', summary: 'Dues', dtstart: '2026-07-01', description: 'é'.repeat(200) },
+    ])
+    const encoder = new TextEncoder()
+    for (const line of ics.split('\r\n'))
+      expect(encoder.encode(line).length).toBeLessThanOrEqual(75)
+    expect(ics.replace(/\r\n /g, '')).toContain(`DESCRIPTION:${'é'.repeat(200)}`)
+  })
 })
