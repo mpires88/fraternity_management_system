@@ -2,11 +2,15 @@ import { ArrowLeft } from 'lucide-react'
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { EventAttendance } from '@/components/events/event-attendance'
-import { getEventDetailDal, getEventRosterDal } from '@/dal/events'
+import { EventCheckIn } from '@/components/events/event-check-in'
+import { getEventDetailDal, getEventRosterDal, getMyAttendanceDal } from '@/dal/events'
 import { getGroupContext } from '@/dal/group-context'
 import { createClient, getAuthUser } from '@/lib/supabase/server'
 
-/** Taking attendance at one event: for the people who run it. */
+/**
+ * One event. The people who run it take attendance here; a member sees how
+ * they are marked and can check in with the code.
+ */
 export default async function EventAttendancePage({
   params,
 }: {
@@ -25,6 +29,10 @@ export default async function EventAttendancePage({
   if (!event || event.group_id !== ctx.group.id) notFound()
   // The roster comes back empty-handed for anyone who does not run the event.
   const roster = event.takes_attendance ? await getEventRosterDal(supabase, id) : null
+  const myStatus =
+    event.takes_attendance && !roster
+      ? ((await getMyAttendanceDal(supabase, ctx.person.id, [id]))[id] ?? null)
+      : null
 
   return (
     <div className="p-4 md:p-8 max-w-[1240px] mx-auto">
@@ -45,6 +53,16 @@ export default async function EventAttendancePage({
               ? 'Attendance is taken by the officers who run this event.'
               : 'Attendance is not taken at this event.'}
           </p>
+          {event.takes_attendance && (
+            <div className="mx-auto mt-5 max-w-md">
+              <EventCheckIn
+                eventId={event.id}
+                startsAt={event.starts_at}
+                endsAt={event.ends_at}
+                myStatus={myStatus}
+              />
+            </div>
+          )}
         </div>
       )}
     </div>

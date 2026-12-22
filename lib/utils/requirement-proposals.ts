@@ -21,6 +21,8 @@ export type ChangeProposal = {
   requirement_id: string
   kind: 'publish' | 'change'
   changes: ProposalChanges
+  /** The rules when it was proposed; null on proposals made before that was kept. */
+  previous: LockedRules | null
   reason: string
   approver: ChangeApprover
   vote_rule: BoardVoteRule
@@ -75,6 +77,19 @@ type Describe = {
 
 const dollars = (cents: number) =>
   `$${(cents / 100).toLocaleString('en-US', { minimumFractionDigits: cents % 100 ? 2 : 0, maximumFractionDigits: 2 })}`
+
+/**
+ * What a proposal's "from" values are read from: the requirement as it stands
+ * while the proposal is open, and the rules as they were once it is decided
+ * (an approved change has already replaced them on the requirement).
+ */
+export function proposalBefore<T extends LockedRules>(
+  proposal: Pick<ChangeProposal, 'status' | 'previous'>,
+  current: T
+): T {
+  if (proposal.status === 'pending' || !proposal.previous) return current
+  return { ...current, ...proposal.previous }
+}
 
 /** A proposal's changes as "label: from → to" lines, for the card and the notice. */
 export function describeChanges(

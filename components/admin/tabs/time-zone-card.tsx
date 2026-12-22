@@ -133,7 +133,7 @@ export function TimeZoneCard() {
           )}
         </div>
         <p className="text-[13px] text-muted-foreground">
-          {locked ? `Locked by ${describeSettingsTier(resolved!.source)}. ` : `${source}. `}
+          {locked ? `Locked by ${describeSettingsTier(resolved?.source)}. ` : `${source}. `}
           It is now {formatInZone(now, chapterTimeZone, { hour: 'numeric', minute: '2-digit' })}{' '}
           chapter time.
         </p>

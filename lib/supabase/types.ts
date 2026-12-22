@@ -3000,6 +3000,7 @@ export type Database = {
           group_id: string
           id: string
           kind: string
+          previous: Json | null
           proposed_by: string
           reason: string
           requirement_id: string
@@ -3018,6 +3019,7 @@ export type Database = {
           group_id: string
           id?: string
           kind: string
+          previous?: Json | null
           proposed_by: string
           reason: string
           requirement_id: string
@@ -3036,6 +3038,7 @@ export type Database = {
           group_id?: string
           id?: string
           kind?: string
+          previous?: Json | null
           proposed_by?: string
           reason?: string
           requirement_id?: string

@@ -6,6 +6,31 @@ this document wins.
 
 ## Progress
 
+- **2026-12-22 — Walkthrough findings 1–5 fixed (user "yes") — MIGRATION
+  NOT YET PUSHED.**
+  `supabase/migrations/20261221000018_presiding_follows_role_and_proposal_previous.sql`.
+  1. *Presiding office:* a trigger makes `is_presiding_officer` follow the
+     presiding core role, and positions already linked are backfilled. The
+     "nobody holds the presiding office" message now says where to set the
+     office up and where to enter who holds it.
+  2. *Decided changes:* a proposal stores the rules as they were when it
+     was made (`previous`); the card reads "from" there once it is decided
+     (`proposalBefore`). Proposals made earlier have none and read as before.
+  3. *Check-in:* the code box is its own component (`EventCheckIn`), used
+     in the calendar pop-up and now on the event's own page for members.
+  4. *Officers page* opens Settings on Positions (`/admin?tab=positions`;
+     any section can be opened this way).
+  5. *"Waiting for you"* also counts members with an entry to approve or a
+     request to be excused.
+  - Checked: `npm run check` (531 tests), offline suite 721 passed in both
+    modes (3 new assertions), types regenerated. In the running app on
+    the local database: a member checked in from the event page; the
+    Officers link opened Positions; "Waiting for you" read 1 with an
+    entry waiting; a change approved by board vote read "$120 → $130";
+    the presiding flag stayed on when switched off by hand. Not seen on
+    screen: the last tweak, which hides "from" on a change decided
+    before `previous` existed (local test rows only; none in production).
+
 - **2026-12-22 — Phase 20 walked through signed in, on the local Docker
   database (production build, port 3101).** First signed-in check of Phase
   20. As officer, member and admin test logins, with real actions:
