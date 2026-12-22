@@ -6,6 +6,55 @@ this document wins.
 
 ## Progress
 
+- **2026-12-22 — Phase 21 walked through signed in (user "yes"); nothing
+  changed in code.** Production build on :3101, local database, as admin,
+  presiding officer, a plain member handed the minutes, and a plain member
+  who was absent.
+  - Worked: Settings → Minutes (per-category card, deadline, request
+    window, late rule, template list); the agenda made with the meeting;
+    editing it (items, a closed section, planned votes); a member's request
+    for time and the officer adding it; handing the minutes to a member for
+    one meeting (they were notified); roll call, quorum, "roll call taken",
+    a late arrival with its time; a hand-counted motion; an in-app vote
+    limited to those present (the absent admin could not vote, could once
+    marked present; closed and counted 2–1); end meeting; publish refused
+    before adjournment; publish; the absent member saw "closed session
+    held" plus the released result and never the closed notes, on screen
+    and in the PDF; approval "as corrected" at the next meeting, which
+    locks the minutes; a later dated correction; the PDF before approval
+    (watermark) and after. No server errors.
+  - **Found, NOT fixed:**
+    1. Choosing "Counted by hand" or "Vote in the app" on a motion scrolls
+       the whole window to a blank screen. The hidden radio inputs
+       (`sr-only`, `meeting-motions.tsx`) are positioned against the page,
+       not their label, so focusing one scrolls the page past the app.
+    2. A member cannot check in from a meeting's page. The officer's
+       screen says "Members open this event and type it in", but an event
+       with an agenda shows the agenda, not the code box added on main
+       today (only the calendar pop-up has it).
+    3. An admin who was absent can read the closed-section notes in the
+       draft editor (every admin can write minutes). Decision 4 says
+       closed notes go to the closed audience only: needs the owner's call.
+    4. The publish dialog lists "New business" under "nothing is written"
+       when it holds two decided motions and no free notes.
+    5. Small: the Save button moves when the result line appears under a
+       hand count; an abstain count of 0 comes back empty; a member's view
+       still says "minutes taken by the presiding officer" after a
+       hand-over, and "it may still change before the meeting" after the
+       meeting has ended; "End meeting" acts at once with no confirmation.
+  - Seed, local only: since Phase 20 the test chapter has two Presidents
+    and two House Managers (the seed's own and the core offices), both
+    Presidents marked presiding, and nobody holds an office.
+  - Not tried: executive board meetings and the other audiences (statuses,
+    subgroup), secret ballots, voice votes, polls and requirement changes
+    as agenda votes, custom templates, taking published minutes back to a
+    draft, undoing an approval, the deadline hand-over and reminders, a
+    presiding officer who is not an admin, the housing corporation, phone
+    width.
+  - Local database changed by hand for this: Test Officer made President,
+    Test Outsider added to the chapter, the first test meeting's scheduled
+    time moved two hours earlier. `npm run db:local:reset` clears it.
+
 - **2026-12-22 — Phase 21's functions closed to the public key (user
   "yes") — MIGRATION NOT YET PUSHED.**
   `supabase/migrations/20261221000028_meeting_functions_no_public_key.sql`.
