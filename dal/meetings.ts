@@ -5,6 +5,7 @@ import type { AgendaVoteOptions, MeetingAgenda } from '@/lib/utils/agenda'
 import type { AgendaRequests } from '@/lib/utils/agenda-requests'
 import type { CategoryMinutes, MeetingTemplate, TemplateSection } from '@/lib/utils/meetings'
 import type { MeetingArrivals, MeetingMinutes } from '@/lib/utils/minutes'
+import type { MinutesApproval } from '@/lib/utils/minutes-approval'
 import type { MeetingMotions } from '@/lib/utils/motions'
 import type {
   SaveMeetingAgendaInput,
@@ -193,7 +194,14 @@ export async function getMeetingMinutesDal(
   const { data: arrivals } = await untyped(supabase).rpc('get_meeting_arrivals', {
     p_event_id: eventId,
   })
-  return { ...minutes, arrivals: (arrivals as MeetingArrivals | null) ?? null }
+  const { data: approval } = await untyped(supabase).rpc('get_minutes_approval', {
+    p_event_id: eventId,
+  })
+  return {
+    ...minutes,
+    arrivals: (arrivals as MeetingArrivals | null) ?? null,
+    approval: (approval as MinutesApproval | null) ?? null,
+  }
 }
 
 /** One of the meeting functions that take only the event. */
@@ -390,4 +398,44 @@ export async function castMotionVoteDal(
     p_choice: choice,
   })
   if (error) throw refusal(error, 'Your vote could not be recorded')
+}
+
+// ── Phase 21.5: approval of the last minutes ────────────────────────────────
+
+export async function approveMinutesDal(
+  supabase: DbClient,
+  atEventId: string,
+  eventId: string,
+  corrections: string | null
+): Promise<void> {
+  const { error } = await untyped(supabase).rpc('approve_minutes', {
+    p_at_event_id: atEventId,
+    p_event_id: eventId,
+    p_corrections: corrections,
+  })
+  if (error) throw refusal(error, 'The approval could not be recorded')
+}
+
+export async function unapproveMinutesDal(
+  supabase: DbClient,
+  atEventId: string,
+  eventId: string
+): Promise<void> {
+  const { error } = await untyped(supabase).rpc('unapprove_minutes', {
+    p_at_event_id: atEventId,
+    p_event_id: eventId,
+  })
+  if (error) throw refusal(error, 'The approval could not be taken back')
+}
+
+export async function addMinutesCorrectionDal(
+  supabase: DbClient,
+  eventId: string,
+  body: string
+): Promise<void> {
+  const { error } = await untyped(supabase).rpc('add_minutes_correction', {
+    p_event_id: eventId,
+    p_body: body,
+  })
+  if (error) throw refusal(error, 'The correction could not be saved')
 }

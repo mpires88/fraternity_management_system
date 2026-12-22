@@ -4,6 +4,8 @@ import { createValidatedOrgAction } from '@/actions/utils/action-helpers'
 import { assertGroupAdmin } from '@/actions/utils/assert-group-admin'
 import { getEventDetailDal } from '@/dal/events'
 import {
+  addMinutesCorrectionDal,
+  approveMinutesDal,
   archiveMeetingTemplateDal,
   cancelMotionVoteDal,
   castMotionVoteDal,
@@ -27,6 +29,7 @@ import {
   setRollCallTakenDal,
   startMeetingAgendaDal,
   startMeetingDal,
+  unapproveMinutesDal,
   unpublishMinutesDal,
   updateCategoryMinutesDal,
   withdrawAgendaRequestDal,
@@ -38,6 +41,8 @@ import { type AgendaSection, agendaProblem } from '@/lib/utils/agenda'
 import { audienceProblem, templateProblem } from '@/lib/utils/meetings'
 import { meetingTimesProblem } from '@/lib/utils/minutes'
 import {
+  addMinutesCorrectionSchema,
+  approveMinutesSchema,
   archiveMeetingTemplateSchema,
   castMotionVoteSchema,
   decideAgendaRequestSchema,
@@ -55,6 +60,7 @@ import {
   setRollCallTakenSchema,
   startMeetingAgendaSchema,
   startMeetingSchema,
+  unapproveMinutesSchema,
   unpublishMinutesSchema,
   updateCategoryMinutesSchema,
   withdrawAgendaRequestSchema,
@@ -411,6 +417,54 @@ export const castMotionVote = createValidatedOrgAction(
     }
     if (motion.i_voted) throw new UserFacingError('You have already voted on this motion')
     await castMotionVoteDal(supabase, input.itemId, input.choice)
+  },
+  EVENTS
+)
+
+// ── Phase 21.5: approval of the last minutes ────────────────────────────────
+
+/** Records, at this meeting, that an earlier meeting's minutes were approved. */
+export const approveMinutes = createValidatedOrgAction(
+  approveMinutesSchema,
+  async (supabase, _actor, groupId, input) => {
+    const minutes = await assertMinutesWriter(supabase, groupId, input.eventId)
+    if (!minutes.approval?.to_approve.some((m) => m.event_id === input.minutesEventId)) {
+      throw new UserFacingError('Those minutes are not waiting for approval at this meeting')
+    }
+    await approveMinutesDal(
+      supabase,
+      input.eventId,
+      input.minutesEventId,
+      input.corrections || null
+    )
+  },
+  EVENTS
+)
+
+/** Takes back an approval recorded at this meeting by mistake. */
+export const unapproveMinutes = createValidatedOrgAction(
+  unapproveMinutesSchema,
+  async (supabase, _actor, groupId, input) => {
+    const minutes = await assertMinutesWriter(supabase, groupId, input.eventId)
+    if (!minutes.approval?.approved_here.some((m) => m.event_id === input.minutesEventId)) {
+      throw new UserFacingError('Those minutes were not approved at this meeting')
+    }
+    await unapproveMinutesDal(supabase, input.eventId, input.minutesEventId)
+  },
+  EVENTS
+)
+
+/** Adds a dated correction to approved minutes. */
+export const addMinutesCorrection = createValidatedOrgAction(
+  addMinutesCorrectionSchema,
+  async (supabase, _actor, groupId, input) => {
+    await assertGroupEvent(supabase, groupId, input.eventId)
+    const minutes = await getMeetingMinutesDal(supabase, input.eventId)
+    if (!minutes?.can_write) throw new UserFacingError(MINUTES_WRITERS_ONLY)
+    if (!minutes.approval?.approved_at) {
+      throw new UserFacingError('These minutes are not approved yet: correct them directly')
+    }
+    await addMinutesCorrectionDal(supabase, input.eventId, input.body)
   },
   EVENTS
 )

@@ -14,6 +14,11 @@ import {
   unpublishMinutes,
 } from '@/actions/meetings.action'
 import { MotionLine, MotionRecorder } from '@/components/events/meeting-motions'
+import {
+  AddCorrectionButton,
+  ApprovalRecorder,
+  CorrectionsList,
+} from '@/components/events/minutes-approval'
 import { PILL, PILL_BRAND, PILL_QUIET } from '@/components/home/pill-styles'
 import { FIELD_INPUT, FIELD_LABEL, FormDialog } from '@/components/ui/form-dialog'
 import type { EventWithCategory } from '@/dal/events'
@@ -41,6 +46,7 @@ import {
   sectionHasContent,
   timedNames,
 } from '@/lib/utils/minutes'
+import { approvalTag, approvedHereLine } from '@/lib/utils/minutes-approval'
 import { type MeetingMotions, motionRecorded } from '@/lib/utils/motions'
 
 const CARD = 'rounded-2xl border border-border bg-card'
@@ -68,7 +74,9 @@ function useClock(tz: string) {
       month: 'short',
       day: 'numeric',
     })
-  return { time, day }
+  /** "March 3", for a meeting named in a sentence */
+  const date = (iso: string) => formatInZone(iso, tz, { month: 'long', day: 'numeric' })
+  return { time, day, date }
 }
 
 function EventHeader({
@@ -146,7 +154,10 @@ export function MinutesEditor({
   agendaHref,
   attendanceHref,
   motions = null,
+  eventsHref = '',
 }: {
+  /** the group's events address, to link the minutes waiting for approval */
+  eventsHref?: string
   event: EventWithCategory
   minutes: MeetingMinutes
   /** the motions of this meeting and the members present to pick from */
@@ -159,7 +170,7 @@ export function MinutesEditor({
 }) {
   const router = useRouter()
   const { chapterTimeZone: tz } = useOrg()
-  const { time, day } = useClock(tz)
+  const { time, day, date } = useClock(tz)
   const [isPending, startTransition] = useTransition()
   const [sections, setSections] = useState<MinutesSection[]>(minutes.sections ?? [])
   const [dirty, setDirty] = useState(false)
@@ -414,17 +425,27 @@ export function MinutesEditor({
                   </div>
                 )
               })}
+              {s.kind === 'approval' && minutes.approval && (
+                <ApprovalRecorder
+                  eventId={event.id}
+                  approval={minutes.approval}
+                  eventsHref={eventsHref}
+                  day={date}
+                />
+              )}
               {s.kind !== 'roll_call' && (
                 <label className="block">
                   <span className={FIELD_LABEL}>
-                    {s.items.length > 0 ? 'Anything else in this section' : 'Notes'}
+                    {s.items.length > 0 || s.kind === 'approval'
+                      ? 'Anything else in this section'
+                      : 'Notes'}
                   </span>
                   <textarea
                     value={s.notes ?? ''}
                     maxLength={MAX_SECTION_NOTES}
                     placeholder={
                       s.kind === 'approval'
-                        ? 'Approved, or approved as corrected (with the corrections)'
+                        ? 'Anything else to record here (optional)'
                         : 'What was reported or decided'
                     }
                     onChange={(e) => patch(s.id, { notes: e.target.value })}
@@ -710,7 +731,7 @@ export function MinutesView({
 }) {
   const router = useRouter()
   const { chapterTimeZone: tz, effectiveSettings } = useOrg()
-  const { time, day } = useClock(tz)
+  const { time, day, date } = useClock(tz)
   const [isPending, startTransition] = useTransition()
   const [error, setError] = useState('')
   const [showNames, setShowNames] = useState(false)
@@ -719,6 +740,8 @@ export function MinutesView({
   const q = quorum(a.present.length, a.members, quorumShare(effectiveSettings))
   const late = minutes.arrivals?.late ?? []
   const left = minutes.arrivals?.left ?? []
+  const approved = approvalTag(minutes.approval)
+  const approvedHere = minutes.approval?.approved_here ?? []
 
   function reopen() {
     setError('')
@@ -736,12 +759,19 @@ export function MinutesView({
     <div className="space-y-6">
       <EventHeader
         event={event}
-        tag={<span className={`${TAG} bg-warning/15 text-warning`}>Minutes not yet approved</span>}
+        tag={
+          <span
+            className={`${TAG} ${approved.approved ? 'bg-success/15 text-success' : 'bg-warning/15 text-warning'}`}
+          >
+            {approved.label}
+          </span>
+        }
       >
         <Link href={agendaHref} className={`${PILL} ${PILL_QUIET}`}>
           View agenda
         </Link>
-        {minutes.can_write && (
+        {minutes.can_write && approved.approved && <AddCorrectionButton eventId={event.id} />}
+        {minutes.can_write && !approved.approved && (
           <button
             type="button"
             disabled={isPending}
@@ -768,8 +798,13 @@ export function MinutesView({
               .join(' · ')}
           </p>
           <p className="mt-2 text-[13px] text-muted-foreground">
-            To be approved at the next meeting. If something is wrong, tell the person who took the
-            minutes or raise it then.
+            {approved.approved && minutes.approval?.approved_at
+              ? `${approved.label} ${
+                  minutes.approval.approved_at_event
+                    ? `at the meeting of ${date(minutes.approval.approved_at_event.starts_at)}`
+                    : `on ${day(minutes.approval.approved_at)}`
+                }. They can no longer be changed; corrections are added below, dated.`
+              : 'To be approved at the next meeting. If something is wrong, tell the person who took the minutes or raise it then.'}
           </p>
         </div>
         <div className="space-y-7 px-6 py-6 text-sm text-foreground">
@@ -828,8 +863,15 @@ export function MinutesView({
                         </p>
                       )
                     })}
+                  {s.kind === 'approval' &&
+                    approvedHere.map((m) => (
+                      <p key={m.event_id} className="whitespace-pre-line">
+                        {approvedHereLine(m, date)}
+                      </p>
+                    ))}
                   {s.notes?.trim() && <p className="whitespace-pre-line">{s.notes}</p>}
                   {s.kind !== 'roll_call' &&
+                    !(s.kind === 'approval' && approvedHere.length > 0) &&
                     !sectionHasContent(s) &&
                     !s.items.some((i) => motionRecorded(motions?.motions[i.id])) && (
                       <p className="text-muted-foreground">Nothing recorded.</p>
@@ -848,6 +890,7 @@ export function MinutesView({
               Adjourned {time(minutes.adjourned_at)}.
             </p>
           )}
+          <CorrectionsList corrections={minutes.approval?.corrections ?? []} day={date} />
         </div>
       </article>
     </div>

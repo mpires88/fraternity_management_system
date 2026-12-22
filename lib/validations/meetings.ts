@@ -138,6 +138,24 @@ export const castMotionVoteSchema = z.object({
 
 export type SaveMotionInput = z.infer<typeof saveMotionSchema>
 
+export const approveMinutesSchema = z.object({
+  /** the meeting at which the approval is recorded */
+  eventId: z.string().uuid(),
+  /** the meeting whose minutes are approved */
+  minutesEventId: z.string().uuid(),
+  corrections: z.string().trim().max(2000).nullable().optional(),
+})
+
+export const unapproveMinutesSchema = z.object({
+  eventId: z.string().uuid(),
+  minutesEventId: z.string().uuid(),
+})
+
+export const addMinutesCorrectionSchema = z.object({
+  eventId: z.string().uuid(),
+  body: z.string().trim().min(1, 'Write the correction').max(2000),
+})
+
 export const setRollCallTakenSchema = z.object({ eventId: z.string().uuid(), taken: z.boolean() })
 
 export const setMeetingTimesSchema = z.object({

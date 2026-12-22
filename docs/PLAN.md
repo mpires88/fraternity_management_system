@@ -6,6 +6,35 @@ this document wins.
 
 ## Progress
 
+- **2026-12-22 — Phase 21.5: approval of the last minutes — MIGRATION NOT
+  YET PUSHED.** `supabase/migrations/20261221000023_minutes_approval.sql`.
+  - `meeting_minutes.approved_at / approved_by / approved_at_event_id /
+    approval` ('approved' | 'corrected'). `meeting_corrections` (dated
+    notes on a set of minutes; `at_approval` marks those made when it was
+    approved). No direct access.
+  - `approve_minutes(at_event, event, corrections)`: whoever writes the
+    draft of a started meeting records that the published minutes of an
+    earlier meeting of the same kind were approved, as read or as
+    corrected (decision 10: no counted vote; a disputed correction can be
+    put as a motion item in the section). `unapprove_minutes` undoes it
+    while the approving meeting is still a draft. Several waiting sets can
+    be approved at one meeting.
+  - Approved minutes are locked (trigger `meeting_minutes_lock_approved`:
+    no return to draft, no change of times). `add_minutes_correction`
+    adds a dated note afterwards (the meeting's minute writers).
+  - `get_minutes_approval`: approval state and corrections for readers;
+    `approved_here` for the approving meeting's own record; `to_approve`
+    for its note-taker.
+  - App: `lib/utils/minutes-approval.ts` (+ tests),
+    `components/events/minutes-approval.tsx`; the approval section of the
+    note-taker's screen; published minutes show "Approved" / "Approved as
+    corrected" in place of "not yet approved", the meeting that approved
+    them, and a Corrections list; "Add a correction" replaces "Take back
+    to a draft" once approved.
+  - Checks: offline RLS suite 980/980 (24 new,
+    `test/rls-local/applied/zz_minutes_approval.test.sql`); `npm run check`
+    green; sample-data screenshots only. NOT checked: signed in, hosted DB.
+
 - **2026-12-22 — Phase 21.4: motions and votes — MIGRATION NOT YET
   PUSHED.** `supabase/migrations/20261221000022_meeting_motions.sql`.
   - `meeting_motions` (one per agenda item of kind `motion`): wording,

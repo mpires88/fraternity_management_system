@@ -11,6 +11,8 @@ export const MAX_SECTION_NOTES = 10000
 export const MAX_RELEASED_NOTE = 2000
 export const MAX_ITEM_OUTCOME = 4000
 
+import type { MinutesApproval } from './minutes-approval'
+
 export type MinutesItem = {
   id: string
   title: string
@@ -59,6 +61,8 @@ export type MeetingMinutes = {
   attendance?: { members: number; present: string[]; excused: string[] }
   /** when the roll call was taken, who arrived after it and who left early */
   arrivals?: MeetingArrivals | null
+  /** whether these minutes are approved, and what this meeting approved */
+  approval?: MinutesApproval | null
   sections?: MinutesSection[]
   /** the group's members, for handing over; only with `can_assign` */
   members?: Named[]
