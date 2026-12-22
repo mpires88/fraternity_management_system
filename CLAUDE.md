@@ -189,7 +189,13 @@ housing) before being caught in review. Check them explicitly:
    friendly error, and check the target row belongs to the current group.
 6. **Money/points math in integer cents** (`Math.round(x * 100)`), never
    float sums; **dates in the user's local timezone**
-   (`toLocaleDateString('en-CA')`, never `toISOString().slice(0,10)`).
+   (`toLocaleDateString('en-CA')`, never `toISOString().slice(0,10)`).7. **Internal SQL functions: revoke from `anon, authenticated` by name.**
+   `REVOKE ALL … FROM PUBLIC` alone leaves a SECURITY DEFINER function
+   callable through the API with the public key, because Supabase grants
+   both roles on every new function. Write
+   `REVOKE ALL ON FUNCTION f(...) FROM PUBLIC, anon, authenticated;`
+   (17 functions shipped open this way, see `20261221000017`).
+
 
 ## What NOT to do
 - Don't call Supabase in page components or components — use actions/DAL

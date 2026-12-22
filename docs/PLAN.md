@@ -19,15 +19,22 @@ this document wins.
     query and a subgroup's page came back not found. The head-position
     link is now named.
   - Offline suite: file order depended on the shell's locale
-    (`run.sh` now sets `LC_ALL=C`). With that, 715 passed, **3 failed —
-    a real gap, NOT fixed yet:** `REVOKE ALL … FROM PUBLIC` does not
-    remove the execute right Supabase grants `anon` and `authenticated`
-    by default, so 17 functions meant to be internal (among them
-    `apply_requirement_change`, `sync_requirement_assignments`,
-    `requirement_effective_managers`) can be called by anyone, signed in
-    or not. Confirmed on the local stack. Needs a migration revoking
-    from `anon, authenticated`; `generate_organization_code` (already in
-    production) has the same gap.
+    (`run.sh` now sets `LC_ALL=C`). With that, 715 passed, 3 failed —
+    a real gap: `REVOKE ALL … FROM PUBLIC` does not remove the execute
+    right Supabase grants `anon` and `authenticated` by default, so 17
+    functions meant to be internal (among them `apply_requirement_change`,
+    `sync_requirement_assignments`, `requirement_effective_managers`)
+    could be called by anyone, signed in or not. Confirmed on the local
+    stack with the public key alone.
+  - **Fixed (user "yes"), MIGRATION NOT YET PUSHED:**
+    `supabase/migrations/20261221000017_internal_functions_no_api_access.sql`
+    revokes those 17 from `anon` and `authenticated` (service role keeps
+    them). Nothing a signed-in person runs directly calls them (no policy,
+    view, invoker function or app code). Applied locally only: offline
+    suite 718 passed, both modes; persona suite 45/45; seed runs; the
+    no-login calls are now refused. `generate_organization_code` is one
+    of the 17 and is ALREADY in production with the gap, so production
+    stays exposed on that one until this migration is pushed.
 
 - **2026-12-21 — Phase 20.10: review committee — MIGRATION NOT YET PUSHED.**
   `supabase/migrations/20261221000016_requirement_review_committee.sql`
