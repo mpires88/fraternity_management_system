@@ -6,6 +6,41 @@ this document wins.
 
 ## Progress
 
+- **2026-12-22 — Phase 21.2: the agenda — MIGRATION NOT YET PUSHED.**
+  `supabase/migrations/20261221000018_meeting_agenda.sql`.
+  - `meeting_sections` (event, position, title, kind, is_closed) and
+    `meeting_items` (section, position, title, note, kind topic / motion /
+    poll / proposal, poll_id, proposal_id). No direct access for anyone:
+    a closed section's items are withheld from people who may not read
+    closed sections, so everything goes through functions. 21.3 writes the
+    minutes into these same sections.
+  - A new event of a kind that keeps minutes gets the sections of its
+    kind's template (trigger `events_agenda`; future meetings already on
+    the calendar were given theirs). `start_meeting_agenda` does it later
+    for an older event.
+  - `can_edit_agenda`: the people who run the event's category, the
+    presiding officer, admins. `can_read_closed_sections`: those, plus the
+    category's closed audience (statuses / subgroup / marked present).
+  - `save_meeting_agenda(event, sections jsonb)` replaces the whole agenda:
+    kept rows carry their id, new sections are general, roll call cannot be
+    removed, moved or given items, the three fixed kinds cannot be closed,
+    a poll or pending requirement change must be the group's own (checked
+    when linked, not on every save). `get_meeting_agenda`,
+    `get_agenda_vote_options`, `get_agenda_event_ids` read.
+  - App: `lib/utils/agenda.ts` (+ tests), agenda parts of
+    `lib/validations/meetings.ts`, `dal/meetings.ts`,
+    `actions/meetings.action.ts`; `components/events/meeting-agenda.tsx`.
+    `/events/[id]` now opens on the agenda when there is one;
+    `?view=attendance` is the attendance screen. The calendar's event
+    pop-up links "View agenda".
+  - Not built here (later sub-phases): Start/End meeting, quorum, recording
+    a motion's result, opening an in-app vote from the agenda. Putting a
+    requirement change on the agenda only lists it: it is still decided the
+    way Phase 20.6 set. Nobody is notified when an agenda changes.
+  - Checks: offline RLS suite 810/810 (38 new,
+    `test/rls-local/applied/zz_meeting_agenda.test.sql`); `npm run check`
+    green; sample-data screenshots only. NOT checked: signed in, hosted DB.
+
 - **2026-12-22 — Phase 21.1: meeting settings and templates — MIGRATION
   NOT YET PUSHED.**
   `supabase/migrations/20261221000017_meeting_settings_and_templates.sql`.

@@ -7,6 +7,7 @@ import {
   getMyAttendanceDal,
 } from '@/dal/events'
 import { getGroupContext } from '@/dal/group-context'
+import { getAgendaEventIdsDal } from '@/dal/meetings'
 import { createClient, getAuthUser } from '@/lib/supabase/server'
 import { groupNamesFromContext } from '@/lib/utils/group-names'
 
@@ -22,10 +23,11 @@ export default async function EventsPage({
   const ctx = await getGroupContext(supabase, { orgCode, groupSlug }, user.id)
   if (!ctx) notFound()
 
-  const [events, categories, access] = await Promise.all([
+  const [events, categories, access, agendaEventIds] = await Promise.all([
     getEventsWithCategoriesDal(supabase, ctx.group.id),
     getEventCategoriesDal(supabase, ctx.group.id),
     getEventAccessDal(supabase, ctx.group.id),
+    getAgendaEventIdsDal(supabase, ctx.group.id),
   ])
   const myAttendance = await getMyAttendanceDal(
     supabase,
@@ -48,6 +50,7 @@ export default async function EventsPage({
         categories={categories}
         access={access}
         myAttendance={myAttendance}
+        agendaEventIds={agendaEventIds}
         baseHref={`/${orgCode}/${groupSlug}/events`}
       />
     </div>

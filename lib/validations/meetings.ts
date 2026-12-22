@@ -1,5 +1,12 @@
 import { z } from 'zod'
 import {
+  AGENDA_ITEM_KINDS,
+  MAX_AGENDA_SECTIONS,
+  MAX_ITEM_NOTE,
+  MAX_ITEM_TITLE,
+  MAX_SECTION_ITEMS,
+} from '@/lib/utils/agenda'
+import {
   CLOSED_AUDIENCES,
   MAX_SECTION_TITLE,
   MAX_TEMPLATE_NAME,
@@ -41,3 +48,30 @@ export const updateCategoryMinutesSchema = z.object({
   closed_audience_subgroup_id: z.string().uuid().nullable(),
 })
 export type UpdateCategoryMinutesInput = z.infer<typeof updateCategoryMinutesSchema>
+
+const agendaItemSchema = z.object({
+  id: z.string().uuid().nullable(),
+  title: z.string().trim().min(1, 'Every item needs a title').max(MAX_ITEM_TITLE),
+  note: z.string().trim().max(MAX_ITEM_NOTE).nullable(),
+  kind: z.enum(AGENDA_ITEM_KINDS),
+  poll_id: z.string().uuid().nullable(),
+  proposal_id: z.string().uuid().nullable(),
+})
+
+export const saveMeetingAgendaSchema = z.object({
+  eventId: z.string().uuid(),
+  sections: z
+    .array(
+      z.object({
+        id: z.string().uuid().nullable(),
+        title: z.string().trim().min(1, 'Every section needs a title').max(MAX_SECTION_TITLE),
+        is_closed: z.boolean(),
+        items: z.array(agendaItemSchema).max(MAX_SECTION_ITEMS),
+      })
+    )
+    .min(1)
+    .max(MAX_AGENDA_SECTIONS),
+})
+export type SaveMeetingAgendaInput = z.infer<typeof saveMeetingAgendaSchema>
+
+export const startMeetingAgendaSchema = z.object({ eventId: z.string().uuid() })

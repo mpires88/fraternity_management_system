@@ -2,18 +2,25 @@
 
 import { createValidatedOrgAction } from '@/actions/utils/action-helpers'
 import { assertGroupAdmin } from '@/actions/utils/assert-group-admin'
+import { getEventDetailDal } from '@/dal/events'
 import {
   archiveMeetingTemplateDal,
+  getMeetingAgendaDal,
   getMeetingTemplateGroupDal,
+  saveMeetingAgendaDal,
   saveMeetingTemplateDal,
+  startMeetingAgendaDal,
   updateCategoryMinutesDal,
 } from '@/dal/meetings'
 import type { DbClient } from '@/dal/types'
 import { UserFacingError } from '@/lib/errors'
+import { type AgendaSection, agendaProblem } from '@/lib/utils/agenda'
 import { audienceProblem, templateProblem } from '@/lib/utils/meetings'
 import {
   archiveMeetingTemplateSchema,
+  saveMeetingAgendaSchema,
   saveMeetingTemplateSchema,
+  startMeetingAgendaSchema,
   updateCategoryMinutesSchema,
 } from '@/lib/validations/meetings'
 
@@ -69,4 +76,50 @@ export const updateCategoryMinutes = createValidatedOrgAction(
     await updateCategoryMinutesDal(supabase, groupId, input)
   },
   { revalidatePaths: ['/admin', '/events'] }
+)
+
+// ── Phase 21.2: the agenda ──────────────────────────────────────────────────
+
+const AGENDA_EDITORS_ONLY = 'Only the people who run this meeting can change its agenda'
+
+/** The agenda of an event of this group, after checking the actor may edit it. */
+async function assertAgendaEditor(supabase: DbClient, groupId: string, eventId: string) {
+  const event = await getEventDetailDal(supabase, eventId)
+  if (!event || event.group_id !== groupId) {
+    throw new UserFacingError('That event is not part of this group')
+  }
+  const agenda = await getMeetingAgendaDal(supabase, eventId)
+  if (!agenda?.can_edit) throw new UserFacingError(AGENDA_EDITORS_ONLY)
+  return agenda
+}
+
+/** Replaces the agenda of a meeting: its sections, their order and their items. */
+export const saveMeetingAgenda = createValidatedOrgAction(
+  saveMeetingAgendaSchema,
+  async (supabase, _actor, groupId, input) => {
+    const agenda = await assertAgendaEditor(supabase, groupId, input.eventId)
+    // The kind of a section is the database's to say, never the browser's.
+    const kinds = new Map((agenda.sections ?? []).map((s) => [s.id, s.kind]))
+    const sections: AgendaSection[] = input.sections.map((s) => ({
+      ...s,
+      kind: (s.id && kinds.get(s.id)) || 'general',
+    }))
+    const problem = agendaProblem(sections)
+    if (problem) throw new UserFacingError(problem)
+    await saveMeetingAgendaDal(supabase, input.eventId, input.sections)
+  },
+  { revalidatePaths: ['/events'] }
+)
+
+/** Gives a meeting made before its kind kept minutes the sections of its template. */
+export const startMeetingAgenda = createValidatedOrgAction(
+  startMeetingAgendaSchema,
+  async (supabase, _actor, groupId, input) => {
+    const agenda = await assertAgendaEditor(supabase, groupId, input.eventId)
+    if (!agenda.keeps_minutes) {
+      throw new UserFacingError('Minutes are not kept for this kind of event')
+    }
+    await startMeetingAgendaDal(supabase, input.eventId)
+  },
+  { revalidatePaths: ['/events'] }
 )

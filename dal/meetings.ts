@@ -1,8 +1,10 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { DbClient } from '@/dal/types'
 import { UserFacingError } from '@/lib/errors'
+import type { AgendaVoteOptions, MeetingAgenda } from '@/lib/utils/agenda'
 import type { CategoryMinutes, MeetingTemplate, TemplateSection } from '@/lib/utils/meetings'
 import type {
+  SaveMeetingAgendaInput,
   SaveMeetingTemplateInput,
   UpdateCategoryMinutesInput,
 } from '@/lib/validations/meetings'
@@ -129,4 +131,47 @@ export async function updateCategoryMinutesDal(
   if (!data?.length) {
     throw new UserFacingError('That kind of meeting is no longer there. Refresh to see.')
   }
+}
+
+// ── Phase 21.2: the agenda (migration 20261221000018) ───────────────────────
+
+/** The agenda as the viewer may see it; null when the event is not theirs to see. */
+export async function getMeetingAgendaDal(
+  supabase: DbClient,
+  eventId: string
+): Promise<MeetingAgenda | null> {
+  const { data } = await untyped(supabase).rpc('get_meeting_agenda', { p_event_id: eventId })
+  return (data as MeetingAgenda | null) ?? null
+}
+
+/** The polls and requirement changes an editor can put on the agenda. */
+export async function getAgendaVoteOptionsDal(
+  supabase: DbClient,
+  eventId: string
+): Promise<AgendaVoteOptions> {
+  const { data } = await untyped(supabase).rpc('get_agenda_vote_options', { p_event_id: eventId })
+  return (data as AgendaVoteOptions | null) ?? { polls: [], proposals: [] }
+}
+
+/** The ids of the group's events that have an agenda. */
+export async function getAgendaEventIdsDal(supabase: DbClient, groupId: string): Promise<string[]> {
+  const { data } = await untyped(supabase).rpc('get_agenda_event_ids', { p_group_id: groupId })
+  return ((data as string[] | null) ?? []).map(String)
+}
+
+export async function saveMeetingAgendaDal(
+  supabase: DbClient,
+  eventId: string,
+  sections: SaveMeetingAgendaInput['sections']
+): Promise<void> {
+  const { error } = await untyped(supabase).rpc('save_meeting_agenda', {
+    p_event_id: eventId,
+    p_sections: sections,
+  })
+  if (error) throw refusal(error, 'The agenda could not be saved')
+}
+
+export async function startMeetingAgendaDal(supabase: DbClient, eventId: string): Promise<void> {
+  const { error } = await untyped(supabase).rpc('start_meeting_agenda', { p_event_id: eventId })
+  if (error) throw refusal(error, 'The agenda could not be started')
 }
