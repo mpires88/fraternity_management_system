@@ -6,6 +6,7 @@ import { getEventCategoriesDal } from '@/dal/events'
 import { getGroupContext } from '@/dal/group-context'
 import { getAssignableMembersDal } from '@/dal/housing'
 import { getSubgroupOptionsDal } from '@/dal/lookups'
+import { getCategoryMinutesDal, getMeetingTemplatesDal } from '@/dal/meetings'
 import { getOverseerTierDal } from '@/dal/platform-settings'
 import { getPositionsForGroupDal } from '@/dal/positions'
 import { isPlatformAdmin } from '@/lib/auth/org-context'
@@ -38,6 +39,8 @@ export default async function AdminPage({
     overseer,
     eventCategories,
     subgroups,
+    categoryMinutes,
+    meetingTemplates,
   ] = await Promise.all([
     getAdminSettings(supabase, ctx.group.id),
     getPendingChangeRequests(supabase, ctx.group.id),
@@ -47,6 +50,8 @@ export default async function AdminPage({
     getOverseerTierDal(supabase, ctx.group.id),
     getEventCategoriesDal(supabase, ctx.group.id),
     getSubgroupOptionsDal(supabase, ctx.group.id),
+    getCategoryMinutesDal(supabase, ctx.group.id),
+    getMeetingTemplatesDal(supabase, ctx.group.id),
   ])
   if (!settings) notFound()
 
@@ -70,6 +75,9 @@ export default async function AdminPage({
         members={members}
         eventCategories={eventCategories}
         subgroups={subgroups}
+        categoryMinutes={categoryMinutes}
+        meetingTemplates={meetingTemplates}
+        groupName={groupNamesFromContext(ctx).short}
         effectiveSettings={ctx.effectiveSettings}
         nationalName={ctx.parentOrg?.name ?? null}
         overseerName={overseer?.overseerName ?? null}

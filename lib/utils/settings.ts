@@ -115,6 +115,14 @@ export const SETTINGS_REGISTRY: SettingDefinition[] = [
     lockable: false,
     national: false,
   },
+  // Phase 21.1: days after a meeting ends that the note-taker has to
+  // publish the minutes (0 = no deadline). The chapter's own call.
+  {
+    key: 'general.minutes_publish_days',
+    label: 'Days to publish minutes after a meeting',
+    lockable: false,
+    national: false,
+  },
 ]
 
 export type TierValues = {
@@ -636,4 +644,24 @@ export function reviewGraceDays(effective: EffectiveSettings | null | undefined)
     value <= MAX_REVIEW_GRACE_DAYS
     ? value
     : DEFAULT_REVIEW_GRACE_DAYS
+}
+
+/*
+ * Phase 21.1: the publishing deadline for minutes. The group's own setting;
+ * the database reads the same stored value (`minutes_publish_days`,
+ * migration 20261221000017).
+ */
+export const DEFAULT_MINUTES_PUBLISH_DAYS = 3
+export const MAX_MINUTES_PUBLISH_DAYS = 30
+
+/** Days after a meeting ends that the note-taker has to publish; 0 = no deadline. */
+export function minutesPublishDays(effective: EffectiveSettings | null | undefined): number {
+  const resolved = effective?.['general.minutes_publish_days']
+  const value = resolved?.source === 'group' ? resolved.value : undefined
+  return typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= 0 &&
+    value <= MAX_MINUTES_PUBLISH_DAYS
+    ? value
+    : DEFAULT_MINUTES_PUBLISH_DAYS
 }

@@ -6,6 +6,41 @@ this document wins.
 
 ## Progress
 
+- **2026-12-22 — Phase 21.1: meeting settings and templates — MIGRATION
+  NOT YET PUSHED.**
+  `supabase/migrations/20261221000017_meeting_settings_and_templates.sql`.
+  21.0 (screen designs) was reviewed by the user the same day; the mock-ups
+  are untracked preview pages.
+  - Templates: `meeting_templates` (group_id NULL = the one built-in
+    template, id `…00a1`, readable by everyone) and
+    `meeting_template_sections` (position, title, kind roll_call /
+    approval / reports / general, is_closed; only a general section can be
+    closed; roll call first; one roll call and one approval at most).
+    Select-only RLS; written through `save_meeting_template` and
+    `archive_meeting_template` (admins; never the built-in one; a template
+    a kind of meeting still starts from cannot be archived).
+  - `event_categories` gains keeps_minutes, minutes_position_id (NULL = the
+    presiding officer), minutes_template_id (NULL = built in),
+    minutes_audience (group / statuses / subgroup / present) and
+    closed_audience (statuses / subgroup / present) with their status ids
+    and subgroup id. Trigger `guard_event_category_minutes`: minutes need
+    attendance (turning attendance off turns minutes off); the position,
+    template, statuses and subgroup must be the group's own. The two
+    built-in meetings keep minutes from the start; board minutes start
+    readable by those present.
+  - Setting `general.minutes_publish_days` (default 3, 0 = no deadline,
+    max 30); SQL twin `minutes_publish_days(group)`.
+  - App: `lib/utils/meetings.ts` (+ tests), `lib/validations/meetings.ts`,
+    `dal/meetings.ts`, `actions/meetings.action.ts`, and a new Settings tab
+    "Minutes" (Calendar) with three cards: Minutes, Publishing deadline,
+    Templates (`components/admin/tabs/minutes-settings-cards.tsx`).
+  - Nothing reads these settings yet: agenda (21.2) and minutes (21.3) do.
+    `status_definitions.override_can_view_minutes` already exists and must
+    be honoured by 21.3's read rules.
+  - Checks: offline RLS suite 772/772 (54 new,
+    `test/rls-local/applied/zz_meeting_settings.test.sql`); `npm run check`
+    green; sample-data screenshots only. NOT checked: signed in, hosted DB.
+
 - **2026-12-22 — Phase 21 (meetings: agenda, minutes, votes) designed, not
   built.** Branch `claude/meeting-minutes` (from `6bd74dd`). The user's
   decisions and a proposed build order are in §14 "Phase 21". Next task:

@@ -6,6 +6,7 @@ import {
   CalendarCheck,
   ClipboardCheck,
   ClipboardList,
+  NotebookPen,
   RefreshCw,
   Settings,
   Shield,
@@ -19,6 +20,7 @@ import type { AdminSettingsData } from '@/dal/admin'
 import type { ChangeRequest } from '@/dal/change-requests'
 import type { PositionRow } from '@/dal/positions'
 import type { EventCategory } from '@/lib/utils/events'
+import type { CategoryMinutes, MeetingTemplate } from '@/lib/utils/meetings'
 import type { EffectiveSettings } from '@/lib/utils/settings'
 import { CandidatesCard } from './tabs/candidates-card'
 import { BoardVoteCard, ChangeApprovalCard } from './tabs/change-approval-cards'
@@ -27,6 +29,11 @@ import { EventCategoriesCard } from './tabs/event-categories-card'
 import { FeatureFlagsTab } from './tabs/feature-flags-tab'
 import { FixWindowCard } from './tabs/fix-window-card'
 import { HandoverCard } from './tabs/handover-card'
+import {
+  MeetingTemplatesCard,
+  MinutesCard,
+  PublishDeadlineCard,
+} from './tabs/minutes-settings-cards'
 import { OrgDetailsTab } from './tabs/org-details-tab'
 import { PositionsTab } from './tabs/positions-tab'
 import { ReviewCommitteeCard } from './tabs/review-committee-card'
@@ -100,6 +107,13 @@ const ALL_TABS = [
     superOnly: false,
   },
   {
+    id: 'minutes',
+    group: 'Calendar',
+    label: 'Minutes',
+    icon: <NotebookPen size={16} />,
+    superOnly: false,
+  },
+  {
     id: 'requirements',
     group: 'Rules',
     label: 'Requirements',
@@ -119,6 +133,9 @@ export function AdminPanel({
   members,
   eventCategories,
   subgroups,
+  categoryMinutes,
+  meetingTemplates,
+  groupName,
   effectiveSettings,
   nationalName,
   overseerName,
@@ -129,6 +146,9 @@ export function AdminPanel({
   positions: PositionRow[]
   eventCategories: EventCategory[]
   subgroups: { id: string; name: string }[]
+  categoryMinutes: CategoryMinutes[]
+  meetingTemplates: MeetingTemplate[]
+  groupName: string
   members: Array<{ id: string; name: string }>
   effectiveSettings: EffectiveSettings
   nationalName: string | null
@@ -218,6 +238,20 @@ export function AdminPanel({
           )}
           {activeTab === 'events' && (
             <EventCategoriesCard categories={eventCategories} positions={positions} />
+          )}
+          {activeTab === 'minutes' && (
+            <div className="space-y-5">
+              <MinutesCard
+                categories={categoryMinutes}
+                templates={meetingTemplates}
+                positions={positions}
+                statuses={settings.statusDefinitions}
+                subgroups={subgroups}
+                groupName={groupName}
+              />
+              <PublishDeadlineCard />
+              <MeetingTemplatesCard templates={meetingTemplates} />
+            </div>
           )}
           {activeTab === 'requirements' && (
             <div className="space-y-5">

@@ -1,0 +1,132 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
+import type { DbClient } from '@/dal/types'
+import { UserFacingError } from '@/lib/errors'
+import type { CategoryMinutes, MeetingTemplate, TemplateSection } from '@/lib/utils/meetings'
+import type {
+  SaveMeetingTemplateInput,
+  UpdateCategoryMinutesInput,
+} from '@/lib/validations/meetings'
+
+/*
+ * Phase 21.1: meeting templates and minutes settings. Migration
+ * 20261221000017 is not in the generated types until `npm run types:db` is
+ * re-run.
+ * TODO: drop `untyped` once types.ts is regenerated.
+ */
+const untyped = (supabase: DbClient) => supabase as unknown as SupabaseClient
+
+/** The database's own wording is written for people: pass it on. */
+function refusal(error: { message: string }, fallback: string): UserFacingError {
+  return new UserFacingError(
+    error.message.includes('row-level security') ? fallback : error.message
+  )
+}
+
+type TemplateRow = Omit<MeetingTemplate, 'sections'>
+type SectionRow = TemplateSection & { template_id: string; position: number }
+
+/** The built-in template and every template of the group, archived ones included. */
+export async function getMeetingTemplatesDal(
+  supabase: DbClient,
+  groupId: string
+): Promise<MeetingTemplate[]> {
+  const { data: templates } = await untyped(supabase)
+    .from('meeting_templates')
+    .select('id, group_id, name, archived_at')
+    .or(`group_id.is.null,group_id.eq.${groupId}`)
+    .order('name')
+  const rows = (templates ?? []) as TemplateRow[]
+  if (rows.length === 0) return []
+  const { data: sections } = await untyped(supabase)
+    .from('meeting_template_sections')
+    .select('template_id, position, title, kind, is_closed')
+    .in(
+      'template_id',
+      rows.map((t) => t.id)
+    )
+    .order('position')
+  const byTemplate = new Map<string, TemplateSection[]>()
+  for (const s of (sections ?? []) as SectionRow[]) {
+    const list = byTemplate.get(s.template_id) ?? []
+    list.push({ title: s.title, kind: s.kind, is_closed: s.is_closed })
+    byTemplate.set(s.template_id, list)
+  }
+  return rows.map((t) => ({ ...t, sections: byTemplate.get(t.id) ?? [] }))
+}
+
+export async function saveMeetingTemplateDal(
+  supabase: DbClient,
+  groupId: string,
+  input: SaveMeetingTemplateInput
+): Promise<string> {
+  const { data, error } = await untyped(supabase).rpc('save_meeting_template', {
+    p_group_id: groupId,
+    p_template_id: input.id ?? null,
+    p_name: input.name,
+    p_sections: input.sections,
+  })
+  if (error) throw refusal(error, 'Only group admins can change meeting templates')
+  return data as string
+}
+
+/** The group a template belongs to; null for the built-in one or one that is gone. */
+export async function getMeetingTemplateGroupDal(
+  supabase: DbClient,
+  templateId: string
+): Promise<string | null> {
+  const { data } = await untyped(supabase)
+    .from('meeting_templates')
+    .select('group_id')
+    .eq('id', templateId)
+    .maybeSingle()
+  return (data as { group_id: string | null } | null)?.group_id ?? null
+}
+
+export async function archiveMeetingTemplateDal(
+  supabase: DbClient,
+  templateId: string,
+  archived: boolean
+): Promise<void> {
+  const { error } = await untyped(supabase).rpc('archive_meeting_template', {
+    p_template_id: templateId,
+    p_archived: archived,
+  })
+  if (error) throw refusal(error, 'Only group admins can change meeting templates')
+}
+
+const MINUTES_COLUMNS =
+  'id, name, slug, takes_attendance, archived_at, display_order, keeps_minutes, minutes_position_id, minutes_template_id, minutes_audience, minutes_audience_status_ids, minutes_audience_subgroup_id, closed_audience, closed_audience_status_ids, closed_audience_subgroup_id'
+
+/** The minutes settings of every kind of meeting the group still uses. */
+export async function getCategoryMinutesDal(
+  supabase: DbClient,
+  groupId: string
+): Promise<CategoryMinutes[]> {
+  const { data } = await untyped(supabase)
+    .from('event_categories')
+    .select(MINUTES_COLUMNS)
+    .eq('group_id', groupId)
+    .is('archived_at', null)
+    .order('display_order')
+    .order('name')
+  return (data ?? []) as CategoryMinutes[]
+}
+
+/** Compare-and-set on the group: an id from another group changes nothing. */
+export async function updateCategoryMinutesDal(
+  supabase: DbClient,
+  groupId: string,
+  input: UpdateCategoryMinutesInput
+): Promise<void> {
+  const { id, ...updates } = input
+  const { data, error } = await untyped(supabase)
+    .from('event_categories')
+    .update(updates)
+    .eq('id', id)
+    .eq('group_id', groupId)
+    .select('id')
+  if (error) throw refusal(error, 'Only group admins can change minutes settings')
+  if (!data?.length) {
+    throw new UserFacingError('That kind of meeting is no longer there. Refresh to see.')
+  }
+}
