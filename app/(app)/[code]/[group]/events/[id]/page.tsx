@@ -98,7 +98,7 @@ export default async function EventPage({
       <div className="p-4 md:p-8 max-w-[1240px] mx-auto">
         {back}
         {minutes.status === 'published' ? (
-          <MinutesView {...shared} />
+          <MinutesView {...shared} exportHref={`${eventHref}/minutes`} />
         ) : (
           <MinutesEditor {...shared} attendanceHref={attendanceHref} eventsHref={eventsHref} />
         )}

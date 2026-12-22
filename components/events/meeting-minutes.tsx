@@ -734,7 +734,10 @@ export function MinutesView({
   agendaHref,
   motions = null,
   notPublished = [],
+  exportHref = '',
 }: {
+  /** the print and PDF version of these minutes */
+  exportHref?: string
   event: EventWithCategory
   minutes: MeetingMinutes
   motions?: MeetingMotions | null
@@ -785,6 +788,11 @@ export function MinutesView({
         <Link href={agendaHref} className={`${PILL} ${PILL_QUIET}`}>
           View agenda
         </Link>
+        {exportHref && (
+          <Link href={exportHref} target="_blank" className={`${PILL} ${PILL_QUIET}`}>
+            Export PDF
+          </Link>
+        )}
         {minutes.can_write && approved.approved && <AddCorrectionButton eventId={event.id} />}
         {minutes.can_write && !approved.approved && (
           <button

@@ -6,6 +6,24 @@ this document wins.
 
 ## Progress
 
+- **2026-12-22 — Phase 21.7: minutes as a PDF.** No schema change.
+  - `/[code]/[group]/events/[id]/minutes` (route group `(print)`, outside
+    the app frame): the published minutes as a letter-size document,
+    headed with the organization's public (legal) name, with page
+    numbers and "Respectfully submitted". "Export PDF" on the published
+    minutes opens it; the browser's print dialog saves the PDF (no PDF
+    library added).
+  - Until approved: a line under the title and a "Not yet approved"
+    watermark on every page. Once approved: which meeting approved them,
+    and the dated corrections.
+  - Closed sessions are named but their notes are left out of the
+    document, whoever exports it; only what was released is printed.
+  - Only published minutes can be exported, by the people who can read
+    them. `components/events/minutes-document.tsx`, `print-button.tsx`.
+  - Checks: `npm run check` green; PDFs made from sample data with
+    headless Chromium and read (unapproved and approved). NOT checked:
+    signed in, Safari/Firefox print output.
+
 - **2026-12-22 — Phase 21.5b: the approval item shows what waits —
   MIGRATION NOT YET PUSHED.**
   `supabase/migrations/20261221000025_minutes_waiting.sql`.
