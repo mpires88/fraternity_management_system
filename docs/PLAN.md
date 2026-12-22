@@ -6,6 +6,12 @@ this document wins.
 
 ## Progress
 
+- **2026-12-22 — Phase 22.1b: count of new feedback in the platform admin
+  menu.** `countNewFeedbackDal` (RLS-scoped count of status `new`), shown
+  beside "Feedback" in `PlatformNav` / `PlatformNavBar`; it drops as
+  items are given another status. No schema change. Checks: `npm run
+  check` green; sample-data screenshot. NOT checked: signed in.
+
 - **2026-12-22 — Phase 22.1: feedback to the platform admin — MIGRATION
   NOT YET PUSHED.** Branch `claude/feedback` (from `claude/meeting-minutes`).
   `supabase/migrations/20261222000001_platform_feedback.sql`.

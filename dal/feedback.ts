@@ -52,3 +52,20 @@ export async function updateFeedbackDal(
   })
   if (error) throw new UserFacingError(error.message)
 }
+
+/** How many notes nobody has looked at yet; 0 for anyone but a platform admin (RLS). */
+export async function countNewFeedbackDal(supabase: DbClient): Promise<number> {
+  // The table is not in the generated types until `npm run types:db` is re-run.
+  const table = (
+    supabase as unknown as {
+      from: (name: string) => {
+        select: (
+          columns: string,
+          options: { count: 'exact'; head: true }
+        ) => { eq: (column: string, value: string) => Promise<{ count: number | null }> }
+      }
+    }
+  ).from('platform_feedback')
+  const { count } = await table.select('id', { count: 'exact', head: true }).eq('status', 'new')
+  return count ?? 0
+}
