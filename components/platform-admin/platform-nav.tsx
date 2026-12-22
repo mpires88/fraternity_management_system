@@ -8,6 +8,7 @@ import {
   Home,
   LayoutDashboard,
   Link2,
+  MessageSquareText,
   Plug,
   PlusCircle,
   Settings,
@@ -35,6 +36,7 @@ const SECTIONS = [
   {
     label: 'Platform',
     items: [
+      { label: 'Feedback', href: '/platform-admin/feedback', icon: MessageSquareText },
       { label: 'Administrators', href: '/platform-admin/admins', icon: ShieldCheck },
       { label: 'Integrations', href: '/platform-admin/integrations', icon: Plug },
       { label: 'Settings', href: '/platform-admin/settings', icon: Settings },

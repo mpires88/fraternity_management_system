@@ -6,6 +6,31 @@ this document wins.
 
 ## Progress
 
+- **2026-12-22 — Phase 22.1: feedback to the platform admin — MIGRATION
+  NOT YET PUSHED.** Branch `claude/feedback` (from `claude/meeting-minutes`).
+  `supabase/migrations/20261222000001_platform_feedback.sql`.
+  - Decisions (user): one-way (the sender sees no status and gets no
+    reply); only platform admins read it, not chapter admins; no
+    screenshots in the first version.
+  - `platform_feedback` (kind idea / friction / bug, message, page, the
+    sender's group and roles there, status new / planned / in_progress /
+    done / wont_do, admin notes). RLS: select for platform admins only;
+    no direct writes. `submit_feedback` (any member; group and roles
+    taken from the database; 20 a day per person), `update_feedback` and
+    `get_platform_feedback` (platform admins).
+  - App: a Feedback rail on the right edge of every group page that
+    opens into a panel (`components/layout/feedback-panel.tsx`); on
+    phones an icon in the top bar. `/platform-admin/feedback`: list with
+    status tabs and kind / chapter filters, detail window with status and
+    notes (`components/platform-admin/feedback-manager.tsx`).
+    `lib/utils/feedback.ts` (+ tests), `dal/feedback.ts`,
+    `actions/feedback.action.ts`.
+  - Checks: offline RLS suite 1027/1027 (21 new,
+    `zz_platform_feedback.test.sql`); `npm run check` green; sample-data
+    screenshots. NOT checked: signed in, hosted DB. Not built: the panel
+    on pages outside a group (/home, platform admin), a count of new
+    feedback in the platform admin nav.
+
 - **2026-12-22 — Decision: no "vote opened" notification.** Members voting
   at a meeting are in the room and see the vote on their agenda screen
   within seconds; a notification is not wanted (user decision). Do not
