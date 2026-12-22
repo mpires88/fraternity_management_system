@@ -76,3 +76,16 @@ SELECT t.publish_days(7);
 SELECT t.adjourned_ago(:e1, interval '6 days 2 hours');
 SELECT t.ok(t.remind() = '2:due_soon', 'the deadline follows the chapter setting');
 ROLLBACK;
+
+BEGIN;  -- nothing of Phase 21 is callable with the public key (20261221000028)
+SELECT t.ok((SELECT count(*) FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace
+  AND p.proname ~ '(meeting|minutes|agenda|motion)' AND has_function_privilege('anon', p.oid, 'execute')) = 0,
+  'no meeting function can be called without signing in');
+SELECT t.ok(NOT has_function_privilege('authenticated', 'run_minutes_reminders()', 'execute')
+  AND NOT has_function_privilege('authenticated', 'presiding_officer_ids(uuid)', 'execute')
+  AND NOT has_function_privilege('authenticated', 'assert_minutes_writer(uuid)', 'execute'),
+  'the internal ones are closed to signed-in people too');
+SELECT t.ok(has_function_privilege('authenticated', 'get_meeting_minutes(uuid)', 'execute')
+  AND has_function_privilege('service_role', 'run_minutes_reminders()', 'execute'),
+  'the app and the daily run keep their access');
+ROLLBACK;

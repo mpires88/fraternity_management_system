@@ -6,6 +6,30 @@ this document wins.
 
 ## Progress
 
+- **2026-12-22 — Phase 21's functions closed to the public key (user
+  "yes") — MIGRATION NOT YET PUSHED.**
+  `supabase/migrations/20261221000028_meeting_functions_no_public_key.sql`.
+  - 69 functions defined by `…000019`–`…000027` were callable by someone
+    not signed in. Now none is.
+  - 20 are closed to signed-in people as well: 10 internal helpers
+    (among them `run_minutes_reminders`, service role only) and 10
+    trigger functions. No policy, view or caller-rights function refers
+    to them.
+  - 49 stay open to signed-in people: the 46 the migrations granted on
+    purpose, `can_run_event` and `get_event_roster` (from `…000014`,
+    redefined here), and `motion_passes` (plain arithmetic, and the
+    offline tests call it directly).
+  - Checked: local database rebuilt from scratch with all 28 migrations
+    and seeded; offline suite 1012 passed, 0 failed, both modes (3 new
+    assertions; the reminder test that failed now passes);
+    `npm run check` (597); `npm run test:rls` (45); types unchanged.
+  - Not looked at: the functions of earlier phases that the app calls.
+    `…000017` closed Phase 20's internal ones only, so user-facing ones
+    from before Phase 21 can still be called with the public key and rely
+    on their own checks of who is calling.
+  - Still not done: `dal/meetings.ts` goes through `untyped`; nothing
+    tried in the running app.
+
 - **2026-12-22 — Main merged into the Phase 21 branch; its nine
   migrations renumbered `…000019`–`…000027` (user "yes") — NOT PUSHED TO
   PRODUCTION.**
