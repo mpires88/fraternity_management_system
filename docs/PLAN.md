@@ -6,6 +6,21 @@ this document wins.
 
 ## Progress
 
+- **2026-12-22 — Migrations `20261221000001`–`…18` applied to PRODUCTION
+  (user "yes"); PR #8 open, not merged.**
+  - Dry run listed exactly those 18; all applied without error.
+  - After: migration list matches; persons 401, memberships 400, positions
+    31, assignments 244 (all unchanged); Commander is still the one
+    presiding position; an internal function called with the public key
+    is refused (42501).
+  - Not checked: the live site signed in. Until PR #8 is merged, the live
+    code is main's, running on the new schema.
+  - Found in production (read-only): every officer assignment ended by
+    2025-05-15 and the Chapter has no term after Spring 2026, so nobody
+    holds an office. Approvals by the presiding officer need a current
+    term and a Commander entered. Vercel preview database: still unknown
+    (previews are behind Vercel sign-in).
+
 - **2026-12-22 — Walkthrough findings 1–5 fixed (user "yes") — MIGRATION
   NOT YET PUSHED.**
   `supabase/migrations/20261221000018_presiding_follows_role_and_proposal_previous.sql`.
