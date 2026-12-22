@@ -6,6 +6,29 @@ this document wins.
 
 ## Progress
 
+- **2026-12-21 — Types regenerated from the local database; untyped
+  workarounds removed.** `lib/supabase/types.ts` now comes from the local
+  Docker schema (through `20261221000016`), so the Phase 20 tables and
+  functions are type-checked. The `untyped(supabase)` view is gone from the
+  nine DAL files (one deliberate use stays in `replaceManagers`, which
+  serves two tables). Optional function arguments now pass `undefined`
+  where they passed `null` (every such argument defaults to NULL).
+  - **Bug the types exposed, fixed:** `getSubgroupBySlug` embedded
+    `positions(title)`; since `subgroup_positions` (20261221000010) there
+    are two links between subgroups and positions, the API refused the
+    query and a subgroup's page came back not found. The head-position
+    link is now named.
+  - Offline suite: file order depended on the shell's locale
+    (`run.sh` now sets `LC_ALL=C`). With that, 715 passed, **3 failed —
+    a real gap, NOT fixed yet:** `REVOKE ALL … FROM PUBLIC` does not
+    remove the execute right Supabase grants `anon` and `authenticated`
+    by default, so 17 functions meant to be internal (among them
+    `apply_requirement_change`, `sync_requirement_assignments`,
+    `requirement_effective_managers`) can be called by anyone, signed in
+    or not. Confirmed on the local stack. Needs a migration revoking
+    from `anon, authenticated`; `generate_organization_code` (already in
+    production) has the same gap.
+
 - **2026-12-21 — Phase 20.10: review committee — MIGRATION NOT YET PUSHED.**
   `supabase/migrations/20261221000016_requirement_review_committee.sql`
   (decision 8). This finishes Phase 20 except minutes (parked).

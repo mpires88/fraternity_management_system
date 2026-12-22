@@ -70,9 +70,8 @@ export async function GET(request: Request) {
       .in('id', groupIds)
 
     const hrefByGroup = new Map<string, string>()
-    // `organizations.code` is not in the generated types until types:db is re-run
     type GroupPathRow = { id: string; slug: string; organizations: { code: string } | null }
-    for (const g of (groupRows ?? []) as unknown as GroupPathRow[]) {
+    for (const g of (groupRows ?? []) as GroupPathRow[]) {
       if (g.organizations?.code) {
         hrefByGroup.set(
           g.id,

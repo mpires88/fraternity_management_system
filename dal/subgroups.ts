@@ -1,16 +1,7 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
 import type { DbClient } from '@/dal/types'
 import { UserFacingError } from '@/lib/errors'
 import { dateInTimeZone } from '@/lib/utils/dates'
 import { type CurrentMember, type NamedSubgroup, subgroupSlug } from '@/lib/utils/subgroups'
-
-/**
- * `subgroups.archived_at`, `subgroup_members.is_voting`, `subgroup_positions`
- * and `subgroup_current_members()` come from migration 20261221000010 and are
- * not in the generated types until `npm run types:db` is re-run after the push.
- * TODO: drop this (use `supabase` directly) once types.ts is regenerated.
- */
-const untyped = (supabase: DbClient) => supabase as unknown as SupabaseClient
 
 export type SubgroupListItem = {
   id: string
@@ -58,7 +49,7 @@ export async function getCurrentSubgroupMembersDal(
   supabase: DbClient,
   subgroupId: string
 ): Promise<CurrentMember[]> {
-  const { data } = await untyped(supabase).rpc('subgroup_current_members', {
+  const { data } = await supabase.rpc('subgroup_current_members', {
     p_subgroup_id: subgroupId,
   })
   return (data as CurrentMember[] | null) ?? []
@@ -83,7 +74,7 @@ export async function getSubgroupsByOrg(
   if (!subgroups) return []
 
   // A subgroup with offices seated on it counts their holders too.
-  const { data: seatRows } = await untyped(supabase)
+  const { data: seatRows } = await supabase
     .from('subgroup_positions')
     .select('subgroup_id')
     .in(
@@ -156,7 +147,9 @@ export async function getSubgroupBySlug(
 ): Promise<SubgroupDetail | null> {
   const { data: subgroup } = await supabase
     .from('subgroups')
-    .select('*, positions(title)')
+    // Two links join subgroups and positions (head position, seated
+    // positions), so the head-position one is named.
+    .select('*, positions!subgroups_head_position_id_fkey(title)')
     .eq('group_id', groupId)
     .eq('slug', slug)
     .single()
@@ -175,7 +168,7 @@ export async function getSubgroupBySlug(
 
   const [current, seatsRes] = await Promise.all([
     getCurrentSubgroupMembersDal(supabase, subgroup.id),
-    untyped(supabase)
+    supabase
       .from('subgroup_positions')
       .select('position_id, positions(title, display_order)')
       .eq('subgroup_id', subgroup.id),
@@ -258,7 +251,7 @@ export async function getSubgroupNamesDal(
   supabase: DbClient,
   groupId: string
 ): Promise<(NamedSubgroup & { slug: string })[]> {
-  const { data } = await untyped(supabase)
+  const { data } = await supabase
     .from('subgroups')
     .select('id, name, slug, archived_at')
     .eq('group_id', groupId)
@@ -278,7 +271,7 @@ export async function getSubgroupCoreDal(
   supabase: DbClient,
   subgroupId: string
 ): Promise<SubgroupCore | null> {
-  const { data } = await untyped(supabase)
+  const { data } = await supabase
     .from('subgroups')
     .select('id, group_id, name, subgroup_type, is_locked, archived_at')
     .eq('id', subgroupId)
@@ -301,7 +294,7 @@ export async function getSubgroupIdOfMembershipDal(
 
 /** Subgroups whose member list the caller may change (the SQL is the rule). */
 export async function getMyManagedSubgroupIdsDal(supabase: DbClient): Promise<string[]> {
-  const { data } = await untyped(supabase).rpc('get_my_managed_subgroup_ids')
+  const { data } = await supabase.rpc('get_my_managed_subgroup_ids')
   return (data as string[] | null) ?? []
 }
 
@@ -355,7 +348,7 @@ export async function setSubgroupArchivedDal(
   subgroupId: string,
   archived: boolean
 ): Promise<void> {
-  const query = untyped(supabase)
+  const query = supabase
     .from('subgroups')
     .update({ archived_at: archived ? new Date().toISOString() : null })
     .eq('id', subgroupId)
@@ -377,7 +370,7 @@ export async function setSubgroupPositionsDal(
   subgroupId: string,
   positionIds: string[]
 ): Promise<void> {
-  const db = untyped(supabase)
+  const db = supabase
   const { data: existing } = await db
     .from('subgroup_positions')
     .select('position_id')
@@ -412,22 +405,20 @@ export async function addSubgroupMemberDal(
   input: { subgroupId: string; personId: string; role?: string; is_voting?: boolean }
 ): Promise<void> {
   const voting = { is_voting: input.is_voting ?? true }
-  const { error } = await untyped(supabase)
-    .from('subgroup_members')
-    .insert({
-      subgroup_id: input.subgroupId,
-      person_id: input.personId,
-      role: input.role ?? 'member',
-      join_type: 'appointed',
-      appointed_by: appointedBy,
-      ...voting,
-    })
+  const { error } = await supabase.from('subgroup_members').insert({
+    subgroup_id: input.subgroupId,
+    person_id: input.personId,
+    role: input.role ?? 'member',
+    join_type: 'appointed',
+    appointed_by: appointedBy,
+    ...voting,
+  })
   if (!error) return
   if (error.code !== '23505') throw new UserFacingError(error.message)
 
   // One row per person and subgroup, kept as history: someone who left before
   // comes back on the same row.
-  const { data, error: backError } = await untyped(supabase)
+  const { data, error: backError } = await supabase
     .from('subgroup_members')
     .update({
       left_at: null,
@@ -464,7 +455,7 @@ export async function setSubgroupMemberVotingDal(
   membershipId: string,
   isVoting: boolean
 ): Promise<void> {
-  const { data, error } = await untyped(supabase)
+  const { data, error } = await supabase
     .from('subgroup_members')
     .update({ is_voting: isVoting })
     .eq('id', membershipId)

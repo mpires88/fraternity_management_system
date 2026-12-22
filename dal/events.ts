@@ -1,4 +1,3 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
 import type { DbClient, MutationResult } from '@/dal/types'
 import { UserFacingError } from '@/lib/errors'
 import {
@@ -160,9 +159,6 @@ export async function deleteEventDal(
 }
 
 // --- Event categories and attendance (Phase 20.8a) ---
-// Migration 20261221000014 is not in the generated types yet.
-// TODO: drop `untyped` once types.ts is regenerated.
-const untyped = (supabase: DbClient) => supabase as unknown as SupabaseClient
 
 const CATEGORY_COLUMNS =
   'id, name, color, slug, is_preset, takes_attendance, run_by_position_id, archived_at, display_order'
@@ -172,7 +168,7 @@ export async function getEventCategoriesDal(
   supabase: DbClient,
   groupId: string
 ): Promise<EventCategory[]> {
-  const { data } = await untyped(supabase)
+  const { data } = await supabase
     .from('event_categories')
     .select(CATEGORY_COLUMNS)
     .eq('group_id', groupId)
@@ -183,7 +179,7 @@ export async function getEventCategoryDal(
   supabase: DbClient,
   categoryId: string
 ): Promise<(EventCategory & { group_id: string | null }) | null> {
-  const { data } = await untyped(supabase)
+  const { data } = await supabase
     .from('event_categories')
     .select(`${CATEGORY_COLUMNS}, group_id`)
     .eq('id', categoryId)
@@ -209,9 +205,7 @@ export async function createEventCategoryDal(
     run_by_position_id: string | null
   }
 ): Promise<void> {
-  const { error } = await untyped(supabase)
-    .from('event_categories')
-    .insert({ group_id: groupId, ...input })
+  const { error } = await supabase.from('event_categories').insert({ group_id: groupId, ...input })
   if (error) throw categoryError(error.message)
 }
 
@@ -228,7 +222,7 @@ export async function updateEventCategoryDal(
     archived_at?: string | null
   }
 ): Promise<void> {
-  const { data, error } = await untyped(supabase)
+  const { data, error } = await supabase
     .from('event_categories')
     .update(updates)
     .eq('id', id)
@@ -239,7 +233,7 @@ export async function updateEventCategoryDal(
 }
 
 export async function getEventAccessDal(supabase: DbClient, groupId: string): Promise<EventAccess> {
-  const { data } = await untyped(supabase).rpc('get_my_event_access', { p_group_id: groupId })
+  const { data } = await supabase.rpc('get_my_event_access', { p_group_id: groupId })
   return (data as EventAccess | null) ?? NO_EVENT_ACCESS
 }
 
@@ -248,7 +242,7 @@ export async function getEventDetailDal(
   supabase: DbClient,
   eventId: string
 ): Promise<EventWithCategory | null> {
-  const { data } = await untyped(supabase)
+  const { data } = await supabase
     .from('events')
     .select('*, event_categories(id, name, color, icon)')
     .eq('id', eventId)
@@ -272,7 +266,7 @@ export async function createGroupEventDal(
     takes_attendance: boolean
   }
 ): Promise<string> {
-  const { data, error } = await untyped(supabase)
+  const { data, error } = await supabase
     .from('events')
     .insert({ group_id: groupId, created_by: createdBy, ...input })
     .select('id')
@@ -303,7 +297,7 @@ export async function updateGroupEventDal(
     takes_attendance: boolean
   }
 ): Promise<void> {
-  const { data, error } = await untyped(supabase)
+  const { data, error } = await supabase
     .from('events')
     .update({ ...updates, updated_at: new Date().toISOString() })
     .eq('id', eventId)
@@ -341,7 +335,7 @@ export async function getMyAttendanceDal(
   eventIds: string[]
 ): Promise<Record<string, AttendanceStatus>> {
   if (eventIds.length === 0) return {}
-  const { data } = await untyped(supabase)
+  const { data } = await supabase
     .from('event_attendance')
     .select('event_id, status')
     .eq('person_id', personId)
@@ -359,7 +353,7 @@ export async function getEventRosterDal(
   supabase: DbClient,
   eventId: string
 ): Promise<EventRoster | null> {
-  const { data } = await untyped(supabase).rpc('get_event_roster', { p_event_id: eventId })
+  const { data } = await supabase.rpc('get_event_roster', { p_event_id: eventId })
   return (data as EventRoster | null) ?? null
 }
 
@@ -370,17 +364,17 @@ export async function setEventAttendanceDal(
   status: 'present' | 'excused' | 'absent',
   note: string | null
 ): Promise<void> {
-  const { error } = await untyped(supabase).rpc('set_event_attendance', {
+  const { error } = await supabase.rpc('set_event_attendance', {
     p_event_id: eventId,
     p_person_ids: personIds,
     p_status: status,
-    p_note: note,
+    p_note: note ?? undefined,
   })
   if (error) throw new UserFacingError(error.message)
 }
 
 export async function startEventCheckinDal(supabase: DbClient, eventId: string): Promise<string> {
-  const { data, error } = await untyped(supabase).rpc('start_event_checkin', {
+  const { data, error } = await supabase.rpc('start_event_checkin', {
     p_event_id: eventId,
   })
   if (error || !data) throw new UserFacingError(error?.message ?? 'Check-in was not opened')
@@ -388,7 +382,7 @@ export async function startEventCheckinDal(supabase: DbClient, eventId: string):
 }
 
 export async function stopEventCheckinDal(supabase: DbClient, eventId: string): Promise<void> {
-  const { error } = await untyped(supabase).rpc('stop_event_checkin', { p_event_id: eventId })
+  const { error } = await supabase.rpc('stop_event_checkin', { p_event_id: eventId })
   if (error) throw new UserFacingError(error.message)
 }
 
@@ -397,7 +391,7 @@ export async function checkInToEventDal(
   eventId: string,
   code: string
 ): Promise<void> {
-  const { error } = await untyped(supabase).rpc('check_in_to_event', {
+  const { error } = await supabase.rpc('check_in_to_event', {
     p_event_id: eventId,
     p_code: code,
   })
