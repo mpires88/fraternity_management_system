@@ -4910,6 +4910,17 @@ first section, not a separate record.
     "Minutes not published yet" on the event, and any admin can publish.
     Nothing publishes itself.
 
+12. **Roll call and approval of the last minutes are always open**
+    sections (user, 2026-12-22): they cannot be closed.
+13. **Mover and seconder are picked from the members marked present**
+    (a search-as-you-type list), not typed freely.
+14. **Export to PDF** (user, 2026-12-22): a clean, formal document. While
+    the minutes are not yet approved the PDF says so plainly (a banner, a
+    watermark and the footer of every page). Proposed: the PDF contains
+    what the person exporting is allowed to read, so closed notes appear
+    only in a copy made by someone who can read them, and that copy is
+    marked as containing closed-session notes.
+
 #### Sub-phases (proposed build order)
 
 - **21.0 — Screen designs (no schema).** Sample-data mock-ups of the
@@ -4928,6 +4939,7 @@ first section, not a separate record.
 - **21.5 — Approval of the last minutes** and dated corrections.
 - **21.6 — Publishing deadline**: hand-over to the presiding officer and
   reminders (in-app; cron).
+- **21.7 — Export to PDF**, with the not-yet-approved marking.
 
 #### Open points (proposed defaults — confirm when the sub-phase starts)
 
