@@ -6,6 +6,39 @@ this document wins.
 
 ## Progress
 
+- **2026-12-22 — Phase 24.1: invite members whose profile already
+  exists — MIGRATION NOT YET PUSHED.** Branch `claude/member-invites`
+  (from `claude/calendar-sync`).
+  `supabase/migrations/20261222000003_member_invites.sql`.
+  - Problem: a roster profile nobody can sign in to (no login, or a
+    login the roster import made whose password was never given out) had
+    no way in: admins could not see which profiles those were, could not
+    re-issue a link ("already a member"), and the link took one email only.
+  - `get_member_login_states(group)` (admins only: none / never /
+    signed_in + open invite), `issue_member_invite(group, person, email?)`
+    (admins; refuses someone who has signed in; earlier unused links for
+    the person expire), `person_login_state` (service role).
+  - Accepting: new `acceptInvite` action. The link plus one of the
+    invite's email / the profile's school email / personal email makes
+    the account server-side (no confirmation email), or hands over a
+    never-used import login (email + password set). A login that has
+    been used is never touched. The existing-account path
+    (`claimRecord`) accepts the same three emails.
+  - UI: Members page, admins only: "Has not signed in" under the name, a
+    filter with a count, and an "Invite link" button per row
+    (`components/members/send-invite-dialog.tsx`). Nothing is emailed.
+  - Checks: offline RLS suite 1052/1052 (15 new,
+    `zz_member_invites.test.sql`; `auth.users.last_sign_in_at` added to
+    the test bootstrap); `npm run check` green; sample-data screenshots.
+    NOT checked: `acceptInvite` end to end (it calls Supabase's auth
+    admin API: create user, update user, delete user) — test with a
+    test-tenant profile before using on a real member.
+  - **User decisions for 24.2 (the chapter's open link for alumni):**
+    only chapter admins approve; every alumnus is assumed to be in the
+    roster already, so no "create a new profile" from a request; build
+    after 24.1. Open: whether an exact stored-email match links without
+    approval (the user's "no" was ambiguous — ask).
+
 - **2026-12-22 — Phase 23.1b: Events toolbar on phones** (user request).
   "Sync" is a button beside the Events title; New event sits left of
   the Upcoming / Week / Month switch (a plus sign alone under 390px

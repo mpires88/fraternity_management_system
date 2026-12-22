@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import {
+  acceptInvite,
   type ClaimTokenInfo,
   claimRecord,
   getClaimTokenInfo,
@@ -83,18 +84,18 @@ export default function ClaimPage() {
     }
     setFormLoading(true)
 
-    const { error: signupError } = await supabase.auth.signUp({ email, password })
-    if (signupError) {
-      setFormError(signupError.message)
-      setFormLoading(false)
-      return
-    }
-
-    // Now claim the record
-    const result = await claimRecord({ token })
+    // The server checks the link and the email, makes the account and ties
+    // it to the profile; then we sign in with what was just chosen.
+    const result = await acceptInvite({ token, email, password })
     if (result.success && result.data) {
       if ('error' in result.data) {
         setFormError(result.data.error as string)
+        setFormLoading(false)
+        return
+      }
+      const { error: loginError } = await supabase.auth.signInWithPassword({ email, password })
+      if (loginError) {
+        setFormError('Your account is ready. Go to sign in and use the password you just chose.')
         setFormLoading(false)
         return
       }
@@ -244,6 +245,12 @@ export default function ClaimPage() {
                 required
                 className={AUTH_INPUT}
               />
+              {isSignup && (
+                <p className="text-[13px] text-muted-foreground">
+                  Use the school or personal email your chapter has for you. It becomes the email
+                  you sign in with.
+                </p>
+              )}
             </div>
             <div className="space-y-2">
               <div className="flex items-center justify-between">

@@ -26,3 +26,15 @@ export const updateMemberSchema = z.object({
 })
 
 export type UpdateMemberInput = z.infer<typeof updateMemberSchema>
+
+export const sendMemberInviteSchema = z.object({
+  personId: z.string().uuid(),
+  /** another email to address the invite to; the profile's emails always work */
+  email: z.string().trim().email('Enter a valid email address').max(254).nullable().optional(),
+})
+
+export const acceptInviteSchema = z.object({
+  token: z.string().uuid(),
+  email: z.string().trim().email('Enter a valid email address').max(254),
+  password: z.string().min(8, 'Your password needs at least 8 characters.').max(72),
+})

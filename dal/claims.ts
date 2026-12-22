@@ -10,6 +10,10 @@ export type ClaimTokenRow = {
   id: string
   person_id: string
   email: string
+  /** the emails on the profile, which the invite may also be accepted with */
+  personSchoolEmail: string | null
+  personPersonalEmail: string | null
+  personAuthUserId: string | null
   expires_at: string
   claimed_at: string | null
   personName: string | null
@@ -29,13 +33,18 @@ export async function getClaimTokenDal(
   const { data, error } = await admin
     .from('claim_tokens')
     .select(
-      'id, person_id, email, expires_at, claimed_at, persons(full_name), groups(name, is_primary, organization_id, organizations(name, legal_name, parent_organizations(name)))'
+      'id, person_id, email, expires_at, claimed_at, persons(full_name, school_email, personal_email, auth_user_id), groups(name, is_primary, organization_id, organizations(name, legal_name, parent_organizations(name)))'
     )
     .eq('token', token)
     .single()
   if (error || !data) return null
 
-  const persons = data.persons as unknown as { full_name: string } | null
+  const persons = data.persons as unknown as {
+    full_name: string
+    school_email: string | null
+    personal_email: string | null
+    auth_user_id: string | null
+  } | null
   const groups = data.groups as unknown as {
     name: string
     is_primary: boolean | null
@@ -60,6 +69,9 @@ export async function getClaimTokenDal(
     id: data.id,
     person_id: data.person_id,
     email: data.email,
+    personSchoolEmail: persons?.school_email ?? null,
+    personPersonalEmail: persons?.personal_email ?? null,
+    personAuthUserId: persons?.auth_user_id ?? null,
     expires_at: data.expires_at,
     claimed_at: data.claimed_at,
     personName: persons?.full_name ?? null,
@@ -106,4 +118,74 @@ export async function markClaimTokenClaimedDal(admin: DbClient, tokenId: string)
     .from('claim_tokens')
     .update({ claimed_at: new Date().toISOString() })
     .eq('id', tokenId)
+}
+
+/** Whether the login behind a profile has ever been used. Service role. */
+export async function hasLoginBeenUsedDal(admin: DbClient, authUserId: string): Promise<boolean> {
+  const { data, error } = await admin.auth.admin.getUserById(authUserId)
+  // If we cannot tell, treat it as used: never overwrite a login on a guess.
+  if (error || !data.user) return true
+  return data.user.last_sign_in_at != null
+}
+
+/**
+ * Makes the login for a profile that has none. Returns the new account's
+ * id, or a message when the email already has an account. Service role.
+ */
+export async function createLoginDal(
+  admin: DbClient,
+  email: string,
+  password: string
+): Promise<{ id: string } | { problem: string }> {
+  const { data, error } = await admin.auth.admin.createUser({
+    email,
+    password,
+    email_confirm: true,
+  })
+  if (error || !data.user) {
+    const taken = /already|registered|exists/i.test(error?.message ?? '')
+    return {
+      problem: taken
+        ? 'There is already an account with this email. Choose "I already have an account" instead.'
+        : 'We could not make your account. Please try again.',
+    }
+  }
+  return { id: data.user.id }
+}
+
+/** Removes a login made a moment ago whose profile could not be linked. */
+export async function deleteLoginDal(admin: DbClient, authUserId: string): Promise<void> {
+  await admin.auth.admin.deleteUser(authUserId)
+}
+
+/**
+ * Hands a never-used login (made by the roster import, password never
+ * given out) to its owner: their email and the password they chose.
+ */
+export async function takeOverLoginDal(
+  admin: DbClient,
+  authUserId: string,
+  email: string,
+  password: string
+): Promise<boolean> {
+  const { error } = await admin.auth.admin.updateUserById(authUserId, {
+    email,
+    password,
+    email_confirm: true,
+  })
+  return !error
+}
+
+/**
+ * Marks an invite used; false when it was used in the meantime (a 0-row
+ * update is not an error in Supabase).
+ */
+export async function spendClaimTokenDal(admin: DbClient, tokenId: string): Promise<boolean> {
+  const { data, error } = await admin
+    .from('claim_tokens')
+    .update({ claimed_at: new Date().toISOString() })
+    .eq('id', tokenId)
+    .is('claimed_at', null)
+    .select('id')
+  return !error && (data?.length ?? 0) > 0
 }

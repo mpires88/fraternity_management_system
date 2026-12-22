@@ -3,6 +3,7 @@ import { UserFacingError } from '@/lib/errors'
 import { createServiceRoleClient } from '@/lib/supabase/service-role'
 import type { OrgMembership, Person, RoleType, StatusDefinition } from '@/lib/types/db'
 import { dateInTimeZone } from '@/lib/utils/dates'
+import type { MemberLogin } from '@/lib/utils/member-invites'
 import type { InviteMemberInput, UpdateMemberInput } from '@/lib/validations/member'
 
 export type InviteResult = { personId: string; claimToken: string }
@@ -237,4 +238,46 @@ export async function getGroupPersonNamesDal(
     id: m.person_id,
     full_name: (m.persons as unknown as { full_name: string })?.full_name ?? '',
   }))
+}
+
+// Not in the generated types until `npm run types:db` is re-run.
+function untyped(supabase: DbClient) {
+  return supabase as unknown as {
+    rpc: (
+      fn: string,
+      args: Record<string, unknown>
+    ) => Promise<{ data: unknown; error: { message: string; code?: string } | null }>
+  }
+}
+
+/** Each member's sign-in state; empty for anyone but the group's admins. */
+export async function getMemberLoginStatesDal(
+  supabase: DbClient,
+  groupId: string
+): Promise<MemberLogin[]> {
+  const { data } = await untyped(supabase).rpc('get_member_login_states', { p_group_id: groupId })
+  return (data as MemberLogin[] | null) ?? []
+}
+
+/** A new invite link for a member who has never signed in; returns its token. */
+export async function issueMemberInviteDal(
+  supabase: DbClient,
+  groupId: string,
+  personId: string,
+  email: string | null
+): Promise<string> {
+  const { data, error } = await untyped(supabase).rpc('issue_member_invite', {
+    p_group_id: groupId,
+    p_person_id: personId,
+    p_email: email,
+  })
+  if (error || !data) {
+    // P0001 / 42501 carry a message written for the person.
+    throw new UserFacingError(
+      error?.code === 'P0001' || error?.code === '42501'
+        ? error.message
+        : 'The invite link could not be made. Please try again.'
+    )
+  }
+  return data as string
 }
