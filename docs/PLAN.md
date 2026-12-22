@@ -6,6 +6,30 @@ this document wins.
 
 ## Progress
 
+- **2026-12-22 — Main merged into the Phase 21 branch; its nine
+  migrations renumbered `…000019`–`…000027` (user "yes") — NOT PUSHED TO
+  PRODUCTION.**
+  - Why renumbered: the branch's `…000017` and `…000018` had the same
+    numbers as two migrations that went to production from main today.
+    Production would have skipped them as already applied. The files were
+    already on GitHub, but in no database but the local one, so this
+    one-time rename breaks no history. Contents unchanged; references in
+    this ledger and in code comments follow the new numbers.
+  - Merge: two conflicts (this ledger; the event page, which keeps both
+    the agenda/minutes views and the member check-in box). One call in
+    `dal/events.ts` used the `untyped` helper main had removed.
+  - Types regenerated from the local schema through `…000027`.
+  - Checked: migrations apply locally on top of main's 18;
+    `npm run check` (597 tests).
+  - **Found, NOT fixed:** offline suite 1008 passed, 1 failed, both modes:
+    "a signed-in member cannot run the reminders". Phase 21's migrations
+    use `REVOKE … FROM PUBLIC` alone (CLAUDE.md finding 7), so all 59 of
+    its functions are callable with the public key by someone not signed
+    in, and its internal ones (`run_minutes_reminders`, trigger functions,
+    helpers) by any signed-in person too. Needs a migration `…000028`.
+  - Not done: `dal/meetings.ts` still goes through `untyped`; nothing was
+    tried in the running app.
+
 - **2026-12-22 — Decision: no "vote opened" notification.** Members voting
   at a meeting are in the room and see the vote on their agenda screen
   within seconds; a notification is not wanted (user decision). Do not
@@ -31,7 +55,7 @@ this document wins.
 
 - **2026-12-22 — Phase 21.5b: the approval item shows what waits —
   MIGRATION NOT YET PUSHED.**
-  `supabase/migrations/20261221000025_minutes_waiting.sql`.
+  `supabase/migrations/20261221000027_minutes_waiting.sql`.
   - `get_minutes_waiting(event)`, for everyone who sees the agenda: the
     published, unapproved minutes of earlier meetings of the same kind
     (with a link for those who may read them), and earlier meetings held
@@ -47,7 +71,7 @@ this document wins.
 
 - **2026-12-22 — Phase 21.6: publishing deadline and reminders — MIGRATION
   NOT YET PUSHED.**
-  `supabase/migrations/20261221000024_minutes_deadline_reminders.sql`.
+  `supabase/migrations/20261221000026_minutes_deadline_reminders.sql`.
   - `run_minutes_reminders()` (service role; called by the daily cron
     `/api/cron/reminders`): a day before the deadline the note-taker is
     reminded once; when it passes the draft goes to the presiding officer
@@ -75,7 +99,7 @@ this document wins.
     notification, 21.7 PDF export.
 
 - **2026-12-22 — Phase 21.5: approval of the last minutes — MIGRATION NOT
-  YET PUSHED.** `supabase/migrations/20261221000023_minutes_approval.sql`.
+  YET PUSHED.** `supabase/migrations/20261221000025_minutes_approval.sql`.
   - `meeting_minutes.approved_at / approved_by / approved_at_event_id /
     approval` ('approved' | 'corrected'). `meeting_corrections` (dated
     notes on a set of minutes; `at_approval` marks those made when it was
@@ -104,7 +128,7 @@ this document wins.
     green; sample-data screenshots only. NOT checked: signed in, hosted DB.
 
 - **2026-12-22 — Phase 21.4: motions and votes — MIGRATION NOT YET
-  PUSHED.** `supabase/migrations/20261221000022_meeting_motions.sql`.
+  PUSHED.** `supabase/migrations/20261221000024_meeting_motions.sql`.
   - `meeting_motions` (one per agenda item of kind `motion`): wording,
     moved_by, seconded_by, how (voice / counted / app), passing (majority /
     two_thirds), votes_for / against / abstain, result (adopted / failed /
@@ -148,7 +172,7 @@ this document wins.
     two people voting at once.
 
 - **2026-12-22 — Phase 21.3c: requests for agenda time — MIGRATION NOT
-  YET PUSHED.** `supabase/migrations/20261221000021_agenda_requests.sql`.
+  YET PUSHED.** `supabase/migrations/20261221000023_agenda_requests.sql`.
   - `meeting_requests` (event, person, kind report / topic / motion, title,
     note, pending / accepted / declined, decline_reason, item_id). No direct
     access. `meeting_items.requested_by` marks an item that came from one.
@@ -176,7 +200,7 @@ this document wins.
 
 - **2026-12-22 — Phase 21.3b: late arrivals, leaving, agenda rights —
   MIGRATION NOT YET PUSHED.**
-  `supabase/migrations/20261221000020_meeting_arrivals_and_agenda_rights.sql`.
+  `supabase/migrations/20261221000022_meeting_arrivals_and_agenda_rights.sql`.
   User decisions (2026-12-22): arriving late and leaving are both
   recorded; whether late counts as present is a chapter setting; the
   presiding officer determines the agenda and admins keep the right to
@@ -206,7 +230,7 @@ this document wins.
     sample-data screenshots only. NOT checked: signed in, hosted DB.
 
 - **2026-12-22 — Phase 21.3: minutes — MIGRATION NOT YET PUSHED.**
-  `supabase/migrations/20261221000019_meeting_minutes.sql`.
+  `supabase/migrations/20261221000021_meeting_minutes.sql`.
   - `meeting_minutes` (one row per event: draft / published,
     called_to_order_at, adjourned_at, note_taker_id for a one-meeting
     hand-over, published_at/by). The text lives on the agenda rows:
@@ -249,7 +273,7 @@ this document wins.
     green; sample-data screenshots only. NOT checked: signed in, hosted DB.
 
 - **2026-12-22 — Phase 21.2: the agenda — MIGRATION NOT YET PUSHED.**
-  `supabase/migrations/20261221000018_meeting_agenda.sql`.
+  `supabase/migrations/20261221000020_meeting_agenda.sql`.
   - `meeting_sections` (event, position, title, kind, is_closed) and
     `meeting_items` (section, position, title, note, kind topic / motion /
     poll / proposal, poll_id, proposal_id). No direct access for anyone:
@@ -285,7 +309,7 @@ this document wins.
 
 - **2026-12-22 — Phase 21.1: meeting settings and templates — MIGRATION
   NOT YET PUSHED.**
-  `supabase/migrations/20261221000017_meeting_settings_and_templates.sql`.
+  `supabase/migrations/20261221000019_meeting_settings_and_templates.sql`.
   21.0 (screen designs) was reviewed by the user the same day; the mock-ups
   are untracked preview pages.
   - Templates: `meeting_templates` (group_id NULL = the one built-in
@@ -322,6 +346,130 @@ this document wins.
   built.** Branch `claude/meeting-minutes` (from `6bd74dd`). The user's
   decisions and a proposed build order are in §14 "Phase 21". Next task:
   21.0 screen designs. No code or schema changed.
+
+- **2026-12-22 — Local seed works in every form (walkthrough finding 6;
+  user "yes").** `scripts/seed-features.ts` only; no schema or app change.
+  - Its fixed ids (`00000000-5eed-000N-…`) were not well-formed UUIDs, so
+    the app's forms refused seeded rows ("Invalid UUID"). They are now
+    `00000000-5eed-400N-800M-…`.
+  - Found on rebuilding: the seed failed outright since Phase 20, because
+    every new group now gets starter event categories and the seed's own
+    "Chapter Meeting" clashed by name. Seeded events use the starter
+    categories instead.
+  - Checked: `npm run db:local:reset` from scratch, seed run twice;
+    `npm run check` (531), `npm run test:rls` (45). In the app on the
+    local database: a member logged hours on a seeded requirement and an
+    admin saved an edit to a seeded event.
+  - The local database was rebuilt, so the walkthrough data is gone.
+
+- **2026-12-22 — Migrations `20261221000001`–`…18` applied to PRODUCTION
+  (user "yes"); PR #8 open, not merged.**
+  - Dry run listed exactly those 18; all applied without error.
+  - After: migration list matches; persons 401, memberships 400, positions
+    31, assignments 244 (all unchanged); Commander is still the one
+    presiding position; an internal function called with the public key
+    is refused (42501).
+  - Not checked: the live site signed in. Until PR #8 is merged, the live
+    code is main's, running on the new schema.
+  - Found in production (read-only): every officer assignment ended by
+    2025-05-15 and the Chapter has no term after Spring 2026, so nobody
+    holds an office. Approvals by the presiding officer need a current
+    term and a Commander entered. Vercel preview database: still unknown
+    (previews are behind Vercel sign-in).
+
+- **2026-12-22 — Walkthrough findings 1–5 fixed (user "yes") — MIGRATION
+  NOT YET PUSHED.**
+  `supabase/migrations/20261221000018_presiding_follows_role_and_proposal_previous.sql`.
+  1. *Presiding office:* a trigger makes `is_presiding_officer` follow the
+     presiding core role, and positions already linked are backfilled. The
+     "nobody holds the presiding office" message now says where to set the
+     office up and where to enter who holds it.
+  2. *Decided changes:* a proposal stores the rules as they were when it
+     was made (`previous`); the card reads "from" there once it is decided
+     (`proposalBefore`). Proposals made earlier have none and read as before.
+  3. *Check-in:* the code box is its own component (`EventCheckIn`), used
+     in the calendar pop-up and now on the event's own page for members.
+  4. *Officers page* opens Settings on Positions (`/admin?tab=positions`;
+     any section can be opened this way).
+  5. *"Waiting for you"* also counts members with an entry to approve or a
+     request to be excused.
+  - Checked: `npm run check` (531 tests), offline suite 721 passed in both
+    modes (3 new assertions), types regenerated. In the running app on
+    the local database: a member checked in from the event page; the
+    Officers link opened Positions; "Waiting for you" read 1 with an
+    entry waiting; a change approved by board vote read "$120 → $130";
+    the presiding flag stayed on when switched off by hand. Not seen on
+    screen: the last tweak, which hides "from" on a change decided
+    before `previous` existed (local test rows only; none in production).
+
+- **2026-12-22 — Phase 20 walked through signed in, on the local Docker
+  database (production build, port 3101).** First signed-in check of Phase
+  20. As officer, member and admin test logins, with real actions:
+  - **Worked:** draft → publish (members told once); excuse with a reason;
+    mark done; member logs hours → officer approves; member asks to be
+    excused → officer declines with a note; fix-window, approver and
+    review-committee settings save; review committee refers overdue items,
+    a decision (follow-up fine) is recorded and shown to the member; core
+    office "Add it"; executive board seats by office and members by hand;
+    event with attendance, marking present, check-in code (wrong code
+    refused, right one accepted); late publish and a harder change both go
+    for approval — by the presiding officer, and by a board vote (2 of 2
+    yes applied the change); programs; attendance-rate requirement as a
+    draft. Every step sent the expected notification. No server errors.
+  - **Found, NOT fixed:**
+    1. A position linked to the presiding core office can have
+       `is_presiding_officer = false` (the local seed makes one). Then
+       "nobody holds the presiding office" and no screen can set it — the
+       message says "Settings, Positions", which has no such control.
+       Check the real chapter's positions before pushing 20261221000011.
+    2. A decided change shows the new value twice ("$120 → $120"): it
+       compares with the requirement as it is now, not as it was.
+    3. A member who opens an event's own page gets no check-in box (it is
+       only in the calendar pop-up), though the officer screen says
+       "Members open this event and type it in."
+    4. Officers page: "Change officers in Settings" opens General, not
+       Positions.
+    5. Officer view of a requirement: "Waiting for you 0" while one entry
+       and one excuse request were waiting.
+    6. Local only: the seed's made-up ids (`00000000-5eed-0…`) fail the
+       forms' uuid check ("Choose a category", "Invalid UUID"). Rows the
+       app creates are fine.
+  - **Not tried:** rollover, status audiences, voiding on status change,
+    confirmed (named-member) entries, readiness list, attendance-rate
+    counting after publishing, "change of status" decisions, phone width,
+    anything on the hosted database. The President assignment and the
+    presiding flag were set by hand in the local database for the test.
+
+- **2026-12-21 — Types regenerated from the local database; untyped
+  workarounds removed.** `lib/supabase/types.ts` now comes from the local
+  Docker schema (through `20261221000016`), so the Phase 20 tables and
+  functions are type-checked. The `untyped(supabase)` view is gone from the
+  nine DAL files (one deliberate use stays in `replaceManagers`, which
+  serves two tables). Optional function arguments now pass `undefined`
+  where they passed `null` (every such argument defaults to NULL).
+  - **Bug the types exposed, fixed:** `getSubgroupBySlug` embedded
+    `positions(title)`; since `subgroup_positions` (20261221000010) there
+    are two links between subgroups and positions, the API refused the
+    query and a subgroup's page came back not found. The head-position
+    link is now named.
+  - Offline suite: file order depended on the shell's locale
+    (`run.sh` now sets `LC_ALL=C`). With that, 715 passed, 3 failed —
+    a real gap: `REVOKE ALL … FROM PUBLIC` does not remove the execute
+    right Supabase grants `anon` and `authenticated` by default, so 17
+    functions meant to be internal (among them `apply_requirement_change`,
+    `sync_requirement_assignments`, `requirement_effective_managers`)
+    could be called by anyone, signed in or not. Confirmed on the local
+    stack with the public key alone.
+  - **Fixed (user "yes"), MIGRATION NOT YET PUSHED:**
+    `supabase/migrations/20261221000017_internal_functions_no_api_access.sql`
+    revokes those 17 from `anon` and `authenticated` (service role keeps
+    them). Nothing a signed-in person runs directly calls them (no policy,
+    view, invoker function or app code). Applied locally only: offline
+    suite 718 passed, both modes; persona suite 45/45; seed runs; the
+    no-login calls are now refused. `generate_organization_code` is one
+    of the 17 and is ALREADY in production with the gap, so production
+    stays exposed on that one until this migration is pushed.
+
 
 - **2026-12-21 — Phase 20.10: review committee — MIGRATION NOT YET PUSHED.**
   `supabase/migrations/20261221000016_requirement_review_committee.sql`
@@ -980,6 +1128,103 @@ this document wins.
   forms, plus a back-to-the-app link in the platform admin phone nav. All
   changes are gated below the `md`/`sm` breakpoints; desktop is unchanged.
   Not done: the Issues changes noted earlier for mobile, dialogs, dark mode.
+
+- **Development moved to a local Docker database (2026-12-20, USER DECISION —
+  replaces "dev and prod are one database", 2026-12-12).** The user: "move
+  all development accounts to dockers and keep them off of production. The
+  data on docker should be different [from] the data on the site."
+  - Local Supabase stack (`npm run db:local:start`, default 543xx ports)
+    built by replaying all 95 migrations from empty. Its public schema is
+    line-for-line identical to `supabase/schema-reference.sql`.
+  - **Three already-pushed migrations edited, on the user's explicit yes**
+    (they did not replay from empty; none is ever re-run in production):
+    `20260405000001_architecture_v3_groups.sql` — the two inserts naming a
+    person id that exists only in production are now conditional on that
+    person existing; `20260727000002_…` and `20260727000003_…` — leading
+    byte-order mark removed, SQL unchanged.
+  - `.env.local` now holds the local keys; the production keys moved to
+    `.env.prod` (gitignored, not loaded by the app).
+  - `scripts/seed-dev.ts` / `seed-features.ts` refuse any non-local address;
+    `seed-dev` adds `platform@test.com`, a platform admin with no membership
+    (local only — lets `/platform-admin/*` be checked without the owner).
+    New npm scripts `db:local:start|stop|seed|reset`; `types:db` now reads
+    the local database. `[db.seed]` off in `supabase/config.toml` (it named
+    a `seed.sql` that never existed). DEV.md rewritten local-first, CLAUDE.md
+    environment lines updated.
+  - Checked locally: seeds run twice cleanly; the persona RLS suite
+    (`npm run test:rls`) passes 45/45 against Docker; `npm run check` green;
+    on a production build against Docker, officer / member / outsider /
+    platform admin each sign in and land where they should (the platform
+    admin reaches `/platform-admin` and Relationships; the others are
+    turned away from it; the outsider gets 404 on the chapter).
+  - **Production, 2026-12-20 (user: "yes delete the test accounts in
+    production"):** read-only inventory first. Sign-in is now DISABLED
+    (auth ban, reversible, nothing deleted) for `officer@`, `member@` and
+    `outsider@test.com` — the three with the public password; checked:
+    sign-in refused. `admin@test.com` (private password, the owner's own)
+    left as is. **Found more than expected:**
+    - **Test National tenant DELETED from production (2026-12-21, user:
+      "yes delete the Test National [tenant] … and everything in them").**
+      Rehearsed first on the local Docker copy, then a dry run on
+      production, then the delete: 156 rows across 25 tables (the national,
+      the Test Chapter organization `tn-tc`, its 3 groups, and their
+      budgets, events, issues, polls, prospects, reimbursements, rooms,
+      terms, roles, positions, notifications and 88 change-log rows), plus
+      the one receipt file. Safety checks before deleting: no row belonged
+      to another group or organization, no member was a real person.
+      Afterwards: nothing left under those ids; production holds one
+      organization (Epsilon Theta, `sn-et`) with its three groups; 404
+      people and 405 memberships untouched. No person was deleted — the
+      four test people remain, with no open membership anywhere.
+    - The four test people also had memberships in the REAL chapter, its
+      alumni group and SNHC (all ended 2026-12-15, so no access now), and
+      from July 2026 they left sample data INSIDE the real chapter: 20
+      budgets (19 "E2E…", plus "Spring 2026 Chapter Budget"), 8 events,
+      4 polls, 7 prospects, 3 reimbursements, 5 requirements, 1 document.
+      A person row cannot be deleted while those rows point at it, and
+      some may be real work done through `admin@test.com`.
+    - **That sample data DELETED from the real chapter (2026-12-21, user
+      "yes" to all 48 items with everything attached).** A read-only check
+      first showed real people attached to one item only: the fake poll
+      "Bid Vote: Billie Joel" had 399 real brothers on its voter list and
+      had left each an in-app "Results ready" notification (no real votes).
+      Rehearsed on the local Docker copy, dry run on production, then the
+      delete: 938 rows (the 48 items; 16 proposals, 30 budget lines, 9 poll
+      options, 411 voter-list rows, 2 votes, 7 requirement assignments, 8
+      attendance rows, 6 feedback rows, 401 notifications). No stored files
+      were involved. Afterwards: nothing left; people (404), memberships
+      (405), groups, terms, subgroups and the relationship row unchanged.
+      **Still pointing at the four test people in production:** their 5
+      ended memberships, 2 room assignments, 1 subgroup membership, 3
+      notifications, and the real SNHC-oversees-Chapter relationship, which
+      names `admin@test.com` as its creator (keep the row, change the
+      creator).
+    - **Those rows DELETED too (2026-12-21, user "yes"):** the 5 ended
+      memberships, 2 room assignments, 1 subgroup membership and 3
+      notifications of the test people, rehearsed locally first. The
+      relationship row was kept and its creator changed to the owner's
+      signed-in person record. Afterwards nothing in production points at
+      the four test people; memberships 400, people 404, groups and terms
+      unchanged.
+    - **Three test people DELETED from production (2026-12-21, user
+      "yes", an owner-approved exception to "persons are never
+      deleted"):** the person rows and logins of `officer@test.com`,
+      `member@test.com` and `outsider@test.com`, rehearsed locally first.
+      People 404 → 401. `admin@test.com` (the owner's own) is the only
+      test login left. The change log keeps 338 entries naming the deleted
+      people as the actor (no foreign key; left as history), and the
+      `platform_settings` row still names one of them in `updated_by`.
+      **Noticed:** the owner has TWO person records in production (one
+      SNHC member + platform admin, signed in with; one Chapter member,
+      never signed in). Not merged — needs the owner's decision.
+  - **Not checked:** which database the Vercel preview deployments use.
+
+- **Schema reference regenerated (2026-12-20).** `supabase/schema-reference.sql`
+  is a fresh dump of the live public schema, through
+  `20261220000004_organization_code`; `REF_UPTO` in `test/rls-local/run.sh`
+  bumped to match, so the offline suite no longer replays migrations on top.
+  Offline suite in a postgres:16 container: 151 passed, both modes. User
+  decision the same day: the real chapter's address code stays `sn-et`.
 
 - **Sign-up password minimum is 8 (2026-12-21, USER DECISION).** The
   invitation page now asks for at least 8 characters, matching the reset

@@ -16,10 +16,13 @@ import { resolvePermissionsFromContext } from '@/lib/utils/resolve-permissions'
 
 export default async function AdminPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ code: string; group: string }>
+  searchParams: Promise<{ tab?: string }>
 }) {
   const { code: orgCode, group: groupSlug } = await params
+  const { tab } = await searchParams
   const supabase = await createClient()
   const user = await getAuthUser()
   if (!user) redirect('/login')
@@ -68,6 +71,7 @@ export default async function AdminPage({
       </div>
 
       <AdminPanel
+        initialTab={tab}
         settings={settings}
         isSuperUser={isSuperUser}
         changeRequests={changeRequests}

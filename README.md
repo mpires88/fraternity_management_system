@@ -37,7 +37,7 @@ The app runs at http://localhost:3000; sign in at `/login`.
 |---|---|
 | `npm run check` | Biome + typecheck + unit tests. Must pass before a task is done; CI runs it on every pull request. |
 | `npm run check:full` | `check` plus a production build. |
-| `npm run test:rls` | Row-level-security persona suite. Runs against the live dev database. |
+| `npm run test:rls` | Row-level-security persona suite. Runs against the local Docker database (`.env.local`). |
 | `npm run types:db` | Regenerate `lib/supabase/types.ts` after a schema change. |
 
 ## Architecture in one paragraph

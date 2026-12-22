@@ -1,16 +1,7 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
-
 import type { DbClient } from '@/dal/types'
 import { UserFacingError } from '@/lib/errors'
 import type { Json } from '@/lib/supabase/types'
 import type { CoreRole } from '@/lib/utils/core-offices'
-
-/**
- * Columns and functions from 20261221000011 are not in the generated types
- * until `npm run types:db` is run after the migration is pushed.
- * TODO: drop this (use `supabase` directly) once types.ts is regenerated.
- */
-const untyped = (supabase: DbClient) => supabase as unknown as SupabaseClient
 
 export type AdminSettingsData = {
   org: {
@@ -131,7 +122,7 @@ export async function getAdminSettings(
       .eq('group_id', groupId)
       .order('year', { ascending: false })
       .order('starts_on', { ascending: false }),
-    untyped(supabase)
+    supabase
       .from('system_position_roles')
       .select('id, slug, default_name, requires_feature, display_order')
       .eq('is_core', true)
@@ -367,9 +358,7 @@ export async function createPositionDal(
   groupId: string,
   fields: PositionFields & { slug: string; display_order: number }
 ): Promise<void> {
-  const { error } = await untyped(supabase)
-    .from('positions')
-    .insert({ ...fields, group_id: groupId })
+  const { error } = await supabase.from('positions').insert({ ...fields, group_id: groupId })
   if (error) throw new UserFacingError(positionError(error))
 }
 
@@ -379,7 +368,7 @@ export async function updatePositionDal(
   id: string,
   fields: PositionFields
 ): Promise<void> {
-  const { data, error } = await untyped(supabase)
+  const { data, error } = await supabase
     .from('positions')
     .update(fields)
     .eq('id', id)
@@ -411,10 +400,10 @@ export async function setCoreOfficeDal(
   roleSlug: string,
   positionId: string | null
 ): Promise<void> {
-  const { error } = await untyped(supabase).rpc('set_core_office', {
+  const { error } = await supabase.rpc('set_core_office', {
     p_group_id: groupId,
     p_role_slug: roleSlug,
-    p_position_id: positionId,
+    p_position_id: positionId ?? undefined,
   })
   if (error) throw new UserFacingError(positionError(error))
 }

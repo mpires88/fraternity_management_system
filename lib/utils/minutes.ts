@@ -1,6 +1,6 @@
 /*
  * Phase 21.3: the minutes of a meeting. Pure logic; the rules are enforced
- * by the functions of migration 20261221000019.
+ * by the functions of migration 20261221000021.
  */
 
 import type { AgendaItemKind } from './agenda'

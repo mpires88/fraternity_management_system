@@ -1,15 +1,6 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
 import type { DbClient } from '@/dal/types'
 import { UserFacingError } from '@/lib/errors'
 import type { ProgramFirmness, ProgramRow } from '@/lib/utils/requirement-programs'
-
-/**
- * `requirement_programs`, `requirement_program_managers` and
- * `requirements.program_id` come from migration 20261221000003 and are not in
- * the generated types until `npm run types:db` is re-run after the push.
- * TODO: drop this (use `supabase` directly) once types.ts is regenerated.
- */
-const untyped = (supabase: DbClient) => supabase as unknown as SupabaseClient
 
 const PROGRAM_COLUMNS =
   'id, term_id, name, description, firmness, earns_label, assign_to, audience_role_type_ids, audience_status_ids, audience_position_ids, audience_subgroup_ids, is_active, requirement_program_managers(position_id, subgroup_id, positions(title), subgroups(name))'
@@ -43,7 +34,7 @@ export async function getProgramsForGroupDal(
   groupId: string,
   termId?: string
 ): Promise<ProgramRow[]> {
-  let query = untyped(supabase)
+  let query = supabase
     .from('requirement_programs')
     .select(PROGRAM_COLUMNS)
     .eq('group_id', groupId)
@@ -58,7 +49,7 @@ export async function getProgramByIdDal(
   supabase: DbClient,
   programId: string
 ): Promise<(ProgramRow & { group_id: string }) | null> {
-  const { data } = await untyped(supabase)
+  const { data } = await supabase
     .from('requirement_programs')
     .select(`group_id, ${PROGRAM_COLUMNS}`)
     .eq('id', programId)
@@ -74,7 +65,7 @@ export async function getRequirementProgramIdsDal(
   requirementIds: string[]
 ): Promise<Record<string, string>> {
   if (requirementIds.length === 0) return {}
-  const { data } = await untyped(supabase)
+  const { data } = await supabase
     .from('requirements')
     .select('id, program_id')
     .in('id', requirementIds)
@@ -109,7 +100,7 @@ export async function createProgramDal(
   createdBy: string,
   fields: ProgramFields
 ): Promise<string> {
-  const { data, error } = await untyped(supabase)
+  const { data, error } = await supabase
     .from('requirement_programs')
     .insert({ ...fields, group_id: groupId, term_id: termId, created_by: createdBy })
     .select('id')
@@ -124,7 +115,7 @@ export async function updateProgramDal(
   programId: string,
   fields: Partial<ProgramFields> & { is_active?: boolean }
 ): Promise<void> {
-  const { data, error } = await untyped(supabase)
+  const { data, error } = await supabase
     .from('requirement_programs')
     .update(fields)
     .eq('id', programId)
@@ -139,7 +130,7 @@ export async function setRequirementProgramDal(
   requirementId: string,
   programId: string | null
 ): Promise<void> {
-  const { data, error } = await untyped(supabase)
+  const { data, error } = await supabase
     .from('requirements')
     .update({ program_id: programId })
     .eq('id', requirementId)
@@ -153,7 +144,7 @@ export async function archiveProgramRequirementsDal(
   supabase: DbClient,
   programId: string
 ): Promise<number> {
-  const { data, error } = await untyped(supabase)
+  const { data, error } = await supabase
     .from('requirements')
     .update({ is_active: false, updated_at: new Date().toISOString() })
     .eq('program_id', programId)

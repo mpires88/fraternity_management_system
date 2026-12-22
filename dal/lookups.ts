@@ -43,8 +43,7 @@ export async function getSubgroupOptionsDal(
     .from('subgroups')
     .select('id, name')
     .eq('group_id', groupId)
-    // `archived_at`: migration 20261221000010, not in the generated types yet
-    .is('archived_at' as 'name', null)
+    .is('archived_at', null)
     .order('name')
   return data ?? []
 }
