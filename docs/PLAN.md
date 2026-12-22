@@ -6,6 +6,44 @@ this document wins.
 
 ## Progress
 
+- **2026-12-22 — Phase 20 walked through signed in, on the local Docker
+  database (production build, port 3101).** First signed-in check of Phase
+  20. As officer, member and admin test logins, with real actions:
+  - **Worked:** draft → publish (members told once); excuse with a reason;
+    mark done; member logs hours → officer approves; member asks to be
+    excused → officer declines with a note; fix-window, approver and
+    review-committee settings save; review committee refers overdue items,
+    a decision (follow-up fine) is recorded and shown to the member; core
+    office "Add it"; executive board seats by office and members by hand;
+    event with attendance, marking present, check-in code (wrong code
+    refused, right one accepted); late publish and a harder change both go
+    for approval — by the presiding officer, and by a board vote (2 of 2
+    yes applied the change); programs; attendance-rate requirement as a
+    draft. Every step sent the expected notification. No server errors.
+  - **Found, NOT fixed:**
+    1. A position linked to the presiding core office can have
+       `is_presiding_officer = false` (the local seed makes one). Then
+       "nobody holds the presiding office" and no screen can set it — the
+       message says "Settings, Positions", which has no such control.
+       Check the real chapter's positions before pushing 20261221000011.
+    2. A decided change shows the new value twice ("$120 → $120"): it
+       compares with the requirement as it is now, not as it was.
+    3. A member who opens an event's own page gets no check-in box (it is
+       only in the calendar pop-up), though the officer screen says
+       "Members open this event and type it in."
+    4. Officers page: "Change officers in Settings" opens General, not
+       Positions.
+    5. Officer view of a requirement: "Waiting for you 0" while one entry
+       and one excuse request were waiting.
+    6. Local only: the seed's made-up ids (`00000000-5eed-0…`) fail the
+       forms' uuid check ("Choose a category", "Invalid UUID"). Rows the
+       app creates are fine.
+  - **Not tried:** rollover, status audiences, voiding on status change,
+    confirmed (named-member) entries, readiness list, attendance-rate
+    counting after publishing, "change of status" decisions, phone width,
+    anything on the hosted database. The President assignment and the
+    presiding flag were set by hand in the local database for the test.
+
 - **2026-12-21 — Types regenerated from the local database; untyped
   workarounds removed.** `lib/supabase/types.ts` now comes from the local
   Docker schema (through `20261221000016`), so the Phase 20 tables and
