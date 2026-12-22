@@ -6,6 +6,21 @@ this document wins.
 
 ## Progress
 
+- **2026-12-22 — Local seed works in every form (walkthrough finding 6;
+  user "yes").** `scripts/seed-features.ts` only; no schema or app change.
+  - Its fixed ids (`00000000-5eed-000N-…`) were not well-formed UUIDs, so
+    the app's forms refused seeded rows ("Invalid UUID"). They are now
+    `00000000-5eed-400N-800M-…`.
+  - Found on rebuilding: the seed failed outright since Phase 20, because
+    every new group now gets starter event categories and the seed's own
+    "Chapter Meeting" clashed by name. Seeded events use the starter
+    categories instead.
+  - Checked: `npm run db:local:reset` from scratch, seed run twice;
+    `npm run check` (531), `npm run test:rls` (45). In the app on the
+    local database: a member logged hours on a seeded requirement and an
+    admin saved an edit to a seeded event.
+  - The local database was rebuilt, so the walkthrough data is gone.
+
 - **2026-12-22 — Migrations `20261221000001`–`…18` applied to PRODUCTION
   (user "yes"); PR #8 open, not merged.**
   - Dry run listed exactly those 18; all applied without error.
