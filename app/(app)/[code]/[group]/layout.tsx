@@ -58,7 +58,7 @@ export default async function GroupLayout({
         <div className="flex flex-col md:flex-row h-dvh overflow-hidden">
           <AppSidebar />
           <MobileTopBar />
-          <main className="flex-1 min-h-0 overflow-y-auto bg-background">{children}</main>
+          <main className="relative flex-1 min-h-0 overflow-y-auto bg-background">{children}</main>
           <MobileBottomBar />
         </div>
       </BrandColorProvider>

@@ -91,6 +91,19 @@ export default async function EventPage({
     </Link>
   )
 
+  // A member checks in on the meeting's own page, agenda or minutes.
+  const checkIn =
+    showAgenda && event.takes_attendance && !canRun ? (
+      <div className="mb-4 max-w-md">
+        <EventCheckIn
+          eventId={event.id}
+          startsAt={event.starts_at}
+          endsAt={event.ends_at}
+          myStatus={(await getMyAttendanceDal(supabase, ctx.person.id, [id]))[id] ?? null}
+        />
+      </div>
+    ) : null
+
   if (showMinutes && agenda && minutes) {
     const shared = {
       event,
@@ -104,6 +117,7 @@ export default async function EventPage({
     return (
       <div className="p-4 md:p-8 max-w-[1240px] mx-auto">
         {back}
+        {checkIn}
         {minutes.status === 'published' ? (
           <MinutesView {...shared} exportHref={`${eventHref}/minutes`} />
         ) : (
@@ -120,6 +134,7 @@ export default async function EventPage({
     return (
       <div className="p-4 md:p-8 max-w-[1240px] mx-auto">
         {back}
+        {checkIn}
         <MeetingAgenda
           event={event}
           agenda={agenda}

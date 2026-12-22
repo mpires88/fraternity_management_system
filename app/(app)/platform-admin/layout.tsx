@@ -12,7 +12,7 @@ export default async function PlatformAdminLayout({ children }: { children: Reac
     <div className="flex h-dvh flex-col overflow-hidden md:flex-row">
       <PlatformNav />
       <PlatformNavBar />
-      <main className="min-h-0 flex-1 overflow-y-auto bg-background">
+      <main className="relative min-h-0 flex-1 overflow-y-auto bg-background">
         <div className="mx-auto max-w-[1240px] p-4 md:p-8">{children}</div>
       </main>
     </div>

@@ -127,12 +127,15 @@ export function sectionHasContent(s: MinutesSection): boolean {
 
 /** The minutes as `save_minutes` takes them. */
 export function minutesToSave(sections: MinutesSection[]) {
-  return sections.map((s) => ({
-    id: s.id,
-    notes: s.notes?.trim() ? s.notes : null,
-    released_note: s.is_closed && s.released_note?.trim() ? s.released_note : null,
-    items: s.items.map((i) => ({ id: i.id, outcome: i.outcome?.trim() ? i.outcome : null })),
-  }))
+  // A closed section the writer cannot read is not theirs to save.
+  return sections
+    .filter((s) => !s.hidden)
+    .map((s) => ({
+      id: s.id,
+      notes: s.notes?.trim() ? s.notes : null,
+      released_note: s.is_closed && s.released_note?.trim() ? s.released_note : null,
+      items: s.items.map((i) => ({ id: i.id, outcome: i.outcome?.trim() ? i.outcome : null })),
+    }))
 }
 
 /** What is wrong with a pair of recorded times, or null. `now` guards against the future. */

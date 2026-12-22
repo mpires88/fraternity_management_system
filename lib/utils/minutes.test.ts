@@ -132,6 +132,13 @@ describe('minutesToSave and sectionHasContent', () => {
     })
     expect(out[1]).toMatchObject({ notes: 'Held.', released_note: 'Two candidates approved.' })
   })
+  it('leaves out a closed section the writer cannot read', () => {
+    const out = minutesToSave([
+      section(),
+      section({ id: 'c', is_closed: true, hidden: true, notes: null }),
+    ])
+    expect(out.map((s) => s.id)).toEqual(['s'])
+  })
   it('sees content in notes or outcomes', () => {
     expect(sectionHasContent(section())).toBe(false)
     expect(sectionHasContent(section({ notes: 'x' }))).toBe(true)

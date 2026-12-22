@@ -6,6 +6,53 @@ this document wins.
 
 ## Progress
 
+- **2026-12-22 — Phase 21 walkthrough findings 1–5 fixed; closed sections
+  are no longer open to an admin who was not in the room (user: "Yes fix 1
+  2 4 and 5. No, a chapter admin cannot read the closed section if they
+  weren't in the room.").** Local database only; migration
+  `20261221000029` is NOT in production (nor are 19–28).
+  - **Closed sections (finding 3, the owner's rule).** Migration
+    `20261221000029_closed_sections_not_for_absent_admins.sql`. From the
+    call to order on, a closed section is read by its closed audience
+    (present / statuses / subgroup) and by the people whose job the minutes
+    are: the presiding officer, the holder of the office that takes them,
+    and the person handed this meeting. An admin outside those still writes
+    the open sections, ends the meeting and publishes, but: `save_minutes`
+    leaves closed sections alone, `motion_for_writing` refuses a closed
+    motion, `save_meeting_agenda` keeps a closed section closed with its
+    items (no opening, emptying, removing, or moving an item out), and
+    `set_minutes_taker` refuses to hand on the minutes of a started meeting
+    with a closed section (being handed them opens it). Before the call to
+    order nothing changed: the agenda's writers build closed items.
+    **Interpretation to confirm with the owner:** the presiding officer and
+    the note-taker keep reading closed sections even if not marked present.
+    Both editors show such a section as locked instead of empty fields.
+  - **1.** The page's scrolling area is now `relative` (group layout and
+    platform-admin layout), so hidden radio inputs no longer sit against
+    the whole document and a click cannot scroll the window to blank. This
+    covers every `sr-only` input in the app, not only the motion buttons.
+  - **2.** A member gets the check-in box on the meeting's own page (agenda
+    and minutes views), not only in the calendar pop-up.
+  - **4.** The publish dialog counts a decided motion or an approval as
+    something written, and skips closed sections the publisher cannot read.
+  - **5.** The hand-count result line is always there (no jumping Save
+    button); an abstain count of 0 comes back as 0; a member sees who was
+    handed the minutes (`get_meeting_minutes` now sends `note_taker` to the
+    whole group); the agenda says "What was on the table" / "on the agenda"
+    once the meeting is called to order; "End meeting" asks first.
+  - Checks: `npm run check` (598 tests); offline suite 1031 passed, 0
+    failed, both modes (19 new in `zz_minutes_closed_admin.test.sql`);
+    `npm run test:rls` 45; types unchanged. In the app (local, :3101): an
+    absent admin saw the closed section locked in both editors with no
+    closed text; a real click on "Counted by hand" stayed in place; the
+    publish dialog no longer listed the section with a decided motion; a
+    member saw the check-in box and "Test Officer (this meeting)".
+  - Not tried in the app: an absent admin actually saving/publishing (the
+    database tests cover it); phone width. Still open from the walkthrough:
+    the seed's duplicate positions and no seeded office holder.
+  - Local database was rebuilt and reseeded; one seeded meeting was changed
+    by hand for the check (`npm run db:local:reset` clears it).
+
 - **2026-12-22 — Phase 21 walked through signed in (user "yes"); nothing
   changed in code.** Production build on :3101, local database, as admin,
   presiding officer, a plain member handed the minutes, and a plain member
