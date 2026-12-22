@@ -60,7 +60,7 @@ export default async function GroupLayout({
           <AppSidebar />
           <MobileTopBar />
           <main className="flex-1 min-h-0 overflow-y-auto bg-background">{children}</main>
-          <FeedbackPanel />
+          <FeedbackPanel groupId={ctx.group.id} />
           <MobileBottomBar />
         </div>
       </BrandColorProvider>

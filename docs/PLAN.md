@@ -6,6 +6,15 @@ this document wins.
 
 ## Progress
 
+- **2026-12-22 — Phase 22.1c: feedback outside a group.** The form no
+  longer needs a group (`groupId` prop, null outside one). A floating
+  "Feedback" button on the chapter chooser (`/home`), the group chooser
+  (`/[code]`) and the national page; the rail on platform admin pages
+  (the floating button there on phones). Such notes are listed as
+  "Outside a chapter". No schema change. Checks: `npm run check` green;
+  sample-data screenshot of the platform admin rail only. NOT checked:
+  signed in; the chooser pages were not rendered here.
+
 - **2026-12-22 — Phase 22.1b: count of new feedback in the platform admin
   menu.** `countNewFeedbackDal` (RLS-scoped count of status `new`), shown
   beside "Feedback" in `PlatformNav` / `PlatformNavBar`; it drops as

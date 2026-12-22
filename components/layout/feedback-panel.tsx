@@ -6,7 +6,6 @@ import { useState, useTransition } from 'react'
 import { submitFeedback } from '@/actions/feedback.action'
 import { PILL, PILL_BRAND, PILL_QUIET } from '@/components/home/pill-styles'
 import { FIELD_INPUT, FIELD_LABEL, FormDialog } from '@/components/ui/form-dialog'
-import { useOrg } from '@/lib/context/org-context'
 import {
   FEEDBACK_KINDS,
   type FeedbackKind,
@@ -18,9 +17,17 @@ import {
  * The form itself: what kind of note, and the message. The page it is sent
  * from and the group are attached without asking.
  */
-function FeedbackForm({ onDone, formId }: { onDone?: () => void; formId: string }) {
+function FeedbackForm({
+  onDone,
+  formId,
+  groupId,
+}: {
+  onDone?: () => void
+  formId: string
+  /** the group whose pages the sender is on; null outside a group */
+  groupId: string | null
+}) {
   const pathname = usePathname()
-  const { group } = useOrg()
   const [isPending, startTransition] = useTransition()
   const [kind, setKind] = useState<FeedbackKind>('idea')
   const [message, setMessage] = useState('')
@@ -35,7 +42,7 @@ function FeedbackForm({ onDone, formId }: { onDone?: () => void; formId: string 
       const result = await submitFeedback({
         kind,
         message: message.trim(),
-        groupId: group.id,
+        groupId,
         pagePath: pathname,
         userAgent: navigator.userAgent.slice(0, 400),
       })
@@ -142,7 +149,7 @@ function FeedbackForm({ onDone, formId }: { onDone?: () => void; formId: string 
  * Desktop: a narrow rail on the right edge of every page that opens into a
  * panel beside the page (the page stays usable while writing).
  */
-export function FeedbackPanel() {
+export function FeedbackPanel({ groupId }: { groupId: string | null }) {
   const [open, setOpen] = useState(false)
 
   if (!open) {
@@ -187,25 +194,48 @@ export function FeedbackPanel() {
         </button>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto p-5">
-        <FeedbackForm formId="feedback-panel" onDone={() => setOpen(false)} />
+        <FeedbackForm formId="feedback-panel" groupId={groupId} onDone={() => setOpen(false)} />
       </div>
     </aside>
   )
 }
 
-/** Phone: an icon in the top bar that opens the same form in a window. */
-export function FeedbackButton() {
+/**
+ * The same form in a window, opened from an icon (the phone's top bar) or,
+ * with `floating`, from a button in the corner of pages that have no frame
+ * (the chapter and group choosers).
+ */
+export function FeedbackButton({
+  groupId,
+  floating = false,
+  className = '',
+}: {
+  groupId: string | null
+  floating?: boolean
+  className?: string
+}) {
   const [open, setOpen] = useState(false)
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        aria-label="Send feedback"
-        className="rounded-lg p-2 text-muted-foreground hover:bg-accent hover:text-foreground"
-      >
-        <MessageSquarePlus size={20} aria-hidden="true" />
-      </button>
+      {floating ? (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className={`fixed right-4 bottom-4 z-30 inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2.5 text-sm font-semibold text-foreground shadow-md hover:bg-accent ${className}`}
+        >
+          <MessageSquarePlus size={17} aria-hidden="true" />
+          Feedback
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          aria-label="Send feedback"
+          className={`rounded-lg p-2 text-muted-foreground hover:bg-accent hover:text-foreground ${className}`}
+        >
+          <MessageSquarePlus size={20} aria-hidden="true" />
+        </button>
+      )}
       {open && (
         <FormDialog
           title="Feedback"
@@ -221,7 +251,7 @@ export function FeedbackButton() {
             </button>
           }
         >
-          <FeedbackForm formId="feedback-sheet" />
+          <FeedbackForm formId="feedback-sheet" groupId={groupId} />
         </FormDialog>
       )}
     </>

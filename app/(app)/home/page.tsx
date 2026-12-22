@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation'
 import { OrganizationPicker } from '@/components/home/group-picker'
+import { FeedbackButton } from '@/components/layout/feedback-panel'
 import { getMyOrganizationsDal } from '@/dal/orgs'
 import { isPlatformAdmin } from '@/lib/auth/org-context'
 import { createClient, getAuthUser } from '@/lib/supabase/server'
@@ -32,5 +33,10 @@ export default async function HomePage() {
     redirect(org.groups.length === 1 ? `${basePath}/${org.groups[0].slug}/dashboard` : basePath)
   }
 
-  return <OrganizationPicker orgs={orgs} />
+  return (
+    <>
+      <OrganizationPicker orgs={orgs} />
+      <FeedbackButton groupId={null} floating />
+    </>
+  )
 }

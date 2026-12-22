@@ -1,6 +1,7 @@
 import { ArrowRight, Users } from 'lucide-react'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
+import { FeedbackButton } from '@/components/layout/feedback-panel'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
 import { getHomeData } from '@/dal/home'
@@ -84,6 +85,7 @@ export default async function HomePage({ params }: { params: Promise<{ parent: s
           </Card>
         )}
       </div>
+      <FeedbackButton groupId={null} floating />
     </div>
   )
 }

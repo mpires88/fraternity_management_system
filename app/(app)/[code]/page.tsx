@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation'
 import { GroupPicker } from '@/components/home/group-picker'
+import { FeedbackButton } from '@/components/layout/feedback-panel'
 import { getGroupPickerDataDal } from '@/dal/orgs'
 import { createClient, getAuthUser } from '@/lib/supabase/server'
 
@@ -20,11 +21,14 @@ export default async function OrgLandingPage({ params }: { params: Promise<{ cod
   }
 
   return (
-    <GroupPicker
-      parentOrgName={parentOrgName}
-      orgName={orgName}
-      basePath={`/${orgCode}`}
-      groups={groups}
-    />
+    <>
+      <GroupPicker
+        parentOrgName={parentOrgName}
+        orgName={orgName}
+        basePath={`/${orgCode}`}
+        groups={groups}
+      />
+      <FeedbackButton groupId={null} floating />
+    </>
   )
 }

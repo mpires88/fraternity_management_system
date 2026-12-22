@@ -26,7 +26,7 @@ export function MobileTopBar() {
         )}
       </div>
       <div className="flex shrink-0 items-center gap-1">
-        <FeedbackButton />
+        <FeedbackButton groupId={group.id} />
         <NotificationBell placement="below" />
       </div>
     </header>
