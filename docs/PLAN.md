@@ -6,6 +6,15 @@ this document wins.
 
 ## Progress
 
+- **2026-12-23 — main merged in; the calendar feed migration renumbered to
+  `20261222000003`; applied to the LOCAL database only; types
+  regenerated** (user "yes"). `20261222000002` was taken by the feedback
+  follow-up already in production; the calendar file was in no database.
+  `get_calendar_feed` is callable by the service role only (confirmed
+  locally). Checks: `npm run check` 611 tests; `npm run test:rls` 45;
+  offline suite 1066 passed, 0 failed, both modes. Not in production. Not
+  looked at in the app.
+
 - **2026-12-22 — Phase 23.1b: Events toolbar on phones** (user request).
   "Sync" is a button beside the Events title; New event sits left of
   the Upcoming / Week / Month switch (a plus sign alone under 390px
