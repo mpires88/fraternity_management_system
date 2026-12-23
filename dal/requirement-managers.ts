@@ -3,15 +3,6 @@ import type { DbClient } from '@/dal/types'
 import { UserFacingError } from '@/lib/errors'
 import type { MyRequirementAccess } from '@/lib/utils/requirement-access'
 
-/**
- * `requirement_managers` and the `get_my_*requirement*` helpers come from
- * migration 20261221000001 and are not in the generated types until
- * `npm run types:db` is re-run after the push. Queries that touch them go
- * through this untyped view of the same client.
- * TODO: drop this (use `supabase` directly) once types.ts is regenerated.
- */
-const untyped = (supabase: DbClient) => supabase as unknown as SupabaseClient
-
 /** One position or subgroup that runs a requirement, with its display name. */
 export type RequirementManagerRow = {
   requirement_id: string
@@ -26,7 +17,7 @@ export async function getRequirementManagersDal(
   requirementIds: string[]
 ): Promise<RequirementManagerRow[]> {
   if (requirementIds.length === 0) return []
-  const { data } = await untyped(supabase)
+  const { data } = await supabase
     .from('requirement_managers')
     .select('requirement_id, position_id, subgroup_id, positions(title), subgroups(name)')
     .in('requirement_id', requirementIds)
@@ -67,7 +58,9 @@ async function replaceManagers(
   positionIds: string[],
   subgroupIds: string[]
 ): Promise<void> {
-  const client = untyped(supabase)
+  // One body serves two tables with different owner columns, which the typed
+  // client cannot express; this function alone uses the untyped view.
+  const client = supabase as unknown as SupabaseClient
   const { data: current, error: readError } = await client
     .from(target.table)
     .select('id, position_id, subgroup_id')
@@ -159,10 +152,9 @@ export async function setProgramManagersDal(
 
 /** The requirements the signed-in person runs and chairs (any group). */
 export async function getMyRequirementAccessDal(supabase: DbClient): Promise<MyRequirementAccess> {
-  const client = untyped(supabase)
   const [run, chaired] = await Promise.all([
-    client.rpc('get_my_run_requirement_ids'),
-    client.rpc('get_my_chaired_requirement_ids'),
+    supabase.rpc('get_my_run_requirement_ids'),
+    supabase.rpc('get_my_chaired_requirement_ids'),
   ])
   return {
     runIds: ((run.data as string[] | null) ?? []).filter(Boolean),
@@ -175,7 +167,7 @@ export async function getRequirementRunnerPersonIdsDal(
   supabase: DbClient,
   requirementId: string
 ): Promise<string[]> {
-  const { data } = await untyped(supabase).rpc('get_requirement_runner_person_ids', {
+  const { data } = await supabase.rpc('get_requirement_runner_person_ids', {
     p_requirement_id: requirementId,
   })
   return [...new Set(((data as string[] | null) ?? []).filter(Boolean))]

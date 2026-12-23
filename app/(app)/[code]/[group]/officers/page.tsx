@@ -49,7 +49,7 @@ export default async function OfficersPage({
           </p>
         </div>
         {perms.access_level === 'full' && (
-          <Link href={`${base}/admin`} className={`${PILL} ${PILL_QUIET}`}>
+          <Link href={`${base}/admin?tab=positions`} className={`${PILL} ${PILL_QUIET}`}>
             Change officers in Settings
           </Link>
         )}

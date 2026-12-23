@@ -2,8 +2,8 @@
  * Dev seed script — v3 schema.
  *
  * Idempotently builds a self-contained TEST TENANT and puts the @test.com
- * personas in it. Dev and prod are one database (user decision 2026-12-12), so
- * the personas must never belong to a real chapter: their password is public
+ * personas in it. LOCAL Docker database only (user decision 2026-12-20): the
+ * personas' password is public, so the script refuses any other address
  * (docs/DEV.md).
  *
  *   Test National (parent_organizations, slug test-national)
@@ -14,7 +14,8 @@
  *
  * Also: role types, the current term, officer positions, and a test house with
  * two rooms (officer in 101, member in 102). Re-running only fills gaps.
- * Never touches another tenant and never grants platform admin.
+ * Never touches another tenant. platform@test.com is a platform admin with no
+ * membership anywhere — safe only because this never runs on the hosted DB.
  *
  * Run:  npx tsx --env-file=.env.local scripts/seed-dev.ts
  * App:  /tn-tc/chapter/dashboard
@@ -27,6 +28,18 @@ const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!
 
 if (!url || !serviceKey) {
   console.error('Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY in .env.local')
+  process.exit(1)
+}
+
+// These scripts create logins with a public password. They belong in the
+// local Docker database only — never in the hosted one, where real people
+// are (user decision 2026-12-20, docs/DEV.md).
+const isLocal = /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/.test(url)
+if (!isLocal) {
+  console.error(
+    `Refusing to seed ${url}: test data goes in the local Docker database only.\n` +
+      'Start it with `npm run db:local:start` and point .env.local at it.'
+  )
   process.exit(1)
 }
 
@@ -123,6 +136,7 @@ const PERSONAS: {
     memberships: [{ group: 'chapter', level: 'limited' }],
   },
   { email: 'outsider@test.com', name: 'Test Outsider', memberships: [] },
+  { email: 'platform@test.com', name: 'Test Platform Admin', memberships: [] },
 ]
 
 /** Officer positions created in the chapter, matched to system roles by slug. */
@@ -400,6 +414,13 @@ async function main() {
       )
     }
 
+    if (persona.email === 'platform@test.com') {
+      const { error: paErr } = await supabase
+        .from('platform_admins')
+        .upsert({ id: userId, email: persona.email }, { onConflict: 'id' })
+      if (paErr) fail('platform_admins upsert', paErr)
+    }
+
     const room =
       persona.email === 'officer@test.com'
         ? '101'
@@ -416,14 +437,13 @@ async function main() {
   }
 
   console.log('\n--- Done ---')
-  console.log('Logins (all password123), test tenant only:')
+  console.log('Logins (all password123), local database only:')
   console.log('  admin@test.com    — admin of the chapter and the housing corp')
   console.log('  officer@test.com  — admin of the chapter and the alumni chapter; Room 101')
   console.log('  member@test.com   — plain chapter member; Room 102')
   console.log('  outsider@test.com — no membership, sees nothing')
-  console.log(
-    `URL: /${TEST_TENANT.parentSlug}/${TEST_TENANT.orgSlug}/${TEST_TENANT.chapterSlug}/dashboard`
-  )
+  console.log('  platform@test.com — platform admin, no membership')
+  console.log(`URL: /tn-tc/${TEST_TENANT.chapterSlug}/dashboard`)
 }
 
 main().catch((err) => {

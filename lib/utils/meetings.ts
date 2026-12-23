@@ -1,7 +1,7 @@
 /*
  * Phase 21.1: meeting templates and the minutes settings of a kind of
  * meeting. Pure logic; the database enforces the same rules (migration
- * 20261221000017).
+ * 20261221000019).
  */
 
 export const BUILT_IN_TEMPLATE_ID = '00000000-0000-0000-0000-0000000000a1'

@@ -1,4 +1,3 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
 import type { DbClient } from '@/dal/types'
 import { UserFacingError } from '@/lib/errors'
 import type { RateDetail, RateSummaryRow } from '@/lib/utils/attendance-rate'
@@ -11,13 +10,6 @@ import {
 import type { EntryConfirmation } from '@/lib/utils/requirement-entries'
 import type { RequirementStage } from '@/lib/utils/requirement-stage'
 import { groupOwnCandidatesCountAsActive, groupOwnFixWindowHours } from '@/lib/utils/settings'
-
-/**
- * `requirements.audience_status_ids` comes from migration 20261221000004 and
- * is not in the generated types until `npm run types:db` is re-run.
- * TODO: drop this (use `supabase` directly) once types.ts is regenerated.
- */
-const untyped = (supabase: DbClient) => supabase as unknown as SupabaseClient
 
 export type RequirementRow = {
   id: string
@@ -107,7 +99,7 @@ type StageColumns = {
   rate_category_id: string | null
 }
 
-/** Columns from migrations 20261221000007 and …13, not in the generated types yet. */
+/** The stage and entry columns (migrations 20261221000007 and …13), with their fallbacks. */
 function stageColumns(row: unknown): StageColumns {
   const r = row as Partial<StageColumns>
   return {
@@ -151,7 +143,7 @@ export async function getRequirementsForGroup(
   const reqIds = requirements.map((r) => r.id)
 
   // Void items (the person left the audience) do not count either way.
-  const { data: assignments } = await untyped(supabase)
+  const { data: assignments } = await supabase
     .from('requirement_assignments')
     .select('requirement_id, status')
     .in('requirement_id', reqIds)
@@ -191,7 +183,7 @@ export async function getRequirementsForGroup(
   }))
 }
 
-/** The untyped read of one of the viewer's assignments. */
+/** One of the viewer's assignments, as read. */
 type MyAssignmentRecord = {
   id: string
   requirement_id: string
@@ -209,7 +201,7 @@ export async function getMyAssignments(
   personId: string,
   termId: string
 ): Promise<AssignmentRow[]> {
-  const { data: found } = await untyped(supabase)
+  const { data: found } = await supabase
     .from('requirement_assignments')
     .select(
       'id, requirement_id, person_id, status, progress, completed_at, note, verifier:persons!requirement_assignments_verified_by_fkey(full_name), requirements!inner(id, title, kind, due_at, occurs_at, amount_cents, quota_target, quota_unit, requires_verification, entry_confirmation, count_each_person_once)'
@@ -241,7 +233,7 @@ export async function getMyAssignmentForRequirement(
   personId: string,
   requirementId: string
 ): Promise<AssignmentRow | null> {
-  const { data: found } = await untyped(supabase)
+  const { data: found } = await supabase
     .from('requirement_assignments')
     .select(
       'id, requirement_id, person_id, status, progress, completed_at, note, verifier:persons!requirement_assignments_verified_by_fkey(full_name), requirements!inner(id, title, kind, due_at, occurs_at, amount_cents, quota_target, quota_unit, requires_verification, entry_confirmation, count_each_person_once)'
@@ -269,10 +261,7 @@ export async function getMyAssignmentForRequirement(
 export async function getRequirementById(supabase: DbClient, requirementId: string) {
   const { data } = await supabase.from('requirements').select('*').eq('id', requirementId).single()
   if (!data) return null
-  // Not in the generated types yet (see `untyped` above); `*` returns it.
-  const audienceStatusIds =
-    (data as { audience_status_ids?: string[] | null }).audience_status_ids ?? null
-  return { ...data, audience_status_ids: audienceStatusIds, ...stageColumns(data) }
+  return { ...data, ...stageColumns(data) }
 }
 
 export async function getRequirementDetail(
@@ -299,8 +288,7 @@ export async function getRequirementDetail(
     verified_by: row.verified_by,
     verified_by_name: (row.verifier as { full_name: string } | null)?.full_name ?? null,
     note: row.note,
-    // Not in the generated types yet (see `untyped` above); `*` returns it.
-    voided_at: (row as { voided_at?: string | null }).voided_at ?? null,
+    voided_at: row.voided_at,
   }))
 }
 
@@ -331,7 +319,7 @@ export async function createRequirementDal(
     stage?: RequirementStage
   }
 ): Promise<string> {
-  const { data, error } = await untyped(supabase)
+  const { data, error } = await supabase
     .from('requirements')
     .insert({
       group_id: groupId,
@@ -388,7 +376,7 @@ export async function updateRequirementDal(
     audience_subgroup_ids?: string[] | null
   }
 ): Promise<void> {
-  const { error } = await untyped(supabase)
+  const { error } = await supabase
     .from('requirements')
     .update({ ...input, updated_at: new Date().toISOString() })
     .eq('id', id)
@@ -406,7 +394,7 @@ export async function publishRequirementsDal(
   lateReason: string | null
 ): Promise<string[]> {
   if (requirementIds.length === 0) return []
-  const { data, error } = await untyped(supabase)
+  const { data, error } = await supabase
     .from('requirements')
     .update({ stage: 'published', late_reason: lateReason, updated_at: new Date().toISOString() })
     .in('id', requirementIds)
@@ -707,7 +695,7 @@ export async function getRequirementsForClone(
   groupId: string,
   termId: string
 ): Promise<CloneableRequirement[]> {
-  const { data } = await untyped(supabase)
+  const { data } = await supabase
     .from('requirements')
     .select(
       'id, title, description, kind, due_at, occurs_at, amount_cents, quota_target, quota_unit, requires_verification, entry_confirmation, count_each_person_once, rate_category_id, assign_to, audience_role_type_ids, audience_status_ids, audience_position_ids, audience_subgroup_ids'
@@ -777,7 +765,7 @@ export async function getProgressEntries(
   supabase: DbClient,
   assignmentId: string
 ): Promise<ProgressEntryRow[]> {
-  const { data } = await untyped(supabase)
+  const { data } = await supabase
     .from('requirement_progress_entries')
     .select(`*, ${ENTRY_PEOPLE}`)
     .eq('assignment_id', assignmentId)
@@ -797,7 +785,7 @@ export async function getPendingEntriesForRequirement(
   supabase: DbClient,
   requirementId: string
 ): Promise<PendingEntryRow[]> {
-  const { data } = await untyped(supabase)
+  const { data } = await supabase
     .from('requirement_progress_entries')
     .select(
       `*, ${ENTRY_PEOPLE}, requirement_assignments!inner(person_id, progress, requirement_id, persons!requirement_assignments_person_id_fkey(full_name))`
@@ -838,7 +826,7 @@ export async function createProgressEntryDal(
     withPersonId?: string | null
   }
 ): Promise<string> {
-  const { data, error } = await untyped(supabase)
+  const { data, error } = await supabase
     .from('requirement_progress_entries')
     .insert({
       assignment_id: input.assignmentId,
@@ -908,7 +896,7 @@ export async function getEntriesAwaitingMeDal(
   supabase: DbClient,
   groupId: string
 ): Promise<EntryToConfirm[]> {
-  const { data } = await untyped(supabase).rpc('get_entries_awaiting_my_confirmation', {
+  const { data } = await supabase.rpc('get_entries_awaiting_my_confirmation', {
     p_group_id: groupId,
   })
   return (data ?? []) as EntryToConfirm[]
@@ -921,7 +909,7 @@ export async function getEntryPartnerOptionsDal(
   supabase: DbClient,
   assignmentId: string
 ): Promise<EntryPartner[]> {
-  const { data } = await untyped(supabase).rpc('get_entry_partner_options', {
+  const { data } = await supabase.rpc('get_entry_partner_options', {
     p_assignment_id: assignmentId,
   })
   return (data ?? []) as EntryPartner[]
@@ -941,7 +929,7 @@ export async function answerProgressEntryDal(
   entryId: string,
   confirm: boolean
 ): Promise<EntryAnswer> {
-  const { data, error } = await untyped(supabase).rpc('confirm_progress_entry', {
+  const { data, error } = await supabase.rpc('confirm_progress_entry', {
     p_entry_id: entryId,
     p_confirm: confirm,
   })
@@ -959,7 +947,7 @@ export async function refreshAttendanceRatesDal(
   supabase: DbClient,
   groupId: string
 ): Promise<void> {
-  await untyped(supabase).rpc('refresh_attendance_rates', { p_group_id: groupId })
+  await supabase.rpc('refresh_attendance_rates', { p_group_id: groupId })
 }
 
 /** One member's count and the events behind it; null when not allowed. */
@@ -967,7 +955,7 @@ export async function getAttendanceRateDetailDal(
   supabase: DbClient,
   assignmentId: string
 ): Promise<RateDetail | null> {
-  const { data } = await untyped(supabase).rpc('get_attendance_rate_detail', {
+  const { data } = await supabase.rpc('get_attendance_rate_detail', {
     p_assignment_id: assignmentId,
   })
   return (data as RateDetail | null) ?? null
@@ -978,7 +966,7 @@ export async function getAttendanceRateSummaryDal(
   supabase: DbClient,
   requirementId: string
 ): Promise<Record<string, RateSummaryRow>> {
-  const { data } = await untyped(supabase).rpc('get_attendance_rate_summary', {
+  const { data } = await supabase.rpc('get_attendance_rate_summary', {
     p_requirement_id: requirementId,
   })
   return Object.fromEntries(((data ?? []) as RateSummaryRow[]).map((r) => [r.assignment_id, r]))
@@ -998,7 +986,7 @@ export async function getProgramReadinessDal(
   supabase: DbClient,
   programId: string
 ): Promise<{ requirements: ReadinessRequirement[]; assignments: ReadinessAssignment[] }> {
-  const { data: reqs } = await untyped(supabase)
+  const { data: reqs } = await supabase
     .from('requirements')
     .select(READINESS_REQUIREMENT_COLUMNS)
     .eq('program_id', programId)
@@ -1009,7 +997,7 @@ export async function getProgramReadinessDal(
   const requirements = (reqs ?? []) as ReadinessRequirement[]
   if (requirements.length === 0) return { requirements, assignments: [] }
 
-  const { data } = await untyped(supabase)
+  const { data } = await supabase
     .from('requirement_assignments')
     .select(
       'id, requirement_id, person_id, status, progress, note, voided_at, persons!requirement_assignments_person_id_fkey(full_name), verifier:persons!requirement_assignments_verified_by_fkey(full_name)'
@@ -1043,7 +1031,7 @@ export async function getUnfinishedItemsDal(
   termId: string,
   personId: string
 ): Promise<UnfinishedItem[]> {
-  const client = untyped(supabase)
+  const client = supabase
   const { data: reqs } = await client
     .from('requirements')
     .select(`${READINESS_REQUIREMENT_COLUMNS}, program_id`)

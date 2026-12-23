@@ -661,7 +661,7 @@ export function reviewGraceDays(effective: EffectiveSettings | null | undefined)
 /*
  * Phase 21.1: the publishing deadline for minutes. The group's own setting;
  * the database reads the same stored value (`minutes_publish_days`,
- * migration 20261221000017).
+ * migration 20261221000019).
  */
 export const DEFAULT_MINUTES_PUBLISH_DAYS = 3
 export const MAX_MINUTES_PUBLISH_DAYS = 30

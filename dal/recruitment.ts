@@ -140,8 +140,7 @@ export async function getConversionLookupsDal(
       .select('id, name')
       .eq('group_id', groupId)
       .eq('subgroup_type', 'new_member_class')
-      // `archived_at`: migration 20261221000010, not in the generated types yet
-      .is('archived_at' as 'name', null)
+      .is('archived_at', null)
       .order('name'),
     supabase
       .from('status_definitions')

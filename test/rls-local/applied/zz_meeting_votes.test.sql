@@ -33,9 +33,10 @@ BEGIN
 END $$;
 
 BEGIN;  -- recording a motion by hand
-SELECT t.voting_meeting();
+-- motion_passes is internal (not callable with a member's key), so it is checked before signing in
 SELECT t.ok(NOT motion_passes(5, 5, 'majority') AND motion_passes(6, 5, 'majority'), 'a majority is more for than against');
 SELECT t.ok(motion_passes(10, 5, 'two_thirds') AND NOT motion_passes(9, 5, 'two_thirds') AND NOT motion_passes(0, 0, 'two_thirds'), 'two thirds is at least twice as many for as against');
+SELECT t.voting_meeting();
 SELECT t.ok(t.rows('SELECT 1 FROM meeting_motions') = -1, 'nobody reads the motions table directly');
 SELECT save_motion(t.item(:e1, 'Buy a grill'), jsonb_build_object('wording', 'That the chapter buy a grill for $300', 'moved_by', :p1, 'seconded_by', :p2, 'how', 'counted', 'votes_for', 20, 'votes_against', 9, 'votes_abstain', 2));
 SELECT t.ok(t.motion(:e1, 'Buy a grill', 'result') = 'adopted' AND t.motion(:e1, 'Buy a grill', 'votes_abstain') = '2', 'a hand count is recorded and the result worked out');
