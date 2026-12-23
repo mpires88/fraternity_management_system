@@ -7,11 +7,6 @@ export type Json =
   | Json[]
 
 export type Database = {
-  // Allows to automatically instantiate createClient with right options
-  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
-  __InternalSupabase: {
-    PostgrestVersion: "14.4"
-  }
   graphql_public: {
     Tables: {
       [_ in never]: never
@@ -50,7 +45,6 @@ export type Database = {
           notes: string | null
           proposal_id: string
         }
-        ComputedFields: never
         Insert: {
           amount: number
           category?: string | null
@@ -94,7 +88,6 @@ export type Database = {
           submitted_by: string
           updated_at: string
         }
-        ComputedFields: never
         Insert: {
           budget_id: string
           created_at?: string
@@ -169,7 +162,6 @@ export type Database = {
           title: string
           updated_at: string
         }
-        ComputedFields: never
         Insert: {
           approval_mode?: string
           approved_at?: string | null
@@ -270,7 +262,6 @@ export type Database = {
           person_id: string
           token: string
         }
-        ComputedFields: never
         Insert: {
           claimed_at?: string | null
           created_at?: string
@@ -325,7 +316,6 @@ export type Database = {
           id: string
           requirement_assignment_id: string
         }
-        ComputedFields: never
         Insert: {
           comment_id: string
           created_at?: string
@@ -383,7 +373,6 @@ export type Database = {
           updated_at: string
           visibility: string
         }
-        ComputedFields: never
         Insert: {
           anchor_context_after?: string | null
           anchor_context_before?: string | null
@@ -463,7 +452,6 @@ export type Database = {
           record_id: string
           table_name: string
         }
-        ComputedFields: never
         Insert: {
           action: string
           changed_at?: string
@@ -515,7 +503,6 @@ export type Database = {
           updated_at: string
           version: number
         }
-        ComputedFields: never
         Insert: {
           completed_at?: string | null
           created_at?: string
@@ -624,7 +611,6 @@ export type Database = {
           user_agent: string | null
           viewed_at: string | null
         }
-        ComputedFields: never
         Insert: {
           consent_text?: string | null
           created_at?: string
@@ -702,7 +688,6 @@ export type Database = {
           updated_at: string
           version: number
         }
-        ComputedFields: never
         Insert: {
           approved_at?: string | null
           approved_by?: string | null
@@ -790,30 +775,231 @@ export type Database = {
           },
         ]
       }
+      event_attendance: {
+        Row: {
+          arrived_late_at: string | null
+          event_id: string
+          left_at: string | null
+          marked_at: string
+          marked_by: string
+          method: string
+          note: string | null
+          person_id: string
+          status: string
+        }
+        Insert: {
+          arrived_late_at?: string | null
+          event_id: string
+          left_at?: string | null
+          marked_at?: string
+          marked_by: string
+          method: string
+          note?: string | null
+          person_id: string
+          status: string
+        }
+        Update: {
+          arrived_late_at?: string | null
+          event_id?: string
+          left_at?: string | null
+          marked_at?: string
+          marked_by?: string
+          method?: string
+          note?: string | null
+          person_id?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "event_attendance_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_attendance_marked_by_fkey"
+            columns: ["marked_by"]
+            isOneToOne: false
+            referencedRelation: "persons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_attendance_person_id_fkey"
+            columns: ["person_id"]
+            isOneToOne: false
+            referencedRelation: "persons"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       event_categories: {
         Row: {
+          archived_at: string | null
+          closed_audience: string
+          closed_audience_status_ids: string[]
+          closed_audience_subgroup_id: string | null
           color: string | null
+          display_order: number
           group_id: string | null
           icon: string | null
           id: string
+          is_preset: boolean
+          keeps_minutes: boolean
+          minutes_audience: string
+          minutes_audience_status_ids: string[]
+          minutes_audience_subgroup_id: string | null
+          minutes_position_id: string | null
+          minutes_template_id: string | null
           name: string
+          run_by_position_id: string | null
+          slug: string | null
+          takes_attendance: boolean
         }
-        ComputedFields: never
         Insert: {
+          archived_at?: string | null
+          closed_audience?: string
+          closed_audience_status_ids?: string[]
+          closed_audience_subgroup_id?: string | null
           color?: string | null
+          display_order?: number
           group_id?: string | null
           icon?: string | null
           id?: string
+          is_preset?: boolean
+          keeps_minutes?: boolean
+          minutes_audience?: string
+          minutes_audience_status_ids?: string[]
+          minutes_audience_subgroup_id?: string | null
+          minutes_position_id?: string | null
+          minutes_template_id?: string | null
           name: string
+          run_by_position_id?: string | null
+          slug?: string | null
+          takes_attendance?: boolean
         }
         Update: {
+          archived_at?: string | null
+          closed_audience?: string
+          closed_audience_status_ids?: string[]
+          closed_audience_subgroup_id?: string | null
           color?: string | null
+          display_order?: number
           group_id?: string | null
           icon?: string | null
           id?: string
+          is_preset?: boolean
+          keeps_minutes?: boolean
+          minutes_audience?: string
+          minutes_audience_status_ids?: string[]
+          minutes_audience_subgroup_id?: string | null
+          minutes_position_id?: string | null
+          minutes_template_id?: string | null
           name?: string
+          run_by_position_id?: string | null
+          slug?: string | null
+          takes_attendance?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "event_categories_closed_audience_subgroup_id_fkey"
+            columns: ["closed_audience_subgroup_id"]
+            isOneToOne: false
+            referencedRelation: "subgroups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_categories_minutes_audience_subgroup_id_fkey"
+            columns: ["minutes_audience_subgroup_id"]
+            isOneToOne: false
+            referencedRelation: "subgroups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_categories_minutes_position_id_fkey"
+            columns: ["minutes_position_id"]
+            isOneToOne: false
+            referencedRelation: "positions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_categories_minutes_template_id_fkey"
+            columns: ["minutes_template_id"]
+            isOneToOne: false
+            referencedRelation: "meeting_templates"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_categories_run_by_position_id_fkey"
+            columns: ["run_by_position_id"]
+            isOneToOne: false
+            referencedRelation: "positions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      event_category_presets: {
+        Row: {
+          color: string
+          display_order: number
+          kind: string
+          name: string
+          slug: string
+          takes_attendance: boolean
+        }
+        Insert: {
+          color: string
+          display_order: number
+          kind: string
+          name: string
+          slug: string
+          takes_attendance: boolean
+        }
+        Update: {
+          color?: string
+          display_order?: number
+          kind?: string
+          name?: string
+          slug?: string
+          takes_attendance?: boolean
         }
         Relationships: []
+      }
+      event_checkin_codes: {
+        Row: {
+          code: string
+          created_at: string
+          created_by: string
+          event_id: string
+        }
+        Insert: {
+          code: string
+          created_at?: string
+          created_by: string
+          event_id: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          created_by?: string
+          event_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "event_checkin_codes_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "persons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_checkin_codes_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: true
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       event_prospect_attendance: {
         Row: {
@@ -823,7 +1009,6 @@ export type Database = {
           id: string
           prospect_id: string
         }
-        ComputedFields: never
         Insert: {
           checked_in_by: string
           created_at?: string
@@ -874,11 +1059,11 @@ export type Database = {
           kind: string
           location: string | null
           starts_at: string
+          takes_attendance: boolean | null
           term_id: string | null
           title: string
           updated_at: string
         }
-        ComputedFields: never
         Insert: {
           category_id?: string | null
           created_at?: string
@@ -890,6 +1075,7 @@ export type Database = {
           kind?: string
           location?: string | null
           starts_at: string
+          takes_attendance?: boolean | null
           term_id?: string | null
           title: string
           updated_at?: string
@@ -905,6 +1091,7 @@ export type Database = {
           kind?: string
           location?: string | null
           starts_at?: string
+          takes_attendance?: boolean | null
           term_id?: string | null
           title?: string
           updated_at?: string
@@ -958,7 +1145,6 @@ export type Database = {
           vacated_date: string | null
           zip_code: string | null
         }
-        ComputedFields: never
         Insert: {
           acquired_date?: string | null
           capacity?: number | null
@@ -1023,7 +1209,6 @@ export type Database = {
           started_at: string | null
           status_id: string | null
         }
-        ComputedFields: never
         Insert: {
           chapter_email?: string | null
           ended_at?: string | null
@@ -1087,10 +1272,9 @@ export type Database = {
           id: string
           parent_group_id: string
           relationship_type_id: string
-          settings: NonNullable<Json>
+          settings: Json
           status: string | null
         }
-        ComputedFields: never
         Insert: {
           child_group_id: string
           created_at?: string | null
@@ -1098,7 +1282,7 @@ export type Database = {
           id?: string
           parent_group_id: string
           relationship_type_id: string
-          settings?: NonNullable<Json>
+          settings?: Json
           status?: string | null
         }
         Update: {
@@ -1108,7 +1292,7 @@ export type Database = {
           id?: string
           parent_group_id?: string
           relationship_type_id?: string
-          settings?: NonNullable<Json>
+          settings?: Json
           status?: string | null
         }
         Relationships: [
@@ -1156,7 +1340,6 @@ export type Database = {
           slug: string
           terminology: Json | null
         }
-        ComputedFields: never
         Insert: {
           created_at?: string | null
           features?: Json | null
@@ -1203,12 +1386,11 @@ export type Database = {
           id: string
           opens_at: string | null
           pick_window_hours: number | null
-          points_config: NonNullable<Json>
+          points_config: Json
           status: string
           term_id: string
           updated_at: string
         }
-        ComputedFields: never
         Insert: {
           closes_at?: string | null
           created_at?: string
@@ -1218,7 +1400,7 @@ export type Database = {
           id?: string
           opens_at?: string | null
           pick_window_hours?: number | null
-          points_config?: NonNullable<Json>
+          points_config?: Json
           status?: string
           term_id: string
           updated_at?: string
@@ -1232,7 +1414,7 @@ export type Database = {
           id?: string
           opens_at?: string | null
           pick_window_hours?: number | null
-          points_config?: NonNullable<Json>
+          points_config?: Json
           status?: string
           term_id?: string
           updated_at?: string
@@ -1279,7 +1461,6 @@ export type Database = {
           status: string
           turn_started_at: string | null
         }
-        ComputedFields: never
         Insert: {
           draft_order?: number | null
           id?: string
@@ -1326,7 +1507,6 @@ export type Database = {
           picked_at: string
           room_id: string
         }
-        ComputedFields: never
         Insert: {
           entrant_id: string
           id?: string
@@ -1378,7 +1558,6 @@ export type Database = {
           reason: string
           term_id: string | null
         }
-        ComputedFields: never
         Insert: {
           amount: number
           created_at?: string
@@ -1453,7 +1632,6 @@ export type Database = {
           title: string
           updated_at: string
         }
-        ComputedFields: never
         Insert: {
           assigned_to?: string | null
           created_at?: string
@@ -1550,20 +1728,534 @@ export type Database = {
           },
         ]
       }
+      meeting_corrections: {
+        Row: {
+          at_approval: boolean
+          body: string
+          created_at: string
+          created_by: string | null
+          event_id: string
+          id: string
+          made_at_event_id: string | null
+        }
+        Insert: {
+          at_approval?: boolean
+          body: string
+          created_at?: string
+          created_by?: string | null
+          event_id: string
+          id?: string
+          made_at_event_id?: string | null
+        }
+        Update: {
+          at_approval?: boolean
+          body?: string
+          created_at?: string
+          created_by?: string | null
+          event_id?: string
+          id?: string
+          made_at_event_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "meeting_corrections_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "persons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "meeting_corrections_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "meeting_corrections_made_at_event_id_fkey"
+            columns: ["made_at_event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      meeting_items: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          kind: string
+          note: string | null
+          outcome: string | null
+          poll_id: string | null
+          position: number
+          proposal_id: string | null
+          requested_by: string | null
+          section_id: string
+          title: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          kind?: string
+          note?: string | null
+          outcome?: string | null
+          poll_id?: string | null
+          position: number
+          proposal_id?: string | null
+          requested_by?: string | null
+          section_id: string
+          title: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          kind?: string
+          note?: string | null
+          outcome?: string | null
+          poll_id?: string | null
+          position?: number
+          proposal_id?: string | null
+          requested_by?: string | null
+          section_id?: string
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "meeting_items_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "persons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "meeting_items_poll_id_fkey"
+            columns: ["poll_id"]
+            isOneToOne: false
+            referencedRelation: "polls"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "meeting_items_proposal_id_fkey"
+            columns: ["proposal_id"]
+            isOneToOne: false
+            referencedRelation: "requirement_change_proposals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "meeting_items_requested_by_fkey"
+            columns: ["requested_by"]
+            isOneToOne: false
+            referencedRelation: "persons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "meeting_items_section_id_fkey"
+            columns: ["section_id"]
+            isOneToOne: false
+            referencedRelation: "meeting_sections"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      meeting_minutes: {
+        Row: {
+          adjourned_at: string | null
+          approval: string | null
+          approved_at: string | null
+          approved_at_event_id: string | null
+          approved_by: string | null
+          called_to_order_at: string | null
+          due_reminded_at: string | null
+          event_id: string
+          note_taker_id: string | null
+          overdue_reminded_at: string | null
+          passed_on_at: string | null
+          published_at: string | null
+          published_by: string | null
+          roll_call_at: string | null
+          status: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          adjourned_at?: string | null
+          approval?: string | null
+          approved_at?: string | null
+          approved_at_event_id?: string | null
+          approved_by?: string | null
+          called_to_order_at?: string | null
+          due_reminded_at?: string | null
+          event_id: string
+          note_taker_id?: string | null
+          overdue_reminded_at?: string | null
+          passed_on_at?: string | null
+          published_at?: string | null
+          published_by?: string | null
+          roll_call_at?: string | null
+          status?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          adjourned_at?: string | null
+          approval?: string | null
+          approved_at?: string | null
+          approved_at_event_id?: string | null
+          approved_by?: string | null
+          called_to_order_at?: string | null
+          due_reminded_at?: string | null
+          event_id?: string
+          note_taker_id?: string | null
+          overdue_reminded_at?: string | null
+          passed_on_at?: string | null
+          published_at?: string | null
+          published_by?: string | null
+          roll_call_at?: string | null
+          status?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "meeting_minutes_approved_at_event_id_fkey"
+            columns: ["approved_at_event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "meeting_minutes_approved_by_fkey"
+            columns: ["approved_by"]
+            isOneToOne: false
+            referencedRelation: "persons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "meeting_minutes_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: true
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "meeting_minutes_note_taker_id_fkey"
+            columns: ["note_taker_id"]
+            isOneToOne: false
+            referencedRelation: "persons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "meeting_minutes_published_by_fkey"
+            columns: ["published_by"]
+            isOneToOne: false
+            referencedRelation: "persons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "meeting_minutes_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "persons"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      meeting_motions: {
+        Row: {
+          how: string
+          item_id: string
+          moved_by: string | null
+          passing: string
+          poll_id: string | null
+          result: string | null
+          seconded_by: string | null
+          updated_at: string
+          updated_by: string | null
+          votes_abstain: number | null
+          votes_against: number | null
+          votes_for: number | null
+          wording: string | null
+        }
+        Insert: {
+          how?: string
+          item_id: string
+          moved_by?: string | null
+          passing?: string
+          poll_id?: string | null
+          result?: string | null
+          seconded_by?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          votes_abstain?: number | null
+          votes_against?: number | null
+          votes_for?: number | null
+          wording?: string | null
+        }
+        Update: {
+          how?: string
+          item_id?: string
+          moved_by?: string | null
+          passing?: string
+          poll_id?: string | null
+          result?: string | null
+          seconded_by?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          votes_abstain?: number | null
+          votes_against?: number | null
+          votes_for?: number | null
+          wording?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "meeting_motions_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: true
+            referencedRelation: "meeting_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "meeting_motions_moved_by_fkey"
+            columns: ["moved_by"]
+            isOneToOne: false
+            referencedRelation: "persons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "meeting_motions_poll_id_fkey"
+            columns: ["poll_id"]
+            isOneToOne: false
+            referencedRelation: "polls"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "meeting_motions_seconded_by_fkey"
+            columns: ["seconded_by"]
+            isOneToOne: false
+            referencedRelation: "persons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "meeting_motions_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "persons"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      meeting_requests: {
+        Row: {
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          decline_reason: string | null
+          event_id: string
+          id: string
+          item_id: string | null
+          kind: string
+          note: string | null
+          person_id: string
+          status: string
+          title: string
+        }
+        Insert: {
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decline_reason?: string | null
+          event_id: string
+          id?: string
+          item_id?: string | null
+          kind: string
+          note?: string | null
+          person_id: string
+          status?: string
+          title: string
+        }
+        Update: {
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decline_reason?: string | null
+          event_id?: string
+          id?: string
+          item_id?: string | null
+          kind?: string
+          note?: string | null
+          person_id?: string
+          status?: string
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "meeting_requests_decided_by_fkey"
+            columns: ["decided_by"]
+            isOneToOne: false
+            referencedRelation: "persons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "meeting_requests_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "meeting_requests_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "meeting_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "meeting_requests_person_id_fkey"
+            columns: ["person_id"]
+            isOneToOne: false
+            referencedRelation: "persons"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      meeting_sections: {
+        Row: {
+          event_id: string
+          id: string
+          is_closed: boolean
+          kind: string
+          notes: string | null
+          position: number
+          released_note: string | null
+          title: string
+        }
+        Insert: {
+          event_id: string
+          id?: string
+          is_closed?: boolean
+          kind?: string
+          notes?: string | null
+          position: number
+          released_note?: string | null
+          title: string
+        }
+        Update: {
+          event_id?: string
+          id?: string
+          is_closed?: boolean
+          kind?: string
+          notes?: string | null
+          position?: number
+          released_note?: string | null
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "meeting_sections_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      meeting_template_sections: {
+        Row: {
+          id: string
+          is_closed: boolean
+          kind: string
+          position: number
+          template_id: string
+          title: string
+        }
+        Insert: {
+          id?: string
+          is_closed?: boolean
+          kind?: string
+          position: number
+          template_id: string
+          title: string
+        }
+        Update: {
+          id?: string
+          is_closed?: boolean
+          kind?: string
+          position?: number
+          template_id?: string
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "meeting_template_sections_template_id_fkey"
+            columns: ["template_id"]
+            isOneToOne: false
+            referencedRelation: "meeting_templates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      meeting_templates: {
+        Row: {
+          archived_at: string | null
+          created_at: string
+          created_by: string | null
+          group_id: string | null
+          id: string
+          name: string
+          updated_at: string
+        }
+        Insert: {
+          archived_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          group_id?: string | null
+          id?: string
+          name: string
+          updated_at?: string
+        }
+        Update: {
+          archived_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          group_id?: string | null
+          id?: string
+          name?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "meeting_templates_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "persons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "meeting_templates_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "groups"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       national_org_templates: {
         Row: {
           chapter_type: string
-          default_features: NonNullable<Json>
+          default_features: Json
           display_name: string
           id: string
           is_default: boolean | null
           parent_organization_id: string
           term_structure: string | null
         }
-        ComputedFields: never
         Insert: {
           chapter_type: string
-          default_features?: NonNullable<Json>
+          default_features?: Json
           display_name: string
           id?: string
           is_default?: boolean | null
@@ -1572,7 +2264,7 @@ export type Database = {
         }
         Update: {
           chapter_type?: string
-          default_features?: NonNullable<Json>
+          default_features?: Json
           display_name?: string
           id?: string
           is_default?: boolean | null
@@ -1598,7 +2290,6 @@ export type Database = {
           person_id: string
           updated_at: string
         }
-        ComputedFields: never
         Insert: {
           calendar_feed_token?: string | null
           created_at?: string
@@ -1639,7 +2330,6 @@ export type Database = {
           title: string
           type: string
         }
-        ComputedFields: never
         Insert: {
           body?: string | null
           created_at?: string
@@ -1685,22 +2375,21 @@ export type Database = {
       }
       org_relationship_types: {
         Row: {
-          default_permissions: NonNullable<Json>
+          default_permissions: Json
           description: string | null
           id: string
           name: string
           slug: string
         }
-        ComputedFields: never
         Insert: {
-          default_permissions?: NonNullable<Json>
+          default_permissions?: Json
           description?: string | null
           id?: string
           name: string
           slug: string
         }
         Update: {
-          default_permissions?: NonNullable<Json>
+          default_permissions?: Json
           description?: string | null
           id?: string
           name?: string
@@ -1716,7 +2405,6 @@ export type Database = {
           organization_id: string
           person_id: string
         }
-        ComputedFields: never
         Insert: {
           granted_at?: string | null
           granted_by?: string | null
@@ -1771,7 +2459,6 @@ export type Database = {
           terminology: Json | null
           university_id: string | null
         }
-        ComputedFields: never
         Insert: {
           code: string
           created_at?: string | null
@@ -1830,13 +2517,12 @@ export type Database = {
           org_type: string
           primary_color: string | null
           secondary_color: string | null
-          settings: NonNullable<Json>
+          settings: Json
           slug: string
           status: string | null
           submitted_by: string | null
           website: string | null
         }
-        ComputedFields: never
         Insert: {
           abbreviation?: string | null
           approved_by?: string | null
@@ -1847,7 +2533,7 @@ export type Database = {
           org_type: string
           primary_color?: string | null
           secondary_color?: string | null
-          settings?: NonNullable<Json>
+          settings?: Json
           slug: string
           status?: string | null
           submitted_by?: string | null
@@ -1863,7 +2549,7 @@ export type Database = {
           org_type?: string
           primary_color?: string | null
           secondary_color?: string | null
-          settings?: NonNullable<Json>
+          settings?: Json
           slug?: string
           status?: string | null
           submitted_by?: string | null
@@ -1902,7 +2588,6 @@ export type Database = {
           updated_at: string
           zip_code: string | null
         }
-        ComputedFields: never
         Insert: {
           city?: string | null
           country?: string | null
@@ -1956,7 +2641,6 @@ export type Database = {
           updated_at: string
           zip_code: string | null
         }
-        ComputedFields: never
         Insert: {
           city?: string | null
           country?: string | null
@@ -2024,7 +2708,6 @@ export type Database = {
           school_email: string
           time_zone: string | null
         }
-        ComputedFields: never
         Insert: {
           auth_user_id?: string | null
           bid_date?: string | null
@@ -2091,7 +2774,6 @@ export type Database = {
           email: string
           id: string
         }
-        ComputedFields: never
         Insert: {
           created_at?: string | null
           email: string
@@ -2104,11 +2786,74 @@ export type Database = {
         }
         Relationships: []
       }
+      platform_feedback: {
+        Row: {
+          admin_notes: string | null
+          created_at: string
+          group_id: string | null
+          id: string
+          kind: string
+          message: string
+          page_path: string | null
+          person_id: string
+          roles: string[]
+          status: string
+          status_changed_at: string | null
+          status_changed_by: string | null
+          user_agent: string | null
+        }
+        Insert: {
+          admin_notes?: string | null
+          created_at?: string
+          group_id?: string | null
+          id?: string
+          kind: string
+          message: string
+          page_path?: string | null
+          person_id: string
+          roles?: string[]
+          status?: string
+          status_changed_at?: string | null
+          status_changed_by?: string | null
+          user_agent?: string | null
+        }
+        Update: {
+          admin_notes?: string | null
+          created_at?: string
+          group_id?: string | null
+          id?: string
+          kind?: string
+          message?: string
+          page_path?: string | null
+          person_id?: string
+          roles?: string[]
+          status?: string
+          status_changed_at?: string | null
+          status_changed_by?: string | null
+          user_agent?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "platform_feedback_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "platform_feedback_person_id_fkey"
+            columns: ["person_id"]
+            isOneToOne: false
+            referencedRelation: "persons"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       platform_settings: {
         Row: {
-          default_features: NonNullable<Json>
-          default_governance: NonNullable<Json>
-          default_terminology: NonNullable<Json>
+          default_features: Json
+          default_governance: Json
+          default_terminology: Json
           id: boolean
           logo_url: string | null
           plan_defaults: Json | null
@@ -2118,11 +2863,10 @@ export type Database = {
           updated_at: string
           updated_by: string | null
         }
-        ComputedFields: never
         Insert: {
-          default_features?: NonNullable<Json>
-          default_governance?: NonNullable<Json>
-          default_terminology?: NonNullable<Json>
+          default_features?: Json
+          default_governance?: Json
+          default_terminology?: Json
           id?: boolean
           logo_url?: string | null
           plan_defaults?: Json | null
@@ -2133,9 +2877,9 @@ export type Database = {
           updated_by?: string | null
         }
         Update: {
-          default_features?: NonNullable<Json>
-          default_governance?: NonNullable<Json>
-          default_terminology?: NonNullable<Json>
+          default_features?: Json
+          default_governance?: Json
+          default_terminology?: Json
           id?: boolean
           logo_url?: string | null
           plan_defaults?: Json | null
@@ -2156,7 +2900,6 @@ export type Database = {
           poll_id: string
           sort_order: number
         }
-        ComputedFields: never
         Insert: {
           created_at?: string
           description?: string | null
@@ -2191,7 +2934,6 @@ export type Database = {
           person_id: string | null
           poll_id: string
         }
-        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -2235,7 +2977,7 @@ export type Database = {
           group_id: string
           id: string
           lifecycle: string
-          method_settings: NonNullable<Json>
+          method_settings: Json
           opens_at: string | null
           quorum: number | null
           status: string
@@ -2245,7 +2987,6 @@ export type Database = {
           vote_privacy: string
           voting_method: string
         }
-        ComputedFields: never
         Insert: {
           allow_abstain?: boolean
           allow_proxies?: boolean
@@ -2257,7 +2998,7 @@ export type Database = {
           group_id: string
           id?: string
           lifecycle?: string
-          method_settings?: NonNullable<Json>
+          method_settings?: Json
           opens_at?: string | null
           quorum?: number | null
           status?: string
@@ -2278,7 +3019,7 @@ export type Database = {
           group_id?: string
           id?: string
           lifecycle?: string
-          method_settings?: NonNullable<Json>
+          method_settings?: Json
           opens_at?: string | null
           quorum?: number | null
           status?: string
@@ -2331,7 +3072,6 @@ export type Database = {
           term_id: string
           term_start: string | null
         }
-        ComputedFields: never
         Insert: {
           assigned_by?: string | null
           group_id: string
@@ -2391,6 +3131,7 @@ export type Database = {
           display_order: number | null
           group_id: string
           has_budget: boolean | null
+          has_committee: boolean
           id: string
           is_locked: boolean | null
           is_presiding_officer: boolean | null
@@ -2403,12 +3144,12 @@ export type Database = {
           title: string
           type: string | null
         }
-        ComputedFields: never
         Insert: {
           can_rename?: boolean | null
           display_order?: number | null
           group_id: string
           has_budget?: boolean | null
+          has_committee?: boolean
           id?: string
           is_locked?: boolean | null
           is_presiding_officer?: boolean | null
@@ -2426,6 +3167,7 @@ export type Database = {
           display_order?: number | null
           group_id?: string
           has_budget?: boolean | null
+          has_committee?: boolean
           id?: string
           is_locked?: boolean | null
           is_presiding_officer?: boolean | null
@@ -2462,7 +3204,6 @@ export type Database = {
           reviewed_by: string | null
           status: string
         }
-        ComputedFields: never
         Insert: {
           created_at?: string
           current_value?: string | null
@@ -2522,7 +3263,6 @@ export type Database = {
           prospect_id: string
           rating: number | null
         }
-        ComputedFields: never
         Insert: {
           author_person_id: string
           body: string
@@ -2574,7 +3314,6 @@ export type Database = {
           term_id: string
           updated_at: string
         }
-        ComputedFields: never
         Insert: {
           added_by: string
           converted_person_id?: string | null
@@ -2656,7 +3395,6 @@ export type Database = {
           line_item_id: string
           reimbursement_id: string
         }
-        ComputedFields: never
         Insert: {
           amount: number
           created_at?: string
@@ -2721,7 +3459,6 @@ export type Database = {
           term_id: string | null
           updated_at: string
         }
-        ComputedFields: never
         Insert: {
           amount: number
           applied_progress_entry_id?: string | null
@@ -2839,8 +3576,8 @@ export type Database = {
           status: string
           updated_at: string
           verified_by: string | null
+          voided_at: string | null
         }
-        ComputedFields: never
         Insert: {
           completed_at?: string | null
           created_at?: string
@@ -2852,6 +3589,7 @@ export type Database = {
           status?: string
           updated_at?: string
           verified_by?: string | null
+          voided_at?: string | null
         }
         Update: {
           completed_at?: string | null
@@ -2864,6 +3602,7 @@ export type Database = {
           status?: string
           updated_at?: string
           verified_by?: string | null
+          voided_at?: string | null
         }
         Relationships: [
           {
@@ -2889,6 +3628,380 @@ export type Database = {
           },
         ]
       }
+      requirement_change_proposals: {
+        Row: {
+          approver: string
+          changes: Json
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          decision_note: string | null
+          group_id: string
+          id: string
+          kind: string
+          previous: Json | null
+          proposed_by: string
+          reason: string
+          requirement_id: string
+          status: string
+          tie_rule: string
+          tied: boolean
+          vote_rule: string
+        }
+        Insert: {
+          approver: string
+          changes?: Json
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_note?: string | null
+          group_id: string
+          id?: string
+          kind: string
+          previous?: Json | null
+          proposed_by: string
+          reason: string
+          requirement_id: string
+          status?: string
+          tie_rule: string
+          tied?: boolean
+          vote_rule: string
+        }
+        Update: {
+          approver?: string
+          changes?: Json
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_note?: string | null
+          group_id?: string
+          id?: string
+          kind?: string
+          previous?: Json | null
+          proposed_by?: string
+          reason?: string
+          requirement_id?: string
+          status?: string
+          tie_rule?: string
+          tied?: boolean
+          vote_rule?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "requirement_change_proposals_decided_by_fkey"
+            columns: ["decided_by"]
+            isOneToOne: false
+            referencedRelation: "persons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "requirement_change_proposals_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "requirement_change_proposals_proposed_by_fkey"
+            columns: ["proposed_by"]
+            isOneToOne: false
+            referencedRelation: "persons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "requirement_change_proposals_requirement_id_fkey"
+            columns: ["requirement_id"]
+            isOneToOne: false
+            referencedRelation: "requirements"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      requirement_change_votes: {
+        Row: {
+          person_id: string
+          proposal_id: string
+          vote: string
+          voted_at: string
+        }
+        Insert: {
+          person_id: string
+          proposal_id: string
+          vote: string
+          voted_at?: string
+        }
+        Update: {
+          person_id?: string
+          proposal_id?: string
+          vote?: string
+          voted_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "requirement_change_votes_person_id_fkey"
+            columns: ["person_id"]
+            isOneToOne: false
+            referencedRelation: "persons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "requirement_change_votes_proposal_id_fkey"
+            columns: ["proposal_id"]
+            isOneToOne: false
+            referencedRelation: "requirement_change_proposals"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      requirement_excuse_requests: {
+        Row: {
+          assignment_id: string
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          decision_note: string | null
+          id: string
+          reason: string
+          requested_by: string
+          status: string
+        }
+        Insert: {
+          assignment_id: string
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_note?: string | null
+          id?: string
+          reason: string
+          requested_by: string
+          status?: string
+        }
+        Update: {
+          assignment_id?: string
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_note?: string | null
+          id?: string
+          reason?: string
+          requested_by?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "requirement_excuse_requests_assignment_id_fkey"
+            columns: ["assignment_id"]
+            isOneToOne: false
+            referencedRelation: "requirement_assignments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "requirement_excuse_requests_decided_by_fkey"
+            columns: ["decided_by"]
+            isOneToOne: false
+            referencedRelation: "persons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "requirement_excuse_requests_requested_by_fkey"
+            columns: ["requested_by"]
+            isOneToOne: false
+            referencedRelation: "persons"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      requirement_managers: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          position_id: string | null
+          requirement_id: string
+          subgroup_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          position_id?: string | null
+          requirement_id: string
+          subgroup_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          position_id?: string | null
+          requirement_id?: string
+          subgroup_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "requirement_managers_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "persons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "requirement_managers_position_id_fkey"
+            columns: ["position_id"]
+            isOneToOne: false
+            referencedRelation: "positions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "requirement_managers_requirement_id_fkey"
+            columns: ["requirement_id"]
+            isOneToOne: false
+            referencedRelation: "requirements"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "requirement_managers_subgroup_id_fkey"
+            columns: ["subgroup_id"]
+            isOneToOne: false
+            referencedRelation: "subgroups"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      requirement_program_managers: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          position_id: string | null
+          program_id: string
+          subgroup_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          position_id?: string | null
+          program_id: string
+          subgroup_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          position_id?: string | null
+          program_id?: string
+          subgroup_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "requirement_program_managers_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "persons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "requirement_program_managers_position_id_fkey"
+            columns: ["position_id"]
+            isOneToOne: false
+            referencedRelation: "positions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "requirement_program_managers_program_id_fkey"
+            columns: ["program_id"]
+            isOneToOne: false
+            referencedRelation: "requirement_programs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "requirement_program_managers_subgroup_id_fkey"
+            columns: ["subgroup_id"]
+            isOneToOne: false
+            referencedRelation: "subgroups"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      requirement_programs: {
+        Row: {
+          assign_to: string
+          audience_position_ids: string[] | null
+          audience_role_type_ids: string[] | null
+          audience_status_ids: string[] | null
+          audience_subgroup_ids: string[] | null
+          created_at: string
+          created_by: string | null
+          description: string | null
+          earns_label: string | null
+          firmness: string
+          group_id: string
+          id: string
+          is_active: boolean
+          name: string
+          term_id: string
+          updated_at: string
+        }
+        Insert: {
+          assign_to?: string
+          audience_position_ids?: string[] | null
+          audience_role_type_ids?: string[] | null
+          audience_status_ids?: string[] | null
+          audience_subgroup_ids?: string[] | null
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          earns_label?: string | null
+          firmness?: string
+          group_id: string
+          id?: string
+          is_active?: boolean
+          name: string
+          term_id: string
+          updated_at?: string
+        }
+        Update: {
+          assign_to?: string
+          audience_position_ids?: string[] | null
+          audience_role_type_ids?: string[] | null
+          audience_status_ids?: string[] | null
+          audience_subgroup_ids?: string[] | null
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          earns_label?: string | null
+          firmness?: string
+          group_id?: string
+          id?: string
+          is_active?: boolean
+          name?: string
+          term_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "requirement_programs_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "persons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "requirement_programs_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "requirement_programs_term_id_fkey"
+            columns: ["term_id"]
+            isOneToOne: false
+            referencedRelation: "terms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       requirement_progress_entries: {
         Row: {
           amount: number
@@ -2899,8 +4012,8 @@ export type Database = {
           logged_by: string
           note: string | null
           occurred_on: string
+          with_person_id: string | null
         }
-        ComputedFields: never
         Insert: {
           amount: number
           approved_by?: string | null
@@ -2910,6 +4023,7 @@ export type Database = {
           logged_by: string
           note?: string | null
           occurred_on?: string
+          with_person_id?: string | null
         }
         Update: {
           amount?: number
@@ -2920,6 +4034,7 @@ export type Database = {
           logged_by?: string
           note?: string | null
           occurred_on?: string
+          with_person_id?: string | null
         }
         Relationships: [
           {
@@ -2943,6 +4058,182 @@ export type Database = {
             referencedRelation: "persons"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "requirement_progress_entries_with_person_id_fkey"
+            columns: ["with_person_id"]
+            isOneToOne: false
+            referencedRelation: "persons"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      requirement_review_cases: {
+        Row: {
+          closed_at: string | null
+          group_id: string
+          id: string
+          opened_at: string
+          person_id: string
+          status: string
+          term_id: string
+          waiting_until: string | null
+        }
+        Insert: {
+          closed_at?: string | null
+          group_id: string
+          id?: string
+          opened_at?: string
+          person_id: string
+          status?: string
+          term_id: string
+          waiting_until?: string | null
+        }
+        Update: {
+          closed_at?: string | null
+          group_id?: string
+          id?: string
+          opened_at?: string
+          person_id?: string
+          status?: string
+          term_id?: string
+          waiting_until?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "requirement_review_cases_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "requirement_review_cases_person_id_fkey"
+            columns: ["person_id"]
+            isOneToOne: false
+            referencedRelation: "persons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "requirement_review_cases_term_id_fkey"
+            columns: ["term_id"]
+            isOneToOne: false
+            referencedRelation: "terms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      requirement_review_decisions: {
+        Row: {
+          case_id: string
+          decided_at: string
+          decided_by: string
+          decision: string
+          follow_up_requirement_id: string | null
+          id: string
+          new_due_at: string | null
+          note: string
+          previous_status_id: string | null
+          status_id: string | null
+        }
+        Insert: {
+          case_id: string
+          decided_at?: string
+          decided_by: string
+          decision: string
+          follow_up_requirement_id?: string | null
+          id?: string
+          new_due_at?: string | null
+          note: string
+          previous_status_id?: string | null
+          status_id?: string | null
+        }
+        Update: {
+          case_id?: string
+          decided_at?: string
+          decided_by?: string
+          decision?: string
+          follow_up_requirement_id?: string | null
+          id?: string
+          new_due_at?: string | null
+          note?: string
+          previous_status_id?: string | null
+          status_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "requirement_review_decisions_case_id_fkey"
+            columns: ["case_id"]
+            isOneToOne: false
+            referencedRelation: "requirement_review_cases"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "requirement_review_decisions_decided_by_fkey"
+            columns: ["decided_by"]
+            isOneToOne: false
+            referencedRelation: "persons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "requirement_review_decisions_follow_up_requirement_id_fkey"
+            columns: ["follow_up_requirement_id"]
+            isOneToOne: false
+            referencedRelation: "requirements"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "requirement_review_decisions_previous_status_id_fkey"
+            columns: ["previous_status_id"]
+            isOneToOne: false
+            referencedRelation: "status_definitions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "requirement_review_decisions_status_id_fkey"
+            columns: ["status_id"]
+            isOneToOne: false
+            referencedRelation: "status_definitions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      requirement_review_items: {
+        Row: {
+          assignment_id: string
+          case_id: string
+          id: string
+          is_follow_up: boolean
+          referred_at: string
+        }
+        Insert: {
+          assignment_id: string
+          case_id: string
+          id?: string
+          is_follow_up?: boolean
+          referred_at?: string
+        }
+        Update: {
+          assignment_id?: string
+          case_id?: string
+          id?: string
+          is_follow_up?: boolean
+          referred_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "requirement_review_items_assignment_id_fkey"
+            columns: ["assignment_id"]
+            isOneToOne: true
+            referencedRelation: "requirement_assignments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "requirement_review_items_case_id_fkey"
+            columns: ["case_id"]
+            isOneToOne: false
+            referencedRelation: "requirement_review_cases"
+            referencedColumns: ["id"]
+          },
         ]
       }
       requirements: {
@@ -2951,42 +4242,61 @@ export type Database = {
           assign_to: string
           audience_position_ids: string[] | null
           audience_role_type_ids: string[] | null
+          audience_status_ids: string[] | null
           audience_subgroup_ids: string[] | null
+          count_each_person_once: boolean
           created_at: string
           created_by: string
           description: string | null
           due_at: string | null
+          entry_confirmation: string
           group_id: string
           id: string
           is_active: boolean
           kind: string
+          late_reason: string | null
           occurs_at: string | null
+          program_id: string | null
+          published_at: string | null
+          published_by: string | null
           quota_target: number | null
           quota_unit: string | null
+          rate_category_id: string | null
           requires_verification: boolean
+          review_case_id: string | null
+          stage: string
           term_id: string
           title: string
           updated_at: string
         }
-        ComputedFields: never
         Insert: {
           amount_cents?: number | null
           assign_to?: string
           audience_position_ids?: string[] | null
           audience_role_type_ids?: string[] | null
+          audience_status_ids?: string[] | null
           audience_subgroup_ids?: string[] | null
+          count_each_person_once?: boolean
           created_at?: string
           created_by: string
           description?: string | null
           due_at?: string | null
+          entry_confirmation?: string
           group_id: string
           id?: string
           is_active?: boolean
           kind: string
+          late_reason?: string | null
           occurs_at?: string | null
+          program_id?: string | null
+          published_at?: string | null
+          published_by?: string | null
           quota_target?: number | null
           quota_unit?: string | null
+          rate_category_id?: string | null
           requires_verification?: boolean
+          review_case_id?: string | null
+          stage?: string
           term_id: string
           title: string
           updated_at?: string
@@ -2996,19 +4306,29 @@ export type Database = {
           assign_to?: string
           audience_position_ids?: string[] | null
           audience_role_type_ids?: string[] | null
+          audience_status_ids?: string[] | null
           audience_subgroup_ids?: string[] | null
+          count_each_person_once?: boolean
           created_at?: string
           created_by?: string
           description?: string | null
           due_at?: string | null
+          entry_confirmation?: string
           group_id?: string
           id?: string
           is_active?: boolean
           kind?: string
+          late_reason?: string | null
           occurs_at?: string | null
+          program_id?: string | null
+          published_at?: string | null
+          published_by?: string | null
           quota_target?: number | null
           quota_unit?: string | null
+          rate_category_id?: string | null
           requires_verification?: boolean
+          review_case_id?: string | null
+          stage?: string
           term_id?: string
           title?: string
           updated_at?: string
@@ -3026,6 +4346,34 @@ export type Database = {
             columns: ["group_id"]
             isOneToOne: false
             referencedRelation: "groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "requirements_program_id_fkey"
+            columns: ["program_id"]
+            isOneToOne: false
+            referencedRelation: "requirement_programs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "requirements_published_by_fkey"
+            columns: ["published_by"]
+            isOneToOne: false
+            referencedRelation: "persons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "requirements_rate_category_id_fkey"
+            columns: ["rate_category_id"]
+            isOneToOne: false
+            referencedRelation: "event_categories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "requirements_review_case_id_fkey"
+            columns: ["review_case_id"]
+            isOneToOne: false
+            referencedRelation: "requirement_review_cases"
             referencedColumns: ["id"]
           },
           {
@@ -3058,7 +4406,6 @@ export type Database = {
           name: string
           slug: string
         }
-        ComputedFields: never
         Insert: {
           access_level: string
           can_attend_events?: boolean | null
@@ -3111,7 +4458,6 @@ export type Database = {
           starts_on: string
           term_id: string
         }
-        ComputedFields: never
         Insert: {
           ends_on?: string | null
           id?: string
@@ -3181,7 +4527,6 @@ export type Database = {
           square_footage: number | null
           type: string | null
         }
-        ComputedFields: never
         Insert: {
           beds?: number | null
           book_shelves?: number | null
@@ -3265,7 +4610,6 @@ export type Database = {
           override_can_vote: boolean | null
           slug: string
         }
-        ComputedFields: never
         Insert: {
           color?: string | null
           description?: string | null
@@ -3312,6 +4656,7 @@ export type Database = {
         Row: {
           appointed_by: string | null
           id: string
+          is_voting: boolean
           join_type: string | null
           joined_at: string | null
           left_at: string | null
@@ -3319,10 +4664,10 @@ export type Database = {
           role: string | null
           subgroup_id: string
         }
-        ComputedFields: never
         Insert: {
           appointed_by?: string | null
           id?: string
+          is_voting?: boolean
           join_type?: string | null
           joined_at?: string | null
           left_at?: string | null
@@ -3333,6 +4678,7 @@ export type Database = {
         Update: {
           appointed_by?: string | null
           id?: string
+          is_voting?: boolean
           join_type?: string | null
           joined_at?: string | null
           left_at?: string | null
@@ -3364,8 +4710,53 @@ export type Database = {
           },
         ]
       }
+      subgroup_positions: {
+        Row: {
+          added_by: string | null
+          created_at: string
+          position_id: string
+          subgroup_id: string
+        }
+        Insert: {
+          added_by?: string | null
+          created_at?: string
+          position_id: string
+          subgroup_id: string
+        }
+        Update: {
+          added_by?: string | null
+          created_at?: string
+          position_id?: string
+          subgroup_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "subgroup_positions_added_by_fkey"
+            columns: ["added_by"]
+            isOneToOne: false
+            referencedRelation: "persons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "subgroup_positions_position_id_fkey"
+            columns: ["position_id"]
+            isOneToOne: false
+            referencedRelation: "positions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "subgroup_positions_subgroup_id_fkey"
+            columns: ["subgroup_id"]
+            isOneToOne: false
+            referencedRelation: "subgroups"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       subgroups: {
         Row: {
+          archived_at: string | null
+          archived_by: string | null
           can_rename: boolean | null
           group_id: string
           head_position_id: string | null
@@ -3374,11 +4765,13 @@ export type Database = {
           is_private: boolean | null
           membership_type: string | null
           name: string
+          office_position_id: string | null
           slug: string
           subgroup_type: string | null
         }
-        ComputedFields: never
         Insert: {
+          archived_at?: string | null
+          archived_by?: string | null
           can_rename?: boolean | null
           group_id: string
           head_position_id?: string | null
@@ -3387,10 +4780,13 @@ export type Database = {
           is_private?: boolean | null
           membership_type?: string | null
           name: string
+          office_position_id?: string | null
           slug: string
           subgroup_type?: string | null
         }
         Update: {
+          archived_at?: string | null
+          archived_by?: string | null
           can_rename?: boolean | null
           group_id?: string
           head_position_id?: string | null
@@ -3399,13 +4795,28 @@ export type Database = {
           is_private?: boolean | null
           membership_type?: string | null
           name?: string
+          office_position_id?: string | null
           slug?: string
           subgroup_type?: string | null
         }
         Relationships: [
           {
+            foreignKeyName: "subgroups_archived_by_fkey"
+            columns: ["archived_by"]
+            isOneToOne: false
+            referencedRelation: "persons"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "subgroups_head_position_id_fkey"
             columns: ["head_position_id"]
+            isOneToOne: false
+            referencedRelation: "positions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "subgroups_office_position_id_fkey"
+            columns: ["office_position_id"]
             isOneToOne: false
             referencedRelation: "positions"
             referencedColumns: ["id"]
@@ -3416,7 +4827,9 @@ export type Database = {
         Row: {
           default_name: string
           description: string | null
+          display_order: number
           id: string
+          is_core: boolean
           is_house_manager: boolean | null
           is_presiding_officer: boolean | null
           is_required: boolean | null
@@ -3424,13 +4837,15 @@ export type Database = {
           is_secretary: boolean | null
           is_treasurer: boolean | null
           is_vice_president: boolean | null
+          requires_feature: string | null
           slug: string
         }
-        ComputedFields: never
         Insert: {
           default_name: string
           description?: string | null
+          display_order?: number
           id?: string
+          is_core?: boolean
           is_house_manager?: boolean | null
           is_presiding_officer?: boolean | null
           is_required?: boolean | null
@@ -3438,12 +4853,15 @@ export type Database = {
           is_secretary?: boolean | null
           is_treasurer?: boolean | null
           is_vice_president?: boolean | null
+          requires_feature?: string | null
           slug: string
         }
         Update: {
           default_name?: string
           description?: string | null
+          display_order?: number
           id?: string
+          is_core?: boolean
           is_house_manager?: boolean | null
           is_presiding_officer?: boolean | null
           is_required?: boolean | null
@@ -3451,6 +4869,7 @@ export type Database = {
           is_secretary?: boolean | null
           is_treasurer?: boolean | null
           is_vice_president?: boolean | null
+          requires_feature?: string | null
           slug?: string
         }
         Relationships: []
@@ -3475,7 +4894,6 @@ export type Database = {
           start_day: number
           start_month: number
         }
-        ComputedFields: never
         Insert: {
           auto_generate?: boolean | null
           end_day: number
@@ -3532,7 +4950,6 @@ export type Database = {
           status: string | null
           year: number
         }
-        ComputedFields: never
         Insert: {
           definition_id: string
           ends_on: string
@@ -3587,7 +5004,6 @@ export type Database = {
           updated_at: string
           website: string | null
         }
-        ComputedFields: never
         Insert: {
           abbreviation?: string | null
           city?: string | null
@@ -3623,16 +5039,15 @@ export type Database = {
           id: string
           person_id: string
           poll_id: string
-          vote_data: NonNullable<Json>
+          vote_data: Json
         }
-        ComputedFields: never
         Insert: {
           cast_by_person_id?: string | null
           created_at?: string
           id?: string
           person_id: string
           poll_id: string
-          vote_data: NonNullable<Json>
+          vote_data: Json
         }
         Update: {
           cast_by_person_id?: string | null
@@ -3640,7 +5055,7 @@ export type Database = {
           id?: string
           person_id?: string
           poll_id?: string
-          vote_data?: NonNullable<Json>
+          vote_data?: Json
         }
         Relationships: [
           {
@@ -3671,16 +5086,146 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      add_minutes_correction: {
+        Args: { p_body: string; p_event_id: string }
+        Returns: undefined
+      }
+      agenda_request_hours: { Args: { p_group_id: string }; Returns: number }
+      agenda_requests_close_at: {
+        Args: { p_event_id: string }
+        Returns: string
+      }
+      agenda_requests_open: { Args: { p_event_id: string }; Returns: boolean }
+      apply_requirement_change: {
+        Args: { p_proposal_id: string }
+        Returns: undefined
+      }
+      approve_minutes: {
+        Args: {
+          p_at_event_id: string
+          p_corrections?: string
+          p_event_id: string
+        }
+        Returns: undefined
+      }
+      archive_meeting_template: {
+        Args: { p_archived: boolean; p_template_id: string }
+        Returns: undefined
+      }
+      assert_approving_meeting: {
+        Args: { p_at_event_id: string }
+        Returns: undefined
+      }
+      assert_minutes_writer: {
+        Args: { p_event_id: string }
+        Returns: undefined
+      }
+      attendance_rate_counts: {
+        Args: { p_person_id: string; p_requirement_id: string }
+        Returns: {
+          attended: number
+          counted: number
+          excused: number
+          percent: number
+        }[]
+      }
+      attendance_rate_events: {
+        Args: { p_person_id: string; p_requirement_id: string }
+        Returns: {
+          event_id: string
+          starts_at: string
+          status: string
+          title: string
+        }[]
+      }
+      board_vote_outcome: {
+        Args: {
+          p_abstain: number
+          p_n: number
+          p_no: number
+          p_rule: string
+          p_yes: number
+        }
+        Returns: string
+      }
       can_admin_view_person: { Args: { p_person_id: string }; Returns: boolean }
+      can_assign_minutes: { Args: { p_event_id: string }; Returns: boolean }
+      can_edit_agenda: { Args: { p_event_id: string }; Returns: boolean }
+      can_read_closed_sections: {
+        Args: { p_event_id: string }
+        Returns: boolean
+      }
       can_read_comments: {
         Args: { p_resource_id: string; p_resource_type: string }
         Returns: boolean
       }
+      can_read_minutes: { Args: { p_event_id: string }; Returns: boolean }
+      can_run_event: { Args: { p_event_id: string }; Returns: boolean }
       can_write_comments: {
         Args: { p_resource_id: string; p_resource_type: string }
         Returns: boolean
       }
+      can_write_minutes: { Args: { p_event_id: string }; Returns: boolean }
+      cancel_motion_vote: { Args: { p_item_id: string }; Returns: undefined }
+      cast_motion_vote: {
+        Args: { p_choice: string; p_item_id: string }
+        Returns: undefined
+      }
+      check_in_to_event: {
+        Args: { p_code: string; p_event_id: string }
+        Returns: undefined
+      }
+      check_minutes_audience: {
+        Args: {
+          p_audience: string
+          p_group_id: string
+          p_status_ids: string[]
+          p_subgroup_id: string
+        }
+        Returns: undefined
+      }
+      close_motion_vote: { Args: { p_item_id: string }; Returns: undefined }
+      confirm_progress_entry: {
+        Args: { p_confirm: boolean; p_entry_id: string }
+        Returns: Json
+      }
+      core_role_applies: {
+        Args: { p_group_id: string; p_role_id: string }
+        Returns: boolean
+      }
       current_lottery_turn: { Args: { p_lottery_id: string }; Returns: string }
+      decide_agenda_request: {
+        Args: {
+          p_accept: boolean
+          p_reason?: string
+          p_request_id: string
+          p_section_id?: string
+        }
+        Returns: Json
+      }
+      decide_requirement_change: {
+        Args: { p_approve: boolean; p_note?: string; p_proposal_id: string }
+        Returns: string
+      }
+      decide_review_case: {
+        Args: {
+          p_case_id: string
+          p_decision: string
+          p_due_at?: string
+          p_follow_up_amount_cents?: number
+          p_follow_up_kind?: string
+          p_follow_up_title?: string
+          p_note: string
+          p_status_id?: string
+        }
+        Returns: Json
+      }
+      end_meeting: { Args: { p_event_id: string }; Returns: undefined }
+      ensure_executive_board: { Args: { p_group_id: string }; Returns: string }
+      event_checkin_open: {
+        Args: { p_ends_at: string; p_starts_at: string }
+        Returns: boolean
+      }
       generate_organization_code: {
         Args: {
           p_org_id: string
@@ -3690,57 +5235,153 @@ export type Database = {
         }
         Returns: string
       }
-      get_my_admin_group_ids: {
-        Args: Record<PropertyKey, never>
-        Returns: string[]
+      get_agenda_event_ids: { Args: { p_group_id: string }; Returns: string[] }
+      get_agenda_requests: { Args: { p_event_id: string }; Returns: Json }
+      get_agenda_vote_options: { Args: { p_event_id: string }; Returns: Json }
+      get_attendance_rate_detail: {
+        Args: { p_assignment_id: string }
+        Returns: Json
       }
-      get_my_group_ids: { Args: Record<PropertyKey, never>; Returns: string[] }
+      get_attendance_rate_summary: {
+        Args: { p_requirement_id: string }
+        Returns: Json
+      }
+      get_calendar_feed: { Args: { p_token: string }; Returns: Json }
+      get_entries_awaiting_my_confirmation: {
+        Args: { p_group_id: string }
+        Returns: Json
+      }
+      get_entry_partner_options: {
+        Args: { p_assignment_id: string }
+        Returns: Json
+      }
+      get_event_roster: { Args: { p_event_id: string }; Returns: Json }
+      get_meeting_agenda: { Args: { p_event_id: string }; Returns: Json }
+      get_meeting_arrivals: { Args: { p_event_id: string }; Returns: Json }
+      get_meeting_minutes: { Args: { p_event_id: string }; Returns: Json }
+      get_meeting_motions: { Args: { p_event_id: string }; Returns: Json }
+      get_minutes_approval: { Args: { p_event_id: string }; Returns: Json }
+      get_minutes_deadline: { Args: { p_event_id: string }; Returns: Json }
+      get_minutes_waiting: { Args: { p_event_id: string }; Returns: Json }
+      get_my_admin_group_ids: { Args: never; Returns: string[] }
+      get_my_board_vote_group_ids: { Args: never; Returns: string[] }
+      get_my_chaired_requirement_ids: { Args: never; Returns: string[] }
+      get_my_event_access: { Args: { p_group_id: string }; Returns: Json }
+      get_my_excusable_assignment_ids: { Args: never; Returns: string[] }
+      get_my_group_ids: { Args: never; Returns: string[] }
+      get_my_managed_subgroup_ids: { Args: never; Returns: string[] }
       get_my_module_admin_group_ids: {
         Args: { p_module: string }
         Returns: string[]
       }
-      get_my_office_eligible_group_ids: {
-        Args: Record<PropertyKey, never>
-        Returns: string[]
-      }
-      get_my_officer_group_ids: {
-        Args: Record<PropertyKey, never>
-        Returns: string[]
-      }
-      get_my_org_ids: { Args: Record<PropertyKey, never>; Returns: string[] }
-      get_my_organization_ids: {
-        Args: Record<PropertyKey, never>
-        Returns: string[]
-      }
+      get_my_office_eligible_group_ids: { Args: never; Returns: string[] }
+      get_my_officer_group_ids: { Args: never; Returns: string[] }
+      get_my_org_ids: { Args: never; Returns: string[] }
+      get_my_organization_ids: { Args: never; Returns: string[] }
       get_my_overseen_group_ids: {
         Args: { p_permission?: string }
         Returns: string[]
       }
-      get_my_overseen_person_ids: {
-        Args: Record<PropertyKey, never>
+      get_my_overseen_person_ids: { Args: never; Returns: string[] }
+      get_my_person_id: { Args: never; Returns: string }
+      get_my_position_ids: { Args: never; Returns: string[] }
+      get_my_presiding_group_ids: { Args: never; Returns: string[] }
+      get_my_review_cases: { Args: { p_group_id: string }; Returns: Json }
+      get_my_review_group_ids: { Args: never; Returns: string[] }
+      get_my_run_assignment_ids: { Args: never; Returns: string[] }
+      get_my_run_event_category_ids: { Args: never; Returns: string[] }
+      get_my_run_requirement_ids: { Args: never; Returns: string[] }
+      get_my_subgroup_ids: { Args: never; Returns: string[] }
+      get_my_visible_change_proposal_ids: { Args: never; Returns: string[] }
+      get_platform_feedback: { Args: never; Returns: Json }
+      get_requirement_chair_person_ids: {
+        Args: { p_requirement_id: string }
         Returns: string[]
       }
-      get_my_person_id: { Args: Record<PropertyKey, never>; Returns: string }
-      get_my_position_ids: {
-        Args: Record<PropertyKey, never>
+      get_requirement_change_context: {
+        Args: { p_group_id: string }
+        Returns: Json
+      }
+      get_requirement_change_proposals: {
+        Args: { p_group_id: string; p_term_id: string }
+        Returns: Json
+      }
+      get_requirement_runner_person_ids: {
+        Args: { p_requirement_id: string }
         Returns: string[]
+      }
+      get_review_cases: { Args: { p_group_id: string }; Returns: Json }
+      get_review_committee_person_ids: {
+        Args: { p_except?: string; p_group_id: string }
+        Returns: string[]
+      }
+      group_general_choice: {
+        Args: {
+          p_allowed: string[]
+          p_default: string
+          p_group_id: string
+          p_key: string
+        }
+        Returns: string
       }
       group_today: { Args: { p_group_id: string }; Returns: string }
       is_document_signing_party: {
         Args: { p_document_id: string }
         Returns: boolean
       }
+      is_in_the_room: {
+        Args: { p_event_id: string; p_person_id: string }
+        Returns: boolean
+      }
       is_person_in_group: {
         Args: { p_group_id: string; p_person_id: string }
         Returns: boolean
       }
-      is_platform_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_platform_admin: { Args: never; Returns: boolean }
       is_relationship_superuser: {
         Args: { p_child_group_id: string }
         Returns: boolean
       }
+      late_counts_as_present: { Args: { p_group_id: string }; Returns: boolean }
       lottery_turn_open: { Args: { p_entrant_id: string }; Returns: boolean }
+      make_core_position: {
+        Args: { p_group_id: string; p_role_id: string }
+        Returns: string
+      }
+      make_event_category_presets: {
+        Args: { p_group_id: string }
+        Returns: undefined
+      }
+      make_meeting_sections: { Args: { p_event_id: string }; Returns: boolean }
+      minutes_due_at: { Args: { p_event_id: string }; Returns: string }
+      minutes_note_taker_ids: {
+        Args: { p_event_id: string }
+        Returns: string[]
+      }
+      minutes_publish_days: { Args: { p_group_id: string }; Returns: number }
+      minutes_reader_ids: { Args: { p_event_id: string }; Returns: string[] }
+      motion_for_writing: {
+        Args: { p_item_id: string }
+        Returns: Record<string, unknown>
+      }
+      motion_passes: {
+        Args: { p_against: number; p_for: number; p_passing: string }
+        Returns: boolean
+      }
       name_initials: { Args: { p_name: string }; Returns: string }
+      open_motion_vote: {
+        Args: { p_item_id: string; p_passing: string; p_secret: boolean }
+        Returns: string
+      }
+      position_holder_ids: {
+        Args: { p_position_id: string }
+        Returns: string[]
+      }
+      presiding_officer_ids: { Args: { p_group_id: string }; Returns: string[] }
+      propose_requirement_change: {
+        Args: { p_changes: Json; p_reason: string; p_requirement_id: string }
+        Returns: string
+      }
       provision_advisory_group: {
         Args: {
           p_active: boolean
@@ -3770,6 +5411,103 @@ export type Database = {
         }
         Returns: Json
       }
+      publish_minutes: { Args: { p_event_id: string }; Returns: undefined }
+      recount_attendance_rate: {
+        Args: { p_person_id?: string; p_requirement_id: string }
+        Returns: undefined
+      }
+      recount_requirement_assignment: {
+        Args: { p_assignment_id: string }
+        Returns: undefined
+      }
+      refer_overdue_requirements: {
+        Args: { p_group_id?: string }
+        Returns: {
+          case_id: string
+          group_id: string
+          person_id: string
+          reopened: boolean
+        }[]
+      }
+      refresh_attendance_rates: {
+        Args: { p_group_id: string }
+        Returns: undefined
+      }
+      request_agenda_time: {
+        Args: {
+          p_event_id: string
+          p_kind: string
+          p_note?: string
+          p_title: string
+        }
+        Returns: string
+      }
+      requirement_audience_person_ids: {
+        Args: { p_requirement_id: string }
+        Returns: string[]
+      }
+      requirement_change_affected_person_ids: {
+        Args: { p_proposal_id: string }
+        Returns: string[]
+      }
+      requirement_change_decider_person_ids: {
+        Args: { p_proposal_id: string }
+        Returns: string[]
+      }
+      requirement_change_notice: {
+        Args: { p_group_id: string }
+        Returns: string
+      }
+      requirement_effective_managers: {
+        Args: never
+        Returns: {
+          position_id: string
+          requirement_id: string
+          subgroup_id: string
+        }[]
+      }
+      requirement_fix_window: { Args: { p_group_id: string }; Returns: string }
+      review_case_json: { Args: { p_case_id: string }; Returns: Json }
+      review_committee_subgroup: {
+        Args: { p_group_id: string }
+        Returns: string
+      }
+      review_grace: { Args: { p_group_id: string }; Returns: string }
+      review_item_unfinished: {
+        Args: { p_assignment_id: string }
+        Returns: boolean
+      }
+      run_minutes_reminders: {
+        Args: never
+        Returns: {
+          event_id: string
+          group_id: string
+          kind: string
+          person_id: string
+          title: string
+        }[]
+      }
+      save_meeting_agenda: {
+        Args: { p_event_id: string; p_sections: Json }
+        Returns: undefined
+      }
+      save_meeting_template: {
+        Args: {
+          p_group_id: string
+          p_name: string
+          p_sections: Json
+          p_template_id: string
+        }
+        Returns: string
+      }
+      save_minutes: {
+        Args: { p_event_id: string; p_sections: Json }
+        Returns: undefined
+      }
+      save_motion: {
+        Args: { p_item_id: string; p_motion: Json }
+        Returns: undefined
+      }
       save_person_address: {
         Args: {
           p_city: string
@@ -3785,9 +5523,98 @@ export type Database = {
         }
         Returns: string
       }
+      set_attendance_time: {
+        Args: {
+          p_event_id: string
+          p_on: boolean
+          p_person_id: string
+          p_what: string
+        }
+        Returns: undefined
+      }
+      set_core_office: {
+        Args: {
+          p_group_id: string
+          p_position_id?: string
+          p_role_slug: string
+        }
+        Returns: string
+      }
+      set_event_attendance: {
+        Args: {
+          p_event_id: string
+          p_note?: string
+          p_person_ids: string[]
+          p_status: string
+        }
+        Returns: number
+      }
+      set_meeting_times: {
+        Args: {
+          p_adjourned_at: string
+          p_called_to_order_at: string
+          p_event_id: string
+        }
+        Returns: undefined
+      }
+      set_minutes_taker: {
+        Args: { p_event_id: string; p_person_id: string }
+        Returns: undefined
+      }
       set_reimbursement_allocations: {
         Args: { p_allocations: Json; p_reimbursement_id: string }
         Returns: undefined
+      }
+      set_roll_call_taken: {
+        Args: { p_event_id: string; p_taken: boolean }
+        Returns: undefined
+      }
+      start_event_checkin: { Args: { p_event_id: string }; Returns: string }
+      start_meeting: { Args: { p_event_id: string }; Returns: undefined }
+      start_meeting_agenda: { Args: { p_event_id: string }; Returns: undefined }
+      stop_event_checkin: { Args: { p_event_id: string }; Returns: undefined }
+      subgroup_current_members: {
+        Args: { p_subgroup_id: string }
+        Returns: {
+          is_voting: boolean
+          person_id: string
+          via_position: boolean
+        }[]
+      }
+      submit_feedback: {
+        Args: {
+          p_group_id?: string
+          p_kind: string
+          p_message: string
+          p_page_path?: string
+          p_user_agent?: string
+        }
+        Returns: string
+      }
+      sync_requirement_assignments: {
+        Args: { p_group_id: string; p_person_id?: string }
+        Returns: number
+      }
+      unapprove_minutes: {
+        Args: { p_at_event_id: string; p_event_id: string }
+        Returns: undefined
+      }
+      unpublish_minutes: { Args: { p_event_id: string }; Returns: undefined }
+      update_feedback: {
+        Args: { p_id: string; p_notes: string; p_status: string }
+        Returns: undefined
+      }
+      vote_requirement_change: {
+        Args: { p_proposal_id: string; p_vote: string }
+        Returns: string
+      }
+      withdraw_agenda_request: {
+        Args: { p_request_id: string }
+        Returns: undefined
+      }
+      withdraw_requirement_change: {
+        Args: { p_proposal_id: string }
+        Returns: string
       }
     }
     Enums: {
@@ -3807,12 +5634,12 @@ export type Tables<
   DefaultSchemaTableNameOrOptions extends
     | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends (DefaultSchemaTableNameOrOptions extends {
+  TableName extends DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
         DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
-    : never) = never,
+    : never = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -3836,11 +5663,11 @@ export type TablesInsert<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends (DefaultSchemaTableNameOrOptions extends {
+  TableName extends DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never) = never,
+    : never = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -3861,11 +5688,11 @@ export type TablesUpdate<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends (DefaultSchemaTableNameOrOptions extends {
+  TableName extends DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never) = never,
+    : never = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -3886,11 +5713,11 @@ export type Enums<
   DefaultSchemaEnumNameOrOptions extends
     | keyof DefaultSchema["Enums"]
     | { schema: keyof DatabaseWithoutInternals },
-  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
+  EnumName extends DefaultSchemaEnumNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
-    : never) = never,
+    : never = never,
 > = DefaultSchemaEnumNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -3903,11 +5730,11 @@ export type CompositeTypes<
   PublicCompositeTypeNameOrOptions extends
     | keyof DefaultSchema["CompositeTypes"]
     | { schema: keyof DatabaseWithoutInternals },
-  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
+  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
-    : never) = never,
+    : never = never,
 > = PublicCompositeTypeNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -3924,3 +5751,4 @@ export const Constants = {
     Enums: {},
   },
 } as const
+

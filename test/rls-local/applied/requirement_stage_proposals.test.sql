@@ -70,6 +70,7 @@ SELECT t.ok(t.rows($$SELECT propose_requirement_change('8a000000-0000-0000-0000-
 SELECT propose_requirement_change(:e1, '{"quota_target": 12, "requires_verification": false}', 'National raised the minimum');
 SELECT t.ok((SELECT status = 'pending' AND kind = 'change' AND changes = '{"quota_target": 12}'::jsonb AND approver = 'presiding_officer' AND proposed_by = 'bb000000-0000-0000-0000-000000000001' FROM t.cp(:e1)), 'the proposal is recorded with only what differs, under the rules of the day');
 SELECT t.ok((SELECT quota_target = 10 FROM requirements WHERE id = :e1), 'nothing changes until it is approved');
+SELECT t.ok((SELECT (previous ->> 'quota_target')::int = 10 AND previous ? 'due_at' FROM t.cp(:e1)), 'and it keeps the rules it would replace');
 SELECT t.ok(t.rows($$SELECT propose_requirement_change('8a000000-0000-0000-0000-0000000000e1', '{"quota_target": 15}', 'Even more hours')$$) = -1, 'one open proposal per requirement');
 SELECT t.ok(t.rows($$UPDATE requirement_change_proposals SET status = 'approved'$$) <= 0, 'nobody edits a proposal directly');
 SELECT t.ok(t.rows($$INSERT INTO requirement_change_proposals (group_id, requirement_id, kind, reason, approver, vote_rule, tie_rule, status, proposed_by) VALUES ('6a000000-0000-0000-0000-000000000001','8a000000-0000-0000-0000-0000000000d1','publish','Sneaking it in','presiding_officer','majority_all','fails','approved','bb000000-0000-0000-0000-000000000001')$$) <= 0, 'or writes one in');

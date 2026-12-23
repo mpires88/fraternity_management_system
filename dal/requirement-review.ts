@@ -1,4 +1,3 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
 import {
   notifyReviewCaseOpened,
   notifyReviewDecided,
@@ -11,10 +10,8 @@ import type { DecideReviewCaseInput } from '@/lib/validations/review'
 
 /*
  * Phase 20.10: the review committee. Everything here goes through the
- * functions of migration 20261221000016, which are not in the generated
- * types until `npm run types:db` is re-run.
+ * functions of migration 20261221000016.
  */
-const untyped = (supabase: DbClient) => supabase as unknown as SupabaseClient
 
 /** The database's own wording is written for people: pass it on. */
 function refusal(error: { message: string }): UserFacingError {
@@ -29,15 +26,15 @@ export async function getReviewCommitteePersonIdsDal(
   groupId: string,
   except?: string
 ): Promise<string[]> {
-  const { data } = await untyped(supabase).rpc('get_review_committee_person_ids', {
+  const { data } = await supabase.rpc('get_review_committee_person_ids', {
     p_group_id: groupId,
-    p_except: except ?? null,
+    p_except: except,
   })
   return ((data as string[] | null) ?? []).filter(Boolean)
 }
 
 async function committeeName(supabase: DbClient, groupId: string): Promise<string> {
-  const { data } = await untyped(supabase).rpc('get_my_review_cases', { p_group_id: groupId })
+  const { data } = await supabase.rpc('get_my_review_cases', { p_group_id: groupId })
   return (data as { committee_name: string | null } | null)?.committee_name ?? 'review committee'
 }
 
@@ -51,8 +48,8 @@ export async function runReviewReferralsDal(
   supabase: DbClient,
   groupId: string | null
 ): Promise<number> {
-  const { data, error } = await untyped(supabase).rpc('refer_overdue_requirements', {
-    p_group_id: groupId,
+  const { data, error } = await supabase.rpc('refer_overdue_requirements', {
+    p_group_id: groupId ?? undefined,
   })
   const rows = (error ? [] : ((data as ReferredRow[] | null) ?? [])) as ReferredRow[]
   if (rows.length === 0) return 0
@@ -87,7 +84,7 @@ export async function getReviewCasesDal(
   supabase: DbClient,
   groupId: string
 ): Promise<ReviewList | null> {
-  const { data } = await untyped(supabase).rpc('get_review_cases', { p_group_id: groupId })
+  const { data } = await supabase.rpc('get_review_cases', { p_group_id: groupId })
   return (data as ReviewList | null) ?? null
 }
 
@@ -96,7 +93,7 @@ export async function getMyReviewCasesDal(
   supabase: DbClient,
   groupId: string
 ): Promise<{ committee_name: string | null; cases: ReviewCase[] }> {
-  const { data } = await untyped(supabase).rpc('get_my_review_cases', { p_group_id: groupId })
+  const { data } = await supabase.rpc('get_my_review_cases', { p_group_id: groupId })
   return (
     (data as { committee_name: string | null; cases: ReviewCase[] } | null) ?? {
       committee_name: null,
@@ -110,7 +107,7 @@ export async function getReviewCaseGroupDal(
   supabase: DbClient,
   caseId: string
 ): Promise<string | null> {
-  const { data } = await untyped(supabase)
+  const { data } = await supabase
     .from('requirement_review_cases')
     .select('group_id')
     .eq('id', caseId)
@@ -123,15 +120,15 @@ export async function decideReviewCaseDal(
   supabase: DbClient,
   input: DecideReviewCaseInput
 ): Promise<void> {
-  const { data, error } = await untyped(supabase).rpc('decide_review_case', {
+  const { data, error } = await supabase.rpc('decide_review_case', {
     p_case_id: input.caseId,
     p_decision: input.decision,
     p_note: input.note,
-    p_due_at: input.dueAt ?? null,
-    p_follow_up_kind: input.followUpKind ?? null,
-    p_follow_up_title: input.followUpTitle ?? null,
-    p_follow_up_amount_cents: input.followUpAmountCents ?? null,
-    p_status_id: input.statusId ?? null,
+    p_due_at: input.dueAt ?? undefined,
+    p_follow_up_kind: input.followUpKind ?? undefined,
+    p_follow_up_title: input.followUpTitle ?? undefined,
+    p_follow_up_amount_cents: input.followUpAmountCents ?? undefined,
+    p_status_id: input.statusId ?? undefined,
   })
   if (error) throw refusal(error)
   const result = data as { group_id: string; person_id: string } | null

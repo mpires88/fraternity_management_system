@@ -2,9 +2,15 @@ import { ArrowLeft } from 'lucide-react'
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { EventAttendance } from '@/components/events/event-attendance'
+import { EventCheckIn } from '@/components/events/event-check-in'
 import { MeetingAgenda } from '@/components/events/meeting-agenda'
 import { MinutesEditor, MinutesView } from '@/components/events/meeting-minutes'
-import { getEventAccessDal, getEventDetailDal, getEventRosterDal } from '@/dal/events'
+import {
+  getEventAccessDal,
+  getEventDetailDal,
+  getEventRosterDal,
+  getMyAttendanceDal,
+} from '@/dal/events'
 import { getGroupContext } from '@/dal/group-context'
 import {
   getAgendaRequestsDal,
@@ -25,6 +31,7 @@ import { groupNamesFromContext } from '@/lib/utils/group-names'
  * published minutes to their readers. `?view=agenda` goes back to the
  * agenda; `?view=attendance` is the attendance screen for the people who
  * run the event, which is also what an event without an agenda opens on.
+ * There a member sees how they are marked and can check in with the code.
  */
 export default async function EventPage({
   params,
@@ -84,6 +91,19 @@ export default async function EventPage({
     </Link>
   )
 
+  // A member checks in on the meeting's own page, agenda or minutes.
+  const checkIn =
+    showAgenda && event.takes_attendance && !canRun ? (
+      <div className="mb-4 max-w-md">
+        <EventCheckIn
+          eventId={event.id}
+          startsAt={event.starts_at}
+          endsAt={event.ends_at}
+          myStatus={(await getMyAttendanceDal(supabase, ctx.person.id, [id]))[id] ?? null}
+        />
+      </div>
+    ) : null
+
   if (showMinutes && agenda && minutes) {
     const shared = {
       event,
@@ -97,6 +117,7 @@ export default async function EventPage({
     return (
       <div className="p-4 md:p-8 max-w-[1240px] mx-auto">
         {back}
+        {checkIn}
         {minutes.status === 'published' ? (
           <MinutesView {...shared} exportHref={`${eventHref}/minutes`} />
         ) : (
@@ -113,6 +134,7 @@ export default async function EventPage({
     return (
       <div className="p-4 md:p-8 max-w-[1240px] mx-auto">
         {back}
+        {checkIn}
         <MeetingAgenda
           event={event}
           agenda={agenda}
@@ -132,6 +154,10 @@ export default async function EventPage({
 
   // The roster comes back empty-handed for anyone who does not run the event.
   const roster = event.takes_attendance ? await getEventRosterDal(supabase, id) : null
+  const myStatus =
+    event.takes_attendance && !roster
+      ? ((await getMyAttendanceDal(supabase, ctx.person.id, [id]))[id] ?? null)
+      : null
 
   return (
     <div className="p-4 md:p-8 max-w-[1240px] mx-auto">
@@ -146,6 +172,16 @@ export default async function EventPage({
               ? 'Attendance is taken by the officers who run this event.'
               : 'Attendance is not taken at this event.'}
           </p>
+          {event.takes_attendance && (
+            <div className="mx-auto mt-5 max-w-md">
+              <EventCheckIn
+                eventId={event.id}
+                startsAt={event.starts_at}
+                endsAt={event.ends_at}
+                myStatus={myStatus}
+              />
+            </div>
+          )}
         </div>
       )}
     </div>

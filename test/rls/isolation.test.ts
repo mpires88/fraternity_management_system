@@ -1,5 +1,5 @@
 /**
- * RLS persona suite — proves row-level security against the LIVE dev DB by
+ * RLS persona suite — proves row-level security against the local Docker DB by
  * acting as the three DEV.md personas (all password123):
  *   officer@test.com  — full-access membership
  *   member@test.com   — plain membership

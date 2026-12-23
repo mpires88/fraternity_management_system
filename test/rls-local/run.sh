@@ -10,10 +10,13 @@
 # Never point this at a Supabase project.
 set -euo pipefail
 shopt -s nullglob
+# Test files build on each other in plain byte order (stage before
+# stage_proposals); other locales sort the names differently.
+export LC_ALL=C
 # Last migration included in supabase/schema-reference.sql. Later migrations are
 # loaded on top of the snapshot. Bump this (or drop the loop) when the snapshot
 # is regenerated with `supabase db dump` (needs Docker).
-REF_UPTO=20261219000001
+REF_UPTO=20261220000004
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 DB="${RLS_DB:-rls_local}"
 MODE="${1:-baseline}"

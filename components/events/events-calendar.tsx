@@ -1,10 +1,9 @@
 'use client'
 
-import { ChevronLeft, ChevronRight, ClipboardCheck, Clock, MapPin, Plus } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Clock, MapPin, Plus } from 'lucide-react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
-import { useEffect, useMemo, useRef, useState, useTransition } from 'react'
-import { checkInToEvent } from '@/actions/events.action'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { EventCheckIn } from '@/components/events/event-check-in'
 import { EventFormDialog } from '@/components/events/event-form-dialog'
 import { PILL, PILL_BRAND, PILL_QUIET } from '@/components/home/pill-styles'
 import type { EventWithCategory } from '@/dal/events'
@@ -13,11 +12,9 @@ import { chapterTimeRangeSuffix, deviceTimeZone } from '@/lib/utils/dates'
 import {
   type AttendanceStatus,
   canRunCategory,
-  checkinOpen,
   creatableCategories,
   type EventAccess,
   type EventCategory,
-  myAttendanceLine,
 } from '@/lib/utils/events'
 
 type Props = {
@@ -782,31 +779,7 @@ function EventDetail({
   onEdit: () => void
   onClose: () => void
 }) {
-  const router = useRouter()
-  const [isPending, startTransition] = useTransition()
-  const [code, setCode] = useState('')
-  const [checkedIn, setCheckedIn] = useState(false)
-  const [error, setError] = useState('')
   const takesAttendance = event.takes_attendance === true
-  const status = checkedIn ? 'present' : myStatus
-  const canCheckIn =
-    takesAttendance &&
-    status !== 'present' &&
-    checkinOpen(event.starts_at, event.ends_at, new Date())
-
-  function handleCheckIn(e: React.FormEvent) {
-    e.preventDefault()
-    setError('')
-    startTransition(async () => {
-      const result = await checkInToEvent({ eventId: event.id, code })
-      if (!result.success) {
-        setError(result.error ?? 'That did not work. Please try again.')
-        return
-      }
-      setCheckedIn(true)
-      router.refresh()
-    })
-  }
 
   const start = new Date(event.starts_at)
   const end = event.ends_at ? new Date(event.ends_at) : null
@@ -862,40 +835,12 @@ function EventDetail({
           )}
 
           {takesAttendance && (
-            <div className="rounded-xl bg-muted px-3.5 py-3">
-              <p className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                <ClipboardCheck size={14} className="shrink-0 text-brand" />
-                {canCheckIn
-                  ? 'Check in with the code the officer gives out'
-                  : myAttendanceLine(status, event.starts_at, new Date())}
-              </p>
-              {canCheckIn && (
-                <form onSubmit={handleCheckIn} className="mt-2.5 flex items-center gap-2">
-                  <input
-                    type="text"
-                    value={code}
-                    onChange={(e) => setCode(e.target.value)}
-                    placeholder="Check-in code"
-                    aria-label="Check-in code"
-                    autoCapitalize="characters"
-                    autoComplete="off"
-                    className="h-9 min-w-0 flex-1 rounded-full border border-border bg-card px-3.5 text-sm uppercase tracking-widest text-foreground placeholder:normal-case placeholder:tracking-normal focus:outline-none focus:ring-2 focus:ring-brand"
-                  />
-                  <button
-                    type="submit"
-                    disabled={isPending || code.trim() === ''}
-                    className={`${PILL} ${PILL_BRAND} h-9 disabled:opacity-60`}
-                  >
-                    {isPending ? 'Checking…' : 'Check in'}
-                  </button>
-                </form>
-              )}
-              {error && (
-                <p role="alert" className="mt-2 text-[13px] text-destructive">
-                  {error}
-                </p>
-              )}
-            </div>
+            <EventCheckIn
+              eventId={event.id}
+              startsAt={event.starts_at}
+              endsAt={event.ends_at}
+              myStatus={myStatus}
+            />
           )}
 
           <div className="flex flex-wrap justify-end gap-2 pt-2">
