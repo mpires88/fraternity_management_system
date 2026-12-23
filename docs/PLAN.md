@@ -6,6 +6,21 @@ this document wins.
 
 ## Progress
 
+- **2026-12-23 — main merged in (meetings fixes, feedback, calendar sync,
+  seed); the five Phase 24 migrations renumbered to `20261222000004`–`08`;
+  applied to the LOCAL database only; types regenerated** (user "yes").
+  `…03` was taken by the calendar feed already in production; the five
+  files were in no database. Old → new: 03 member_invites → 04, 04
+  join_requests → 05, 05 join_request_notice → 06, 06 account_recovery →
+  07, 07 recovery_platform_admin_only → 08.
+  - Public key: none of the eight Phase 24 functions is executable by
+    `anon` (confirmed locally). `person_login_state`, `get_join_link_info`
+    and `submit_join_request` are closed to signed-in callers too (the
+    server calls them).
+  - Checks: `npm run check` 624 tests; `npm run test:rls` 45; offline suite
+    1117 passed, 0 failed, both modes. Not in production. Not looked at in
+    the app.
+
 - **2026-12-23 — `docs/FUTURE.md` added** (user request): a list of
   possible future projects. Ideas only; nothing in it is to be built
   until it moves into this plan or the user asks. Docs only, no checks
