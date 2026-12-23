@@ -6,6 +6,18 @@ this document wins.
 
 ## Progress
 
+- **2026-12-23 — The feedback functions are no longer callable with the
+  public key** (user "yes"). Migration
+  `20261222000002_feedback_functions_no_public_key.sql`: `submit_feedback`,
+  `update_feedback`, `get_platform_feedback` revoked from `PUBLIC, anon`,
+  granted to `authenticated`. Each already refused a caller who was not
+  signed in (or not a platform admin), so nothing was exposed; this closes
+  the finding in the entry below. LOCAL database only, not in production.
+  Checks: locally `anon` cannot execute any of the three and
+  `authenticated` can; offline suite 1056 passed, 0 failed, both modes (2
+  new in `zz_platform_feedback.test.sql`); `npm run test:rls` 45;
+  `npm run check` passes; types unchanged.
+
 - **2026-12-23 — main merged in again (the seed fix, PR #11); migration
   `20261222000001` applied to the LOCAL database only; types regenerated**
   (user "yes"). `lib/supabase/types.ts` now has `platform_feedback` and

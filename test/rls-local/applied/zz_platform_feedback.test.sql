@@ -51,3 +51,14 @@ SELECT t.ok(t.rows($$SELECT submit_feedback('idea', 'One more')$$) = -1, 'the tw
 SELECT t.login('aa000000-0000-0000-0000-000000000003');
 SELECT t.ok(t.rows($$SELECT submit_feedback('idea', 'From someone else')$$) = 1, 'the limit is per person');
 ROLLBACK;
+
+BEGIN;  -- not callable with the public key (20261222000002)
+SELECT t.ok((SELECT count(*) FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace
+  AND p.proname IN ('submit_feedback', 'update_feedback', 'get_platform_feedback')
+  AND has_function_privilege('anon', p.oid, 'execute')) = 0,
+  'no feedback function can be called without signing in');
+SELECT t.ok(has_function_privilege('authenticated', 'submit_feedback(text, text, uuid, text, text)', 'execute')
+  AND has_function_privilege('authenticated', 'update_feedback(uuid, text, text)', 'execute')
+  AND has_function_privilege('authenticated', 'get_platform_feedback()', 'execute'),
+  'signed-in people keep their access');
+ROLLBACK;
