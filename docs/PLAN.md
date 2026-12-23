@@ -6,6 +6,11 @@ this document wins.
 
 ## Progress
 
+- **2026-12-23 — `docs/FUTURE.md` added** (user request): a list of
+  possible future projects. Ideas only; nothing in it is to be built
+  until it moves into this plan or the user asks. Docs only, no checks
+  run.
+
 - **2026-12-23 — Phase 24.4b: recovery links are for platform admins
   only — MIGRATION NOT YET PUSHED.** User decision ("let's keep it to
   platform admins for now").
