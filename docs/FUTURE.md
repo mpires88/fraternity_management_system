@@ -71,6 +71,11 @@ code, so a few may be partly built already.
   organization, the title and the terms held. Open questions: whether
   members enter their own or an officer does, whether an entry needs
   confirming, and where it shows (profile, semester report, national).
+- **Awards.** Track awards given by the chapter or by national: the
+  award, who gave it, who received it (a member or the chapter itself)
+  and the year. Open questions: who records them, whether each chapter
+  keeps its own list of award names, and where they show (profile,
+  chapter history, semester report).
 - **Scholarship tracking.** GPA requirements and study hours, with
   careful privacy rules.
 - **Phone app or home-screen install.** Push notifications instead of
