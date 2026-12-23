@@ -50,6 +50,11 @@ code, so a few may be partly built already.
 
 - **Dues and payments.** Billing members each term, tracking who has
   paid, payment plans.
+- **Alumni donations and fundraising campaigns.** Take donations from
+  alumni, and set up campaigns that raise money for a named project
+  (a goal, a deadline, progress toward it). Open questions: who receives
+  the money (chapter, housing corporation or a foundation), which payment
+  provider, tax receipts, and whether donors are shown.
 - **Alumni directory and outreach.** Searchable alumni; settle the
   phone-number privacy decision first (chapter members do not see alumni
   phone numbers for now).
