@@ -6,6 +6,23 @@ this document wins.
 
 ## Progress
 
+- **2026-12-23 — Phase 22.1 feedback walked through signed in (user
+  "yes"); nothing changed in code.** Production build on :3101, local
+  database, as a plain member and as the platform admin.
+  - Worked: the Feedback button and panel on a group page; sending a bug
+    (thank-you screen, "Send another"); the row recorded the sender, their
+    role, the group, the page and the browser; a member opening
+    `/platform-admin/feedback` is sent back to their dashboard; the
+    platform admin's menu shows the count of new feedback; the list, the
+    detail dialog, setting a status and a note; counts and badge follow;
+    sending from a page outside any group ("Outside a chapter"); the status
+    tabs and the kind filter.
+  - Noticed, not a defect: after Save the list takes a couple of seconds
+    to show the new status, with nothing on screen in between.
+  - Not tried: the 20-a-day limit, phone width (floating button), the
+    chapter filter, the national page, a person in several groups.
+  - Two made-up feedback rows are left in the local database.
+
 - **2026-12-23 — The feedback functions are no longer callable with the
   public key** (user "yes"). Migration
   `20261222000002_feedback_functions_no_public_key.sql`: `submit_feedback`,
