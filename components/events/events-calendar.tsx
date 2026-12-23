@@ -177,29 +177,44 @@ export function EventsCalendar({
     <div className="space-y-5">
       {/* Toolbar */}
       <div className="flex items-end justify-between gap-3 flex-wrap">
-        <div className="inline-flex gap-1 rounded-full bg-muted p-1">
-          {VIEWS.map((v) => (
+        {/* Phones: New event sits left of the view switch. */}
+        <div className="flex items-center gap-2">
+          {canCreateIn.length > 0 && (
             <button
-              key={v.id}
               type="button"
-              onClick={() => setView(v.id)}
-              aria-pressed={view === v.id}
-              className={`rounded-full px-4 py-1.5 text-sm font-semibold transition-colors ${
-                view === v.id
-                  ? 'bg-card text-foreground shadow-sm'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
+              onClick={() => setFormFor('new')}
+              aria-label="New event"
+              className={`${PILL} ${PILL_BRAND} h-9 shrink-0 gap-1.5 justify-center max-[389px]:w-9 max-[389px]:gap-0 max-[389px]:px-0 md:hidden`}
             >
-              {v.label}
+              <Plus size={15} />
+              {/* The narrowest phones have room for the plus sign only. */}
+              <span className="max-[389px]:hidden">New event</span>
             </button>
-          ))}
+          )}
+          <div className="inline-flex gap-1 rounded-full bg-muted p-1">
+            {VIEWS.map((v) => (
+              <button
+                key={v.id}
+                type="button"
+                onClick={() => setView(v.id)}
+                aria-pressed={view === v.id}
+                className={`rounded-full px-2.5 py-1.5 text-[13px] font-semibold transition-colors md:px-4 md:text-sm ${
+                  view === v.id
+                    ? 'bg-card text-foreground shadow-sm'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                {v.label}
+              </button>
+            ))}
+          </div>
         </div>
         <div className="flex items-end gap-3 flex-wrap">
           {canCreateIn.length > 0 && (
             <button
               type="button"
               onClick={() => setFormFor('new')}
-              className={`${PILL} ${PILL_BRAND} h-9 gap-1.5 md:order-last`}
+              className={`${PILL} ${PILL_BRAND} h-9 gap-1.5 max-md:hidden md:order-last`}
             >
               <Plus size={15} />
               New event
@@ -251,8 +266,9 @@ export function EventsCalendar({
               </select>
             </label>
           )}
+          {/* The category filter is left off phones to keep the toolbar to one row. */}
           {inUse.length > 0 && (
-            <label className={FIELD}>
+            <label className={`${FIELD} hidden md:flex`}>
               <span className={FIELD_LABEL}>Filter</span>
               <select
                 value={filterCategory ?? ''}

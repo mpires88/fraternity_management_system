@@ -5246,6 +5246,7 @@ export type Database = {
         Args: { p_requirement_id: string }
         Returns: Json
       }
+      get_calendar_feed: { Args: { p_token: string }; Returns: Json }
       get_entries_awaiting_my_confirmation: {
         Args: { p_group_id: string }
         Returns: Json

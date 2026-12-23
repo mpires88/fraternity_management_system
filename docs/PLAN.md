@@ -6,6 +6,89 @@ this document wins.
 
 ## Progress
 
+- **2026-12-23 — Phase 23.1 "Sync to my calendar" dialog looked at signed
+  in (user: "chrome is back, do the screen check"); nothing changed in
+  code.** Production build on :3101, local database, as Test Officer, at
+  desktop width.
+  - Worked: the button on the Events page; "You do not have a calendar
+    link yet" → Make my link; the three ways to add it (Google opens
+    `calendar.google.com/calendar/render?cid=webcal://…` in a new tab,
+    Apple is a `webcal://` link, Copy link shows "Copied"); the token is
+    never shown as text; the link answered 200 with events; "Make a new
+    link" asks first ("A new link stops the old one working"), then the old
+    link answered 404 and the new one 200.
+  - Noticed, small: in a short window (about 700px high) the confirmation's
+    two buttons sit below the dialog's footer until you scroll inside it.
+  - Not tried: the Google and Apple buttons were not followed (they would
+    hand a local link to an outside service); a real calendar subscribing;
+    **the Events toolbar on phones (23.1b)** — the test browser window
+    would not go narrow and the app refuses to load in a frame.
+
+- **2026-12-23 — Phase 23.1 personal calendar link checked over HTTP on
+  the local database (user "yes"); the SCREENS were not looked at** (the
+  Chrome extension was not connected). Nothing changed in code. Production
+  build on :3101; tokens set by SQL for local test people.
+  - Worked: a member's link answers 200 `text/calendar`, with and without
+    `.ics`; an unknown token and a malformed one answer 404; the feed has
+    the group's events inside the window (one 10 days ago, one in 2 days;
+    the July seed events are older than 60 days and left out) plus the
+    requirement deadlines; an event carries title, time, place, category,
+    description and a link back to the app; a member's feed leaves out
+    another group's event, which the feed of someone in that group has; a
+    person in no group gets an empty calendar; after the token is replaced
+    the old link answers 404.
+  - Not tried: the "Sync to my calendar" dialog (making a link, copy,
+    Google / Apple buttons, new link with confirmation), the Events toolbar
+    on phones, a real calendar app subscribing.
+  - Local hand changes: tokens for Test Member, Test Admin and Test
+    Outsider; two seeded events moved in time; one made-up housing corp
+    event (`npm run db:local:reset` clears them).
+
+- **2026-12-23 — main merged in; the calendar feed migration renumbered to
+  `20261222000003`; applied to the LOCAL database only; types
+  regenerated** (user "yes"). `20261222000002` was taken by the feedback
+  follow-up already in production; the calendar file was in no database.
+  `get_calendar_feed` is callable by the service role only (confirmed
+  locally). Checks: `npm run check` 611 tests; `npm run test:rls` 45;
+  offline suite 1066 passed, 0 failed, both modes. Not in production. Not
+  looked at in the app.
+
+- **2026-12-22 — Phase 23.1b: Events toolbar on phones** (user request).
+  "Sync" is a button beside the Events title; New event sits left of
+  the Upcoming / Week / Month switch (a plus sign alone under 390px
+  wide); the category filter is not shown on phones. Desktop unchanged.
+  **User decision:** the one-way subscription link is enough; no Google
+  sign-in that writes to calendars. Checks: `npm run check` green;
+  sample-data screenshot.
+
+- **2026-12-22 — Phase 23.1: events in Google / Apple Calendar —
+  MIGRATION NOT YET PUSHED.** Branch `claude/calendar-sync` (from
+  `claude/feedback`). `supabase/migrations/20261222000003_calendar_feed_events.sql`.
+  User request: calendar events sync to Google or Apple Calendar,
+  "some details of the meeting without the functionality".
+  - How: a subscription link, not a Google/Apple sign-in. Each person's
+    existing private link (`notification_preferences.calendar_feed_token`,
+    `/api/calendar/[token]`, until now requirement deadlines only) also
+    carries the events of every group they are in now. One-way; the
+    calendar app re-reads it on its own schedule.
+  - Each entry: title, start and end (1 hour when no end), place,
+    category and group, the description, and a link to the event in the
+    app. Nothing else: no agenda, minutes, attendance or votes.
+  - `get_calendar_feed(token)` (service role only; events from 60 days
+    back to 2 years ahead, groups the person is in now).
+    `lib/utils/calendar-feed.ts` (+ tests), `lib/utils/ics.ts` gained
+    timed entries, LOCATION, DTSTAMP and line folding,
+    `dal/calendar-feed.ts`.
+  - UI: "Sync to my calendar" on the Events page
+    (`components/events/calendar-sync.tsx`): Add to Google, Add to Apple,
+    copy link, make a new link.
+  - Checks: offline RLS suite 1037/1037 (10 new,
+    `zz_personal_calendar_feed.test.sql`); `npm run check` green;
+    sample-data screenshots. NOT checked: signed in; a real Google or
+    Apple Calendar subscribing to the link (needs the deployed site and
+    `NEXT_PUBLIC_APP_URL` set there).
+  - Not built: writing to a calendar through a Google sign-in; a choice
+    of which groups or categories to include; RSVP from the calendar.
 - **2026-12-23 — The seed gives people offices (user: "make the seed give
   people offices").** `scripts/seed-dev.ts`: a persona's membership can name
   a standard office (`office: 'presiding_officer'`), held for the group's
