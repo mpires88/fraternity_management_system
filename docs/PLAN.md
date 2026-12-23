@@ -6,6 +6,17 @@ this document wins.
 
 ## Progress
 
+- **2026-12-22 — Seed no longer makes duplicate positions (user: "remove
+  the seed's duplicate positions").** `scripts/seed-dev.ts` created
+  President / Rush Chair / House Manager in the chapter under hyphenated
+  slugs, next to the standard offices every new group gets from
+  `20261221000011` (underscore slugs): two Presidents, both presiding, two
+  House Managers, and a Rush Chair beside Recruitment Chair. The seed's
+  block is removed; nothing referenced those rows. Local data only, no
+  schema change, production untouched. Checked: local database rebuilt and
+  reseeded, the chapter has the 8 standard offices and no title twice;
+  `npm run check` passes. Still open: the seed gives nobody an office.
+
 - **2026-12-22 — Closed sections: no exception for the people who take the
   minutes (user: "they need to be marked present to read those
   sections").** Migration `20261221000030_closed_sections_only_for_the_room.sql`
