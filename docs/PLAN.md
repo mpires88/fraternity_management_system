@@ -42,6 +42,58 @@ this document wins.
     `NEXT_PUBLIC_APP_URL` set there).
   - Not built: writing to a calendar through a Google sign-in; a choice
     of which groups or categories to include; RSVP from the calendar.
+- **2026-12-23 — The seed gives people offices (user: "make the seed give
+  people offices").** `scripts/seed-dev.ts`: a persona's membership can name
+  a standard office (`office: 'presiding_officer'`), held for the group's
+  active term. Test Officer is President of the chapter and of the alumni
+  chapter; Test Admin is President of the housing corp and, on purpose,
+  holds no office in the chapter (the "admin who is not an officer"
+  persona); Test Member stays a plain member. Local data only, no schema
+  change, production untouched. Checked: local database rebuilt and
+  reseeded, three assignments for Fall 2026, a second run adds none;
+  `npm run check` and `npm run test:rls` pass. Not looked at in the app.
+
+- **2026-12-23 — Phase 22.1 feedback walked through signed in (user
+  "yes"); nothing changed in code.** Production build on :3101, local
+  database, as a plain member and as the platform admin.
+  - Worked: the Feedback button and panel on a group page; sending a bug
+    (thank-you screen, "Send another"); the row recorded the sender, their
+    role, the group, the page and the browser; a member opening
+    `/platform-admin/feedback` is sent back to their dashboard; the
+    platform admin's menu shows the count of new feedback; the list, the
+    detail dialog, setting a status and a note; counts and badge follow;
+    sending from a page outside any group ("Outside a chapter"); the status
+    tabs and the kind filter.
+  - Noticed, not a defect: after Save the list takes a couple of seconds
+    to show the new status, with nothing on screen in between.
+  - Not tried: the 20-a-day limit, phone width (floating button), the
+    chapter filter, the national page, a person in several groups.
+  - Two made-up feedback rows are left in the local database.
+
+- **2026-12-23 — The feedback functions are no longer callable with the
+  public key** (user "yes"). Migration
+  `20261222000002_feedback_functions_no_public_key.sql`: `submit_feedback`,
+  `update_feedback`, `get_platform_feedback` revoked from `PUBLIC, anon`,
+  granted to `authenticated`. Each already refused a caller who was not
+  signed in (or not a platform admin), so nothing was exposed; this closes
+  the finding in the entry below. LOCAL database only, not in production.
+  Checks: locally `anon` cannot execute any of the three and
+  `authenticated` can; offline suite 1056 passed, 0 failed, both modes (2
+  new in `zz_platform_feedback.test.sql`); `npm run test:rls` 45;
+  `npm run check` passes; types unchanged.
+
+- **2026-12-23 — main merged in again (the seed fix, PR #11); migration
+  `20261222000001` applied to the LOCAL database only; types regenerated**
+  (user "yes"). `lib/supabase/types.ts` now has `platform_feedback` and
+  its three functions (`dal/feedback.ts` still goes through `untyped`).
+  Checks: `npm run check` 604 tests; `npm run test:rls` 45; offline suite
+  1054 passed, 0 failed, both modes.
+  - **Found, NOT fixed:** `submit_feedback`, `update_feedback` and
+    `get_platform_feedback` are revoked from PUBLIC only, so all three are
+    executable by `anon` (confirmed locally with
+    `has_function_privilege`). CLAUDE.md recurring finding 7.
+  - Not in production. Not looked at in the app.
+
 - **2026-12-23 — Branch brought up to date with main** (user request), by
   merging the current `claude/meeting-minutes`, which holds main and the
   renumbered meeting migrations (19–30). Conflicts: this ledger and the
@@ -89,6 +141,17 @@ this document wins.
     screenshots. NOT checked: signed in, hosted DB. Not built: the panel
     on pages outside a group (/home, platform admin), a count of new
     feedback in the platform admin nav.
+- **2026-12-22 — Seed no longer makes duplicate positions (user: "remove
+  the seed's duplicate positions").** `scripts/seed-dev.ts` created
+  President / Rush Chair / House Manager in the chapter under hyphenated
+  slugs, next to the standard offices every new group gets from
+  `20261221000011` (underscore slugs): two Presidents, both presiding, two
+  House Managers, and a Rush Chair beside Recruitment Chair. The seed's
+  block is removed; nothing referenced those rows. Local data only, no
+  schema change, production untouched. Checked: local database rebuilt and
+  reseeded, the chapter has the 8 standard offices and no title twice;
+  `npm run check` passes. Still open: the seed gives nobody an office.
+
 - **2026-12-22 — Closed sections: no exception for the people who take the
   minutes (user: "they need to be marked present to read those
   sections").** Migration `20261221000030_closed_sections_only_for_the_room.sql`

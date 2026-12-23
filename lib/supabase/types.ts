@@ -2786,6 +2786,69 @@ export type Database = {
         }
         Relationships: []
       }
+      platform_feedback: {
+        Row: {
+          admin_notes: string | null
+          created_at: string
+          group_id: string | null
+          id: string
+          kind: string
+          message: string
+          page_path: string | null
+          person_id: string
+          roles: string[]
+          status: string
+          status_changed_at: string | null
+          status_changed_by: string | null
+          user_agent: string | null
+        }
+        Insert: {
+          admin_notes?: string | null
+          created_at?: string
+          group_id?: string | null
+          id?: string
+          kind: string
+          message: string
+          page_path?: string | null
+          person_id: string
+          roles?: string[]
+          status?: string
+          status_changed_at?: string | null
+          status_changed_by?: string | null
+          user_agent?: string | null
+        }
+        Update: {
+          admin_notes?: string | null
+          created_at?: string
+          group_id?: string | null
+          id?: string
+          kind?: string
+          message?: string
+          page_path?: string | null
+          person_id?: string
+          roles?: string[]
+          status?: string
+          status_changed_at?: string | null
+          status_changed_by?: string | null
+          user_agent?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "platform_feedback_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "platform_feedback_person_id_fkey"
+            columns: ["person_id"]
+            isOneToOne: false
+            referencedRelation: "persons"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       platform_settings: {
         Row: {
           default_features: Json
@@ -5229,6 +5292,7 @@ export type Database = {
       get_my_run_requirement_ids: { Args: never; Returns: string[] }
       get_my_subgroup_ids: { Args: never; Returns: string[] }
       get_my_visible_change_proposal_ids: { Args: never; Returns: string[] }
+      get_platform_feedback: { Args: never; Returns: Json }
       get_requirement_chair_person_ids: {
         Args: { p_requirement_id: string }
         Returns: string[]
@@ -5516,6 +5580,16 @@ export type Database = {
           via_position: boolean
         }[]
       }
+      submit_feedback: {
+        Args: {
+          p_group_id?: string
+          p_kind: string
+          p_message: string
+          p_page_path?: string
+          p_user_agent?: string
+        }
+        Returns: string
+      }
       sync_requirement_assignments: {
         Args: { p_group_id: string; p_person_id?: string }
         Returns: number
@@ -5525,6 +5599,10 @@ export type Database = {
         Returns: undefined
       }
       unpublish_minutes: { Args: { p_event_id: string }; Returns: undefined }
+      update_feedback: {
+        Args: { p_id: string; p_notes: string; p_status: string }
+        Returns: undefined
+      }
       vote_requirement_change: {
         Args: { p_proposal_id: string; p_vote: string }
         Returns: string
