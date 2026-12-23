@@ -54,6 +54,7 @@ export default async function MemberProfilePage({
         }
         addresses={addresses}
         today={today}
+        canRecover={ctx.isPlatformAdmin}
         login={
           login ? { state: login.state, hasOpenInvite: login.invite_expires_at != null } : null
         }

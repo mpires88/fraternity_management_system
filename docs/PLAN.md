@@ -6,6 +6,20 @@ this document wins.
 
 ## Progress
 
+- **2026-12-23 — Phase 24.4b: recovery links are for platform admins
+  only — MIGRATION NOT YET PUSHED.** User decision ("let's keep it to
+  platform admins for now").
+  `supabase/migrations/20261222000007_recovery_platform_admin_only.sql`:
+  `issue_recovery_link` requires `is_platform_admin()`;
+  `get_member_login_states` and `issue_member_invite` also answer a
+  platform admin (who browses groups without being an admin of them).
+  The action asserts platform admin; the "Sign-in recovery" button on a
+  member's profile shows only to platform admins. Chapter admins keep
+  the invite link for members who have never signed in. The member and
+  the group's admins are still told when a link is made. Checks: offline
+  RLS suite 1088/1088 (4 new); `npm run check` green. NOT checked:
+  signed in.
+
 - **2026-12-23 — Phase 24.4: members who lost the email on their
   account — MIGRATION NOT YET PUSHED.**
   `supabase/migrations/20261222000006_account_recovery.sql`.

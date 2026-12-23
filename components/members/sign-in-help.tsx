@@ -10,19 +10,23 @@ import { ERROR_BANNER } from './member-styles'
 import { type InvitePerson, SendInviteDialog } from './send-invite-dialog'
 
 /**
- * On a member's profile, for the group's admins: an invite link for
- * someone who has never signed in, or a recovery link for someone who has
- * but lost the email on their account.
+ * On a member's profile: for the group's admins, an invite link for
+ * someone who has never signed in; for platform admins, a recovery link
+ * for someone who has but lost the email on their account.
  */
 export function SignInHelpButton({
   person,
   login,
+  canRecover,
 }: {
   person: InvitePerson
   login: { state: LoginState; hasOpenInvite: boolean }
+  /** recovery links are for platform admins only */
+  canRecover: boolean
 }) {
   const [open, setOpen] = useState(false)
   const signedIn = login.state === 'signed_in'
+  if (signedIn && !canRecover) return null
   return (
     <>
       <button
@@ -118,7 +122,7 @@ function RecoveryDialog({ person, onClose }: { person: InvitePerson; onClose: ()
           </div>
         </div>
         <p className="text-[13px] text-muted-foreground">
-          {person.full_name} and the other admins of this group have been told a link was made.
+          {person.full_name} and the admins of this group have been told a link was made.
         </p>
         {error && (
           <p role="alert" className={ERROR_BANNER}>
@@ -183,7 +187,7 @@ function RecoveryDialog({ person, onClose }: { person: InvitePerson; onClose: ()
           </label>
         </div>
         <p className="text-[13px] text-muted-foreground">
-          They and the other admins of this group are told when a link is made.
+          They and the admins of this group are told when a link is made.
         </p>
         {error && (
           <p role="alert" className={ERROR_BANNER}>
