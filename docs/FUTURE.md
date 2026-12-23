@@ -48,6 +48,15 @@ code, so a few may be partly built already.
 
 ## New ideas
 
+- **Pricing tiers and monetization.** A way for Chapter Portal itself to
+  earn money: plans a chapter subscribes to, with features switched on
+  or off by plan, billing, and a platform admin view of who is on what.
+  Other possible sources: a small fee on money that moves through the
+  site (dues, donations, summer rent), or national paying for all of its
+  chapters. Open questions: who pays (chapter, housing corporation or
+  national), pricing per chapter or per member, what stays free, trial
+  periods, which payment provider, and what happens to a chapter's data
+  when a plan lapses.
 - **Dues and payments.** Billing members each term, tracking who has
   paid, payment plans.
 - **Alumni donations and fundraising campaigns.** Take donations from
