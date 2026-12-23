@@ -4,6 +4,7 @@ import { CircleUser, LogOut, MoreHorizontal, SlidersHorizontal, X } from 'lucide
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
+import { FeedbackButton } from '@/components/layout/feedback-panel'
 import { NavIcon } from '@/components/layout/nav-icons'
 import { NotificationBell } from '@/components/layout/notification-bell'
 import { useNavigation } from '@/components/layout/use-navigation'
@@ -24,7 +25,10 @@ export function MobileTopBar() {
           <p className="text-[11px] text-muted-foreground truncate">{names.context}</p>
         )}
       </div>
-      <NotificationBell placement="below" />
+      <div className="flex shrink-0 items-center gap-1">
+        <FeedbackButton groupId={group.id} />
+        <NotificationBell placement="below" />
+      </div>
     </header>
   )
 }

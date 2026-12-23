@@ -1,6 +1,7 @@
 import { headers } from 'next/headers'
 import { notFound, redirect } from 'next/navigation'
 import { AppSidebar } from '@/components/layout/app-sidebar'
+import { FeedbackPanel } from '@/components/layout/feedback-panel'
 import { MobileBottomBar, MobileTopBar } from '@/components/layout/mobile-nav'
 import { SetOrgCookie } from '@/components/layout/set-org-cookie'
 import { BrandColorProvider } from '@/components/providers/brand-color-provider'
@@ -59,6 +60,7 @@ export default async function GroupLayout({
           <AppSidebar />
           <MobileTopBar />
           <main className="relative flex-1 min-h-0 overflow-y-auto bg-background">{children}</main>
+          <FeedbackPanel groupId={ctx.group.id} />
           <MobileBottomBar />
         </div>
       </BrandColorProvider>

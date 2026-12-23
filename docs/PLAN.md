@@ -6,6 +6,94 @@ this document wins.
 
 ## Progress
 
+- **2026-12-23 — Phase 22.1 feedback walked through signed in (user
+  "yes"); nothing changed in code.** Production build on :3101, local
+  database, as a plain member and as the platform admin.
+  - Worked: the Feedback button and panel on a group page; sending a bug
+    (thank-you screen, "Send another"); the row recorded the sender, their
+    role, the group, the page and the browser; a member opening
+    `/platform-admin/feedback` is sent back to their dashboard; the
+    platform admin's menu shows the count of new feedback; the list, the
+    detail dialog, setting a status and a note; counts and badge follow;
+    sending from a page outside any group ("Outside a chapter"); the status
+    tabs and the kind filter.
+  - Noticed, not a defect: after Save the list takes a couple of seconds
+    to show the new status, with nothing on screen in between.
+  - Not tried: the 20-a-day limit, phone width (floating button), the
+    chapter filter, the national page, a person in several groups.
+  - Two made-up feedback rows are left in the local database.
+
+- **2026-12-23 — The feedback functions are no longer callable with the
+  public key** (user "yes"). Migration
+  `20261222000002_feedback_functions_no_public_key.sql`: `submit_feedback`,
+  `update_feedback`, `get_platform_feedback` revoked from `PUBLIC, anon`,
+  granted to `authenticated`. Each already refused a caller who was not
+  signed in (or not a platform admin), so nothing was exposed; this closes
+  the finding in the entry below. LOCAL database only, not in production.
+  Checks: locally `anon` cannot execute any of the three and
+  `authenticated` can; offline suite 1056 passed, 0 failed, both modes (2
+  new in `zz_platform_feedback.test.sql`); `npm run test:rls` 45;
+  `npm run check` passes; types unchanged.
+
+- **2026-12-23 — main merged in again (the seed fix, PR #11); migration
+  `20261222000001` applied to the LOCAL database only; types regenerated**
+  (user "yes"). `lib/supabase/types.ts` now has `platform_feedback` and
+  its three functions (`dal/feedback.ts` still goes through `untyped`).
+  Checks: `npm run check` 604 tests; `npm run test:rls` 45; offline suite
+  1054 passed, 0 failed, both modes.
+  - **Found, NOT fixed:** `submit_feedback`, `update_feedback` and
+    `get_platform_feedback` are revoked from PUBLIC only, so all three are
+    executable by `anon` (confirmed locally with
+    `has_function_privilege`). CLAUDE.md recurring finding 7.
+  - Not in production. Not looked at in the app.
+
+- **2026-12-23 — Branch brought up to date with main** (user request), by
+  merging the current `claude/meeting-minutes`, which holds main and the
+  renumbered meeting migrations (19–30). Conflicts: this ledger and the
+  two layouts (feedback rail kept, `relative` on `<main>` kept). Also
+  fixed `zz_meeting_votes.test.sql`, which called the now-internal
+  `motion_passes` while signed in as a member and failed on the meetings
+  branch too. Offline RLS suite and `npm run check` green.
+
+- **2026-12-22 — Phase 22.1c: feedback outside a group.** The form no
+  longer needs a group (`groupId` prop, null outside one). A floating
+  "Feedback" button on the chapter chooser (`/home`), the group chooser
+  (`/[code]`) and the national page; the rail on platform admin pages
+  (the floating button there on phones). Such notes are listed as
+  "Outside a chapter". No schema change. Checks: `npm run check` green;
+  sample-data screenshot of the platform admin rail only. NOT checked:
+  signed in; the chooser pages were not rendered here.
+
+- **2026-12-22 — Phase 22.1b: count of new feedback in the platform admin
+  menu.** `countNewFeedbackDal` (RLS-scoped count of status `new`), shown
+  beside "Feedback" in `PlatformNav` / `PlatformNavBar`; it drops as
+  items are given another status. No schema change. Checks: `npm run
+  check` green; sample-data screenshot. NOT checked: signed in.
+
+- **2026-12-22 — Phase 22.1: feedback to the platform admin — MIGRATION
+  NOT YET PUSHED.** Branch `claude/feedback` (from `claude/meeting-minutes`).
+  `supabase/migrations/20261222000001_platform_feedback.sql`.
+  - Decisions (user): one-way (the sender sees no status and gets no
+    reply); only platform admins read it, not chapter admins; no
+    screenshots in the first version.
+  - `platform_feedback` (kind idea / friction / bug, message, page, the
+    sender's group and roles there, status new / planned / in_progress /
+    done / wont_do, admin notes). RLS: select for platform admins only;
+    no direct writes. `submit_feedback` (any member; group and roles
+    taken from the database; 20 a day per person), `update_feedback` and
+    `get_platform_feedback` (platform admins).
+  - App: a Feedback rail on the right edge of every group page that
+    opens into a panel (`components/layout/feedback-panel.tsx`); on
+    phones an icon in the top bar. `/platform-admin/feedback`: list with
+    status tabs and kind / chapter filters, detail window with status and
+    notes (`components/platform-admin/feedback-manager.tsx`).
+    `lib/utils/feedback.ts` (+ tests), `dal/feedback.ts`,
+    `actions/feedback.action.ts`.
+  - Checks: offline RLS suite 1027/1027 (21 new,
+    `zz_platform_feedback.test.sql`); `npm run check` green; sample-data
+    screenshots. NOT checked: signed in, hosted DB. Not built: the panel
+    on pages outside a group (/home, platform admin), a count of new
+    feedback in the platform admin nav.
 - **2026-12-22 — Seed no longer makes duplicate positions (user: "remove
   the seed's duplicate positions").** `scripts/seed-dev.ts` created
   President / Rush Chair / House Manager in the chapter under hyphenated

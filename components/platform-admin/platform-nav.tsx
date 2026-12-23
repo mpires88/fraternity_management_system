@@ -8,6 +8,7 @@ import {
   Home,
   LayoutDashboard,
   Link2,
+  MessageSquareText,
   Plug,
   PlusCircle,
   Settings,
@@ -35,6 +36,7 @@ const SECTIONS = [
   {
     label: 'Platform',
     items: [
+      { label: 'Feedback', href: '/platform-admin/feedback', icon: MessageSquareText },
       { label: 'Administrators', href: '/platform-admin/admins', icon: ShieldCheck },
       { label: 'Integrations', href: '/platform-admin/integrations', icon: Plug },
       { label: 'Settings', href: '/platform-admin/settings', icon: Settings },
@@ -44,7 +46,19 @@ const SECTIONS = [
 ]
 
 /** Side panel for the platform admin area, matching the app's own sidebar. */
-export function PlatformNav() {
+const FEEDBACK_HREF = '/platform-admin/feedback'
+
+function NewCount({ count }: { count: number }) {
+  if (count <= 0) return null
+  return (
+    <span className="ml-auto rounded-full bg-brand px-1.5 text-[11px] leading-5 font-semibold text-brand-foreground tabular-nums">
+      <span className="sr-only">New: </span>
+      {count > 99 ? '99+' : count}
+    </span>
+  )
+}
+
+export function PlatformNav({ newFeedback = 0 }: { newFeedback?: number }) {
   const pathname = usePathname()
   return (
     <aside className="hidden h-screen w-56 shrink-0 flex-col border-r border-sidebar-border bg-sidebar md:flex">
@@ -78,6 +92,7 @@ export function PlatformNav() {
                   >
                     <Icon size={16} aria-hidden="true" />
                     {item.label}
+                    {item.href === FEEDBACK_HREF && <NewCount count={newFeedback} />}
                   </Link>
                 )
               })}
@@ -99,7 +114,7 @@ export function PlatformNav() {
 }
 
 /** Phone and narrow screens: the same links as a scrolling row. */
-export function PlatformNavBar() {
+export function PlatformNavBar({ newFeedback = 0 }: { newFeedback?: number }) {
   const pathname = usePathname()
   const items = SECTIONS.flatMap((s) => s.items)
   return (
@@ -129,6 +144,11 @@ export function PlatformNavBar() {
             }`}
           >
             {item.label}
+            {item.href === FEEDBACK_HREF && newFeedback > 0 && (
+              <span className="ml-1.5 tabular-nums text-brand">
+                {newFeedback > 99 ? '99+' : newFeedback}
+              </span>
+            )}
           </Link>
         )
       })}
