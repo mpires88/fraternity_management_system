@@ -320,7 +320,7 @@ export function MembersTable({
       )}
       {inviting && (
         <SendInviteDialog
-          member={inviting}
+          person={inviting.person}
           hasOpenInvite={loginOf.get(inviting.person_id)?.invite_expires_at != null}
           onClose={() => setInviting(null)}
         />

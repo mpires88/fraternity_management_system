@@ -18,9 +18,11 @@ import { MemberAvatar } from '@/components/shared/member-avatar'
 import type { PersonProfile } from '@/dal/person-profile'
 import type { PersonAddresses } from '@/lib/utils/addresses'
 import { formatDay } from '@/lib/utils/dates'
+import type { LoginState } from '@/lib/utils/member-invites'
 import { EditMemberButton } from './edit-member-button'
 import { FamilyTree } from './family-tree'
 import { ACCESS_LABELS, Panel, RolePill, StatusPill, TAG } from './member-styles'
+import { SignInHelpButton } from './sign-in-help'
 
 const FULL_DATE: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric', year: 'numeric' }
 
@@ -34,6 +36,7 @@ export function MemberProfileView({
   statusDefinitions,
   addresses,
   today,
+  login,
 }: {
   profile: PersonProfile
   base: string
@@ -45,6 +48,8 @@ export function MemberProfileView({
   addresses: PersonAddresses | null
   /** YYYY-MM-DD in the group's time zone */
   today: string
+  /** the member's sign-in state; only the group's admins are given it */
+  login?: { state: LoginState; hasOpenInvite: boolean } | null
 }) {
   const formalName =
     [profile.first_name, profile.middle_name, profile.last_name].filter(Boolean).join(' ') ||
@@ -98,12 +103,23 @@ export function MemberProfileView({
             ))}
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {isSelf && (
             <Link href={`${base}/profile`} className={`${PILL} ${PILL_QUIET} gap-1.5`}>
               <Pencil size={13} aria-hidden="true" />
               Edit my profile
             </Link>
+          )}
+          {isAdmin && !isSelf && login && (
+            <SignInHelpButton
+              person={{
+                id: profile.id,
+                full_name: profile.full_name,
+                school_email: profile.school_email,
+                personal_email: profile.personal_email,
+              }}
+              login={login}
+            />
           )}
           {isAdmin && !isSelf && (
             <EditMemberButton

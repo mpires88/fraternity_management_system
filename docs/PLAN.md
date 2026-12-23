@@ -6,6 +6,37 @@ this document wins.
 
 ## Progress
 
+- **2026-12-23 — Phase 24.4: members who lost the email on their
+  account — MIGRATION NOT YET PUSHED.**
+  `supabase/migrations/20261222000006_account_recovery.sql`.
+  - Still signed in: My settings → "Sign-in email" shows the email they
+    sign in with and lets them change it (new email twice + their
+    password, checked server-side with a throwaway client; set through
+    the auth admin API, no confirmation email). `actions/account.action.ts`,
+    `dal/account.ts`, `components/my-settings/sign-in-email-card.tsx`.
+  - Locked out: a group admin makes a recovery link from the member's
+    profile ("Sign-in recovery"; `components/members/sign-in-help.tsx`,
+    which shows "Invite link" instead for someone who never signed in).
+    `claim_tokens.kind` (`invite` | `recovery`),
+    `issue_recovery_link(group, person, email)`: admins only, not for
+    yourself, only for a current member who has signed in, new email
+    required, 3 days, single use, replaces earlier open links. Accepting
+    it (`acceptInvite`) sets that email and a new password on the
+    member's existing account; only the email the admin typed is
+    accepted. `claimRecord` refuses recovery links.
+  - Safeguards, since whoever uses the link takes over the sign-in: the
+    admin must tick "I have checked this is <name>"; the member and the
+    group's other admins get a notification (`account_recovery`, service
+    role) each time a link is made; the token row records who made it.
+  - Defaults the user can overrule: chapter admins (not only platform
+    admins) may make recovery links.
+  - Checks: offline RLS suite 1084/1084 (10 new,
+    `zz_member_recovery.test.sql`); `npm run check` green; sample-data
+    screenshots. NOT checked: anything that calls Supabase auth (the
+    password check, changing an email, accepting a recovery link) — try
+    in the test tenant first. Not done: signing the old sessions out
+    when a recovery link is used.
+
 - **2026-12-23 — Phase 24.3: admins are notified of a request to join —
   MIGRATION NOT YET PUSHED.**
   `supabase/migrations/20261222000005_join_request_notice.sql`

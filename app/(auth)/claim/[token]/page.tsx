@@ -56,6 +56,12 @@ export default function ClaimPage() {
       const {
         data: { user },
       } = await supabase.auth.getUser()
+      // A recovery link sets a new sign-in; it is never attached to whoever
+      // happens to be signed in on this device.
+      if (infoResult.data.kind === 'recovery') {
+        if (!infoResult.data.expired && !infoResult.data.claimed) setMode('signup')
+        return
+      }
       if (user) {
         setMode('claiming')
         const result = await claimRecord({ token })
@@ -163,8 +169,8 @@ export default function ClaimPage() {
           {error
             ? 'This invitation didn\u2019t work'
             : used
-              ? 'This invitation was already used'
-              : 'This invitation has expired'}
+              ? 'This link was already used'
+              : 'This link has expired'}
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
           {error ||
@@ -180,16 +186,21 @@ export default function ClaimPage() {
   }
 
   const isSignup = mode === 'signup'
+  const isRecovery = tokenInfo?.kind === 'recovery'
 
   return (
     <AuthShell>
-      <h1 className="text-3xl font-semibold tracking-tight text-foreground">You&apos;re invited</h1>
+      <h1 className="text-3xl font-semibold tracking-tight text-foreground">
+        {isRecovery ? 'Reset your sign-in' : 'You\u2019re invited'}
+      </h1>
       <p className="mt-2 text-sm text-muted-foreground">
         {mode === 'info'
           ? 'Check this is you, then choose how to join.'
-          : isSignup
-            ? 'Make the account you will sign in with from now on.'
-            : 'Sign in and we\u2019ll add this group to your account.'}
+          : isRecovery
+            ? 'Set the email and password you will sign in with from now on. Your old ones stop working.'
+            : isSignup
+              ? 'Make the account you will sign in with from now on.'
+              : 'Sign in and we\u2019ll add this group to your account.'}
       </p>
 
       <div className="mt-6 flex items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3.5 shadow-(--surface-shadow)">
@@ -204,7 +215,7 @@ export default function ClaimPage() {
             {tokenInfo?.personName}
           </span>
           <span className="block text-sm text-muted-foreground">
-            Joining {tokenInfo?.groupName}
+            {isRecovery ? 'Member of' : 'Joining'} {tokenInfo?.groupName}
           </span>
           {tokenInfo?.groupContext && (
             <span className="block text-xs text-muted-foreground">{tokenInfo.groupContext}</span>
@@ -247,8 +258,9 @@ export default function ClaimPage() {
               />
               {isSignup && (
                 <p className="text-[13px] text-muted-foreground">
-                  Use the school or personal email your chapter has for you. It becomes the email
-                  you sign in with.
+                  {isRecovery
+                    ? 'Use the email you gave your officer for this link. It becomes the email you sign in with.'
+                    : 'Use the school or personal email your chapter has for you. It becomes the email you sign in with.'}
                 </p>
               )}
             </div>
@@ -294,14 +306,16 @@ export default function ClaimPage() {
               {isSignup
                 ? formLoading
                   ? 'Creating your account\u2026'
-                  : 'Create account and join'
+                  : isRecovery
+                    ? 'Set my new sign-in'
+                    : 'Create account and join'
                 : formLoading
                   ? 'Signing in\u2026'
                   : 'Sign in and join'}
             </button>
           </form>
 
-          <p className="mt-6 text-center">
+          <p className={isRecovery ? 'hidden' : 'mt-6 text-center'}>
             <button type="button" onClick={() => open('info')} className={AUTH_BACK}>
               <ArrowLeft size={14} aria-hidden="true" />
               Back

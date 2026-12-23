@@ -6,19 +6,26 @@ import { useState, useTransition } from 'react'
 import { sendMemberInvite } from '@/actions/members/send-member-invite.action'
 import { PILL, PILL_BRAND, PILL_QUIET } from '@/components/home/pill-styles'
 import { FIELD_INPUT, FIELD_LABEL, FormDialog } from '@/components/ui/form-dialog'
-import type { MemberRow } from '@/dal/members'
 import { ERROR_BANNER } from './member-styles'
+
+/** The profile an invite or recovery link is for. */
+export type InvitePerson = {
+  id: string
+  full_name: string
+  school_email: string | null
+  personal_email: string | null
+}
 
 /**
  * A fresh invite link for someone already in the roster who has never
  * signed in. Nothing is emailed: the admin copies the link and sends it.
  */
 export function SendInviteDialog({
-  member,
+  person,
   hasOpenInvite,
   onClose,
 }: {
-  member: MemberRow
+  person: InvitePerson
   hasOpenInvite: boolean
   onClose: () => void
 }) {
@@ -28,14 +35,14 @@ export function SendInviteDialog({
   const [copied, setCopied] = useState(false)
   const [error, setError] = useState('')
   const [isPending, startTransition] = useTransition()
-  const onFile = [member.person.school_email, member.person.personal_email].filter(Boolean)
+  const onFile = [person.school_email, person.personal_email].filter(Boolean)
 
   function make(e: React.FormEvent) {
     e.preventDefault()
     setError('')
     startTransition(async () => {
       const result = await sendMemberInvite({
-        personId: member.person_id,
+        personId: person.id,
         email: otherEmail.trim() || null,
       })
       if (!result.success || !result.data) {
@@ -60,7 +67,7 @@ export function SendInviteDialog({
   if (link) {
     return (
       <FormDialog
-        title={`Invite link for ${member.person.full_name}`}
+        title={`Invite link for ${person.full_name}`}
         description="Nothing was emailed. Send this link yourself. It works for 30 days, and only once."
         onClose={onClose}
         footer={
@@ -110,7 +117,7 @@ export function SendInviteDialog({
 
   return (
     <FormDialog
-      title={`Invite ${member.person.full_name}`}
+      title={`Invite ${person.full_name}`}
       description="They are on the roster but have never signed in. Make a link they can use to set up their sign-in and land on this profile."
       onClose={onClose}
       footer={

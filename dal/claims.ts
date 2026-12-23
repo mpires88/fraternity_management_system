@@ -16,6 +16,8 @@ export type ClaimTokenRow = {
   personAuthUserId: string | null
   expires_at: string
   claimed_at: string | null
+  /** recovery: may reset a login that has been used (Phase 24.4) */
+  kind: 'invite' | 'recovery'
   personName: string | null
   groupName: string | null
   groupIsPrimary: boolean
@@ -55,6 +57,22 @@ export async function getClaimTokenDal(
       parent_organizations: { name: string } | null
     } | null
   } | null
+  // `kind` is not in the generated types until `npm run types:db` is re-run.
+  const { data: kindRow } = await (
+    admin as unknown as {
+      from: (t: string) => {
+        select: (c: string) => {
+          eq: (c: string, v: string) => { maybeSingle: () => Promise<{ data: unknown }> }
+        }
+      }
+    }
+  )
+    .from('claim_tokens')
+    .select('kind')
+    .eq('token', token)
+    .maybeSingle()
+  const kind = (kindRow as { kind?: string } | null)?.kind === 'recovery' ? 'recovery' : 'invite'
+
   let primaryGroupName: string | null = null
   if (groups && !groups.is_primary) {
     const { data: primary } = await admin
@@ -74,6 +92,7 @@ export async function getClaimTokenDal(
     personAuthUserId: persons?.auth_user_id ?? null,
     expires_at: data.expires_at,
     claimed_at: data.claimed_at,
+    kind,
     personName: persons?.full_name ?? null,
     groupName: groups?.name ?? null,
     groupIsPrimary: groups?.is_primary === true,

@@ -87,3 +87,19 @@ export const decideJoinRequestSchema = z.discriminatedUnion('action', [
   }),
   z.object({ action: z.literal('decline'), requestId: z.string().uuid() }),
 ])
+
+export const changeSignInEmailSchema = z
+  .object({
+    newEmail: z.string().trim().email('Enter a valid email address').max(254),
+    confirmEmail: z.string().trim(),
+    password: z.string().min(1, 'Enter your password').max(72),
+  })
+  .refine((v) => v.newEmail.toLowerCase() === v.confirmEmail.toLowerCase(), {
+    message: 'The two emails do not match.',
+    path: ['confirmEmail'],
+  })
+
+export const sendRecoveryLinkSchema = z.object({
+  personId: z.string().uuid(),
+  email: z.string().trim().email('Enter a valid email address').max(254),
+})

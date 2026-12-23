@@ -824,3 +824,34 @@ export async function notifyJoinRequest(admin: DbClient, groupId: string, adminI
     }))
   )
 }
+
+/**
+ * Tells the member and the group's other admins that a recovery link was
+ * made for the member's sign-in. Service-role client: the admin who made
+ * it cannot write someone else's notification, and should not be the only
+ * one who knows.
+ */
+export async function notifyRecoveryLinkMade(
+  admin: DbClient,
+  groupId: string,
+  memberId: string,
+  personIds: string[]
+) {
+  if (personIds.length === 0) return
+  const { data } = await admin.from('persons').select('full_name').eq('id', memberId).maybeSingle()
+  const name = data?.full_name ?? 'a member'
+  const href = await resolveHref(admin, groupId, `/members/${memberId}`)
+  await insertNotifications(
+    admin,
+    personIds.map((pid) => ({
+      person_id: pid,
+      group_id: groupId,
+      type: NOTIFICATION_TYPES.ACCOUNT_RECOVERY,
+      title:
+        pid === memberId
+          ? 'An officer made a link to reset your sign-in. If you did not ask for it, tell another officer.'
+          : `A link to reset ${name}'s sign-in was made`,
+      href,
+    }))
+  )
+}

@@ -29,6 +29,8 @@ export type ClaimTokenInfo = {
   groupContext: string | null
   expired: boolean
   claimed: boolean
+  /** recovery: resets the sign-in of someone who already has an account */
+  kind: 'invite' | 'recovery'
 }
 
 /**
@@ -64,6 +66,7 @@ export const getClaimTokenInfo = createOptionalAuthAction(
       groupContext: row.groupIsPrimary ? null : chapter,
       expired: new Date(row.expires_at) < new Date(),
       claimed: row.claimed_at != null,
+      kind: row.kind,
     } satisfies ClaimTokenInfo
   }
 )
@@ -98,6 +101,33 @@ export const acceptInvite = createOptionalAuthAction(
     if (!row) return { error: 'Invalid or expired invite link' }
     if (row.claimed_at) return { error: 'This invite has already been used' }
     if (new Date(row.expires_at) < new Date()) return { error: 'This invite has expired' }
+    if (row.kind === 'recovery') {
+      // Resets a login that HAS been used, so it is stricter than an
+      // invite: only the email the admin addressed it to.
+      if (
+        !isAcceptedInviteEmail(
+          email,
+          acceptedInviteEmails({ invite: row.email, school: null, personal: null })
+        )
+      ) {
+        return {
+          error:
+            'That is not the email this link was made for. Use the email you gave your officer.',
+        }
+      }
+      if (!row.personAuthUserId) return { error: 'Invalid or expired link' }
+      if (!(await spendClaimTokenDal(admin, row.id))) {
+        return { error: 'This link has already been used' }
+      }
+      if (!(await takeOverLoginDal(admin, row.personAuthUserId, email, password))) {
+        return {
+          error:
+            'We could not reset your sign-in. That email may belong to another account. Ask an officer for a new link.',
+        }
+      }
+      return { success: true }
+    }
+
     if (!isAcceptedInviteEmail(email, emailsFor(row))) return { error: INVITE_EMAIL_REFUSED }
 
     if (row.personAuthUserId) {
@@ -149,6 +179,11 @@ export const claimRecord = createOptionalAuthAction(
 
     if (new Date(tokenRow.expires_at) < new Date()) {
       return { error: 'This invite has expired' }
+    }
+
+    // A recovery link resets a sign-in; it never attaches another account.
+    if (tokenRow.kind === 'recovery') {
+      return { error: 'This link resets a sign-in. Sign out, then open it again.' }
     }
 
     // Bind the invite to the invited email — without this, anyone holding a

@@ -13,6 +13,7 @@ export const NOTIFICATION_TYPES = {
   MINUTES_DUE: 'minutes_due',
   MINUTES_PUBLISHED: 'minutes_published',
   JOIN_REQUEST: 'join_request',
+  ACCOUNT_RECOVERY: 'account_recovery',
   REQUIREMENT_CHANGE_PROPOSED: 'requirement_change_proposed',
   REQUIREMENT_CHANGE_DECIDED: 'requirement_change_decided',
   REQUIREMENT_CHANGED: 'requirement_changed',

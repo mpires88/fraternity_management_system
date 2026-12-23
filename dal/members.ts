@@ -281,3 +281,25 @@ export async function issueMemberInviteDal(
   }
   return data as string
 }
+
+/** A recovery link for a member who has signed in before; returns its token. */
+export async function issueRecoveryLinkDal(
+  supabase: DbClient,
+  groupId: string,
+  personId: string,
+  email: string
+): Promise<string> {
+  const { data, error } = await untyped(supabase).rpc('issue_recovery_link', {
+    p_group_id: groupId,
+    p_person_id: personId,
+    p_email: email,
+  })
+  if (error || !data) {
+    throw new UserFacingError(
+      error?.code === 'P0001' || error?.code === '42501'
+        ? error.message
+        : 'The recovery link could not be made. Please try again.'
+    )
+  }
+  return data as string
+}
