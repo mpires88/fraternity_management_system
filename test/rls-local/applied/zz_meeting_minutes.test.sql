@@ -47,6 +47,8 @@ BEGIN
   PERFORM save_meeting_agenda('ee000000-0000-0000-0000-000000000001', t.agenda('ee000000-0000-0000-0000-000000000001', 'Old business', '[{"title":"Grill","kind":"motion"}]'));
   PERFORM t.login('aa000000-0000-0000-0000-000000000002');
   PERFORM start_meeting('ee000000-0000-0000-0000-000000000001');
+  -- the Recorder is in the room: a closed section is written by someone who is
+  PERFORM t.mark_present('ee000000-0000-0000-0000-000000000001', 'bb000000-0000-0000-0000-000000000002');
   PERFORM save_minutes('ee000000-0000-0000-0000-000000000001', t.notes('ee000000-0000-0000-0000-000000000001', 'Notes on'));
   PERFORM t.backdate_start('ee000000-0000-0000-0000-000000000001');
   PERFORM end_meeting('ee000000-0000-0000-0000-000000000001');
@@ -118,7 +120,7 @@ SELECT t.ok(NOT (get_meeting_agenda(:e1) ->> 'can_edit')::boolean, 'and their ag
 SELECT t.ok(t.rows(format('SELECT save_meeting_agenda(%L, %L)', 'ee000000-0000-0000-0000-000000000001', t.agenda('ee000000-0000-0000-0000-000000000001'))) = -1, 'for the Recorder');
 SELECT t.login('aa000000-0000-0000-0000-000000000001');
 SELECT t.ok(t.rows(format('SELECT save_meeting_agenda(%L, %L)', 'ee000000-0000-0000-0000-000000000001', t.agenda('ee000000-0000-0000-0000-000000000001'))) = -1, 'and for an admin');
-SELECT t.ok(get_meeting_minutes(:e1) #>> '{sections,4,items,0,outcome}' = 'Outcome Candidate review', 'an admin still reads the closed section');
+SELECT t.ok((get_meeting_minutes(:e1) #>> '{sections,4,hidden}')::boolean AND get_meeting_minutes(:e1) #>> '{sections,4,notes}' IS NULL, 'an admin and presiding officer who was not in the room does not read the closed section');
 
 SELECT t.login('aa000000-0000-0000-0000-000000000003');
 SELECT t.ok((get_meeting_minutes(:e1) ->> 'can_read')::boolean, 'a member reads published minutes');

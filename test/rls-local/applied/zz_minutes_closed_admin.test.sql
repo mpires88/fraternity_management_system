@@ -2,7 +2,8 @@
 -- cannot read the closed section if they weren't in the room.
 -- Here person 1 (aa…01) is an admin only: the presiding flag is taken off
 -- their office. Recorder = person 2, who takes the minutes by office.
--- Person 3 is an ordinary member. Closed sections go to those present.
+-- Person 3 is an ordinary member. Closed sections go to those present
+-- (20261221000030: with no exception for the people who take the minutes).
 \set e1 '''ee000000-0000-0000-0000-000000000001'''
 \set p1 '''bb000000-0000-0000-0000-000000000001'''
 \set p2 '''bb000000-0000-0000-0000-000000000002'''
@@ -72,8 +73,10 @@ SELECT t.mark_present(:e1, :p3);
 SELECT set_minutes_taker(:e1, :p2);
 SELECT t.login('aa000000-0000-0000-0000-000000000002');
 SELECT start_meeting(:e1);
-SELECT t.ok(jsonb_array_length(get_meeting_minutes(:e1) #> '{sections,4,items}') = 2, 'the office that takes the minutes reads the closed section, marked present or not');
+SELECT t.ok((get_meeting_minutes(:e1) #>> '{sections,4,hidden}')::boolean AND jsonb_array_length(get_meeting_minutes(:e1) #> '{sections,4,items}') = 0, 'whoever takes the minutes does not read the closed section until marked present');
+SELECT t.ok(t.rows(format('SELECT save_motion(%L, %L)', t.item(:e1, 'Candidate vote'), t.motion_payload())) = -1, 'nor record its motion');
 SELECT t.mark_present(:e1, :p2);
+SELECT t.ok(jsonb_array_length(get_meeting_minutes(:e1) #> '{sections,4,items}') = 2, 'and reads it once marked present');
 SELECT t.ok(t.rows(format('SELECT save_motion(%L, %L)', t.item(:e1, 'Candidate vote'), t.motion_payload())) = 1, 'and records its motion');
 SELECT t.login('aa000000-0000-0000-0000-000000000003');
 SELECT t.ok(NOT (get_meeting_minutes(:e1) ->> 'can_write')::boolean AND get_meeting_minutes(:e1) #>> '{note_taker,name}' IS NOT NULL AND get_meeting_minutes(:e1) -> 'sections' IS NULL, 'a member is told who was handed the minutes, and nothing of the draft');

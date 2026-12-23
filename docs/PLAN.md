@@ -6,6 +6,20 @@ this document wins.
 
 ## Progress
 
+- **2026-12-22 — Closed sections: no exception for the people who take the
+  minutes (user: "they need to be marked present to read those
+  sections").** Migration `20261221000030_closed_sections_only_for_the_room.sql`
+  re-creates `can_read_closed_sections`: from the call to order on, a
+  closed section is read by its closed audience only (marked present, or
+  the chosen statuses / subgroup where a kind of meeting is set up that
+  way). The presiding officer, the minutes office and the person handed
+  the minutes get no pass; they are marked present at roll call and write
+  the closed section from then on. This replaces the interpretation noted
+  in the entry below. Before the call to order nothing changed. Tests
+  updated (`zz_meeting_minutes`, `zz_minutes_closed_admin`): offline suite
+  1033 passed, 0 failed, both modes; `npm run check` passes. Not looked at
+  in the app.
+
 - **2026-12-22 — Phase 21 walkthrough findings 1–5 fixed; closed sections
   are no longer open to an admin who was not in the room (user: "Yes fix 1
   2 4 and 5. No, a chapter admin cannot read the closed section if they

@@ -377,9 +377,9 @@ export function MinutesEditor({
               <div className="flex items-start gap-3 p-5">
                 <Lock size={16} className="mt-0.5 shrink-0 text-muted-foreground" />
                 <p className="text-[13px] text-muted-foreground">
-                  Closed section: readable by {closedReaders} only, so it is not shown to you. What
-                  was written here stays as it is, and it is written by the person taking the
-                  minutes or someone who was there.
+                  Closed section: readable by {closedReaders} only, so it is not shown to you and
+                  what was written here stays as it is. That holds for whoever takes the minutes
+                  too.
                   {s.released_note?.trim() ? ` Released: ${s.released_note}` : ''}
                 </p>
               </div>
