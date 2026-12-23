@@ -16,7 +16,7 @@ this document wins.
 
 - **2026-12-22 — Phase 23.1: events in Google / Apple Calendar —
   MIGRATION NOT YET PUSHED.** Branch `claude/calendar-sync` (from
-  `claude/feedback`). `supabase/migrations/20261222000002_calendar_feed_events.sql`.
+  `claude/feedback`). `supabase/migrations/20261222000003_calendar_feed_events.sql`.
   User request: calendar events sync to Google or Apple Calendar,
   "some details of the meeting without the functionality".
   - How: a subscription link, not a Google/Apple sign-in. Each person's
