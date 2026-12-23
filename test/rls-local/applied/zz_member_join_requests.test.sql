@@ -22,7 +22,8 @@ SELECT t.ok(set_join_link('6a000000-0000-0000-0000-000000000001', 'on') ->> 'tok
 SELECT t.ok(t.join_info(:'link') ->> 'group_name' IS NOT NULL AND t.join_info(gen_random_uuid()) IS NULL, 'the form learns which group a live link is for, and nothing for an unknown one');
 
 SELECT t.ok(t.join_submit(:'link', '{"email":"Grad@Now.com","full_name":"Old Alumnus","grad_year":"1998","member_number":"77"}') = 'ok' AND t.join_count('pending') = 1, 'anyone with the link can ask to join');
-SELECT t.ok(t.join_submit(:'link', '{"email":"grad@now.com","full_name":"Old Alumnus again"}') = 'ok' AND t.join_count('pending') = 1, 'asking twice from one email files one request');
+SELECT t.ok(t.join_submit(:'link', '{"email":"grad@now.com","full_name":"Old Alumnus again"}') = 'again' AND t.join_count('pending') = 1, 'asking twice from one email files one request, and says so to the app');
+SELECT t.ok(t.join_info(:'link') ->> 'group_id' = '6a000000-0000-0000-0000-000000000001', 'the app learns which group to tell');
 SELECT t.ok(t.join_submit(:'link', '{"email":"nope","full_name":"X Y"}') = 'invalid' AND t.join_submit(:'link', '{"email":"a@b.co","full_name":"X Y","grad_year":"soon"}') = 'invalid', 'a bad email or year is refused');
 SELECT t.ok(t.rows(format('SELECT submit_join_request(%L, %L)', :'link', '{"email":"a@b.co","full_name":"X Y"}')) = -1 AND t.rows(format('SELECT get_join_link_info(%L)', :'link')) = -1, 'signed-in users cannot call the form functions directly');
 SELECT t.ok(t.rows('INSERT INTO join_requests (group_id, email, full_name) VALUES (''6a000000-0000-0000-0000-000000000001'', ''a@b.co'', ''X Y'')') = -1, 'nor write a request by hand');

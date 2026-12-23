@@ -802,3 +802,25 @@ export async function notifyReviewDecided(
     href: await resolveHref(supabase, groupId, featurePath),
   })
 }
+
+/**
+ * Tells a group's admins that someone asked to join through the open link.
+ * The sender has no account, so this is always called with the
+ * service-role client. The title names nobody: what a stranger typed into
+ * a public form does not belong in a notification.
+ */
+export async function notifyJoinRequest(admin: DbClient, groupId: string, adminIds: string[]) {
+  if (adminIds.length === 0) return
+  const href = await resolveHref(admin, groupId, '/members/requests')
+  await insertNotifications(
+    admin,
+    adminIds.map((pid) => ({
+      person_id: pid,
+      group_id: groupId,
+      type: NOTIFICATION_TYPES.JOIN_REQUEST,
+      group_key: `${NOTIFICATION_TYPES.JOIN_REQUEST}:${groupId}`,
+      title: 'Someone asked to join. Review their request.',
+      href,
+    }))
+  )
+}

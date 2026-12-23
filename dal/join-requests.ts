@@ -96,6 +96,8 @@ export async function decideJoinRequestDal(
 }
 
 export type JoinLinkInfo = {
+  /** for the server only: never sent to the visitor */
+  group_id: string
   group_name: string
   is_primary: boolean
   org_name: string
@@ -113,16 +115,19 @@ export async function getJoinLinkInfoDal(
   return (data as JoinLinkInfo | null) ?? null
 }
 
+/** again: that email already has a request waiting (nothing new was filed). */
+export type JoinSubmitResult = 'ok' | 'again' | 'closed' | 'busy' | 'invalid'
+
 /** Files a request from the public form. Service role. */
 export async function submitJoinRequestDal(
   admin: DbClient,
   token: string,
   fields: Record<string, unknown>
-): Promise<'ok' | 'closed' | 'busy' | 'invalid'> {
+): Promise<JoinSubmitResult> {
   const { data, error } = await loose(admin).rpc('submit_join_request', {
     p_token: token,
     p: fields,
   })
   if (error) return 'invalid'
-  return data as 'ok' | 'closed' | 'busy' | 'invalid'
+  return data as JoinSubmitResult
 }

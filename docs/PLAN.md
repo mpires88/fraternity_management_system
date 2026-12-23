@@ -6,6 +6,19 @@ this document wins.
 
 ## Progress
 
+- **2026-12-23 — Phase 24.3: admins are notified of a request to join —
+  MIGRATION NOT YET PUSHED.**
+  `supabase/migrations/20261222000005_join_request_notice.sql`
+  (`get_join_link_info` also returns the group id; `submit_join_request`
+  answers `again` for an email that already has a request waiting).
+  `notifyJoinRequest` (service role, addressed to the group, to its
+  full-access members; type `join_request`; links to
+  `/members/requests`; the title names nobody, since the text comes from
+  a public form). Repeat requests from one email do not notify again;
+  several requests collapse into one line in the bell. Checks: offline
+  RLS suite 1074/1074; `npm run check` green. NOT checked: the
+  notification actually arriving (needs the hosted database).
+
 - **2026-12-22 — Phase 24.2: the group's open join link and requests to
   join — MIGRATION NOT YET PUSHED.** Branch `claude/member-invites`.
   `supabase/migrations/20261222000004_join_requests.sql`.

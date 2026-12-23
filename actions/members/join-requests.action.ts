@@ -2,7 +2,14 @@
 
 import { createOptionalAuthAction, createValidatedOrgAction } from '@/actions/utils/action-helpers'
 import { assertGroupAdmin } from '@/actions/utils/assert-group-admin'
-import { decideJoinRequestDal, setJoinLinkDal, submitJoinRequestDal } from '@/dal/join-requests'
+import {
+  decideJoinRequestDal,
+  getJoinLinkInfoDal,
+  setJoinLinkDal,
+  submitJoinRequestDal,
+} from '@/dal/join-requests'
+import { getFullAccessPersonIdsDal } from '@/dal/members'
+import { notifyJoinRequest } from '@/dal/notification-triggers'
 import { createServiceRoleClient } from '@/lib/supabase/service-role'
 import {
   decideJoinRequestSchema,
@@ -54,8 +61,21 @@ export const submitJoinRequest = createOptionalAuthAction(
     const { token, website, ...fields } = parsed.data
     // A filled-in hidden field means a robot: say thanks and keep nothing.
     if (website) return { ok: true }
-    const result = await submitJoinRequestDal(createServiceRoleClient(), token, fields)
-    if (result === 'ok') return { ok: true }
+    const admin = createServiceRoleClient()
+    const result = await submitJoinRequestDal(admin, token, fields)
+    if (result === 'ok') {
+      // A new request: tell the group's admins (best effort; the request
+      // is filed either way). Service role, since the sender has no account.
+      const info = await getJoinLinkInfoDal(admin, token)
+      if (info) {
+        await notifyJoinRequest(
+          admin,
+          info.group_id,
+          await getFullAccessPersonIdsDal(admin, info.group_id)
+        )
+      }
+    }
+    if (result === 'ok' || result === 'again') return { ok: true }
     return {
       error:
         result === 'closed'
