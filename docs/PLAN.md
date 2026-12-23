@@ -6,6 +6,17 @@ this document wins.
 
 ## Progress
 
+- **2026-12-23 — The seed gives people offices (user: "make the seed give
+  people offices").** `scripts/seed-dev.ts`: a persona's membership can name
+  a standard office (`office: 'presiding_officer'`), held for the group's
+  active term. Test Officer is President of the chapter and of the alumni
+  chapter; Test Admin is President of the housing corp and, on purpose,
+  holds no office in the chapter (the "admin who is not an officer"
+  persona); Test Member stays a plain member. Local data only, no schema
+  change, production untouched. Checked: local database rebuilt and
+  reseeded, three assignments for Fall 2026, a second run adds none;
+  `npm run check` and `npm run test:rls` pass. Not looked at in the app.
+
 - **2026-12-23 — Phase 22.1 feedback walked through signed in (user
   "yes"); nothing changed in code.** Production build on :3101, local
   database, as a plain member and as the platform admin.

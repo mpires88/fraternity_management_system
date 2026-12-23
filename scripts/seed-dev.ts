@@ -112,22 +112,25 @@ const ALL_FEATURES = {
 const PERSONAS: {
   email: string
   name: string
-  memberships: { group: GroupKey; level: 'full' | 'limited' }[]
+  /** `office` is the slug of a standard office held this term (see 20261221000011). */
+  memberships: { group: GroupKey; level: 'full' | 'limited'; office?: string }[]
 }[] = [
   {
     email: 'admin@test.com',
     name: 'Test Admin',
     memberships: [
+      // Admin of the chapter without an office there, on purpose: the persona
+      // for "an admin who is not an officer".
       { group: 'chapter', level: 'full' },
-      { group: 'housing', level: 'full' },
+      { group: 'housing', level: 'full', office: 'presiding_officer' },
     ],
   },
   {
     email: 'officer@test.com',
     name: 'Test Officer',
     memberships: [
-      { group: 'chapter', level: 'full' },
-      { group: 'alumni', level: 'full' },
+      { group: 'chapter', level: 'full', office: 'presiding_officer' },
+      { group: 'alumni', level: 'full', office: 'presiding_officer' },
     ],
   },
   {
@@ -178,6 +181,30 @@ async function ensureAuthUser(email: string): Promise<string> {
     if (existing) return existing.id
   }
   throw new Error(`Failed to create auth user ${email}: ${error.message}`)
+}
+
+/** The person holds that standard office of the group for its active term. */
+async function ensureOffice(personId: string, groupId: string, slug: string) {
+  const { data: position } = await supabase
+    .from('positions')
+    .select('id')
+    .eq('group_id', groupId)
+    .eq('slug', slug)
+    .maybeSingle()
+  if (!position) throw new Error(`No office "${slug}" in group ${groupId}`)
+  const { data: term } = await supabase
+    .from('terms')
+    .select('id, starts_on, ends_on')
+    .eq('group_id', groupId)
+    .eq('status', 'active')
+    .limit(1)
+    .single()
+  if (!term) throw new Error(`No active term in group ${groupId}`)
+  await ensure(
+    'position_assignments',
+    { position_id: position.id, person_id: personId, term_id: term.id },
+    { group_id: groupId, term_start: term.starts_on, term_end: term.ends_on }
+  )
 }
 
 /** The academic term covering today: Fall = Sep 1 – Jan 15, Spring = Jan 16 – May 31. */
@@ -394,6 +421,7 @@ async function main() {
           joined_at: '2024-08-20',
         }
       )
+      if (m.office) await ensureOffice(userId, groupIds[m.group], m.office)
     }
 
     if (persona.email === 'platform@test.com') {
@@ -420,8 +448,12 @@ async function main() {
 
   console.log('\n--- Done ---')
   console.log('Logins (all password123), local database only:')
-  console.log('  admin@test.com    — admin of the chapter and the housing corp')
-  console.log('  officer@test.com  — admin of the chapter and the alumni chapter; Room 101')
+  console.log(
+    '  admin@test.com    — admin of the chapter (no office); President of the housing corp'
+  )
+  console.log(
+    '  officer@test.com  — President of the chapter and of the alumni chapter (admin of both); Room 101'
+  )
   console.log('  member@test.com   — plain chapter member; Room 102')
   console.log('  outsider@test.com — no membership, sees nothing')
   console.log('  platform@test.com — platform admin, no membership')
