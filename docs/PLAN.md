@@ -6,6 +6,26 @@ this document wins.
 
 ## Progress
 
+- **2026-12-23 — Phase 23.1 personal calendar link checked over HTTP on
+  the local database (user "yes"); the SCREENS were not looked at** (the
+  Chrome extension was not connected). Nothing changed in code. Production
+  build on :3101; tokens set by SQL for local test people.
+  - Worked: a member's link answers 200 `text/calendar`, with and without
+    `.ics`; an unknown token and a malformed one answer 404; the feed has
+    the group's events inside the window (one 10 days ago, one in 2 days;
+    the July seed events are older than 60 days and left out) plus the
+    requirement deadlines; an event carries title, time, place, category,
+    description and a link back to the app; a member's feed leaves out
+    another group's event, which the feed of someone in that group has; a
+    person in no group gets an empty calendar; after the token is replaced
+    the old link answers 404.
+  - Not tried: the "Sync to my calendar" dialog (making a link, copy,
+    Google / Apple buttons, new link with confirmation), the Events toolbar
+    on phones, a real calendar app subscribing.
+  - Local hand changes: tokens for Test Member, Test Admin and Test
+    Outsider; two seeded events moved in time; one made-up housing corp
+    event (`npm run db:local:reset` clears them).
+
 - **2026-12-23 — main merged in; the calendar feed migration renumbered to
   `20261222000003`; applied to the LOCAL database only; types
   regenerated** (user "yes"). `20261222000002` was taken by the feedback
