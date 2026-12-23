@@ -1,13 +1,15 @@
 'use client'
 
-import { ArrowDown, ArrowUp, ArrowUpDown, GitBranch, Search } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpDown, GitBranch, Inbox, Search, Send } from 'lucide-react'
 import Link from 'next/link'
 import { useMemo, useState } from 'react'
 import { PILL, PILL_QUIET } from '@/components/home/pill-styles'
 import { MemberAvatar } from '@/components/shared/member-avatar'
 import type { MemberRow } from '@/dal/members'
+import { hasSignedIn, loginNote, type MemberLogin } from '@/lib/utils/member-invites'
 import { InviteMemberButton, type RoleOption } from './invite-member-dialog'
 import { membersText, RolePill, StatusPill } from './member-styles'
+import { SendInviteDialog } from './send-invite-dialog'
 
 type SortKey = 'name' | 'number' | 'role' | 'status' | 'email'
 type SortDir = 'asc' | 'desc'
@@ -21,13 +23,28 @@ export function MembersTable({
   base,
   canInvite,
   roleTypes,
+  logins = [],
+  joinRequests = 0,
 }: {
   members: MemberRow[]
   base: string
   canInvite: boolean
   roleTypes: RoleOption[]
+  /** each member's sign-in state; only the group's admins are given it */
+  logins?: MemberLogin[]
+  /** requests to join that are waiting for an admin */
+  joinRequests?: number
 }) {
   const [search, setSearch] = useState('')
+  const [notSignedInOnly, setNotSignedInOnly] = useState(false)
+  const [inviting, setInviting] = useState<MemberRow | null>(null)
+  const loginOf = useMemo(() => new Map(logins.map((l) => [l.person_id, l])), [logins])
+  const notSignedIn = useMemo(
+    () =>
+      new Set(members.filter((m) => !hasSignedIn(loginOf.get(m.person_id))).map((m) => m.person_id))
+        .size,
+    [members, loginOf]
+  )
   const [roleId, setRoleId] = useState<string | null>(null)
   const [sortKey, setSortKey] = useState<SortKey>('name')
   const [sortDir, setSortDir] = useState<SortDir>('asc')
@@ -56,6 +73,7 @@ export function MembersTable({
     const q = search.trim().toLowerCase()
     return members.filter((m) => {
       if (roleId && m.role_type.id !== roleId) return false
+      if (notSignedInOnly && hasSignedIn(loginOf.get(m.person_id))) return false
       if (!q) return true
       return (
         m.person.full_name.toLowerCase().includes(q) ||
@@ -66,7 +84,7 @@ export function MembersTable({
         m.status_definition.name.toLowerCase().includes(q)
       )
     })
-  }, [members, search, roleId])
+  }, [members, search, roleId, notSignedInOnly, loginOf])
 
   const sorted = useMemo(() => {
     const dir = sortDir === 'asc' ? 1 : -1
@@ -101,7 +119,7 @@ export function MembersTable({
     })
   }, [filtered, sortKey, sortDir])
 
-  const narrowed = search.trim() !== '' || roleId !== null
+  const narrowed = search.trim() !== '' || roleId !== null || notSignedInOnly
   const sortProps = { current: sortKey, dir: sortDir, onSort: toggleSort }
 
   return (
@@ -115,11 +133,22 @@ export function MembersTable({
             {membersText(members.length)} · Select someone to see their profile.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Link href={`${base}/members/family-lines`} className={`${PILL} ${PILL_QUIET} gap-1.5`}>
             <GitBranch size={14} aria-hidden="true" />
             Family lines
           </Link>
+          {canInvite && (
+            <Link href={`${base}/members/requests`} className={`${PILL} ${PILL_QUIET} gap-1.5`}>
+              <Inbox size={14} aria-hidden="true" />
+              Requests to join
+              {joinRequests > 0 && (
+                <span className="rounded-full bg-brand px-1.5 text-[11px] leading-5 font-semibold text-brand-foreground tabular-nums">
+                  {joinRequests}
+                </span>
+              )}
+            </Link>
+          )}
           {canInvite && <InviteMemberButton roleTypes={roleTypes} />}
         </div>
       </div>
@@ -162,6 +191,16 @@ export function MembersTable({
               </button>
             ))}
           </div>
+        )}
+        {canInvite && notSignedIn > 0 && (
+          <button
+            type="button"
+            aria-pressed={notSignedInOnly}
+            onClick={() => setNotSignedInOnly(!notSignedInOnly)}
+            className={`${FILTER} ${notSignedInOnly ? 'bg-warning/15 text-foreground' : 'text-muted-foreground hover:bg-accent'}`}
+          >
+            Has not signed in <span className="font-normal opacity-70">{notSignedIn}</span>
+          </button>
         )}
         {narrowed && (
           <span className="ml-auto text-xs text-muted-foreground" aria-live="polite">
@@ -208,6 +247,11 @@ export function MembersTable({
                   className="hidden md:table-cell"
                   {...sortProps}
                 />
+                {canInvite && notSignedIn > 0 && (
+                  <th className="px-3 py-2.5">
+                    <span className="sr-only">Invite</span>
+                  </th>
+                )}
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -234,6 +278,11 @@ export function MembersTable({
                             &ldquo;{m.person.nickname}&rdquo;
                           </span>
                         )}
+                        {canInvite && loginNote(loginOf.get(m.person_id)) && (
+                          <span className="block text-xs font-medium text-warning">
+                            {loginNote(loginOf.get(m.person_id))}
+                          </span>
+                        )}
                       </span>
                     </Link>
                   </td>
@@ -249,11 +298,32 @@ export function MembersTable({
                   <td className="hidden px-5 py-3 text-[13px] text-muted-foreground md:table-cell">
                     {m.chapter_email ?? m.person.school_email}
                   </td>
+                  {canInvite && notSignedIn > 0 && (
+                    <td className="px-3 py-3 text-right">
+                      {!hasSignedIn(loginOf.get(m.person_id)) && (
+                        <button
+                          type="button"
+                          onClick={() => setInviting(m)}
+                          className={`${PILL} ${PILL_QUIET} h-8 gap-1.5 px-3 text-[13px] whitespace-nowrap`}
+                        >
+                          <Send size={13} aria-hidden="true" />
+                          <span className="max-md:sr-only">Invite link</span>
+                        </button>
+                      )}
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
+      )}
+      {inviting && (
+        <SendInviteDialog
+          person={inviting.person}
+          hasOpenInvite={loginOf.get(inviting.person_id)?.invite_expires_at != null}
+          onClose={() => setInviting(null)}
+        />
       )}
     </div>
   )

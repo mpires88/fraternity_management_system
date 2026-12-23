@@ -259,6 +259,7 @@ export type Database = {
           expires_at: string
           group_id: string
           id: string
+          kind: string
           person_id: string
           token: string
         }
@@ -270,6 +271,7 @@ export type Database = {
           expires_at?: string
           group_id: string
           id?: string
+          kind?: string
           person_id: string
           token?: string
         }
@@ -281,6 +283,7 @@ export type Database = {
           expires_at?: string
           group_id?: string
           id?: string
+          kind?: string
           person_id?: string
           token?: string
         }
@@ -1196,6 +1199,45 @@ export type Database = {
           },
         ]
       }
+      group_join_links: {
+        Row: {
+          enabled: boolean
+          group_id: string
+          token: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          enabled?: boolean
+          group_id: string
+          token?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          enabled?: boolean
+          group_id?: string
+          token?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "group_join_links_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: true
+            referencedRelation: "groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "group_join_links_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "persons"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       group_memberships: {
         Row: {
           chapter_email: string | null
@@ -1724,6 +1766,91 @@ export type Database = {
             columns: ["room_id"]
             isOneToOne: false
             referencedRelation: "rooms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      join_requests: {
+        Row: {
+          big_name: string | null
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          email: string
+          full_name: string
+          grad_year: number | null
+          group_id: string
+          id: string
+          initiation_year: number | null
+          matched_person_id: string | null
+          member_number: string | null
+          name_in_school: string | null
+          note: string | null
+          old_personal_email: string | null
+          old_school_email: string | null
+          phone: string | null
+          status: string
+        }
+        Insert: {
+          big_name?: string | null
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          email: string
+          full_name: string
+          grad_year?: number | null
+          group_id: string
+          id?: string
+          initiation_year?: number | null
+          matched_person_id?: string | null
+          member_number?: string | null
+          name_in_school?: string | null
+          note?: string | null
+          old_personal_email?: string | null
+          old_school_email?: string | null
+          phone?: string | null
+          status?: string
+        }
+        Update: {
+          big_name?: string | null
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          email?: string
+          full_name?: string
+          grad_year?: number | null
+          group_id?: string
+          id?: string
+          initiation_year?: number | null
+          matched_person_id?: string | null
+          member_number?: string | null
+          name_in_school?: string | null
+          note?: string | null
+          old_personal_email?: string | null
+          old_school_email?: string | null
+          phone?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "join_requests_decided_by_fkey"
+            columns: ["decided_by"]
+            isOneToOne: false
+            referencedRelation: "persons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "join_requests_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "join_requests_matched_person_id_fkey"
+            columns: ["matched_person_id"]
+            isOneToOne: false
+            referencedRelation: "persons"
             referencedColumns: ["id"]
           },
         ]
@@ -5203,6 +5330,10 @@ export type Database = {
         }
         Returns: Json
       }
+      decide_join_request: {
+        Args: { p_action: string; p_person_id?: string; p_request_id: string }
+        Returns: string
+      }
       decide_requirement_change: {
         Args: { p_approve: boolean; p_note?: string; p_proposal_id: string }
         Returns: string
@@ -5256,10 +5387,19 @@ export type Database = {
         Returns: Json
       }
       get_event_roster: { Args: { p_event_id: string }; Returns: Json }
+      get_join_link_info: { Args: { p_token: string }; Returns: Json }
       get_meeting_agenda: { Args: { p_event_id: string }; Returns: Json }
       get_meeting_arrivals: { Args: { p_event_id: string }; Returns: Json }
       get_meeting_minutes: { Args: { p_event_id: string }; Returns: Json }
       get_meeting_motions: { Args: { p_event_id: string }; Returns: Json }
+      get_member_login_states: {
+        Args: { p_group_id: string }
+        Returns: {
+          invite_expires_at: string
+          person_id: string
+          state: string
+        }[]
+      }
       get_minutes_approval: { Args: { p_event_id: string }; Returns: Json }
       get_minutes_deadline: { Args: { p_event_id: string }; Returns: Json }
       get_minutes_waiting: { Args: { p_event_id: string }; Returns: Json }
@@ -5342,6 +5482,14 @@ export type Database = {
         Args: { p_child_group_id: string }
         Returns: boolean
       }
+      issue_member_invite: {
+        Args: { p_email?: string; p_group_id: string; p_person_id: string }
+        Returns: string
+      }
+      issue_recovery_link: {
+        Args: { p_email: string; p_group_id: string; p_person_id: string }
+        Returns: string
+      }
       late_counts_as_present: { Args: { p_group_id: string }; Returns: boolean }
       lottery_turn_open: { Args: { p_entrant_id: string }; Returns: boolean }
       make_core_position: {
@@ -5373,6 +5521,7 @@ export type Database = {
         Args: { p_item_id: string; p_passing: string; p_secret: boolean }
         Returns: string
       }
+      person_login_state: { Args: { p_person_id: string }; Returns: string }
       position_holder_ids: {
         Args: { p_position_id: string }
         Returns: string[]
@@ -5549,6 +5698,10 @@ export type Database = {
         }
         Returns: number
       }
+      set_join_link: {
+        Args: { p_action: string; p_group_id: string }
+        Returns: Json
+      }
       set_meeting_times: {
         Args: {
           p_adjourned_at: string
@@ -5589,6 +5742,10 @@ export type Database = {
           p_page_path?: string
           p_user_agent?: string
         }
+        Returns: string
+      }
+      submit_join_request: {
+        Args: { p: Json; p_token: string }
         Returns: string
       }
       sync_requirement_assignments: {

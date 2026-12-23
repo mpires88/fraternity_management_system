@@ -802,3 +802,56 @@ export async function notifyReviewDecided(
     href: await resolveHref(supabase, groupId, featurePath),
   })
 }
+
+/**
+ * Tells a group's admins that someone asked to join through the open link.
+ * The sender has no account, so this is always called with the
+ * service-role client. The title names nobody: what a stranger typed into
+ * a public form does not belong in a notification.
+ */
+export async function notifyJoinRequest(admin: DbClient, groupId: string, adminIds: string[]) {
+  if (adminIds.length === 0) return
+  const href = await resolveHref(admin, groupId, '/members/requests')
+  await insertNotifications(
+    admin,
+    adminIds.map((pid) => ({
+      person_id: pid,
+      group_id: groupId,
+      type: NOTIFICATION_TYPES.JOIN_REQUEST,
+      group_key: `${NOTIFICATION_TYPES.JOIN_REQUEST}:${groupId}`,
+      title: 'Someone asked to join. Review their request.',
+      href,
+    }))
+  )
+}
+
+/**
+ * Tells the member and the group's other admins that a recovery link was
+ * made for the member's sign-in. Service-role client: the admin who made
+ * it cannot write someone else's notification, and should not be the only
+ * one who knows.
+ */
+export async function notifyRecoveryLinkMade(
+  admin: DbClient,
+  groupId: string,
+  memberId: string,
+  personIds: string[]
+) {
+  if (personIds.length === 0) return
+  const { data } = await admin.from('persons').select('full_name').eq('id', memberId).maybeSingle()
+  const name = data?.full_name ?? 'a member'
+  const href = await resolveHref(admin, groupId, `/members/${memberId}`)
+  await insertNotifications(
+    admin,
+    personIds.map((pid) => ({
+      person_id: pid,
+      group_id: groupId,
+      type: NOTIFICATION_TYPES.ACCOUNT_RECOVERY,
+      title:
+        pid === memberId
+          ? 'An officer made a link to reset your sign-in. If you did not ask for it, tell another officer.'
+          : `A link to reset ${name}'s sign-in was made`,
+      href,
+    }))
+  )
+}

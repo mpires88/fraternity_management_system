@@ -2,13 +2,25 @@
 
 import { createOptionalAuthAction } from '@/actions/utils/action-helpers'
 import {
+  type ClaimTokenRow,
+  createLoginDal,
+  deleteLoginDal,
   getClaimTokenDal,
+  hasLoginBeenUsedDal,
   isAuthUserLinkedDal,
   linkPersonToAuthUserDal,
   markClaimTokenClaimedDal,
+  spendClaimTokenDal,
+  takeOverLoginDal,
 } from '@/dal/claims'
 import { createServiceRoleClient as makeAdminClient } from '@/lib/supabase/service-role'
 import { publicGroupName } from '@/lib/utils/group-names'
+import {
+  acceptedInviteEmails,
+  INVITE_EMAIL_REFUSED,
+  isAcceptedInviteEmail,
+} from '@/lib/utils/member-invites'
+import { acceptInviteSchema } from '@/lib/validations/member'
 
 export type ClaimTokenInfo = {
   personName: string
@@ -17,6 +29,8 @@ export type ClaimTokenInfo = {
   groupContext: string | null
   expired: boolean
   claimed: boolean
+  /** recovery: resets the sign-in of someone who already has an account */
+  kind: 'invite' | 'recovery'
 }
 
 /**
@@ -52,7 +66,95 @@ export const getClaimTokenInfo = createOptionalAuthAction(
       groupContext: row.groupIsPrimary ? null : chapter,
       expired: new Date(row.expires_at) < new Date(),
       claimed: row.claimed_at != null,
+      kind: row.kind,
     } satisfies ClaimTokenInfo
+  }
+)
+
+/** The invite's own email and the two on the profile it is for. */
+function emailsFor(row: ClaimTokenRow): string[] {
+  return acceptedInviteEmails({
+    invite: row.email,
+    school: row.personSchoolEmail,
+    personal: row.personPersonalEmail,
+  })
+}
+
+/**
+ * "Create my account" on the invitation page. The link plus one of the
+ * emails the chapter holds for the person is what proves who they are, so
+ * the account is made (or, for a login the roster import made that nobody
+ * has ever used, handed over) on the server and needs no confirmation
+ * email. A login that has been used is never touched.
+ */
+export const acceptInvite = createOptionalAuthAction(
+  async (_supabase, _user, input: { token: string; email: string; password: string }) => {
+    const parsed = acceptInviteSchema.safeParse(input)
+    if (!parsed.success) {
+      return { error: parsed.error.issues[0]?.message ?? 'Check your email and password.' }
+    }
+    const { token, password } = parsed.data
+    const email = parsed.data.email.toLowerCase()
+    const admin = makeAdminClient()
+
+    const row = await getClaimTokenDal(admin, token)
+    if (!row) return { error: 'Invalid or expired invite link' }
+    if (row.claimed_at) return { error: 'This invite has already been used' }
+    if (new Date(row.expires_at) < new Date()) return { error: 'This invite has expired' }
+    if (row.kind === 'recovery') {
+      // Resets a login that HAS been used, so it is stricter than an
+      // invite: only the email the admin addressed it to.
+      if (
+        !isAcceptedInviteEmail(
+          email,
+          acceptedInviteEmails({ invite: row.email, school: null, personal: null })
+        )
+      ) {
+        return {
+          error:
+            'That is not the email this link was made for. Use the email you gave your officer.',
+        }
+      }
+      if (!row.personAuthUserId) return { error: 'Invalid or expired link' }
+      if (!(await spendClaimTokenDal(admin, row.id))) {
+        return { error: 'This link has already been used' }
+      }
+      if (!(await takeOverLoginDal(admin, row.personAuthUserId, email, password))) {
+        return {
+          error:
+            'We could not reset your sign-in. That email may belong to another account. Ask an officer for a new link.',
+        }
+      }
+      return { success: true }
+    }
+
+    if (!isAcceptedInviteEmail(email, emailsFor(row))) return { error: INVITE_EMAIL_REFUSED }
+
+    if (row.personAuthUserId) {
+      if (await hasLoginBeenUsedDal(admin, row.personAuthUserId)) {
+        return {
+          error:
+            'This profile already has an account that has been used. Go to sign in and choose "Forgot your password?".',
+        }
+      }
+      if (!(await spendClaimTokenDal(admin, row.id))) {
+        return { error: 'This invite has already been used' }
+      }
+      if (!(await takeOverLoginDal(admin, row.personAuthUserId, email, password))) {
+        return { error: 'We could not set up your account. Ask an officer for a new link.' }
+      }
+      return { success: true }
+    }
+
+    const created = await createLoginDal(admin, email, password)
+    if ('problem' in created) return { error: created.problem }
+    const linked = await linkPersonToAuthUserDal(admin, row.person_id, created.id)
+    if (!linked) {
+      await deleteLoginDal(admin, created.id)
+      return { error: 'This invite has already been used' }
+    }
+    await spendClaimTokenDal(admin, row.id)
+    return { success: true }
   }
 )
 
@@ -79,13 +181,15 @@ export const claimRecord = createOptionalAuthAction(
       return { error: 'This invite has expired' }
     }
 
+    // A recovery link resets a sign-in; it never attaches another account.
+    if (tokenRow.kind === 'recovery') {
+      return { error: 'This link resets a sign-in. Sign out, then open it again.' }
+    }
+
     // Bind the invite to the invited email — without this, anyone holding a
     // leaked token could attach any account to this member record.
-    if ((user.email ?? '').toLowerCase() !== tokenRow.email.toLowerCase()) {
-      return {
-        error:
-          'This invite was issued to a different email address. Sign in with the invited email, or ask your chapter admin to reissue the invite.',
-      }
+    if (!isAcceptedInviteEmail(user.email ?? '', emailsFor(tokenRow))) {
+      return { error: INVITE_EMAIL_REFUSED }
     }
 
     if (await isAuthUserLinkedDal(admin, user.id)) {

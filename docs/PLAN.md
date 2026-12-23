@@ -6,6 +6,177 @@ this document wins.
 
 ## Progress
 
+- **2026-12-23 — Phase 24 screens walked through signed in on the LOCAL
+  database; three faults found and fixed** (user "yes"). Made-up people
+  only ("Pat Roster", "Alex Alum"); nothing emailed, by design.
+  - **Invite links did not open** ("This invitation didn't work" for a
+    good link). `claim_tokens` has two links to `persons` (`person_id`,
+    `created_by`), so the lookup's `persons(...)` embed was ambiguous and
+    failed. Named the relationship in `getClaimTokenDal`. **`main` has the
+    same lookup and the same two links, so invite links on the live site
+    are very likely broken until this reaches `main`.**
+  - **Changing the sign-in email signed the person out on every device.**
+    The password probe in `isPasswordCorrectDal` ended with a global
+    sign-out; now `scope: 'local'`.
+  - **The invite page signed in from the browser**, which the page's
+    content policy blocks on the local stack; it now signs in through
+    `POST /api/auth/login` like the sign-in page.
+  - Seen working after the fixes: invite link from the Members page →
+    wrong email refused → account made → lands signed in; link used twice
+    says "already used"; join link on → request sent signed out (trap
+    field hidden) → admins notified → suggested profile → linked, invite
+    link shown; recovery button only for a platform admin, blocked until
+    the box is ticked, old email stops working, member and other admins
+    notified; sign-in email change refuses a wrong password and keeps the
+    session.
+  - Not checked: "I already have an account", declining a request, making
+    a new join address, phone width.
+  - Checks: `npm run check` 624 tests. Not in production; not pushed.
+- **2026-12-23 — main merged in (meetings fixes, feedback, calendar sync,
+  seed); the five Phase 24 migrations renumbered to `20261222000004`–`08`;
+  applied to the LOCAL database only; types regenerated** (user "yes").
+  `…03` was taken by the calendar feed already in production; the five
+  files were in no database. Old → new: 03 member_invites → 04, 04
+  join_requests → 05, 05 join_request_notice → 06, 06 account_recovery →
+  07, 07 recovery_platform_admin_only → 08.
+  - Public key: none of the eight Phase 24 functions is executable by
+    `anon` (confirmed locally). `person_login_state`, `get_join_link_info`
+    and `submit_join_request` are closed to signed-in callers too (the
+    server calls them).
+  - Checks: `npm run check` 624 tests; `npm run test:rls` 45; offline suite
+    1117 passed, 0 failed, both modes. Not in production. Not looked at in
+    the app.
+
+- **2026-12-23 — `docs/FUTURE.md` added** (user request): a list of
+  possible future projects. Ideas only; nothing in it is to be built
+  until it moves into this plan or the user asks. Docs only, no checks
+  run.
+
+- **2026-12-23 — Phase 24.4b: recovery links are for platform admins
+  only — MIGRATION NOT YET PUSHED.** User decision ("let's keep it to
+  platform admins for now").
+  `supabase/migrations/20261222000008_recovery_platform_admin_only.sql`:
+  `issue_recovery_link` requires `is_platform_admin()`;
+  `get_member_login_states` and `issue_member_invite` also answer a
+  platform admin (who browses groups without being an admin of them).
+  The action asserts platform admin; the "Sign-in recovery" button on a
+  member's profile shows only to platform admins. Chapter admins keep
+  the invite link for members who have never signed in. The member and
+  the group's admins are still told when a link is made. Checks: offline
+  RLS suite 1088/1088 (4 new); `npm run check` green. NOT checked:
+  signed in.
+
+- **2026-12-23 — Phase 24.4: members who lost the email on their
+  account — MIGRATION NOT YET PUSHED.**
+  `supabase/migrations/20261222000007_account_recovery.sql`.
+  - Still signed in: My settings → "Sign-in email" shows the email they
+    sign in with and lets them change it (new email twice + their
+    password, checked server-side with a throwaway client; set through
+    the auth admin API, no confirmation email). `actions/account.action.ts`,
+    `dal/account.ts`, `components/my-settings/sign-in-email-card.tsx`.
+  - Locked out: a group admin makes a recovery link from the member's
+    profile ("Sign-in recovery"; `components/members/sign-in-help.tsx`,
+    which shows "Invite link" instead for someone who never signed in).
+    `claim_tokens.kind` (`invite` | `recovery`),
+    `issue_recovery_link(group, person, email)`: admins only, not for
+    yourself, only for a current member who has signed in, new email
+    required, 3 days, single use, replaces earlier open links. Accepting
+    it (`acceptInvite`) sets that email and a new password on the
+    member's existing account; only the email the admin typed is
+    accepted. `claimRecord` refuses recovery links.
+  - Safeguards, since whoever uses the link takes over the sign-in: the
+    admin must tick "I have checked this is <name>"; the member and the
+    group's other admins get a notification (`account_recovery`, service
+    role) each time a link is made; the token row records who made it.
+  - Defaults the user can overrule: chapter admins (not only platform
+    admins) may make recovery links.
+  - Checks: offline RLS suite 1084/1084 (10 new,
+    `zz_member_recovery.test.sql`); `npm run check` green; sample-data
+    screenshots. NOT checked: anything that calls Supabase auth (the
+    password check, changing an email, accepting a recovery link) — try
+    in the test tenant first. Not done: signing the old sessions out
+    when a recovery link is used.
+
+- **2026-12-23 — Phase 24.3: admins are notified of a request to join —
+  MIGRATION NOT YET PUSHED.**
+  `supabase/migrations/20261222000006_join_request_notice.sql`
+  (`get_join_link_info` also returns the group id; `submit_join_request`
+  answers `again` for an email that already has a request waiting).
+  `notifyJoinRequest` (service role, addressed to the group, to its
+  full-access members; type `join_request`; links to
+  `/members/requests`; the title names nobody, since the text comes from
+  a public form). Repeat requests from one email do not notify again;
+  several requests collapse into one line in the bell. Checks: offline
+  RLS suite 1074/1074; `npm run check` green. NOT checked: the
+  notification actually arriving (needs the hosted database).
+
+- **2026-12-22 — Phase 24.2: the group's open join link and requests to
+  join — MIGRATION NOT YET PUSHED.** Branch `claude/member-invites`.
+  `supabase/migrations/20261222000005_join_requests.sql`.
+  - For members and alumni who cannot be reached by an email on file.
+    Admins turn on one shared link (`/join/<token>`, public). The visitor
+    fills in a form (name, current email, and whatever they remember) and
+    is told only "an officer will review this" — never whether a profile
+    matched. No account is made at this point.
+  - Admins review at `/members/requests` (linked from the Members page,
+    with a count): each request shows up to three roster profiles nobody
+    has signed in to, scored and with reasons, plus a roster search; they
+    link it to a profile or decline. Linking issues a 24.1 invite link
+    addressed to the email the person gave, which the admin sends.
+  - **User decisions:** only chapter admins decide; a request can only be
+    linked to an existing profile or declined (never makes a profile);
+    every request waits for an admin, however strong the match.
+  - `group_join_links`, `join_requests` (select: group admins; no direct
+    writes); `set_join_link`, `decide_join_request` (admins),
+    `get_join_link_info`, `submit_join_request` (service role; 30 requests
+    a day per link, one waiting request per email, hidden robot field).
+    Scoring is pure TypeScript: `lib/utils/join-requests.ts` (+ tests).
+    `dal/join-requests.ts`, `actions/members/join-requests.action.ts`,
+    `components/join/join-request-form.tsx`,
+    `components/members/join-requests-manager.tsx`; `/join/` added to the
+    public paths in `middleware.ts`.
+  - Changed from the design discussed: the visitor does not create an
+    account before asking (fewer stray accounts; the email is proven when
+    they use the link sent to it). **Confirmed by the user 2026-12-22.**
+  - Checks: offline RLS suite 1073/1073 (21 new,
+    `zz_member_join_requests.test.sql`); `npm run check` green;
+    sample-data screenshots. NOT checked: signed in; the public form
+    against the hosted database.
+  - Not built: telling the person they were declined; an email sent by
+    the site (admins still copy links by hand).
+
+- **2026-12-22 — Phase 24.1: invite members whose profile already
+  exists — MIGRATION NOT YET PUSHED.** Branch `claude/member-invites`
+  (from `claude/calendar-sync`).
+  `supabase/migrations/20261222000004_member_invites.sql`.
+  - Problem: a roster profile nobody can sign in to (no login, or a
+    login the roster import made whose password was never given out) had
+    no way in: admins could not see which profiles those were, could not
+    re-issue a link ("already a member"), and the link took one email only.
+  - `get_member_login_states(group)` (admins only: none / never /
+    signed_in + open invite), `issue_member_invite(group, person, email?)`
+    (admins; refuses someone who has signed in; earlier unused links for
+    the person expire), `person_login_state` (service role).
+  - Accepting: new `acceptInvite` action. The link plus one of the
+    invite's email / the profile's school email / personal email makes
+    the account server-side (no confirmation email), or hands over a
+    never-used import login (email + password set). A login that has
+    been used is never touched. The existing-account path
+    (`claimRecord`) accepts the same three emails.
+  - UI: Members page, admins only: "Has not signed in" under the name, a
+    filter with a count, and an "Invite link" button per row
+    (`components/members/send-invite-dialog.tsx`). Nothing is emailed.
+  - Checks: offline RLS suite 1052/1052 (15 new,
+    `zz_member_invites.test.sql`; `auth.users.last_sign_in_at` added to
+    the test bootstrap); `npm run check` green; sample-data screenshots.
+    NOT checked: `acceptInvite` end to end (it calls Supabase's auth
+    admin API: create user, update user, delete user) — test with a
+    test-tenant profile before using on a real member.
+  - **User decisions for 24.2 (the chapter's open link for alumni):**
+    only chapter admins approve; every alumnus is assumed to be in the
+    roster already, so no "create a new profile" from a request; build
+    after 24.1. Open: whether an exact stored-email match links without
+    approval (the user's "no" was ambiguous — ask).
 - **2026-12-23 — Phase 23.1 "Sync to my calendar" dialog looked at signed
   in (user: "chrome is back, do the screen check"); nothing changed in
   code.** Production build on :3101, local database, as Test Officer, at

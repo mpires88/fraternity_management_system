@@ -55,6 +55,7 @@ export async function middleware(request: NextRequest) {
     pathname.startsWith('/login') ||
     pathname.startsWith('/invite/') ||
     pathname.startsWith('/claim/') ||
+    pathname.startsWith('/join/') ||
     pathname.startsWith('/reset-password') ||
     pathname.startsWith('/update-password')
 

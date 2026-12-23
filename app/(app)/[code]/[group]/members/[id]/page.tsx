@@ -2,6 +2,7 @@ import { notFound, redirect } from 'next/navigation'
 import { MemberProfileView } from '@/components/members/member-profile-view'
 import { getGroupContext } from '@/dal/group-context'
 import { getRoleTypeOptionsDal, getStatusOptionsDal } from '@/dal/lookups'
+import { getMemberLoginStatesDal } from '@/dal/members'
 import { getPersonAddressesDal } from '@/dal/person-addresses'
 import { getPersonProfile } from '@/dal/person-profile'
 import { createClient, getAuthUser } from '@/lib/supabase/server'
@@ -32,11 +33,13 @@ export default async function MemberProfilePage({
   const isAdmin = perms.access_level === 'full'
   const today = dateInTimeZone()
 
-  const [roleTypes, statusDefs, addresses] = await Promise.all([
+  const [roleTypes, statusDefs, addresses, logins] = await Promise.all([
     getRoleTypeOptionsDal(supabase, ctx.group.id),
     getStatusOptionsDal(supabase, ctx.group.id),
     isSelf || isAdmin ? getPersonAddressesDal(supabase, id, today) : null,
+    isAdmin && !isSelf ? getMemberLoginStatesDal(supabase, ctx.group.id) : [],
   ])
+  const login = logins.find((l) => l.person_id === profile.id)
 
   return (
     <div className="p-4 md:p-8 max-w-[1240px] mx-auto">
@@ -51,6 +54,10 @@ export default async function MemberProfilePage({
         }
         addresses={addresses}
         today={today}
+        canRecover={ctx.isPlatformAdmin}
+        login={
+          login ? { state: login.state, hasOpenInvite: login.invite_expires_at != null } : null
+        }
       />
     </div>
   )
