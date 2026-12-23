@@ -66,6 +66,11 @@ code, so a few may be partly built already.
   excuses and review decisions across semesters.
 - **Risk management forms.** Event registration, guest lists and incident
   reports.
+- **Campus leadership positions.** Track the positions members hold
+  outside the chapter, such as club president or class secretary: the
+  organization, the title and the terms held. Open questions: whether
+  members enter their own or an officer does, whether an entry needs
+  confirming, and where it shows (profile, semester report, national).
 - **Scholarship tracking.** GPA requirements and study hours, with
   careful privacy rules.
 - **Phone app or home-screen install.** Push notifications instead of
