@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { Resend } from 'resend'
+import { runMinutesRemindersDal } from '@/dal/meetings'
 import { resolveGroupSettingsDal } from '@/dal/platform-settings'
 import { runReviewReferralsDal } from '@/dal/requirement-review'
 import { EMAIL_FROM, NOTIFICATION_TYPES } from '@/lib/constants/notifications'
@@ -28,6 +29,9 @@ export async function GET(request: Request) {
   // review committee, and tell the people concerned (in the app only).
   const referred = await runReviewReferralsDal(supabase, null)
 
+  // Phase 21.6: minutes nearing or past their publishing deadline.
+  const minutes = await runMinutesRemindersDal(supabase)
+
   const now = new Date()
   // due_at is a timestamptz — compare instants, not UTC date strings.
   const threeDaysOut = new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000).toISOString()
@@ -40,7 +44,7 @@ export async function GET(request: Request) {
     .lte('requirements.due_at', threeDaysOut)
 
   if (!dueSoon || dueSoon.length === 0) {
-    return NextResponse.json({ notified: 0, emailed: 0, referred })
+    return NextResponse.json({ notified: 0, emailed: 0, referred, minutes })
   }
 
   const { data: existingNotifs } = await supabase
@@ -194,5 +198,7 @@ export async function GET(request: Request) {
   return NextResponse.json({
     notified: toNotify.length,
     emailed: emailedCount,
+    referred,
+    minutes,
   })
 }

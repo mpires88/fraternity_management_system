@@ -54,6 +54,13 @@ export const markAttendanceSchema = z
 
 export const eventIdSchema = z.object({ eventId: z.string().uuid() })
 
+export const attendanceTimeSchema = z.object({
+  eventId: z.string().uuid(),
+  personId: z.string().uuid(),
+  what: z.enum(['late', 'left']),
+  on: z.boolean(),
+})
+
 export const checkInSchema = z.object({
   eventId: z.string().uuid(),
   code: z.string().trim().min(1, 'Enter the code').max(20),

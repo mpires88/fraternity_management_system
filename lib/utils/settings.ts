@@ -115,6 +115,26 @@ export const SETTINGS_REGISTRY: SettingDefinition[] = [
     lockable: false,
     national: false,
   },
+  // Phase 21.1: days after a meeting ends that the note-taker has to
+  // publish the minutes (0 = no deadline). The chapter's own call.
+  {
+    key: 'general.minutes_publish_days',
+    label: 'Days to publish minutes after a meeting',
+    lockable: false,
+    national: false,
+  },
+  {
+    key: 'general.agenda_request_hours',
+    label: 'Hours before a meeting that agenda requests close',
+    lockable: false,
+    national: false,
+  },
+  {
+    key: 'general.late_counts_as_present',
+    label: 'A late arrival counts as present',
+    lockable: false,
+    national: false,
+  },
 ]
 
 export type TierValues = {
@@ -636,4 +656,47 @@ export function reviewGraceDays(effective: EffectiveSettings | null | undefined)
     value <= MAX_REVIEW_GRACE_DAYS
     ? value
     : DEFAULT_REVIEW_GRACE_DAYS
+}
+
+/*
+ * Phase 21.1: the publishing deadline for minutes. The group's own setting;
+ * the database reads the same stored value (`minutes_publish_days`,
+ * migration 20261221000019).
+ */
+export const DEFAULT_MINUTES_PUBLISH_DAYS = 3
+export const MAX_MINUTES_PUBLISH_DAYS = 30
+
+/** Days after a meeting ends that the note-taker has to publish; 0 = no deadline. */
+export function minutesPublishDays(effective: EffectiveSettings | null | undefined): number {
+  const resolved = effective?.['general.minutes_publish_days']
+  const value = resolved?.source === 'group' ? resolved.value : undefined
+  return typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= 0 &&
+    value <= MAX_MINUTES_PUBLISH_DAYS
+    ? value
+    : DEFAULT_MINUTES_PUBLISH_DAYS
+}
+
+/**
+ * Does arriving late at a meeting count as present for attendance-rate
+ * requirements. The group's own setting; the database reads the same stored
+ * value (`late_counts_as_present`).
+ */
+export function lateCountsAsPresent(effective: EffectiveSettings | null | undefined): boolean {
+  const resolved = effective?.['general.late_counts_as_present']
+  return !(resolved?.source === 'group' && resolved.value === false)
+}
+
+/**
+ * Hours before a meeting at which members' requests for agenda time close
+ * (0 = open until it starts). The group's own setting; the database reads
+ * the same stored value (`agenda_request_hours`, default 24).
+ */
+export function agendaRequestHours(effective: EffectiveSettings | null | undefined): number {
+  const resolved = effective?.['general.agenda_request_hours']
+  const value = resolved?.source === 'group' ? resolved.value : null
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 168
+    ? value
+    : 24
 }

@@ -25,6 +25,8 @@ type Props = {
   access: EventAccess
   /** the viewer's own attendance, by event id */
   myAttendance: Record<string, AttendanceStatus>
+  /** the events that have an agenda */
+  agendaEventIds: string[]
   /** the Events page address, for the attendance screen links */
   baseHref: string
 }
@@ -106,7 +108,14 @@ const FIELD_LABEL = 'px-3.5 text-[11px] font-semibold uppercase tracking-wide te
 const NAV_BUTTON =
   'w-9 h-9 grid place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground transition-colors'
 
-export function EventsCalendar({ events, categories, access, myAttendance, baseHref }: Props) {
+export function EventsCalendar({
+  events,
+  categories,
+  access,
+  myAttendance,
+  agendaEventIds,
+  baseHref,
+}: Props) {
   const [view, setView] = useState<ViewMode>('list')
   // null = closed, 'new' = a new event, otherwise the event being edited.
   const [formFor, setFormFor] = useState<EventWithCategory | 'new' | null>(null)
@@ -290,7 +299,10 @@ export function EventsCalendar({ events, categories, access, myAttendance, baseH
           event={selectedEvent}
           myStatus={myAttendance[selectedEvent.id] ?? null}
           canRun={canRunCategory(access, selectedEvent.category_id)}
-          attendanceHref={`${baseHref}/${selectedEvent.id}`}
+          agendaHref={
+            agendaEventIds.includes(selectedEvent.id) ? `${baseHref}/${selectedEvent.id}` : null
+          }
+          attendanceHref={`${baseHref}/${selectedEvent.id}?view=attendance`}
           onEdit={() => {
             setFormFor(selectedEvent)
             setSelectedEvent(null)
@@ -738,6 +750,7 @@ function EventDetail({
   event,
   myStatus,
   canRun,
+  agendaHref,
   attendanceHref,
   onEdit,
   onClose,
@@ -745,6 +758,7 @@ function EventDetail({
   event: EventWithCategory
   myStatus: AttendanceStatus | null
   canRun: boolean
+  agendaHref: string | null
   attendanceHref: string
   onEdit: () => void
   onClose: () => void
@@ -820,8 +834,16 @@ function EventDetail({
               </button>
             )}
             {canRun && takesAttendance && (
-              <Link href={attendanceHref} className={`${PILL} ${PILL_BRAND}`}>
+              <Link
+                href={attendanceHref}
+                className={`${PILL} ${agendaHref ? PILL_QUIET : PILL_BRAND}`}
+              >
                 Take attendance
+              </Link>
+            )}
+            {agendaHref && (
+              <Link href={agendaHref} className={`${PILL} ${PILL_BRAND}`}>
+                View agenda
               </Link>
             )}
             <button type="button" onClick={onClose} className={`${PILL} ${PILL_QUIET}`}>

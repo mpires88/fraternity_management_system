@@ -45,6 +45,10 @@ export const groupGeneralSettingsSchema = z
     // Phase 20.10: the review committee (absent = off) and its grace period
     review_committee_subgroup_id: z.string().uuid().optional(),
     review_grace_days: z.number().int().min(0).max(60).optional(),
+    // Phase 21.1: days to publish minutes after a meeting (0 = no deadline)
+    minutes_publish_days: z.number().int().min(0).max(30).optional(),
+    late_counts_as_present: z.boolean().optional(),
+    agenda_request_hours: z.number().int().min(0).max(168).optional(),
   })
   .strict()
 

@@ -6,6 +6,481 @@ this document wins.
 
 ## Progress
 
+- **2026-12-22 — Closed sections: no exception for the people who take the
+  minutes (user: "they need to be marked present to read those
+  sections").** Migration `20261221000030_closed_sections_only_for_the_room.sql`
+  re-creates `can_read_closed_sections`: from the call to order on, a
+  closed section is read by its closed audience only (marked present, or
+  the chosen statuses / subgroup where a kind of meeting is set up that
+  way). The presiding officer, the minutes office and the person handed
+  the minutes get no pass; they are marked present at roll call and write
+  the closed section from then on. This replaces the interpretation noted
+  in the entry below. Before the call to order nothing changed. Tests
+  updated (`zz_meeting_minutes`, `zz_minutes_closed_admin`): offline suite
+  1033 passed, 0 failed, both modes; `npm run check` passes. Not looked at
+  in the app.
+
+- **2026-12-22 — Phase 21 walkthrough findings 1–5 fixed; closed sections
+  are no longer open to an admin who was not in the room (user: "Yes fix 1
+  2 4 and 5. No, a chapter admin cannot read the closed section if they
+  weren't in the room.").** Local database only; migration
+  `20261221000029` is NOT in production (nor are 19–28).
+  - **Closed sections (finding 3, the owner's rule).** Migration
+    `20261221000029_closed_sections_not_for_absent_admins.sql`. From the
+    call to order on, a closed section is read by its closed audience
+    (present / statuses / subgroup) and by the people whose job the minutes
+    are: the presiding officer, the holder of the office that takes them,
+    and the person handed this meeting. An admin outside those still writes
+    the open sections, ends the meeting and publishes, but: `save_minutes`
+    leaves closed sections alone, `motion_for_writing` refuses a closed
+    motion, `save_meeting_agenda` keeps a closed section closed with its
+    items (no opening, emptying, removing, or moving an item out), and
+    `set_minutes_taker` refuses to hand on the minutes of a started meeting
+    with a closed section (being handed them opens it). Before the call to
+    order nothing changed: the agenda's writers build closed items.
+    **Interpretation to confirm with the owner:** the presiding officer and
+    the note-taker keep reading closed sections even if not marked present.
+    Both editors show such a section as locked instead of empty fields.
+  - **1.** The page's scrolling area is now `relative` (group layout and
+    platform-admin layout), so hidden radio inputs no longer sit against
+    the whole document and a click cannot scroll the window to blank. This
+    covers every `sr-only` input in the app, not only the motion buttons.
+  - **2.** A member gets the check-in box on the meeting's own page (agenda
+    and minutes views), not only in the calendar pop-up.
+  - **4.** The publish dialog counts a decided motion or an approval as
+    something written, and skips closed sections the publisher cannot read.
+  - **5.** The hand-count result line is always there (no jumping Save
+    button); an abstain count of 0 comes back as 0; a member sees who was
+    handed the minutes (`get_meeting_minutes` now sends `note_taker` to the
+    whole group); the agenda says "What was on the table" / "on the agenda"
+    once the meeting is called to order; "End meeting" asks first.
+  - Checks: `npm run check` (598 tests); offline suite 1031 passed, 0
+    failed, both modes (19 new in `zz_minutes_closed_admin.test.sql`);
+    `npm run test:rls` 45; types unchanged. In the app (local, :3101): an
+    absent admin saw the closed section locked in both editors with no
+    closed text; a real click on "Counted by hand" stayed in place; the
+    publish dialog no longer listed the section with a decided motion; a
+    member saw the check-in box and "Test Officer (this meeting)".
+  - Not tried in the app: an absent admin actually saving/publishing (the
+    database tests cover it); phone width. Still open from the walkthrough:
+    the seed's duplicate positions and no seeded office holder.
+  - Local database was rebuilt and reseeded; one seeded meeting was changed
+    by hand for the check (`npm run db:local:reset` clears it).
+
+- **2026-12-22 — Phase 21 walked through signed in (user "yes"); nothing
+  changed in code.** Production build on :3101, local database, as admin,
+  presiding officer, a plain member handed the minutes, and a plain member
+  who was absent.
+  - Worked: Settings → Minutes (per-category card, deadline, request
+    window, late rule, template list); the agenda made with the meeting;
+    editing it (items, a closed section, planned votes); a member's request
+    for time and the officer adding it; handing the minutes to a member for
+    one meeting (they were notified); roll call, quorum, "roll call taken",
+    a late arrival with its time; a hand-counted motion; an in-app vote
+    limited to those present (the absent admin could not vote, could once
+    marked present; closed and counted 2–1); end meeting; publish refused
+    before adjournment; publish; the absent member saw "closed session
+    held" plus the released result and never the closed notes, on screen
+    and in the PDF; approval "as corrected" at the next meeting, which
+    locks the minutes; a later dated correction; the PDF before approval
+    (watermark) and after. No server errors.
+  - **Found, NOT fixed:**
+    1. Choosing "Counted by hand" or "Vote in the app" on a motion scrolls
+       the whole window to a blank screen. The hidden radio inputs
+       (`sr-only`, `meeting-motions.tsx`) are positioned against the page,
+       not their label, so focusing one scrolls the page past the app.
+    2. A member cannot check in from a meeting's page. The officer's
+       screen says "Members open this event and type it in", but an event
+       with an agenda shows the agenda, not the code box added on main
+       today (only the calendar pop-up has it).
+    3. An admin who was absent can read the closed-section notes in the
+       draft editor (every admin can write minutes). Decision 4 says
+       closed notes go to the closed audience only: needs the owner's call.
+    4. The publish dialog lists "New business" under "nothing is written"
+       when it holds two decided motions and no free notes.
+    5. Small: the Save button moves when the result line appears under a
+       hand count; an abstain count of 0 comes back empty; a member's view
+       still says "minutes taken by the presiding officer" after a
+       hand-over, and "it may still change before the meeting" after the
+       meeting has ended; "End meeting" acts at once with no confirmation.
+  - Seed, local only: since Phase 20 the test chapter has two Presidents
+    and two House Managers (the seed's own and the core offices), both
+    Presidents marked presiding, and nobody holds an office.
+  - Not tried: executive board meetings and the other audiences (statuses,
+    subgroup), secret ballots, voice votes, polls and requirement changes
+    as agenda votes, custom templates, taking published minutes back to a
+    draft, undoing an approval, the deadline hand-over and reminders, a
+    presiding officer who is not an admin, the housing corporation, phone
+    width.
+  - Local database changed by hand for this: Test Officer made President,
+    Test Outsider added to the chapter, the first test meeting's scheduled
+    time moved two hours earlier. `npm run db:local:reset` clears it.
+
+- **2026-12-22 — Phase 21's functions closed to the public key (user
+  "yes") — MIGRATION NOT YET PUSHED.**
+  `supabase/migrations/20261221000028_meeting_functions_no_public_key.sql`.
+  - 69 functions defined by `…000019`–`…000027` were callable by someone
+    not signed in. Now none is.
+  - 20 are closed to signed-in people as well: 10 internal helpers
+    (among them `run_minutes_reminders`, service role only) and 10
+    trigger functions. No policy, view or caller-rights function refers
+    to them.
+  - 49 stay open to signed-in people: the 46 the migrations granted on
+    purpose, `can_run_event` and `get_event_roster` (from `…000014`,
+    redefined here), and `motion_passes` (plain arithmetic, and the
+    offline tests call it directly).
+  - Checked: local database rebuilt from scratch with all 28 migrations
+    and seeded; offline suite 1012 passed, 0 failed, both modes (3 new
+    assertions; the reminder test that failed now passes);
+    `npm run check` (597); `npm run test:rls` (45); types unchanged.
+  - Not looked at: the functions of earlier phases that the app calls.
+    `…000017` closed Phase 20's internal ones only, so user-facing ones
+    from before Phase 21 can still be called with the public key and rely
+    on their own checks of who is calling.
+  - Still not done: `dal/meetings.ts` goes through `untyped`; nothing
+    tried in the running app.
+
+- **2026-12-22 — Main merged into the Phase 21 branch; its nine
+  migrations renumbered `…000019`–`…000027` (user "yes") — NOT PUSHED TO
+  PRODUCTION.**
+  - Why renumbered: the branch's `…000017` and `…000018` had the same
+    numbers as two migrations that went to production from main today.
+    Production would have skipped them as already applied. The files were
+    already on GitHub, but in no database but the local one, so this
+    one-time rename breaks no history. Contents unchanged; references in
+    this ledger and in code comments follow the new numbers.
+  - Merge: two conflicts (this ledger; the event page, which keeps both
+    the agenda/minutes views and the member check-in box). One call in
+    `dal/events.ts` used the `untyped` helper main had removed.
+  - Types regenerated from the local schema through `…000027`.
+  - Checked: migrations apply locally on top of main's 18;
+    `npm run check` (597 tests).
+  - **Found, NOT fixed:** offline suite 1008 passed, 1 failed, both modes:
+    "a signed-in member cannot run the reminders". Phase 21's migrations
+    use `REVOKE … FROM PUBLIC` alone (CLAUDE.md finding 7), so all 59 of
+    its functions are callable with the public key by someone not signed
+    in, and its internal ones (`run_minutes_reminders`, trigger functions,
+    helpers) by any signed-in person too. Needs a migration `…000028`.
+  - Not done: `dal/meetings.ts` still goes through `untyped`; nothing was
+    tried in the running app.
+
+- **2026-12-22 — Decision: no "vote opened" notification.** Members voting
+  at a meeting are in the room and see the vote on their agenda screen
+  within seconds; a notification is not wanted (user decision). Do not
+  build it. With this, Phase 21 is complete.
+
+- **2026-12-22 — Phase 21.7: minutes as a PDF.** No schema change.
+  - `/[code]/[group]/events/[id]/minutes` (route group `(print)`, outside
+    the app frame): the published minutes as a letter-size document,
+    headed with the organization's public (legal) name, with page
+    numbers and "Respectfully submitted". "Export PDF" on the published
+    minutes opens it; the browser's print dialog saves the PDF (no PDF
+    library added).
+  - Until approved: a line under the title and a "Not yet approved"
+    watermark on every page. Once approved: which meeting approved them,
+    and the dated corrections.
+  - Closed sessions are named but their notes are left out of the
+    document, whoever exports it; only what was released is printed.
+  - Only published minutes can be exported, by the people who can read
+    them. `components/events/minutes-document.tsx`, `print-button.tsx`.
+  - Checks: `npm run check` green; PDFs made from sample data with
+    headless Chromium and read (unapproved and approved). NOT checked:
+    signed in, Safari/Firefox print output.
+
+- **2026-12-22 — Phase 21.5b: the approval item shows what waits —
+  MIGRATION NOT YET PUSHED.**
+  `supabase/migrations/20261221000027_minutes_waiting.sql`.
+  - `get_minutes_waiting(event)`, for everyone who sees the agenda: the
+    published, unapproved minutes of earlier meetings of the same kind
+    (with a link for those who may read them), and earlier meetings held
+    but not published in time. Not limited to the term: the last minutes
+    of one term wait for the first meeting of the next. A backlog is
+    approved set by set at any later meeting.
+  - Shown on the agenda's approval item, on the note-taker's approval
+    section, and in the published minutes ("The minutes of … were not
+    published in time to be approved"), fixed as of adjournment.
+  - Checks: offline RLS suite 1006/1006 (7 new,
+    `zz_minutes_waiting.test.sql`); `npm run check` green; sample-data
+    screenshots. NOT checked: signed in, hosted DB.
+
+- **2026-12-22 — Phase 21.6: publishing deadline and reminders — MIGRATION
+  NOT YET PUSHED.**
+  `supabase/migrations/20261221000026_minutes_deadline_reminders.sql`.
+  - `run_minutes_reminders()` (service role; called by the daily cron
+    `/api/cron/reminders`): a day before the deadline the note-taker is
+    reminded once; when it passes the draft goes to the presiding officer
+    (told once, the note-taker told too); then both are reminded every
+    three days until it is published. Nothing publishes itself. A deadline
+    of 0 days chases nobody. Marks on `meeting_minutes`
+    (`due_reminded_at`, `passed_on_at`, `overdue_reminded_at`), cleared
+    when the adjournment time changes.
+  - Note-taker = the member handed the meeting, else the holders of the
+    office its kind names, else the presiding officer
+    (`minutes_note_taker_ids`).
+  - `get_minutes_deadline` drives the notice at the foot of the
+    note-taker's screen (due date; once late, who has it now).
+  - `minutes_reader_ids`: on publishing, everyone who can read the
+    minutes gets a notification (in the app only).
+  - Notifications are in the app only: no email (types `minutes_due`,
+    `minutes_published`).
+  - App: `lib/utils/minutes-deadline.ts` (+ tests),
+    `runMinutesRemindersDal`, `notifyMinutesReminders`,
+    `notifyMinutesPublished`.
+  - Checks: offline RLS suite 999/999 (19 new,
+    `zz_minutes_deadline.test.sql`); `npm run check` green; one
+    sample-data screenshot. NOT checked: the cron route itself, real
+    notification inserts, signed in, hosted DB. Not built: "vote opened"
+    notification, 21.7 PDF export.
+
+- **2026-12-22 — Phase 21.5: approval of the last minutes — MIGRATION NOT
+  YET PUSHED.** `supabase/migrations/20261221000025_minutes_approval.sql`.
+  - `meeting_minutes.approved_at / approved_by / approved_at_event_id /
+    approval` ('approved' | 'corrected'). `meeting_corrections` (dated
+    notes on a set of minutes; `at_approval` marks those made when it was
+    approved). No direct access.
+  - `approve_minutes(at_event, event, corrections)`: whoever writes the
+    draft of a started meeting records that the published minutes of an
+    earlier meeting of the same kind were approved, as read or as
+    corrected (decision 10: no counted vote; a disputed correction can be
+    put as a motion item in the section). `unapprove_minutes` undoes it
+    while the approving meeting is still a draft. Several waiting sets can
+    be approved at one meeting.
+  - Approved minutes are locked (trigger `meeting_minutes_lock_approved`:
+    no return to draft, no change of times). `add_minutes_correction`
+    adds a dated note afterwards (the meeting's minute writers).
+  - `get_minutes_approval`: approval state and corrections for readers;
+    `approved_here` for the approving meeting's own record; `to_approve`
+    for its note-taker.
+  - App: `lib/utils/minutes-approval.ts` (+ tests),
+    `components/events/minutes-approval.tsx`; the approval section of the
+    note-taker's screen; published minutes show "Approved" / "Approved as
+    corrected" in place of "not yet approved", the meeting that approved
+    them, and a Corrections list; "Add a correction" replaces "Take back
+    to a draft" once approved.
+  - Checks: offline RLS suite 980/980 (24 new,
+    `test/rls-local/applied/zz_minutes_approval.test.sql`); `npm run check`
+    green; sample-data screenshots only. NOT checked: signed in, hosted DB.
+
+- **2026-12-22 — Phase 21.4: motions and votes — MIGRATION NOT YET
+  PUSHED.** `supabase/migrations/20261221000024_meeting_motions.sql`.
+  - `meeting_motions` (one per agenda item of kind `motion`): wording,
+    moved_by, seconded_by, how (voice / counted / app), passing (majority /
+    two_thirds), votes_for / against / abstain, result (adopted / failed /
+    tabled / withdrawn), poll_id. No direct access.
+  - `save_motion` (whoever writes the minutes, draft, meeting started):
+    mover and seconder must be marked present (decision 13) and differ; a
+    hand count works out the result (`motion_passes`: abstentions count
+    neither way; majority = more for than against; two thirds = at least
+    twice as many for as against).
+  - App votes reuse Polls (decision 6). `open_motion_vote` makes a
+    published, open Yes / No poll (plurality, or supermajority for two
+    thirds; `private` when secret) with the members in the room as
+    participants; `cast_motion_vote` (yes / no / abstain, once);
+    `close_motion_vote` counts it onto the motion; `cancel_motion_vote`
+    discards an open vote. Trigger `votes_meeting_guard` holds a meeting's
+    poll to members marked present who have not left, with no proxies,
+    also when voting from the Polls page. A closed section's poll is titled
+    "Vote in closed session" and is archived when it closes, because polls
+    are listed to the whole group. A meeting cannot end or be published
+    with a vote open; a motion removed from the agenda takes its open vote
+    with it.
+  - `get_meeting_motions`: writers get everything plus the members
+    present; readers of published minutes get the record; other members
+    only a vote open right now; a closed section's motions only for its
+    readers.
+  - App: `lib/utils/motions.ts` (+ tests),
+    `components/events/meeting-motions.tsx` (the note-taker's motion card,
+    Yes / No / Abstain, "Vote now" card on the agenda while the meeting is
+    going on; the page re-reads itself every 10 seconds), motions in the
+    published minutes.
+  - Not built: linking a motion's result to anything else (a requirement
+    change or an existing poll on the agenda is still decided where it
+    was); notifying members that a vote opened; a revote in the app.
+    Known: after a public (not secret) app vote, who voted which way is
+    readable on the Polls page, as for any public poll; counts of a closed
+    section's archived poll are readable by a group member who has its
+    link (no wording).
+  - Checks: offline RLS suite 956/956 (42 new,
+    `test/rls-local/applied/zz_meeting_votes.test.sql`); `npm run check`
+    green; sample-data screenshots only. NOT checked: signed in, hosted DB,
+    two people voting at once.
+
+- **2026-12-22 — Phase 21.3c: requests for agenda time — MIGRATION NOT
+  YET PUSHED.** `supabase/migrations/20261221000023_agenda_requests.sql`.
+  - `meeting_requests` (event, person, kind report / topic / motion, title,
+    note, pending / accepted / declined, decline_reason, item_id). No direct
+    access. `meeting_items.requested_by` marks an item that came from one.
+  - Any member of the group can ask (`request_agenda_time`, 5 waiting per
+    member per meeting) and withdraw a waiting request. The presiding
+    officer or an admin (`can_assign_minutes`) answers with
+    `decide_agenda_request`: accept into a section of that meeting (added at
+    its end; a motion becomes a motion item, the rest discussion items) or
+    decline with a reason. `get_agenda_requests`: a member gets their own
+    requests, deciders also the waiting list, everyone the "Requested by"
+    names of accepted items they can see.
+  - Requests close `general.agenda_request_hours` before the scheduled start
+    (default 24, 0 = until the meeting starts; `agenda_request_hours(group)`),
+    and in any case once the meeting is called to order.
+  - App: `lib/utils/agenda-requests.ts` (+ tests),
+    `components/events/agenda-requests.tsx` (card on the agenda, ask /
+    accept / decline dialogs), "Requests for agenda time" card in Settings >
+    Minutes. The member is notified in the app of the answer
+    (`agenda_request_answered`). The presiding officer is NOT notified of a
+    new request; they see it on the agenda.
+  - Checks: offline RLS suite 914/914 (30 new,
+    `test/rls-local/applied/zz_meeting_requests.test.sql`); `npm run check`
+    green; sample-data screenshots only. NOT checked: signed in, hosted DB,
+    the notification insert.
+
+- **2026-12-22 — Phase 21.3b: late arrivals, leaving, agenda rights —
+  MIGRATION NOT YET PUSHED.**
+  `supabase/migrations/20261221000022_meeting_arrivals_and_agenda_rights.sql`.
+  User decisions (2026-12-22): arriving late and leaving are both
+  recorded; whether late counts as present is a chapter setting; the
+  presiding officer determines the agenda and admins keep the right to
+  edit it; members can ask for agenda time, requests close a
+  chapter-set time before the meeting (requests are the next task, 21.3c).
+  - `meeting_minutes.roll_call_at` ("Roll call taken",
+    `set_roll_call_taken`). `event_attendance.arrived_late_at` / `.left_at`.
+    A trigger stamps `arrived_late_at` on anyone marked present (by an
+    officer or with the code) after the roll call was taken and before
+    adjournment; `set_attendance_time` sets or clears either mark by hand
+    until the minutes are published. `get_meeting_arrivals` gives readers
+    of the minutes the names and times; `get_event_roster` carries them.
+  - Setting `general.late_counts_as_present` (default true), read in the
+    database by `late_counts_as_present(group)`. When false,
+    `attendance_rate_events` counts a late arrival as absent; changing the
+    setting recounts the group's attendance-rate requirements. Leaving
+    early always counts as attending.
+  - Quorum on the note-taker's screen counts who is in the room (present
+    minus left).
+  - `can_edit_agenda`: presiding officer and admins; whoever writes the
+    minutes only once the meeting has started. (Officers who merely run
+    the category no longer edit the agenda.)
+  - App: Late / Left buttons on the attendance list once the meeting has
+    started, "Roll call taken" on the minutes, late and left lines in the
+    published minutes, "Arriving late" card in Settings > Minutes.
+  - Checks: offline RLS suite 884/884 (18 new); `npm run check` green;
+    sample-data screenshots only. NOT checked: signed in, hosted DB.
+
+- **2026-12-22 — Phase 21.3: minutes — MIGRATION NOT YET PUSHED.**
+  `supabase/migrations/20261221000021_meeting_minutes.sql`.
+  - `meeting_minutes` (one row per event: draft / published,
+    called_to_order_at, adjourned_at, note_taker_id for a one-meeting
+    hand-over, published_at/by). The text lives on the agenda rows:
+    `meeting_sections.notes`, `.released_note` (what a closed section lets
+    every reader know) and `meeting_items.outcome`. No direct access.
+  - `can_write_minutes`: the office the kind of meeting names, the
+    presiding officer, the person handed this meeting, admins.
+    `can_read_minutes`: writers always; others only once published, if
+    their role (`can_view_minutes`) and status
+    (`override_can_view_minutes`) allow minutes at all, and if they are in
+    the kind's audience. A closed section's notes and items go only to
+    `can_read_closed_sections`; everyone else gets "closed session held"
+    and the released note.
+  - `start_meeting` / `end_meeting` record call to order and adjournment;
+    `set_meeting_times` corrects them until publication (decision 16).
+    `save_minutes` saves text only; `publish_minutes` needs the
+    adjournment; `unpublish_minutes` takes them back to a draft (21.5 will
+    lock approved minutes). `set_minutes_taker` is the hand-over
+    (presiding officer or admin). `get_meeting_minutes` reads.
+  - Changed from earlier phases: `can_run_event` now also covers whoever
+    writes the minutes (roll call is theirs to take); `can_edit_agenda`
+    includes them and is false once minutes are published;
+    `attendance_rate_events` counts a meeting as over at its recorded
+    adjournment (trigger `meeting_minutes_recount_rates`).
+  - Quorum is worked out in the app from the roll call and the existing
+    `governance.quorum` share: members x share, rounded up
+    (`lib/utils/minutes.ts`). "Members" = current, non-expelled members.
+  - App: `lib/utils/minutes.ts` (+ tests), minutes parts of
+    `lib/validations/meetings.ts`, `dal/meetings.ts`,
+    `actions/meetings.action.ts`; `components/events/meeting-minutes.tsx`
+    (note-taker's screen with autosave, published view, times and
+    hand-over dialogs). `/events/[id]` shows the minutes once the meeting
+    has started (`?view=agenda` for the agenda).
+  - Not built here: structured motions and counts (21.4; for now the
+    result is typed under the item), approval of the last minutes (21.5; a
+    plain notes box, published minutes always say "not yet approved"), the
+    deadline hand-over and any notification (21.6), PDF (21.7).
+  - Checks: offline RLS suite 866/866 (56 new,
+    `test/rls-local/applied/zz_meeting_minutes.test.sql`); `npm run check`
+    green; sample-data screenshots only. NOT checked: signed in, hosted DB.
+
+- **2026-12-22 — Phase 21.2: the agenda — MIGRATION NOT YET PUSHED.**
+  `supabase/migrations/20261221000020_meeting_agenda.sql`.
+  - `meeting_sections` (event, position, title, kind, is_closed) and
+    `meeting_items` (section, position, title, note, kind topic / motion /
+    poll / proposal, poll_id, proposal_id). No direct access for anyone:
+    a closed section's items are withheld from people who may not read
+    closed sections, so everything goes through functions. 21.3 writes the
+    minutes into these same sections.
+  - A new event of a kind that keeps minutes gets the sections of its
+    kind's template (trigger `events_agenda`; future meetings already on
+    the calendar were given theirs). `start_meeting_agenda` does it later
+    for an older event.
+  - `can_edit_agenda`: the people who run the event's category, the
+    presiding officer, admins. `can_read_closed_sections`: those, plus the
+    category's closed audience (statuses / subgroup / marked present).
+  - `save_meeting_agenda(event, sections jsonb)` replaces the whole agenda:
+    kept rows carry their id, new sections are general, roll call cannot be
+    removed, moved or given items, the three fixed kinds cannot be closed,
+    a poll or pending requirement change must be the group's own (checked
+    when linked, not on every save). `get_meeting_agenda`,
+    `get_agenda_vote_options`, `get_agenda_event_ids` read.
+  - App: `lib/utils/agenda.ts` (+ tests), agenda parts of
+    `lib/validations/meetings.ts`, `dal/meetings.ts`,
+    `actions/meetings.action.ts`; `components/events/meeting-agenda.tsx`.
+    `/events/[id]` now opens on the agenda when there is one;
+    `?view=attendance` is the attendance screen. The calendar's event
+    pop-up links "View agenda".
+  - Not built here (later sub-phases): Start/End meeting, quorum, recording
+    a motion's result, opening an in-app vote from the agenda. Putting a
+    requirement change on the agenda only lists it: it is still decided the
+    way Phase 20.6 set. Nobody is notified when an agenda changes.
+  - Checks: offline RLS suite 810/810 (38 new,
+    `test/rls-local/applied/zz_meeting_agenda.test.sql`); `npm run check`
+    green; sample-data screenshots only. NOT checked: signed in, hosted DB.
+
+- **2026-12-22 — Phase 21.1: meeting settings and templates — MIGRATION
+  NOT YET PUSHED.**
+  `supabase/migrations/20261221000019_meeting_settings_and_templates.sql`.
+  21.0 (screen designs) was reviewed by the user the same day; the mock-ups
+  are untracked preview pages.
+  - Templates: `meeting_templates` (group_id NULL = the one built-in
+    template, id `…00a1`, readable by everyone) and
+    `meeting_template_sections` (position, title, kind roll_call /
+    approval / reports / general, is_closed; only a general section can be
+    closed; roll call first; one roll call and one approval at most).
+    Select-only RLS; written through `save_meeting_template` and
+    `archive_meeting_template` (admins; never the built-in one; a template
+    a kind of meeting still starts from cannot be archived).
+  - `event_categories` gains keeps_minutes, minutes_position_id (NULL = the
+    presiding officer), minutes_template_id (NULL = built in),
+    minutes_audience (group / statuses / subgroup / present) and
+    closed_audience (statuses / subgroup / present) with their status ids
+    and subgroup id. Trigger `guard_event_category_minutes`: minutes need
+    attendance (turning attendance off turns minutes off); the position,
+    template, statuses and subgroup must be the group's own. The two
+    built-in meetings keep minutes from the start; board minutes start
+    readable by those present.
+  - Setting `general.minutes_publish_days` (default 3, 0 = no deadline,
+    max 30); SQL twin `minutes_publish_days(group)`.
+  - App: `lib/utils/meetings.ts` (+ tests), `lib/validations/meetings.ts`,
+    `dal/meetings.ts`, `actions/meetings.action.ts`, and a new Settings tab
+    "Minutes" (Calendar) with three cards: Minutes, Publishing deadline,
+    Templates (`components/admin/tabs/minutes-settings-cards.tsx`).
+  - Nothing reads these settings yet: agenda (21.2) and minutes (21.3) do.
+    `status_definitions.override_can_view_minutes` already exists and must
+    be honoured by 21.3's read rules.
+  - Checks: offline RLS suite 772/772 (54 new,
+    `test/rls-local/applied/zz_meeting_settings.test.sql`); `npm run check`
+    green; sample-data screenshots only. NOT checked: signed in, hosted DB.
+
+- **2026-12-22 — Phase 21 (meetings: agenda, minutes, votes) designed, not
+  built.** Branch `claude/meeting-minutes` (from `6bd74dd`). The user's
+  decisions and a proposed build order are in §14 "Phase 21". Next task:
+  21.0 screen designs. No code or schema changed.
+
 - **2026-12-22 — Local seed works in every form (walkthrough finding 6;
   user "yes").** `scripts/seed-features.ts` only; no schema or app change.
   - Its fixed ids (`00000000-5eed-000N-…`) were not well-formed UUIDs, so
@@ -128,6 +603,7 @@ this document wins.
     no-login calls are now refused. `generate_organization_code` is one
     of the 17 and is ALREADY in production with the gap, so production
     stays exposed on that one until this migration is pushed.
+
 
 - **2026-12-21 — Phase 20.10: review committee — MIGRATION NOT YET PUSHED.**
   `supabase/migrations/20261221000016_requirement_review_committee.sql`
@@ -5058,6 +5534,125 @@ the screen ("Yours: another officer confirms it").
 - Finishing a program only shows "finished"; it never changes status by
   itself.
 - Whether position-based executive board members are always voting.
+
+### Phase 21 — Meetings: agenda, minutes, votes (DESIGN AGREED with the user 2026-12-22; nothing built)
+
+Captured from a design discussion on 2026-12-21/22. The decisions are the
+user's and are not to be relitigated. **Tables and names are proposals**:
+each sub-phase that changes schema or RLS still needs the §0 confirmation
+of its migration. One sub-phase per task, in order. Everything stays
+group-generic (a housing corporation's board meeting works the same way).
+This replaces the "Explicitly parked (revisit with minutes)" note of
+Phase 20 and the parked "Meetings module" line; elections stay parked.
+
+**The general form.** A meeting is an event. Its *agenda* is an ordered list
+of sections made before the meeting; its *minutes* are the same sections
+filled in during and after it. Roll call (the attendance of 20.8) is the
+first section, not a separate record.
+
+#### Decisions (user, 2026-12-21/22)
+
+1. **Minutes live on the event.** Only events whose category takes
+   attendance get them. Attendance is part of the minutes.
+2. **Who takes minutes** is a setting per event category ("minutes taken
+   by": an office; for the pilot the Recorder). The presiding officer can
+   always write them and can hand the job to someone else for one meeting.
+3. **Who can read them is a chapter setting, per event category**:
+   everyone in the group, people with chosen statuses/roles, or only those
+   who were present. "Less is more": one audience for a set of minutes.
+   The note-taker always sees a line at the top naming who will be able to
+   read what they write ("These minutes will be readable by …").
+4. **Two levels only.** Each section is open or closed. Open sections go
+   to the meeting's audience. Closed sections go to one narrower audience
+   chosen for that meeting (chosen statuses, those present, or a named
+   subgroup); everyone else sees only "Closed session held" and any
+   results the body releases. No audience per section.
+5. **Minutes record what was done, not what was said** (Robert's Rules):
+   motions, who moved and seconded, results. The screen says so.
+6. **Votes are structured.** A motion has wording, mover, seconder, the
+   counts (for / against / abstain) and a result. Each vote is either
+   counted by hand (the note-taker enters totals) or opened for members to
+   vote in the app, limited to those marked present. Both are available.
+   App votes reuse Polls (methods, quorum, secret ballots), not a second
+   voting engine.
+7. **Agenda.** Built on the event before the meeting so members know what
+   will be discussed and which votes are planned. An existing poll, a
+   hand-written motion, or an automatic vote (for example a requirement
+   change waiting for the executive board, 20.5b) can be put on the agenda
+   of a coming meeting. Elections, when built, go on an agenda the same way.
+8. **Templates.** A built-in template (roll call, approval of the last
+   minutes, officer reports, old business, new business, announcements),
+   plus templates the group creates; a category has a default template.
+   During a meeting sections can be added, removed and reordered.
+9. **Quorum** is established from the roll call, using the existing
+   `governance.quorum` setting.
+10. **Approving the last minutes: the Robert's Rules default.** A standing
+    item after roll call. Anyone present may correct or approve, whether or
+    not they were at the last meeting. Normally no counted vote: the
+    note-taker records "approved" or "approved as corrected" with the
+    corrections; a counted vote is available when a correction is disputed
+    (majority). No separate passing-rule setting. Approved minutes are
+    locked; later corrections are dated notes.
+11. **Publishing deadline** is a chapter setting: a number of days after
+    the meeting ends. Until then the note-taker may keep a draft. After it,
+    the draft passes to the presiding officer (if different) to finish and
+    publish. If that is missed too, **it stays a draft** and reminders
+    continue (assistant's recommendation, not objected to); members see
+    "Minutes not published yet" on the event, and any admin can publish.
+    Nothing publishes itself.
+
+12. **Roll call, approval of the last minutes and officer reports are
+    always open** sections (user, 2026-12-22): they cannot be closed.
+    So a template section has a kind (roll call / approval / reports /
+    general); only general sections can be closed.
+13. **Mover and seconder are picked from the members marked present**
+    (a search-as-you-type list), not typed freely.
+14. **Export to PDF** (user, 2026-12-22): a clean, formal document. While
+    the minutes are not yet approved the PDF says so plainly (a banner, a
+    watermark and the footer of every page). Proposed: the PDF contains
+    what the person exporting is allowed to read, so closed notes appear
+    only in a copy made by someone who can read them, and that copy is
+    marked as containing closed-session notes.
+
+15. **The PDF is headed with the public / legal name** (the
+    organization's legal name, e.g. "MIT Chapter of Sigma Nu"), not the
+    in-app designation (user, 2026-12-22).
+16. **Meeting times** (user agreed 2026-12-22): "Start meeting" records the
+    actual call to order and "End meeting" the adjournment, pressed by the
+    note-taker or presiding officer; both stay editable by the note-taker
+    until publication; minutes cannot be published without an adjournment
+    time; the publishing deadline counts from adjournment. They show in
+    roll call, at the foot of the minutes and in the PDF. The check-in
+    window stays on the scheduled times; an attendance-rate meeting counts
+    as over at the recorded adjournment when there is one.
+
+#### Sub-phases (proposed build order)
+
+- **21.0 — Screen designs (no schema).** Sample-data mock-ups of the
+  agenda on an event, the note-taker's screen during a meeting, a motion,
+  published minutes as a member sees them (with a closed section), and the
+  settings card, for the user to approve first.
+- **21.1 — Settings and templates.** Per category: minutes taken by,
+  audience, default template; group: publishing deadline. Template tables.
+- **21.2 — Agenda.** Sections on an event from a template; items; planned
+  votes linked from Polls and change proposals; members read it.
+- **21.3 — Minutes.** Draft / published / approved; the audience and
+  closed-section rules in RLS (finding 2: explicit WITH CHECK); the
+  note-taker's banner; roll call section backed by `event_attendance`.
+- **21.4 — Motions and votes.** Hand-counted results and in-app votes for
+  those present (Polls).
+- **21.5 — Approval of the last minutes** and dated corrections.
+- **21.6 — Publishing deadline**: hand-over to the presiding officer and
+  reminders (in-app; cron).
+- **21.7 — Export to PDF**, with the not-yet-approved marking.
+
+#### Open points (proposed defaults — confirm when the sub-phase starts)
+
+- Who may add agenda items: whoever runs the category, the presiding
+  officer and admins; members cannot (they ask an officer).
+- Whether a published-but-not-yet-approved set of minutes is marked
+  "Not yet approved" to readers (proposed: yes).
+- Action items born from minutes (owner + due date) stay parked.
 
 ## 15. Future considerations (beyond the approved 9–16 roadmap; captured 2026-07-23)
 

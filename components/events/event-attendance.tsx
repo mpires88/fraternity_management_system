@@ -3,7 +3,12 @@
 import { Search } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useMemo, useState, useTransition } from 'react'
-import { markAttendance, startEventCheckin, stopEventCheckin } from '@/actions/events.action'
+import {
+  markAttendance,
+  setAttendanceTime,
+  startEventCheckin,
+  stopEventCheckin,
+} from '@/actions/events.action'
 import { PILL, PILL_BRAND, PILL_QUIET } from '@/components/home/pill-styles'
 import { MemberAvatar } from '@/components/shared/member-avatar'
 import { FIELD_INPUT, FIELD_LABEL, FormDialog } from '@/components/ui/form-dialog'
@@ -68,6 +73,8 @@ export function EventAttendance({
 
   const mark = (personIds: string[], status: 'present' | 'absent') =>
     run(() => markAttendance({ eventId: event.id, personIds, status }))
+  const time = (personId: string, what: 'late' | 'left', on: boolean) =>
+    run(() => setAttendanceTime({ eventId: event.id, personId, what, on }))
 
   const when = `${formatInZone(event.starts_at, tz, {
     weekday: 'long',
@@ -237,9 +244,35 @@ export function EventAttendance({
                     }`}
                   >
                     {rosterLine(m)}
+                    {m.arrived_late_at &&
+                      ` · Arrived late ${formatInZone(m.arrived_late_at, tz, { hour: 'numeric', minute: '2-digit' })}`}
+                    {m.left_at &&
+                      ` · Left ${formatInZone(m.left_at, tz, { hour: 'numeric', minute: '2-digit' })}`}
                   </span>
                 </span>
-                <span className="flex basis-full items-center gap-2 pl-[50px] md:basis-auto md:pl-0">
+                <span className="flex basis-full flex-wrap items-center gap-2 pl-[50px] md:basis-auto md:pl-0">
+                  {roster.meeting_started && m.status === 'present' && (
+                    <>
+                      <button
+                        type="button"
+                        disabled={isPending}
+                        aria-pressed={Boolean(m.arrived_late_at)}
+                        onClick={() => time(m.person_id, 'late', !m.arrived_late_at)}
+                        className={`${ROW_ACTION} ${PILL_QUIET}`}
+                      >
+                        {m.arrived_late_at ? 'Not late' : 'Late'}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isPending}
+                        aria-pressed={Boolean(m.left_at)}
+                        onClick={() => time(m.person_id, 'left', !m.left_at)}
+                        className={`${ROW_ACTION} ${PILL_QUIET}`}
+                      >
+                        {m.left_at ? 'Came back' : 'Left'}
+                      </button>
+                    </>
+                  )}
                   {m.status !== null && (
                     <button
                       type="button"
