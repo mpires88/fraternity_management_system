@@ -6,6 +6,24 @@ this document wins.
 
 ## Progress
 
+- **2026-12-23 — Phase 23.1 "Sync to my calendar" dialog looked at signed
+  in (user: "chrome is back, do the screen check"); nothing changed in
+  code.** Production build on :3101, local database, as Test Officer, at
+  desktop width.
+  - Worked: the button on the Events page; "You do not have a calendar
+    link yet" → Make my link; the three ways to add it (Google opens
+    `calendar.google.com/calendar/render?cid=webcal://…` in a new tab,
+    Apple is a `webcal://` link, Copy link shows "Copied"); the token is
+    never shown as text; the link answered 200 with events; "Make a new
+    link" asks first ("A new link stops the old one working"), then the old
+    link answered 404 and the new one 200.
+  - Noticed, small: in a short window (about 700px high) the confirmation's
+    two buttons sit below the dialog's footer until you scroll inside it.
+  - Not tried: the Google and Apple buttons were not followed (they would
+    hand a local link to an outside service); a real calendar subscribing;
+    **the Events toolbar on phones (23.1b)** — the test browser window
+    would not go narrow and the app refuses to load in a frame.
+
 - **2026-12-23 — Phase 23.1 personal calendar link checked over HTTP on
   the local database (user "yes"); the SCREENS were not looked at** (the
   Chrome extension was not connected). Nothing changed in code. Production
