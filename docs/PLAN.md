@@ -6,6 +6,18 @@ this document wins.
 
 ## Progress
 
+- **2026-12-23 — main merged in again (the seed fix, PR #11); migration
+  `20261222000001` applied to the LOCAL database only; types regenerated**
+  (user "yes"). `lib/supabase/types.ts` now has `platform_feedback` and
+  its three functions (`dal/feedback.ts` still goes through `untyped`).
+  Checks: `npm run check` 604 tests; `npm run test:rls` 45; offline suite
+  1054 passed, 0 failed, both modes.
+  - **Found, NOT fixed:** `submit_feedback`, `update_feedback` and
+    `get_platform_feedback` are revoked from PUBLIC only, so all three are
+    executable by `anon` (confirmed locally with
+    `has_function_privilege`). CLAUDE.md recurring finding 7.
+  - Not in production. Not looked at in the app.
+
 - **2026-12-23 — Branch brought up to date with main** (user request), by
   merging the current `claude/meeting-minutes`, which holds main and the
   renumbered meeting migrations (19–30). Conflicts: this ledger and the
