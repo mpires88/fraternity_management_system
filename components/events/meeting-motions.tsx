@@ -241,7 +241,7 @@ function toDraft(m: Motion): MotionDraft {
     passing: m.passing,
     votesFor: m.votes_for?.toString() ?? '',
     votesAgainst: m.votes_against?.toString() ?? '',
-    votesAbstain: m.votes_abstain ? m.votes_abstain.toString() : '',
+    votesAbstain: m.votes_abstain?.toString() ?? '',
     result: m.result,
   }
 }
@@ -438,7 +438,7 @@ export function MotionRecorder({
                 .map((h) => (
                   <label
                     key={h}
-                    className={`cursor-pointer rounded-full border px-3.5 py-1.5 text-[13px] font-semibold transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand/40 ${
+                    className={`relative cursor-pointer rounded-full border px-3.5 py-1.5 text-[13px] font-semibold transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand/40 ${
                       how === h
                         ? 'border-brand bg-brand/5 text-foreground'
                         : 'border-border text-muted-foreground hover:bg-accent'
@@ -496,16 +496,14 @@ export function MotionRecorder({
                   </label>
                 ))}
               </div>
-              {suggested && (
-                <p className="mt-2 text-sm font-semibold text-foreground">
-                  {RESULT_LABELS[suggested]}
-                  <span className="font-normal text-muted-foreground">
-                    {' '}
-                    ({PASSING_LABELS[draft.passing].toLowerCase()} of those voting is needed;
-                    abstentions do not count)
-                  </span>
-                </p>
-              )}
+              <p className="mt-2 text-sm font-semibold text-foreground">
+                {suggested ? RESULT_LABELS[suggested] : 'Enter the count'}
+                <span className="font-normal text-muted-foreground">
+                  {' '}
+                  ({PASSING_LABELS[draft.passing].toLowerCase()} of those voting is needed;
+                  abstentions do not count)
+                </span>
+              </p>
             </div>
           )}
 

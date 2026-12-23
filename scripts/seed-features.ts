@@ -19,74 +19,81 @@ if (!url || !serviceKey) {
   process.exit(1)
 }
 
+// These scripts create logins with a public password. They belong in the
+// local Docker database only — never in the hosted one, where real people
+// are (user decision 2026-12-20, docs/DEV.md).
+const isLocal = /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/.test(url)
+if (!isLocal) {
+  console.error(
+    `Refusing to seed ${url}: test data goes in the local Docker database only.\n` +
+      'Start it with `npm run db:local:start` and point .env.local at it.'
+  )
+  process.exit(1)
+}
+
 const supabase = createClient(url, serviceKey, {
   auth: { autoRefreshToken: false, persistSession: false },
 })
 
 // ── Deterministic UUIDs for seed data ──────────────────────────────────────
-// Using v5-style prefixed UUIDs so re-runs upsert cleanly.
+// Fixed ids so re-runs upsert cleanly. They must be well-formed UUIDs (version
+// digit 4, variant digit 8): the app's forms reject anything else.
 const ID = {
-  // Event categories
-  catMeeting: '00000000-5eed-0001-0001-000000000001',
-  catSocial: '00000000-5eed-0001-0002-000000000002',
-  catPhilanthropy: '00000000-5eed-0001-0003-000000000003',
-  catRush: '00000000-5eed-0001-0004-000000000004',
-
   // Events
-  evChapterMeeting: '00000000-5eed-0002-0001-000000000001',
-  evExecBoard: '00000000-5eed-0002-0002-000000000002',
-  evMixer: '00000000-5eed-0002-0003-000000000003',
-  evVolunteer: '00000000-5eed-0002-0004-000000000004',
-  evRushBBQ: '00000000-5eed-0002-0005-000000000005',
-  evRushGameNight: '00000000-5eed-0002-0006-000000000006',
-  evFormal: '00000000-5eed-0002-0007-000000000007',
-  evStudyHours: '00000000-5eed-0002-0008-000000000008',
+  evChapterMeeting: '00000000-5eed-4002-8001-000000000001',
+  evExecBoard: '00000000-5eed-4002-8002-000000000002',
+  evMixer: '00000000-5eed-4002-8003-000000000003',
+  evVolunteer: '00000000-5eed-4002-8004-000000000004',
+  evRushBBQ: '00000000-5eed-4002-8005-000000000005',
+  evRushGameNight: '00000000-5eed-4002-8006-000000000006',
+  evFormal: '00000000-5eed-4002-8007-000000000007',
+  evStudyHours: '00000000-5eed-4002-8008-000000000008',
 
   // Requirements
-  reqDues: '00000000-5eed-0003-0001-000000000001',
-  reqService: '00000000-5eed-0003-0002-000000000002',
-  reqStudyHours: '00000000-5eed-0003-0003-000000000003',
-  reqChapterAttendance: '00000000-5eed-0003-0004-000000000004',
+  reqDues: '00000000-5eed-4003-8001-000000000001',
+  reqService: '00000000-5eed-4003-8002-000000000002',
+  reqStudyHours: '00000000-5eed-4003-8003-000000000003',
+  reqChapterAttendance: '00000000-5eed-4003-8004-000000000004',
 
   // Prospects
-  prospMarcus: '00000000-5eed-0004-0001-000000000001',
-  prospElena: '00000000-5eed-0004-0002-000000000002',
-  prospJamal: '00000000-5eed-0004-0003-000000000003',
-  prospLiam: '00000000-5eed-0004-0004-000000000004',
-  prospAisha: '00000000-5eed-0004-0005-000000000005',
+  prospMarcus: '00000000-5eed-4004-8001-000000000001',
+  prospElena: '00000000-5eed-4004-8002-000000000002',
+  prospJamal: '00000000-5eed-4004-8003-000000000003',
+  prospLiam: '00000000-5eed-4004-8004-000000000004',
+  prospAisha: '00000000-5eed-4004-8005-000000000005',
 
   // Polls
-  pollBudgetRatify: '00000000-5eed-0005-0001-000000000001',
-  pollMascot: '00000000-5eed-0005-0002-000000000002',
-  pollBidMarcus: '00000000-5eed-0005-0003-000000000003',
+  pollBudgetRatify: '00000000-5eed-4005-8001-000000000001',
+  pollMascot: '00000000-5eed-4005-8002-000000000002',
+  pollBidMarcus: '00000000-5eed-4005-8003-000000000003',
 
   // Poll options
-  optBudgetYes: '00000000-5eed-0006-0001-000000000001',
-  optBudgetNo: '00000000-5eed-0006-0002-000000000002',
-  optMascotDog: '00000000-5eed-0006-0003-000000000003',
-  optMascotEagle: '00000000-5eed-0006-0004-000000000004',
-  optMascotBear: '00000000-5eed-0006-0005-000000000005',
-  optBidYes: '00000000-5eed-0006-0006-000000000006',
-  optBidNo: '00000000-5eed-0006-0007-000000000007',
+  optBudgetYes: '00000000-5eed-4006-8001-000000000001',
+  optBudgetNo: '00000000-5eed-4006-8002-000000000002',
+  optMascotDog: '00000000-5eed-4006-8003-000000000003',
+  optMascotEagle: '00000000-5eed-4006-8004-000000000004',
+  optMascotBear: '00000000-5eed-4006-8005-000000000005',
+  optBidYes: '00000000-5eed-4006-8006-000000000006',
+  optBidNo: '00000000-5eed-4006-8007-000000000007',
 
   // Facilities & rooms
-  facChapterHouse: '00000000-5eed-0007-0001-000000000001',
-  roomA101: '00000000-5eed-0008-0001-000000000001',
-  roomA102: '00000000-5eed-0008-0002-000000000002',
-  roomA103: '00000000-5eed-0008-0003-000000000003',
-  roomB201: '00000000-5eed-0008-0004-000000000004',
-  roomB202: '00000000-5eed-0008-0005-000000000005',
-  roomCommon: '00000000-5eed-0008-0006-000000000006',
+  facChapterHouse: '00000000-5eed-4007-8001-000000000001',
+  roomA101: '00000000-5eed-4008-8001-000000000001',
+  roomA102: '00000000-5eed-4008-8002-000000000002',
+  roomA103: '00000000-5eed-4008-8003-000000000003',
+  roomB201: '00000000-5eed-4008-8004-000000000004',
+  roomB202: '00000000-5eed-4008-8005-000000000005',
+  roomCommon: '00000000-5eed-4008-8006-000000000006',
 
   // Budgets
-  budgetFall: '00000000-5eed-0009-0001-000000000001',
-  proposalSocial: '00000000-5eed-000a-0001-000000000001',
-  proposalOps: '00000000-5eed-000a-0002-000000000002',
+  budgetFall: '00000000-5eed-4009-8001-000000000001',
+  proposalSocial: '00000000-5eed-400a-8001-000000000001',
+  proposalOps: '00000000-5eed-400a-8002-000000000002',
 
   // Reimbursements
-  reimbPizza: '00000000-5eed-000b-0001-000000000001',
-  reimbSupplies: '00000000-5eed-000b-0002-000000000002',
-  reimbVenue: '00000000-5eed-000b-0003-000000000003',
+  reimbPizza: '00000000-5eed-400b-8001-000000000001',
+  reimbSupplies: '00000000-5eed-400b-8002-000000000002',
+  reimbVenue: '00000000-5eed-400b-8003-000000000003',
 } as const
 
 async function main() {
@@ -167,29 +174,26 @@ async function main() {
 
   // ── 1. Event Categories ──────────────────────────────────────────────────
   console.log('--- Event Categories ---')
-  const categories = [
-    {
-      id: ID.catMeeting,
-      name: 'Chapter Meeting',
-      group_id: groupId,
-      color: '#3b82f6',
-      icon: 'users',
-    },
-    { id: ID.catSocial, name: 'Social', group_id: groupId, color: '#8b5cf6', icon: 'party-popper' },
-    {
-      id: ID.catPhilanthropy,
-      name: 'Philanthropy',
-      group_id: groupId,
-      color: '#10b981',
-      icon: 'heart',
-    },
-    { id: ID.catRush, name: 'Rush', group_id: groupId, color: '#f59e0b', icon: 'star' },
-  ]
-  const { error: catErr } = await supabase
+  // Every group is given its starter categories when it is created; the events
+  // below use those rather than adding look-alikes the names would clash with.
+  const { data: catRows, error: catErr } = await supabase
     .from('event_categories')
-    .upsert(categories, { onConflict: 'id' })
+    .select('id, name')
+    .eq('group_id', groupId)
+    .is('archived_at', null)
   if (catErr) throw new Error(`event_categories: ${catErr.message}`)
-  console.log(`  ${categories.length} categories upserted`)
+  function categoryId(name: string): string {
+    const row = catRows?.find((c) => c.name === name)
+    if (!row) throw new Error(`event_categories: the group has no "${name}" category`)
+    return row.id
+  }
+  const cat = {
+    meeting: categoryId('Chapter meeting'),
+    social: categoryId('Social'),
+    philanthropy: categoryId('Philanthropy'),
+    rush: categoryId('Recruitment'),
+  }
+  console.log(`  ${catRows?.length ?? 0} starter categories found`)
 
   // ── 2. Events ────────────────────────────────────────────────────────────
   console.log('--- Events ---')
@@ -205,7 +209,7 @@ async function main() {
       description: 'Regular weekly chapter meeting. Attendance required for all active members.',
       location: 'Chapter House — Great Room',
       term_id: termId,
-      category_id: ID.catMeeting,
+      category_id: cat.meeting,
     },
     {
       id: ID.evExecBoard,
@@ -218,7 +222,7 @@ async function main() {
       description: 'Monthly E-board meeting. Officers only.',
       location: 'Chapter House — Conference Room',
       term_id: termId,
-      category_id: ID.catMeeting,
+      category_id: cat.meeting,
     },
     {
       id: ID.evMixer,
@@ -231,7 +235,7 @@ async function main() {
       description: 'Joint social event with Alpha Phi sorority. Theme: Hawaiian Luau.',
       location: 'Alpha Phi House',
       term_id: termId,
-      category_id: ID.catSocial,
+      category_id: cat.social,
     },
     {
       id: ID.evVolunteer,
@@ -245,7 +249,7 @@ async function main() {
         'Community service event — building homes. Counts toward service hours requirement.',
       location: '1425 Oak Street Build Site',
       term_id: termId,
-      category_id: ID.catPhilanthropy,
+      category_id: cat.philanthropy,
     },
     {
       id: ID.evRushBBQ,
@@ -258,7 +262,7 @@ async function main() {
       description: 'First rush event of the semester. Casual BBQ to meet prospective members.',
       location: 'Chapter House Backyard',
       term_id: termId,
-      category_id: ID.catRush,
+      category_id: cat.rush,
     },
     {
       id: ID.evRushGameNight,
@@ -271,7 +275,7 @@ async function main() {
       description: 'Second rush event. Board games, video games, pizza.',
       location: 'Chapter House — Rec Room',
       term_id: termId,
-      category_id: ID.catRush,
+      category_id: cat.rush,
     },
     {
       id: ID.evFormal,
@@ -284,7 +288,7 @@ async function main() {
       description: 'Annual fall formal dinner and dance. Semi-formal attire required.',
       location: 'Grand Ballroom — University Club',
       term_id: termId,
-      category_id: ID.catSocial,
+      category_id: cat.social,
     },
     {
       id: ID.evStudyHours,
@@ -297,7 +301,7 @@ async function main() {
       description: 'Weekly supervised study hours in the chapter library.',
       location: 'Chapter House — Library',
       term_id: termId,
-      category_id: ID.catMeeting,
+      category_id: cat.meeting,
     },
   ]
   const { error: evErr } = await supabase.from('events').upsert(events, { onConflict: 'id' })
@@ -974,7 +978,7 @@ async function main() {
   // ── Done ─────────────────────────────────────────────────────────────────
   console.log('\n--- Done! ---')
   console.log('Seeded data summary:')
-  console.log('  Event categories: 4 (Meeting, Social, Philanthropy, Rush)')
+  console.log('  Event categories: the starter set of the group (events use 4 of them)')
   console.log('  Events: 8 (meetings, socials, rush, philanthropy)')
   console.log('  Requirements: 4 (dues, service hours, study hours, attendance)')
   console.log('  Prospects: 5 (various statuses + feedback + attendance)')

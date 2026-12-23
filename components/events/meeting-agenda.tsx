@@ -125,7 +125,7 @@ export function MeetingAgenda({
   const canStart =
     agenda.exists && minutes?.can_write === true && (stage === 'none' || stage === 'handed_over')
   const sections = agenda.sections ?? []
-  const upcoming = new Date(event.starts_at) > new Date()
+  const upcoming = new Date(event.starts_at) > new Date() && !minutes?.called_to_order_at
   const when = `${formatInZone(event.starts_at, tz, {
     weekday: 'long',
     month: 'long',
@@ -384,7 +384,7 @@ export function MeetingAgenda({
             {requests && (
               <AgendaRequestsCard eventId={event.id} requests={requests} sections={sections} />
             )}
-            <VotesCard sections={sections} />
+            <VotesCard sections={sections} upcoming={!minutes?.called_to_order_at} />
             <div className={`${CARD} p-5 text-sm`}>
               <dl className="space-y-3">
                 <div>
@@ -432,7 +432,7 @@ export function MeetingAgenda({
   )
 }
 
-function VotesCard({ sections }: { sections: AgendaSection[] }) {
+function VotesCard({ sections, upcoming }: { sections: AgendaSection[]; upcoming: boolean }) {
   const votes = plannedVotes(sections)
   const hidden = sections.some((s) => s.items_hidden)
   return (
@@ -440,8 +440,12 @@ function VotesCard({ sections }: { sections: AgendaSection[] }) {
       <h3 className="text-sm font-semibold text-foreground">Votes at this meeting</h3>
       <p className="mt-1 text-[13px] text-muted-foreground">
         {votes.length === 0
-          ? 'None planned so far.'
-          : `${votes.length} planned. Only members marked present can vote.`}
+          ? upcoming
+            ? 'None planned so far.'
+            : 'None on the agenda.'
+          : upcoming
+            ? `${votes.length} planned. Only members marked present can vote.`
+            : `${votes.length} on the agenda. Only members marked present vote.`}
         {hidden && ' Closed sections are not counted here.'}
       </p>
       {votes.length > 0 && (
@@ -535,6 +539,7 @@ function AgendaEditor({
                 <input
                   type="checkbox"
                   checked={s.is_closed}
+                  disabled={s.items_hidden}
                   onChange={(e) => patchSection(s.key, { is_closed: e.target.checked })}
                   className="h-4 w-4 accent-[var(--brand)]"
                 />
@@ -566,7 +571,7 @@ function AgendaEditor({
               <button
                 type="button"
                 aria-label={`Remove ${s.title}`}
-                disabled={s.kind === 'roll_call'}
+                disabled={s.kind === 'roll_call' || s.items_hidden}
                 onClick={() => setDraft(draft.filter((x) => x.key !== s.key))}
                 className={ICON_BUTTON}
               >
@@ -579,6 +584,11 @@ function AgendaEditor({
             <p className="px-5 py-4 text-[13px] text-muted-foreground">
               Attendance is taken here, and it shows whether there is a quorum. It always comes
               first.
+            </p>
+          ) : s.items_hidden ? (
+            <p className="px-5 py-4 text-[13px] text-muted-foreground">
+              A closed part of the meeting. Its items are readable by {readers} only, so they are
+              not shown to you and stay as they are.
             </p>
           ) : (
             <div className="space-y-3 p-5">

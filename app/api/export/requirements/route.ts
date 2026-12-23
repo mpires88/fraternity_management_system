@@ -58,8 +58,7 @@ export async function GET(request: NextRequest) {
       requirement_title: req?.title ?? '',
       kind: req?.kind ?? '',
       status: a.status ?? 'pending',
-      // Not in the generated types until `npm run types:db` is re-run.
-      voided: Boolean((a as { voided_at?: string | null }).voided_at),
+      voided: Boolean(a.voided_at),
       progress: a.progress ?? 0,
       amount_cents: req?.amount_cents ?? null,
       quota_target: req?.quota_target ?? null,

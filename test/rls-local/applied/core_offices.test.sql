@@ -91,3 +91,12 @@ DELETE FROM positions WHERE id = '1a000000-0000-0000-0000-000000000005';
 RESET ROLE;
 SELECT t.ok((SELECT archived_at IS NOT NULL AND office_position_id IS NULL AND head_position_id IS NULL FROM subgroups WHERE name = 'Social Committee'), 'deleting an ordinary office keeps its committee, archived');
 ROLLBACK;
+
+BEGIN;  -- the presiding flag follows the core role (20261221000018)
+INSERT INTO positions (id, group_id, title, slug, system_role_id)
+SELECT '1a000000-0000-0000-0000-000000000006', '6a000000-0000-0000-0000-000000000001', 'Chair', 'chair', id
+FROM system_position_roles WHERE slug = 'presiding_officer';
+SELECT t.ok((SELECT is_presiding_officer FROM positions WHERE id = '1a000000-0000-0000-0000-000000000006'), 'a position linked to the presiding role is the presiding office, flag given or not');
+UPDATE positions SET is_presiding_officer = false WHERE id = '1a000000-0000-0000-0000-000000000006';
+SELECT t.ok((SELECT is_presiding_officer FROM positions WHERE id = '1a000000-0000-0000-0000-000000000006'), 'and stays so while it is linked');
+ROLLBACK;

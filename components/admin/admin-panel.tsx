@@ -141,6 +141,7 @@ export function AdminPanel({
   effectiveSettings,
   nationalName,
   overseerName,
+  initialTab,
 }: {
   settings: AdminSettingsData
   isSuperUser: boolean
@@ -155,9 +156,13 @@ export function AdminPanel({
   effectiveSettings: EffectiveSettings
   nationalName: string | null
   overseerName: string | null
+  /** The section to open first (`?tab=positions`); General when absent or unknown. */
+  initialTab?: string
 }) {
   const tabs = useMemo(() => ALL_TABS.filter((t) => !t.superOnly || isSuperUser), [isSuperUser])
-  const [activeTab, setActiveTab] = useState<TabId>(tabs[0].id)
+  const [activeTab, setActiveTab] = useState<TabId>(
+    tabs.find((t) => t.id === initialTab)?.id ?? tabs[0].id
+  )
 
   return (
     <>

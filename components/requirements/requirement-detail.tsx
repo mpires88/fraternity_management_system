@@ -163,8 +163,14 @@ export function RequirementDetailView({
 
   const doneCount = assignees.filter((a) => a.status === 'complete').length
   const waivedCount = assignees.filter((a) => a.status === 'waived').length
-  const waitingCount = assignees.filter((a) => a.status === 'submitted').length
   const openAssignees = assignees.filter((a) => !isClosed(a.status))
+  // Waiting on the officers: a finished item to confirm, an entry to approve,
+  // or a request to be excused.
+  const askedIds = new Set(excuseRequests.map((r) => r.assignment_id))
+  const entryPersonIds = new Set(waiting.forOfficers.map((e) => e.person_id))
+  const waitingCount = openAssignees.filter(
+    (a) => a.status === 'submitted' || askedIds.has(a.id) || entryPersonIds.has(a.person_id)
+  ).length
   /** Someone who runs it handles everyone's part but their own. */
   const canActOn = (personId: string) => isAdmin || personId !== viewerPersonId
   const selectable = openAssignees.filter((a) => canActOn(a.person_id))
@@ -209,8 +215,6 @@ export function RequirementDetailView({
       () => setSelected(new Set())
     )
   }
-
-  const askedIds = new Set(excuseRequests.map((r) => r.assignment_id))
 
   function handleExcuse() {
     if (!excuseTarget || !isUsableReason(excuseReason)) return

@@ -18,7 +18,7 @@ import type {
 
 /*
  * Phase 21.1: meeting templates and minutes settings. Migration
- * 20261221000017 is not in the generated types until `npm run types:db` is
+ * 20261221000019 is not in the generated types until `npm run types:db` is
  * re-run.
  * TODO: drop `untyped` once types.ts is regenerated.
  */
@@ -140,7 +140,7 @@ export async function updateCategoryMinutesDal(
   }
 }
 
-// ── Phase 21.2: the agenda (migration 20261221000018) ───────────────────────
+// ── Phase 21.2: the agenda (migration 20261221000020) ───────────────────────
 
 /** The agenda as the viewer may see it; null when the event is not theirs to see. */
 export async function getMeetingAgendaDal(
@@ -183,7 +183,7 @@ export async function startMeetingAgendaDal(supabase: DbClient, eventId: string)
   if (error) throw refusal(error, 'The agenda could not be started')
 }
 
-// ── Phase 21.3: minutes (migration 20261221000019) ──────────────────────────
+// ── Phase 21.3: minutes (migration 20261221000021) ──────────────────────────
 
 /** The minutes as the viewer may see them; null when the event is not theirs to see. */
 export async function getMeetingMinutesDal(

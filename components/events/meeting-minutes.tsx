@@ -186,7 +186,7 @@ export function MinutesEditor({
   const [savedAt, setSavedAt] = useState<Date | null>(null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
-  const [dialog, setDialog] = useState<'times' | 'taker' | 'publish' | null>(null)
+  const [dialog, setDialog] = useState<'times' | 'taker' | 'publish' | 'end' | null>(null)
   const latest = useRef(sections)
   latest.current = sections
 
@@ -201,6 +201,15 @@ export function MinutesEditor({
   )
   const readers = minutesReaders(minutes, groupName)
   const hasClosed = sections.some((s) => s.is_closed)
+  // Sections with nothing in them: a decided motion or an approval counts as something.
+  const empty = sections.filter(
+    (s) =>
+      s.kind !== 'roll_call' &&
+      !s.hidden &&
+      !sectionHasContent(s) &&
+      !s.items.some((i) => motionRecorded(motions?.motions[i.id])) &&
+      !(s.kind === 'approval' && (minutes.approval?.approved_here?.length ?? 0) > 0)
+  )
 
   async function saveNow(): Promise<boolean> {
     setSaving(true)
@@ -287,7 +296,7 @@ export function MinutesEditor({
           <button
             type="button"
             disabled={isPending}
-            onClick={() => step(() => endMeeting({ eventId: event.id }))}
+            onClick={() => setDialog('end')}
             className={`${PILL} ${PILL_QUIET} disabled:opacity-60`}
           >
             End meeting
@@ -358,132 +367,146 @@ export function MinutesEditor({
                 <span className="text-xs font-semibold text-muted-foreground">Always open</span>
               )}
             </div>
-            {s.is_closed && (
+            {s.is_closed && !s.hidden && (
               <p className="border-b border-border bg-muted/60 px-5 py-2.5 text-[13px] text-foreground">
                 Closed section: readable by {closedReaders} only. Everyone else sees that a closed
                 session was held, and only what you choose to release below.
               </p>
             )}
-            <div className="space-y-4 p-5">
-              {s.kind === 'roll_call' && (
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="min-w-0 max-w-[560px]">
-                    <RollCall minutes={minutes} />
-                    <p className="mt-2 text-[13px] text-muted-foreground">
-                      {minutes.arrivals?.roll_call_at
-                        ? `Roll call taken at ${time(minutes.arrivals.roll_call_at)}. Anyone marked present from now on is recorded as arriving late. `
-                        : 'When everyone who is here has been marked, record the roll call as taken. Anyone marked present after that arrived late. '}
-                      {!ended && (
-                        <button
-                          type="button"
-                          disabled={isPending}
-                          onClick={() =>
-                            step(() =>
-                              setRollCallTaken({
-                                eventId: event.id,
-                                taken: !minutes.arrivals?.roll_call_at,
-                              })
-                            )
-                          }
-                          className="font-semibold text-brand hover:underline"
-                        >
-                          {minutes.arrivals?.roll_call_at
-                            ? 'Reopen the roll call'
-                            : 'Roll call taken'}
-                        </button>
-                      )}
-                    </p>
-                  </div>
-                  {attendanceHref && (
-                    <Link href={attendanceHref} className={`${PILL} ${PILL_QUIET} gap-1.5`}>
-                      <Users size={14} />
-                      Take attendance
-                    </Link>
-                  )}
-                </div>
-              )}
-              {s.items.map((item) => {
-                const motion = item.kind === 'motion' ? motions?.motions[item.id] : undefined
-                return (
-                  <div key={item.id}>
-                    <p className={FIELD_LABEL}>
-                      {item.title}
-                      {item.kind !== 'topic' && (
-                        <span className={`${TAG} ml-2 bg-brand/10 text-brand`}>Vote</span>
-                      )}
-                    </p>
-                    {motion && motions && (
-                      <div className="mb-2 mt-1">
-                        <MotionRecorder
-                          eventId={event.id}
-                          itemId={item.id}
-                          motion={motion}
-                          motions={motions}
-                          secretByDefault={s.is_closed}
-                          ended={ended}
-                        />
-                      </div>
+            {s.hidden ? (
+              <div className="flex items-start gap-3 p-5">
+                <Lock size={16} className="mt-0.5 shrink-0 text-muted-foreground" />
+                <p className="text-[13px] text-muted-foreground">
+                  Closed section: readable by {closedReaders} only, so it is not shown to you and
+                  what was written here stays as it is. That holds for whoever takes the minutes
+                  too.
+                  {s.released_note?.trim() ? ` Released: ${s.released_note}` : ''}
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-4 p-5">
+                {s.kind === 'roll_call' && (
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="min-w-0 max-w-[560px]">
+                      <RollCall minutes={minutes} />
+                      <p className="mt-2 text-[13px] text-muted-foreground">
+                        {minutes.arrivals?.roll_call_at
+                          ? `Roll call taken at ${time(minutes.arrivals.roll_call_at)}. Anyone marked present from now on is recorded as arriving late. `
+                          : 'When everyone who is here has been marked, record the roll call as taken. Anyone marked present after that arrived late. '}
+                        {!ended && (
+                          <button
+                            type="button"
+                            disabled={isPending}
+                            onClick={() =>
+                              step(() =>
+                                setRollCallTaken({
+                                  eventId: event.id,
+                                  taken: !minutes.arrivals?.roll_call_at,
+                                })
+                              )
+                            }
+                            className="font-semibold text-brand hover:underline"
+                          >
+                            {minutes.arrivals?.roll_call_at
+                              ? 'Reopen the roll call'
+                              : 'Roll call taken'}
+                          </button>
+                        )}
+                      </p>
+                    </div>
+                    {attendanceHref && (
+                      <Link href={attendanceHref} className={`${PILL} ${PILL_QUIET} gap-1.5`}>
+                        <Users size={14} />
+                        Take attendance
+                      </Link>
                     )}
+                  </div>
+                )}
+                {s.items.map((item) => {
+                  const motion = item.kind === 'motion' ? motions?.motions[item.id] : undefined
+                  return (
+                    <div key={item.id}>
+                      <p className={FIELD_LABEL}>
+                        {item.title}
+                        {item.kind !== 'topic' && (
+                          <span className={`${TAG} ml-2 bg-brand/10 text-brand`}>Vote</span>
+                        )}
+                      </p>
+                      {motion && motions && (
+                        <div className="mb-2 mt-1">
+                          <MotionRecorder
+                            eventId={event.id}
+                            itemId={item.id}
+                            motion={motion}
+                            motions={motions}
+                            secretByDefault={s.is_closed}
+                            ended={ended}
+                          />
+                        </div>
+                      )}
+                      <textarea
+                        value={item.outcome ?? ''}
+                        maxLength={MAX_ITEM_OUTCOME}
+                        aria-label={motion ? `Anything else about ${item.title}` : item.title}
+                        placeholder={
+                          motion
+                            ? 'Anything else to record about this motion (optional)'
+                            : item.kind === 'topic'
+                              ? 'What was reported or decided'
+                              : 'The result of the vote'
+                        }
+                        onChange={(e) => patchItem(s.id, item.id, e.target.value)}
+                        className={TEXTAREA}
+                      />
+                    </div>
+                  )
+                })}
+                {s.kind === 'approval' && minutes.approval && (
+                  <ApprovalRecorder
+                    eventId={event.id}
+                    approval={minutes.approval}
+                    eventsHref={eventsHref}
+                    day={date}
+                    notPublished={notPublished}
+                    ended={ended}
+                  />
+                )}
+                {s.kind !== 'roll_call' && (
+                  <label className="block">
+                    <span className={FIELD_LABEL}>
+                      {s.items.length > 0 || s.kind === 'approval'
+                        ? 'Anything else in this section'
+                        : 'Notes'}
+                    </span>
                     <textarea
-                      value={item.outcome ?? ''}
-                      maxLength={MAX_ITEM_OUTCOME}
-                      aria-label={motion ? `Anything else about ${item.title}` : item.title}
+                      value={s.notes ?? ''}
+                      maxLength={MAX_SECTION_NOTES}
                       placeholder={
-                        motion
-                          ? 'Anything else to record about this motion (optional)'
-                          : item.kind === 'topic'
-                            ? 'What was reported or decided'
-                            : 'The result of the vote'
+                        s.kind === 'approval'
+                          ? 'Anything else to record here (optional)'
+                          : 'What was reported or decided'
                       }
-                      onChange={(e) => patchItem(s.id, item.id, e.target.value)}
+                      onChange={(e) => patch(s.id, { notes: e.target.value })}
                       className={TEXTAREA}
                     />
-                  </div>
-                )
-              })}
-              {s.kind === 'approval' && minutes.approval && (
-                <ApprovalRecorder
-                  eventId={event.id}
-                  approval={minutes.approval}
-                  eventsHref={eventsHref}
-                  day={date}
-                  notPublished={notPublished}
-                  ended={ended}
-                />
-              )}
-              {s.kind !== 'roll_call' && (
-                <label className="block">
-                  <span className={FIELD_LABEL}>
-                    {s.items.length > 0 || s.kind === 'approval'
-                      ? 'Anything else in this section'
-                      : 'Notes'}
-                  </span>
-                  <textarea
-                    value={s.notes ?? ''}
-                    maxLength={MAX_SECTION_NOTES}
-                    placeholder={
-                      s.kind === 'approval'
-                        ? 'Anything else to record here (optional)'
-                        : 'What was reported or decided'
-                    }
-                    onChange={(e) => patch(s.id, { notes: e.target.value })}
-                    className={TEXTAREA}
-                  />
-                </label>
-              )}
-              {s.is_closed && (
-                <label className="block">
-                  <span className={FIELD_LABEL}>Released to everyone who can read the minutes</span>
-                  <textarea
-                    value={s.released_note ?? ''}
-                    maxLength={MAX_RELEASED_NOTE}
-                    placeholder="Results the body agreed to release, if any. Leave empty to release nothing."
-                    onChange={(e) => patch(s.id, { released_note: e.target.value })}
-                    className={TEXTAREA}
-                  />
-                </label>
-              )}
-            </div>
+                  </label>
+                )}
+                {s.is_closed && (
+                  <label className="block">
+                    <span className={FIELD_LABEL}>
+                      Released to everyone who can read the minutes
+                    </span>
+                    <textarea
+                      value={s.released_note ?? ''}
+                      maxLength={MAX_RELEASED_NOTE}
+                      placeholder="Results the body agreed to release, if any. Leave empty to release nothing."
+                      onChange={(e) => patch(s.id, { released_note: e.target.value })}
+                      className={TEXTAREA}
+                    />
+                  </label>
+                )}
+              </div>
+            )}
           </section>
         ))}
 
@@ -550,13 +573,47 @@ export function MinutesEditor({
           }
         >
           <p className="text-sm text-muted-foreground">
-            {sections.filter((s) => s.kind !== 'roll_call' && !sectionHasContent(s)).length > 0
-              ? `Nothing is written under: ${sections
-                  .filter((s) => s.kind !== 'roll_call' && !sectionHasContent(s))
+            {empty.length > 0
+              ? `Nothing is written under: ${empty
                   .map((s) => s.title)
                   .join(', ')}. Those sections will show as having nothing recorded.`
               : 'Every section has something recorded.'}{' '}
             You can take published minutes back to a draft to fix them.
+          </p>
+        </FormDialog>
+      )}
+      {dialog === 'end' && (
+        <FormDialog
+          title="End the meeting?"
+          onClose={() => setDialog(null)}
+          footer={
+            <>
+              <button
+                type="button"
+                onClick={() => setDialog(null)}
+                className={`${PILL} ${PILL_QUIET}`}
+              >
+                Not yet
+              </button>
+              <button
+                type="button"
+                disabled={isPending}
+                onClick={() =>
+                  step(
+                    () => endMeeting({ eventId: event.id }),
+                    () => setDialog(null)
+                  )
+                }
+                className={`${PILL} ${PILL_BRAND} disabled:opacity-60`}
+              >
+                {isPending ? 'Ending…' : 'End meeting'}
+              </button>
+            </>
+          }
+        >
+          <p className="text-sm text-muted-foreground">
+            This records now as the time the meeting was adjourned. You can keep writing the minutes
+            afterwards, and correct the time.
           </p>
         </FormDialog>
       )}

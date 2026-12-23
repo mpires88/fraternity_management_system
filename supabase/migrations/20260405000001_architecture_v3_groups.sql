@@ -188,10 +188,8 @@ delete from organizations where id = '7f534022-6186-45b9-bc85-4eac0c9543b7';
 -- ── 9. Seed organization admin ──────────────────────────────────────────────
 
 insert into organization_admins (organization_id, person_id)
-values (
-  'efd2b9e9-a93f-4301-bff5-3cded0181f86',  -- ET org
-  '524a42db-da41-4e85-9af2-20ddfaa3e614'   -- admin@test.com
-)
+select 'efd2b9e9-a93f-4301-bff5-3cded0181f86', id from persons
+where id = '524a42db-da41-4e85-9af2-20ddfaa3e614'
 on conflict do nothing;
 
 -- ── 10. Seed group relationship: SNHC oversees Chapter ──────────────────────
@@ -204,6 +202,7 @@ select
   '524a42db-da41-4e85-9af2-20ddfaa3e614'
 from org_relationship_types
 where slug = 'oversees'
+  and exists (select 1 from persons where id = '524a42db-da41-4e85-9af2-20ddfaa3e614')
 on conflict do nothing;
 
 -- ── 11. Drop old org_relationships ──────────────────────────────────────────

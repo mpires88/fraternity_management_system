@@ -16,6 +16,7 @@ import {
   describeChanges,
   type ProposalVote,
   proposalActions,
+  proposalBefore,
   proposalStatusLabel,
   tallyLabel,
   tallyVotes,
@@ -131,13 +132,19 @@ function ProposalItem({
     formatInZone(iso, chapterTimeZone, { month: 'short', day: 'numeric', year: 'numeric' })
   const lines =
     p.kind === 'change'
-      ? describeChanges(p.requirement, p.changes, { date, quotaUnit: p.requirement.quota_unit })
+      ? describeChanges(proposalBefore(p, p.requirement), p.changes, {
+          date,
+          quotaUnit: p.requirement.quota_unit,
+        })
       : []
+  // A change decided before the old values were kept: the requirement has
+  // moved on, so there is no honest "from" to show.
+  const fromKnown = isOpen || p.previous !== null
   // Nobody can decide: say so, rather than leave it waiting silently.
   const stuck =
     isOpen &&
     ((p.approver === 'presiding_officer' || p.tied) && !hasPresidingOfficer
-      ? 'Nobody holds the presiding office right now, so nobody can decide this. Set it in Settings, Positions.'
+      ? 'Nobody holds the presiding office right now, so nobody can decide this. Set the office up in Settings, Positions, and enter who holds it at the new term rollover.'
       : p.approver === 'exec_board' && !p.tied && voterIds.length === 0
         ? 'The executive board has no voting members, so this cannot be voted on. Add them under Subgroups.'
         : null)
@@ -182,8 +189,12 @@ function ProposalItem({
               className="flex flex-wrap items-center gap-x-1.5 text-sm text-foreground"
             >
               <span className="text-muted-foreground">{line.label}:</span>
-              <span className="text-muted-foreground line-through">{line.from}</span>
-              <ArrowRight size={13} className="text-muted-foreground" aria-label="becomes" />
+              {fromKnown && (
+                <>
+                  <span className="text-muted-foreground line-through">{line.from}</span>
+                  <ArrowRight size={13} className="text-muted-foreground" aria-label="becomes" />
+                </>
+              )}
               <span className="font-semibold">{line.to}</span>
             </li>
           ))}

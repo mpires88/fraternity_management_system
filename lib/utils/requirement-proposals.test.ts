@@ -4,6 +4,7 @@ import {
   changedRules,
   describeChanges,
   proposalActions,
+  proposalBefore,
   proposalStatusLabel,
   tallyLabel,
   tallyVotes,
@@ -54,6 +55,25 @@ describe('describeChanges', () => {
     expect(
       describeChanges(rules, { occurs_at: '2027-03-01T05:00:00.000Z' }, { date })[0]
     ).toMatchObject({ from: 'None' })
+  })
+})
+
+describe('proposalBefore', () => {
+  const after = { ...rules, amount_cents: 17550 }
+
+  it('reads the requirement as it stands while the proposal is open', () => {
+    expect(proposalBefore({ status: 'pending', previous: rules }, after)).toBe(after)
+  })
+
+  it('reads the rules as they were once it is decided', () => {
+    const before = proposalBefore({ status: 'approved', previous: rules }, after)
+    expect(describeChanges(before, { amount_cents: 17550 }, { date })).toEqual([
+      { label: 'Amount', from: '$150', to: '$175.50' },
+    ])
+  })
+
+  it('falls back to the requirement when nothing was kept', () => {
+    expect(proposalBefore({ status: 'approved', previous: null }, after)).toBe(after)
   })
 })
 

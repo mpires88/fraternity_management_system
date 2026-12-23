@@ -58,8 +58,10 @@ enabled = true
 schema_paths = []
 
 [db.seed]
-# If enabled, seeds the database after migrations during a db reset.
-enabled = true
+# Off: the local database is seeded by scripts/seed-dev.ts and
+# scripts/seed-features.ts (`npm run db:local:seed`), which need the auth API
+# to create the test logins — a SQL seed file cannot do that.
+enabled = false
 # Specifies an ordered list of seed files to load during db reset.
 # Supports glob patterns relative to supabase directory: "./seeds/*.sql"
 sql_paths = ["./seed.sql"]
