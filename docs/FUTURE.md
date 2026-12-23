@@ -76,6 +76,13 @@ code, so a few may be partly built already.
   and the year. Open questions: who records them, whether each chapter
   keeps its own list of award names, and where they show (profile,
   chapter history, semester report).
+- **Summer housing applications.** In the summer the house rents its
+  spots to college students living in the area. A public application
+  form for people who are not members, and a way to process each one:
+  review, accept or decline, assign a room, and track the agreement and
+  payment. Open questions: who runs it (chapter or housing corporation),
+  whether summer residents get a login, deposits and rent collection,
+  and how it ties to the existing housing and room pages.
 - **Scholarship tracking.** GPA requirements and study hours, with
   careful privacy rules.
 - **Phone app or home-screen install.** Push notifications instead of
