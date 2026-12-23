@@ -14,7 +14,7 @@ this document wins.
 - **2026-12-23 — Phase 24.4b: recovery links are for platform admins
   only — MIGRATION NOT YET PUSHED.** User decision ("let's keep it to
   platform admins for now").
-  `supabase/migrations/20261222000007_recovery_platform_admin_only.sql`:
+  `supabase/migrations/20261222000008_recovery_platform_admin_only.sql`:
   `issue_recovery_link` requires `is_platform_admin()`;
   `get_member_login_states` and `issue_member_invite` also answer a
   platform admin (who browses groups without being an admin of them).
@@ -27,7 +27,7 @@ this document wins.
 
 - **2026-12-23 — Phase 24.4: members who lost the email on their
   account — MIGRATION NOT YET PUSHED.**
-  `supabase/migrations/20261222000006_account_recovery.sql`.
+  `supabase/migrations/20261222000007_account_recovery.sql`.
   - Still signed in: My settings → "Sign-in email" shows the email they
     sign in with and lets them change it (new email twice + their
     password, checked server-side with a throwaway client; set through
@@ -58,7 +58,7 @@ this document wins.
 
 - **2026-12-23 — Phase 24.3: admins are notified of a request to join —
   MIGRATION NOT YET PUSHED.**
-  `supabase/migrations/20261222000005_join_request_notice.sql`
+  `supabase/migrations/20261222000006_join_request_notice.sql`
   (`get_join_link_info` also returns the group id; `submit_join_request`
   answers `again` for an email that already has a request waiting).
   `notifyJoinRequest` (service role, addressed to the group, to its
@@ -71,7 +71,7 @@ this document wins.
 
 - **2026-12-22 — Phase 24.2: the group's open join link and requests to
   join — MIGRATION NOT YET PUSHED.** Branch `claude/member-invites`.
-  `supabase/migrations/20261222000004_join_requests.sql`.
+  `supabase/migrations/20261222000005_join_requests.sql`.
   - For members and alumni who cannot be reached by an email on file.
     Admins turn on one shared link (`/join/<token>`, public). The visitor
     fills in a form (name, current email, and whatever they remember) and
@@ -107,7 +107,7 @@ this document wins.
 - **2026-12-22 — Phase 24.1: invite members whose profile already
   exists — MIGRATION NOT YET PUSHED.** Branch `claude/member-invites`
   (from `claude/calendar-sync`).
-  `supabase/migrations/20261222000003_member_invites.sql`.
+  `supabase/migrations/20261222000004_member_invites.sql`.
   - Problem: a roster profile nobody can sign in to (no login, or a
     login the roster import made whose password was never given out) had
     no way in: admins could not see which profiles those were, could not
