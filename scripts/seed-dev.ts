@@ -12,7 +12,7 @@
  *          ├─ Test Housing Corp  (housing_corp)  oversees the chapter  ← admin
  *          └─ Test Alumni Chapter (alumni_chapter) supports the chapter ← officer
  *
- * Also: role types, the current term, officer positions, and a test house with
+ * Also: role types, the current term, and a test house with
  * two rooms (officer in 101, member in 102). Re-running only fills gaps.
  * Never touches another tenant. platform@test.com is a platform admin with no
  * membership anywhere — safe only because this never runs on the hosted DB.
@@ -137,14 +137,6 @@ const PERSONAS: {
   },
   { email: 'outsider@test.com', name: 'Test Outsider', memberships: [] },
   { email: 'platform@test.com', name: 'Test Platform Admin', memberships: [] },
-]
-
-/** Officer positions created in the chapter, matched to system roles by slug. */
-const POSITIONS = [
-  { title: 'President', slug: 'president', systemRole: 'presiding_officer' },
-  { title: 'Treasurer', slug: 'treasurer', systemRole: 'treasurer' },
-  { title: 'Rush Chair', slug: 'rush-chair', systemRole: 'rush_chair' },
-  { title: 'House Manager', slug: 'house-manager', systemRole: 'house_manager' },
 ]
 
 function fail(what: string, error: { message: string } | null): never {
@@ -337,19 +329,9 @@ async function main() {
     )
   }
 
-  // ── Officer positions in the chapter ──────────────────────────────────────
-  const { data: systemRoles } = await supabase.from('system_position_roles').select('id, slug')
-  for (const [i, p] of POSITIONS.entries()) {
-    await ensure(
-      'positions',
-      { group_id: groupIds.chapter, slug: p.slug },
-      {
-        title: p.title,
-        display_order: i + 1,
-        system_role_id: systemRoles?.find((r) => r.slug === p.systemRole)?.id ?? null,
-      }
-    )
-  }
+  // Officer positions are not seeded here: every new group already gets the
+  // standard offices from the database (20261221000011). Adding them again
+  // under other slugs made a second President and House Manager.
 
   // ── A test house with two rooms ───────────────────────────────────────────
   const facilityId = await ensure(
