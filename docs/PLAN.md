@@ -33,7 +33,7 @@ this document wins.
     public paths in `middleware.ts`.
   - Changed from the design discussed: the visitor does not create an
     account before asking (fewer stray accounts; the email is proven when
-    they use the link sent to it).
+    they use the link sent to it). **Confirmed by the user 2026-12-22.**
   - Checks: offline RLS suite 1073/1073 (21 new,
     `zz_member_join_requests.test.sql`); `npm run check` green;
     sample-data screenshots. NOT checked: signed in; the public form
