@@ -81,6 +81,23 @@ export default function ClaimPage() {
     loadToken()
   }, [token, supabase, router])
 
+  // Signs in through the server, the same way the sign-in page does, so the
+  // session cookie is set there. Returns a message when it fails.
+  async function signIn(withEmail: string, withPassword: string): Promise<string | null> {
+    try {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: withEmail, password: withPassword }),
+      })
+      if (res.ok) return null
+      const data = await res.json().catch(() => null)
+      return data?.error ?? 'That email and password did not work.'
+    } catch {
+      return 'We could not reach the server. Please try again.'
+    }
+  }
+
   async function handleSignup(e: React.FormEvent) {
     e.preventDefault()
     setFormError('')
@@ -99,8 +116,7 @@ export default function ClaimPage() {
         setFormLoading(false)
         return
       }
-      const { error: loginError } = await supabase.auth.signInWithPassword({ email, password })
-      if (loginError) {
+      if (await signIn(email, password)) {
         setFormError('Your account is ready. Go to sign in and use the password you just chose.')
         setFormLoading(false)
         return
@@ -117,9 +133,9 @@ export default function ClaimPage() {
     setFormError('')
     setFormLoading(true)
 
-    const { error: loginError } = await supabase.auth.signInWithPassword({ email, password })
+    const loginError = await signIn(email, password)
     if (loginError) {
-      setFormError(loginError.message)
+      setFormError(loginError)
       setFormLoading(false)
       return
     }

@@ -15,7 +15,9 @@ export async function isPasswordCorrectDal(email: string, password: string): Pro
   })
   const { data, error } = await probe.auth.signInWithPassword({ email, password })
   if (error || !data.session) return false
-  await probe.auth.signOut()
+  // 'local' ends only the probe's own session; the default would sign the
+  // person out on every device, this one included.
+  await probe.auth.signOut({ scope: 'local' })
   return true
 }
 

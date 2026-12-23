@@ -6,6 +6,32 @@ this document wins.
 
 ## Progress
 
+- **2026-12-23 — Phase 24 screens walked through signed in on the LOCAL
+  database; three faults found and fixed** (user "yes"). Made-up people
+  only ("Pat Roster", "Alex Alum"); nothing emailed, by design.
+  - **Invite links did not open** ("This invitation didn't work" for a
+    good link). `claim_tokens` has two links to `persons` (`person_id`,
+    `created_by`), so the lookup's `persons(...)` embed was ambiguous and
+    failed. Named the relationship in `getClaimTokenDal`. **`main` has the
+    same lookup and the same two links, so invite links on the live site
+    are very likely broken until this reaches `main`.**
+  - **Changing the sign-in email signed the person out on every device.**
+    The password probe in `isPasswordCorrectDal` ended with a global
+    sign-out; now `scope: 'local'`.
+  - **The invite page signed in from the browser**, which the page's
+    content policy blocks on the local stack; it now signs in through
+    `POST /api/auth/login` like the sign-in page.
+  - Seen working after the fixes: invite link from the Members page →
+    wrong email refused → account made → lands signed in; link used twice
+    says "already used"; join link on → request sent signed out (trap
+    field hidden) → admins notified → suggested profile → linked, invite
+    link shown; recovery button only for a platform admin, blocked until
+    the box is ticked, old email stops working, member and other admins
+    notified; sign-in email change refuses a wrong password and keeps the
+    session.
+  - Not checked: "I already have an account", declining a request, making
+    a new join address, phone width.
+  - Checks: `npm run check` 624 tests. Not in production; not pushed.
 - **2026-12-23 — main merged in (meetings fixes, feedback, calendar sync,
   seed); the five Phase 24 migrations renumbered to `20261222000004`–`08`;
   applied to the LOCAL database only; types regenerated** (user "yes").

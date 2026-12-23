@@ -35,7 +35,7 @@ export async function getClaimTokenDal(
   const { data, error } = await admin
     .from('claim_tokens')
     .select(
-      'id, person_id, email, expires_at, claimed_at, persons(full_name, school_email, personal_email, auth_user_id), groups(name, is_primary, organization_id, organizations(name, legal_name, parent_organizations(name)))'
+      'id, person_id, email, expires_at, claimed_at, persons!claim_tokens_person_id_fkey(full_name, school_email, personal_email, auth_user_id), groups(name, is_primary, organization_id, organizations(name, legal_name, parent_organizations(name)))'
     )
     .eq('token', token)
     .single()
