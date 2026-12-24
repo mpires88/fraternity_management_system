@@ -42,6 +42,7 @@ BEGIN
       'starts_on', v_term.starts_on, 'ends_on', v_term.ends_on),
 
     -- Who is in the group today, by standing. Not a snapshot of the term.
+    -- Current members only: alumni and expelled members are left out.
     'members', coalesce((
       SELECT jsonb_agg(jsonb_build_object('status', x.name, 'count', x.n) ORDER BY x.n DESC, x.name)
       FROM (
@@ -49,6 +50,7 @@ BEGIN
         FROM group_memberships gm
         LEFT JOIN status_definitions sd ON sd.id = gm.status_id
         WHERE gm.group_id = p_group_id AND gm.ended_at IS NULL
+          AND coalesce(sd.slug, '') NOT IN ('alumni', 'alumni_brother', 'expelled')
         GROUP BY 1
       ) x), '[]'::jsonb),
 

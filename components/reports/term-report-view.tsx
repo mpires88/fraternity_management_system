@@ -102,7 +102,7 @@ function Report({ report, today }: { report: TermReport; today: string }) {
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Members today" value={String(memberTotal(report.members))} />
+        <Stat label="Current members" value={String(memberTotal(report.members))} />
         <Stat
           label="Requirements settled"
           value={settled === null ? '–' : `${settled}%`}
@@ -222,14 +222,15 @@ function Report({ report, today }: { report: TermReport; today: string }) {
             <Row label="Reimbursement requests" value={String(money.requests)} />
           </dl>
         </Section>
-        <Section title="Members today" empty={report.members.length === 0 && 'No members.'}>
+        <Section title="Current members" empty={report.members.length === 0 && 'No members.'}>
           <dl className="space-y-2 text-sm">
             {report.members.map((m) => (
               <Row key={m.status} label={m.status} value={String(m.count)} />
             ))}
           </dl>
           <p className="mt-3 text-[13px] text-muted-foreground">
-            The roster as it is now, not as it was during the term.
+            Current members only: alumni are not counted. This is the roster as it is now, not as it
+            was during the term.
           </p>
         </Section>
         <Section

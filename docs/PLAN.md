@@ -6,6 +6,15 @@ this document wins.
 
 ## Progress
 
+- **2026-12-24 — Phase 26.5b: the semester report counts current
+  members only.** User: "The semester report should only talk about
+  active members in the chapter not alumni". The members section of
+  `get_term_report` now leaves out the `alumni`, `alumni_brother` and
+  `expelled` statuses, and the screen says "Current members". Edited in
+  `20261225000004_term_report.sql`, which has not been pushed. Awards
+  still list an alumnus who received one. Checks: offline RLS suite 1210/1210
+  (1 new); `npm run check` green. NOT checked: signed in.
+
 - **2026-12-24 — Phase 26.5: semester report — MIGRATION NOT YET
   PUSHED.** `supabase/migrations/20261225000004_term_report.sql`
   (`can_view_term_report`, `get_term_report`).

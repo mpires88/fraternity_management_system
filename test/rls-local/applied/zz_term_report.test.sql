@@ -7,6 +7,13 @@ BEGIN;
 INSERT INTO award_types (id, group_id, name) VALUES ('a7000000-0000-0000-0000-0000000000c1', :g, 'Brother of the Year');
 INSERT INTO awards (group_id, award_type_id, person_id, year) VALUES (:g, 'a7000000-0000-0000-0000-0000000000c1', 'bb000000-0000-0000-0000-000000000002', 2027);
 
+-- an alumnus on the roster
+INSERT INTO persons (id, full_name, school_email) VALUES ('bb000000-0000-0000-0000-0000000000d1', 'Old Grad', 'oldgrad@test.com');
+INSERT INTO group_memberships (person_id, group_id, status_id) VALUES ('bb000000-0000-0000-0000-0000000000d1', :g, '5a000000-0000-0000-0000-000000000002');
+SELECT count(DISTINCT gm.person_id) AS current FROM group_memberships gm LEFT JOIN status_definitions sd ON sd.id = gm.status_id
+ WHERE gm.group_id = :g AND gm.ended_at IS NULL AND coalesce(sd.slug, '') NOT IN ('alumni', 'alumni_brother', 'expelled') \gset
+SELECT count(DISTINCT gm.person_id) AS everyone FROM group_memberships gm WHERE gm.group_id = :g AND gm.ended_at IS NULL \gset
+SELECT t.ok(:everyone > :current, 'the roster has someone who is not a current member');
 SELECT t.login('aa000000-0000-0000-0000-000000000001');
 SELECT t.ok(get_term_report(:g, :term) -> 'term' ->> 'name' = 'Spring 2027', 'an admin gets the report');
 SELECT t.ok(jsonb_array_length(get_term_report(:g, :term) -> 'requirements') >= 1, 'with the term''s requirements');
@@ -15,6 +22,8 @@ SELECT t.ok((SELECT bool_and((r ->> 'assigned')::int = (r ->> 'finished')::int +
 SELECT t.ok(get_term_report(:g, :term) -> 'officers' -> 0 ->> 'title' = 'Commander', 'the officers of the term');
 SELECT t.ok(get_term_report(:g, :term) -> 'awards' -> 0 ->> 'recipient' IS NOT NULL, 'and the year''s awards');
 SELECT t.ok((get_term_report(:g, :term) -> 'money' ->> 'spent_cents')::bigint = 0, 'money totals are numbers even with nothing recorded');
+SELECT t.ok(NOT EXISTS (SELECT 1 FROM jsonb_array_elements(get_term_report(:g, :term) -> 'members') m WHERE m ->> 'status' ILIKE '%alumn%'), 'alumni are not counted among the members');
+SELECT t.ok((SELECT coalesce(sum((m ->> 'count')::int), 0) FROM jsonb_array_elements(get_term_report(:g, :term) -> 'members') m) = :current, 'the count is the current members: no alumni, nobody expelled');
 SELECT t.ok(get_term_report('6a000000-0000-0000-0000-000000000002', :term) IS NULL, 'not for a group they do not run');
 SELECT t.ok(get_term_report(:g, gen_random_uuid()) IS NULL, 'nor for a term that is not the group''s');
 
