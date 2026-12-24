@@ -18,11 +18,13 @@ export function SignInHelpButton({
   person,
   login,
   canRecover,
+  canEmail = false,
 }: {
   person: InvitePerson
   login: { state: LoginState; hasOpenInvite: boolean }
   /** recovery links are for platform admins only */
   canRecover: boolean
+  canEmail?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const signedIn = login.state === 'signed_in'
@@ -48,6 +50,7 @@ export function SignInHelpButton({
           <SendInviteDialog
             person={person}
             hasOpenInvite={login.hasOpenInvite}
+            canEmail={canEmail}
             onClose={() => setOpen(false)}
           />
         ))}

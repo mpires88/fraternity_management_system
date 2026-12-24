@@ -6,6 +6,43 @@ this document wins.
 
 ## Progress
 
+- **2026-12-24 — Phase 25.2: platform email settings, invites by email,
+  a note for declined requests — MIGRATION NOT YET PUSHED.**
+  `supabase/migrations/20261224000002_platform_email_settings.sql`.
+  User decisions: a platform email setting with a switch per kind
+  ("Email hasn't been setup yet and so I don't want to get errors"); the
+  declined note is part of the same settings; bulk invites: "Admin should
+  pick who … with an option for everyone"; the declined note is a "fixed
+  neutral message"; the alumni-group join link waits.
+  - Platform admin → Settings → "Email": two switches, both off to start
+    (`platform_settings.email_options`): invite emails, declined request
+    emails. The card says whether the site is ready to send.
+  - Nothing is sent, and no send button appears, unless the switch is on
+    AND `RESEND_API_KEY` and `NEXT_PUBLIC_APP_URL` are both set
+    (`canSendEmail` in `lib/utils/site-email.ts`,
+    `getSendableEmailsDal`). Actions check again; a failed send is
+    reported as "not sent", never thrown.
+  - Members page: "Email invites" opens a list of everyone who has not
+    signed in; nobody is ticked to start, "Everyone who has not signed
+    in" ticks all. Each picked person gets a fresh link at the emails on
+    their profile (both, when there are two). The single invite window
+    gains "Email the invite" beside copying a link.
+    `actions/members/email-member-invites.action.ts`,
+    `actions/utils/send-invite-email.ts`,
+    `components/members/email-invites-dialog.tsx`. 100 people a time.
+  - `claim_tokens.emailed_at` records a link that was emailed;
+    `get_member_login_states` returns it and the bulk list shows it.
+  - Requests to join: with invite emails on, linking a request emails
+    the link to the address the person gave; with declined emails on,
+    declining sends the fixed note, which gives no reason and never says
+    whether a profile matched.
+  - Checks: offline RLS suite 1141/1141 (9 new); `npm run check` green
+    (unit tests for the switches and both messages); sample-data
+    screenshots. NOT checked: a real send (no key here, and the dev
+    database holds the real roster: never test sends outside the test
+    chapter); the sender address is still the placeholder in
+    `lib/constants/notifications.ts`.
+
 - **2026-12-24 — Phase 25.1: password change and signed-in devices —
   MIGRATION NOT YET PUSHED.** First step of `docs/FUTURE.md` group 1, on
   branch `claude/sign-in-and-email`.

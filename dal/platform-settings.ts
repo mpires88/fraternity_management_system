@@ -12,6 +12,13 @@ import {
   SETTINGS_REGISTRY,
   type TierValues,
 } from '@/lib/utils/settings'
+import {
+  canSendEmail,
+  type EmailOptionKey,
+  type EmailOptions,
+  emailServiceFrom,
+  parseEmailOptions,
+} from '@/lib/utils/site-email'
 
 export type PlatformSettingsRow = {
   product_name: string
@@ -22,8 +29,14 @@ export type PlatformSettingsRow = {
   default_terminology: Record<string, unknown>
   default_governance: Record<string, unknown>
   plan_defaults: Record<string, unknown> | null
+  /** which emails the site may send (Phase 25.2); all off until turned on */
+  email_options: EmailOptions
   updated_at: string
 }
+
+// `email_options` is not in the generated types until `npm run types:db` is re-run.
+const emailOptionsOf = (row: unknown): EmailOptions =>
+  parseEmailOptions((row as { email_options?: unknown } | null)?.email_options)
 
 const FALLBACK: PlatformSettingsRow = {
   product_name: PRODUCT_NAME,
@@ -34,6 +47,7 @@ const FALLBACK: PlatformSettingsRow = {
   default_terminology: {},
   default_governance: {},
   plan_defaults: null,
+  email_options: parseEmailOptions(null),
   updated_at: new Date(0).toISOString(),
 }
 
@@ -64,6 +78,7 @@ export const getPlatformSettingsDal = cache(
       default_terminology: (data.default_terminology as Record<string, unknown>) ?? {},
       default_governance: (data.default_governance as Record<string, unknown>) ?? {},
       plan_defaults: (data.plan_defaults as Record<string, unknown> | null) ?? null,
+      email_options: emailOptionsOf(data),
       updated_at: data.updated_at,
     }
   }
@@ -89,6 +104,7 @@ export async function getPlatformSettingsForEditDal(
     default_terminology: (data.default_terminology as Record<string, unknown>) ?? {},
     default_governance: (data.default_governance as Record<string, unknown>) ?? {},
     plan_defaults: (data.plan_defaults as Record<string, unknown> | null) ?? null,
+    email_options: emailOptionsOf(data),
     updated_at: data.updated_at,
   }
 }
@@ -298,4 +314,41 @@ export async function resolveGroupSettingsDal(
     overseerSettings: overseer?.settings ?? null,
   })
   return { effective, columns }
+}
+
+/**
+ * Which kinds of email can be sent right now: the platform switch is on
+ * and the server can send. Pages use it to show or hide the buttons;
+ * actions check it again before sending.
+ */
+export async function getSendableEmailsDal(
+  supabase: DbClient
+): Promise<Record<EmailOptionKey, boolean>> {
+  const { email_options } = await getPlatformSettingsDal(supabase)
+  const service = emailServiceFrom(process.env)
+  return {
+    invite_emails: canSendEmail(email_options, 'invite_emails', service),
+    declined_emails: canSendEmail(email_options, 'declined_emails', service),
+  }
+}
+
+/** Saves the email switches. Platform admins only (RLS); a 0-row update is reported. */
+export async function updateEmailOptionsDal(
+  supabase: DbClient,
+  options: EmailOptions,
+  updatedBy: string
+): Promise<MutationResult<void>> {
+  const { data, error } = await supabase
+    .from('platform_settings')
+    .update({
+      email_options: options,
+      updated_by: updatedBy,
+      updated_at: new Date().toISOString(),
+    } as never)
+    .eq('id', true)
+    .select('id')
+  if (error) return { success: false, error: error.message }
+  if (!data?.length)
+    return { success: false, error: 'Settings not saved — platform admin required' }
+  return { success: true }
 }

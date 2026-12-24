@@ -38,6 +38,7 @@ export function MemberProfileView({
   today,
   login,
   canRecover = false,
+  canEmailInvites = false,
 }: {
   profile: PersonProfile
   base: string
@@ -53,6 +54,7 @@ export function MemberProfileView({
   login?: { state: LoginState; hasOpenInvite: boolean } | null
   /** platform admins only: may make a sign-in recovery link */
   canRecover?: boolean
+  canEmailInvites?: boolean
 }) {
   const formalName =
     [profile.first_name, profile.middle_name, profile.last_name].filter(Boolean).join(' ') ||
@@ -123,6 +125,7 @@ export function MemberProfileView({
               }}
               login={login}
               canRecover={canRecover}
+              canEmail={canEmailInvites}
             />
           )}
           {isAdmin && !isSelf && (

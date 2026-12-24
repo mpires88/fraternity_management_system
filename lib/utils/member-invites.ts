@@ -11,6 +11,8 @@ export type MemberLogin = {
   state: LoginState
   /** when the open invite link runs out; null when there is none */
   invite_expires_at: string | null
+  /** when the open invite link was emailed by the site; null when it was not */
+  invite_emailed_at?: string | null
 }
 
 export function hasSignedIn(login: MemberLogin | undefined): boolean {

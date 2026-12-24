@@ -3,6 +3,7 @@ import { UserFacingError } from '@/lib/errors'
 import { createServiceRoleClient } from '@/lib/supabase/service-role'
 import type { OrgMembership, Person, RoleType, StatusDefinition } from '@/lib/types/db'
 import { dateInTimeZone } from '@/lib/utils/dates'
+import { groupRowName } from '@/lib/utils/group-names'
 import type { MemberLogin } from '@/lib/utils/member-invites'
 import type { InviteMemberInput, UpdateMemberInput } from '@/lib/validations/member'
 
@@ -302,4 +303,24 @@ export async function issueRecoveryLinkDal(
     )
   }
   return data as string
+}
+
+/** The people an admin asked to invite by email, as far as the admin may read them. */
+export async function getInvitePersonsDal(
+  supabase: DbClient,
+  personIds: string[]
+): Promise<{ id: string; full_name: string }[]> {
+  if (personIds.length === 0) return []
+  const { data } = await supabase.from('persons').select('id, full_name').in('id', personIds)
+  return data ?? []
+}
+
+/** A group's public name, as an email names it. */
+export async function getGroupPublicNameDal(admin: DbClient, groupId: string): Promise<string> {
+  const { data } = await admin
+    .from('groups')
+    .select('name, is_primary, organizations(name, legal_name)')
+    .eq('id', groupId)
+    .maybeSingle()
+  return data ? groupRowName(data) : 'the group'
 }

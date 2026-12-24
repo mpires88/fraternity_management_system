@@ -6,6 +6,7 @@ import { getGroupContext } from '@/dal/group-context'
 import { listJoinRequestsDal } from '@/dal/join-requests'
 import { getRoleTypeOptionsDal } from '@/dal/lookups'
 import { getMemberLoginStatesDal, getMembersByOrg } from '@/dal/members'
+import { getSendableEmailsDal } from '@/dal/platform-settings'
 import { createClient, getAuthUser } from '@/lib/supabase/server'
 import { resolvePermissionsFromContext } from '@/lib/utils/resolve-permissions'
 
@@ -26,11 +27,12 @@ export default async function MembersPage({
   if (!perms.can_view_roster) return <NoRosterAccess />
 
   const isAdmin = perms.access_level === 'full'
-  const [members, roleTypes, logins, requests] = await Promise.all([
+  const [members, roleTypes, logins, requests, sendable] = await Promise.all([
     getMembersByOrg(supabase, ctx.group.id),
     getRoleTypeOptionsDal(supabase, ctx.group.id),
     isAdmin ? getMemberLoginStatesDal(supabase, ctx.group.id) : Promise.resolve([]),
     isAdmin ? listJoinRequestsDal(supabase, ctx.group.id) : Promise.resolve([]),
+    isAdmin ? getSendableEmailsDal(supabase) : null,
   ])
 
   return (
@@ -40,6 +42,7 @@ export default async function MembersPage({
         base={`/${orgCode}/${groupSlug}`}
         canInvite={isAdmin}
         logins={logins}
+        canEmailInvites={sendable?.invite_emails === true}
         joinRequests={requests.filter((r) => r.status === 'pending').length}
         roleTypes={(roleTypes ?? []) as RoleOption[]}
       />

@@ -21,20 +21,14 @@ already.
 
 ## 1. Sign-in and invites
 
-Loose ends from Phase 24. The last three depend on the site being able
-to send email, which it does not do for invites today.
+Built in Phase 25 (see PLAN.md): changing the password while signed in,
+the list of signed-in devices, signing old devices out after a recovery,
+invites by email and the note for a declined request (both behind the
+platform email switches). One idea is left:
 
-- **Change password while signed in.** *Small.* My settings has the
-  sign-in email but no password change.
-- **Sign out old devices after recovery.** *Small.* When a recovery link
-  is used, devices already signed in stay signed in.
 - **Join link for alumni groups.** *Small.* Matching only looks at one
-  group's roster.
-- **Tell declined people.** *Medium.* Someone whose request to join is
-  declined hears nothing. They have no account, so this needs email.
-- **Send invites by email.** *Medium.* Admins copy each invite link by
-  hand today. The site could send them, or offer a "copy all invite
-  links" export (the export alone is small).
+  group's roster. Waiting until an alumni group uses the link (user:
+  "wait").
 
 ## 2. Member records and recognition
 

@@ -5,6 +5,7 @@ import { getRoleTypeOptionsDal, getStatusOptionsDal } from '@/dal/lookups'
 import { getMemberLoginStatesDal } from '@/dal/members'
 import { getPersonAddressesDal } from '@/dal/person-addresses'
 import { getPersonProfile } from '@/dal/person-profile'
+import { getSendableEmailsDal } from '@/dal/platform-settings'
 import { createClient, getAuthUser } from '@/lib/supabase/server'
 import { dateInTimeZone } from '@/lib/utils/dates'
 import { resolvePermissionsFromContext } from '@/lib/utils/resolve-permissions'
@@ -33,11 +34,12 @@ export default async function MemberProfilePage({
   const isAdmin = perms.access_level === 'full'
   const today = dateInTimeZone()
 
-  const [roleTypes, statusDefs, addresses, logins] = await Promise.all([
+  const [roleTypes, statusDefs, addresses, logins, sendable] = await Promise.all([
     getRoleTypeOptionsDal(supabase, ctx.group.id),
     getStatusOptionsDal(supabase, ctx.group.id),
     isSelf || isAdmin ? getPersonAddressesDal(supabase, id, today) : null,
     isAdmin && !isSelf ? getMemberLoginStatesDal(supabase, ctx.group.id) : [],
+    isAdmin && !isSelf ? getSendableEmailsDal(supabase) : null,
   ])
   const login = logins.find((l) => l.person_id === profile.id)
 
@@ -55,6 +57,7 @@ export default async function MemberProfilePage({
         addresses={addresses}
         today={today}
         canRecover={ctx.isPlatformAdmin}
+        canEmailInvites={sendable?.invite_emails === true}
         login={
           login ? { state: login.state, hasOpenInvite: login.invite_expires_at != null } : null
         }

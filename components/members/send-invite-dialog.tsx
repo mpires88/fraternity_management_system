@@ -3,6 +3,7 @@
 import { Check } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useState, useTransition } from 'react'
+import { emailMemberInvites } from '@/actions/members/email-member-invites.action'
 import { sendMemberInvite } from '@/actions/members/send-member-invite.action'
 import { PILL, PILL_BRAND, PILL_QUIET } from '@/components/home/pill-styles'
 import { FIELD_INPUT, FIELD_LABEL, FormDialog } from '@/components/ui/form-dialog'
@@ -18,21 +19,26 @@ export type InvitePerson = {
 
 /**
  * A fresh invite link for someone already in the roster who has never
- * signed in. Nothing is emailed: the admin copies the link and sends it.
+ * signed in. The admin copies the link and sends it, or, when the platform
+ * admin has invite emails on, has the site email it.
  */
 export function SendInviteDialog({
   person,
   hasOpenInvite,
+  canEmail = false,
   onClose,
 }: {
   person: InvitePerson
   hasOpenInvite: boolean
+  /** the platform admin has invite emails on and the site can send */
+  canEmail?: boolean
   onClose: () => void
 }) {
   const router = useRouter()
   const [otherEmail, setOtherEmail] = useState('')
   const [link, setLink] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
+  const [emailedTo, setEmailedTo] = useState<string[] | null>(null)
   const [error, setError] = useState('')
   const [isPending, startTransition] = useTransition()
   const onFile = [person.school_email, person.personal_email].filter(Boolean)
@@ -54,6 +60,28 @@ export function SendInviteDialog({
     })
   }
 
+  function email() {
+    setError('')
+    startTransition(async () => {
+      const result = await emailMemberInvites({
+        personIds: [person.id],
+        email: otherEmail.trim() || null,
+      })
+      const outcome = result.data?.results[0]
+      if (!result.success || !outcome) {
+        setError(result.error ?? 'The invite could not be sent. Please try again.')
+        return
+      }
+      if (!outcome.sent) {
+        setError(outcome.reason)
+        router.refresh()
+        return
+      }
+      setEmailedTo(outcome.to)
+      router.refresh()
+    })
+  }
+
   async function copy() {
     if (!link) return
     try {
@@ -62,6 +90,26 @@ export function SendInviteDialog({
     } catch {
       setError('Could not copy. Select the link and copy it yourself.')
     }
+  }
+
+  if (emailedTo) {
+    return (
+      <FormDialog
+        title={`Invite sent to ${person.full_name}`}
+        description="The link in the email works once, for 30 days."
+        onClose={onClose}
+        footer={
+          <button type="button" onClick={onClose} className={`${PILL} ${PILL_BRAND}`}>
+            Done
+          </button>
+        }
+      >
+        <p className="text-sm text-foreground">Sent to {emailedTo.join(' and ')}.</p>
+        <p className="text-[13px] text-muted-foreground">
+          They choose a password and sign in with the address the email reached.
+        </p>
+      </FormDialog>
+    )
   }
 
   if (link) {
@@ -129,10 +177,20 @@ export function SendInviteDialog({
             type="submit"
             form="send-invite-form"
             disabled={isPending}
-            className={`${PILL} ${PILL_BRAND} disabled:opacity-60`}
+            className={`${PILL} ${canEmail ? PILL_QUIET : PILL_BRAND} disabled:opacity-60`}
           >
-            {isPending ? 'Making…' : 'Make invite link'}
+            {isPending ? 'Working…' : canEmail ? 'Copy a link instead' : 'Make invite link'}
           </button>
+          {canEmail && (
+            <button
+              type="button"
+              onClick={email}
+              disabled={isPending}
+              className={`${PILL} ${PILL_BRAND} disabled:opacity-60`}
+            >
+              Email the invite
+            </button>
+          )}
         </>
       }
     >

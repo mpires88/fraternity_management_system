@@ -117,3 +117,14 @@ export const changePasswordSchema = z
   })
 
 export const endSessionSchema = z.object({ sessionId: z.string().uuid() })
+
+export const emailMemberInvitesSchema = z.object({
+  personIds: z.array(z.string().uuid()).min(1, 'Pick at least one person').max(100),
+  /** another address the link should also work with; only with one person */
+  email: z.string().trim().email('Enter a valid email address').max(254).nullish(),
+})
+
+export const emailOptionsSchema = z.object({
+  invite_emails: z.boolean(),
+  declined_emails: z.boolean(),
+})
