@@ -3,6 +3,7 @@ import { MemberProfileView } from '@/components/members/member-profile-view'
 import { getGroupContext } from '@/dal/group-context'
 import { getRoleTypeOptionsDal, getStatusOptionsDal } from '@/dal/lookups'
 import { getMemberLoginStatesDal } from '@/dal/members'
+import { getPersonActivitiesDal } from '@/dal/person-activities'
 import { getPersonAddressesDal } from '@/dal/person-addresses'
 import { getPersonProfile } from '@/dal/person-profile'
 import { getSendableEmailsDal } from '@/dal/platform-settings'
@@ -34,12 +35,13 @@ export default async function MemberProfilePage({
   const isAdmin = perms.access_level === 'full'
   const today = dateInTimeZone()
 
-  const [roleTypes, statusDefs, addresses, logins, sendable] = await Promise.all([
+  const [roleTypes, statusDefs, addresses, logins, sendable, activities] = await Promise.all([
     getRoleTypeOptionsDal(supabase, ctx.group.id),
     getStatusOptionsDal(supabase, ctx.group.id),
     isSelf || isAdmin ? getPersonAddressesDal(supabase, id, today) : null,
     isAdmin && !isSelf ? getMemberLoginStatesDal(supabase, ctx.group.id) : [],
     isAdmin && !isSelf ? getSendableEmailsDal(supabase) : null,
+    getPersonActivitiesDal(supabase, id),
   ])
   const login = logins.find((l) => l.person_id === profile.id)
 
@@ -55,6 +57,7 @@ export default async function MemberProfilePage({
           (statusDefs ?? []) as { id: string; name: string; slug: string; is_base: boolean }[]
         }
         addresses={addresses}
+        activities={activities}
         today={today}
         canRecover={ctx.isPlatformAdmin}
         canEmailInvites={sendable?.invite_emails === true}

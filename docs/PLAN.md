@@ -6,6 +6,37 @@ this document wins.
 
 ## Progress
 
+- **2026-12-24 — Phase 26.1: campus involvement on the profile —
+  MIGRATION NOT YET PUSHED.** First step of FUTURE.md group 2 (member
+  records and recognition), on branch `claude/member-records` (cut from
+  `claude/sign-in-and-email`, which is not merged yet).
+  `supabase/migrations/20261225000001_person_activities.sql`
+  (`person_activities`: organization, optional position, start month, end
+  month or still involved).
+  - User's decisions for group 2: campus entries have date ranges and
+    also cover organizations a member is only part of ("chess club fall
+    2024 to spring 2026"); members enter their own, no confirmation, the
+    whole chapter can see them. Awards: chapter admins and the president
+    assign them, with a setting to let others; each chapter keeps its own
+    list of award names; national awards are entered by the chapter for
+    now; the chapter itself can receive one. Transition notes: a new
+    note each term, kept as a history that later holders and admins can
+    read, with a line telling the writer so. Reports: viewable by
+    platform admins, chapter admins and the chapter president.
+    Scholarship tracking and the alumni directory: hold.
+  - Built: "On campus" card on My profile (add, edit, remove) and, read
+    only, on a member's profile (`components/profile/campus-card.tsx`).
+    Dates are a month and a year, shown as "Sep 2024 – May 2026" or
+    "– now"; not tied to chapter terms, because a person's entries can
+    predate the chapter's terms and belong to the person, not a group.
+  - Rules: anyone who can see the person reads the list; the person
+    writes their own. The database also lets an admin who may edit the
+    profile correct an entry, but there is no screen for that yet.
+  - Checks: offline RLS suite 1164/1164 (12 new); `npm run check` green
+    (6 new unit tests); sample-data screenshots. NOT checked: signed in.
+  - Next in this group: 26.2 awards, 26.3 officer transition notes, 26.4
+    member standing page, then the semester report and chapter history.
+
 - **2026-12-24 — Phase 25.4: primary email, and emails no longer used —
   MIGRATION NOT YET PUSHED.** User: "The user should be able to designate
   their primary email or if an email is old and no longer used. Not sure

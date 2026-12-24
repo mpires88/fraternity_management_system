@@ -7,6 +7,7 @@ import { updateProfile } from '@/actions/profile/update-profile.action'
 import { PILL, PILL_BRAND, PILL_QUIET } from '@/components/home/pill-styles'
 import { ERROR_BANNER, Panel, RolePill, StatusPill, TAG } from '@/components/members/member-styles'
 import { AddressCard } from '@/components/profile/address-card'
+import { CampusCard } from '@/components/profile/campus-card'
 import { ChangeRequestDialog } from '@/components/profile/change-request-dialog'
 import { EmailChoices } from '@/components/profile/email-choices'
 import { ProfilePhotoUpload } from '@/components/profile/profile-photo-upload'
@@ -15,6 +16,7 @@ import { FIELD_INPUT } from '@/components/ui/form-dialog'
 import type { ChangeRequest } from '@/dal/change-requests'
 import type { PersonProfile } from '@/dal/person-profile'
 import type { PersonAddresses } from '@/lib/utils/addresses'
+import type { CampusActivity } from '@/lib/utils/campus-activities'
 import { formatDay } from '@/lib/utils/dates'
 
 const FULL_DATE: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric', year: 'numeric' }
@@ -28,11 +30,16 @@ export function ProfilePage({
   groupId,
   changeRequests,
   addresses,
+  activities,
+  today,
 }: {
   profile: PersonProfile
   groupId: string
   changeRequests: ChangeRequest[]
   addresses: PersonAddresses
+  activities: CampusActivity[]
+  /** YYYY-MM-DD in the viewer's zone */
+  today: string
 }) {
   const [crDialog, setCrDialog] = useState<Request | null>(null)
   const [error, setError] = useState('')
@@ -162,6 +169,8 @@ export function ProfilePage({
               />
             </div>
           </Panel>
+
+          <CampusCard activities={activities} editable today={today} />
 
           <AddressCard personId={profile.id} addresses={addresses} editable />
 

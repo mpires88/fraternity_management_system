@@ -34,7 +34,8 @@ platform email switches). One idea is left:
 
 Mostly new lists attached to a person; little risk to what exists.
 
-- **Campus leadership positions.** *Small.* Track the positions members
+- **Campus leadership positions.** *Built (Phase 26.1): the "On campus"
+  card on the profile; what follows is the original note.* *Small.* Track the positions members
   hold outside the chapter, such as club president or class secretary:
   the organization, the title and the terms held. Open questions:
   whether members enter their own or an officer does, whether an entry
