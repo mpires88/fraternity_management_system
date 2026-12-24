@@ -11,18 +11,26 @@ import {
   CardTitle,
 } from '@/components/admin/settings-card'
 import { PA_PILL } from '@/components/platform-admin/pa-ui'
-import type { EmailOptionKey, EmailOptions } from '@/lib/utils/site-email'
+import type {
+  EmailKind,
+  EmailOptionKey,
+  EmailOptions,
+  EmailTemplates,
+} from '@/lib/utils/site-email'
+import { EmailWordingEditor } from './email-wording-editor'
 
-const SWITCHES: { key: EmailOptionKey; label: string; help: string }[] = [
+const SWITCHES: { key: EmailOptionKey; kind: EmailKind; label: string; help: string }[] = [
   {
     key: 'invite_emails',
+    kind: 'invite',
     label: 'Invite emails',
     help: 'Chapter admins can email invite links from the Members page, one at a time or to the people they pick. A request to join that is linked to a profile is emailed its link too.',
   },
   {
     key: 'declined_emails',
+    kind: 'declined',
     label: 'Declined request emails',
-    help: 'Someone whose request to join is declined gets a short note. It gives no reason and never says whether a profile matched.',
+    help: 'Someone whose request to join is declined gets a short note. As written it gives no reason and never says whether a profile matched; keep it that way if you edit it, since everyone declined gets the same note.',
   },
 ]
 
@@ -33,9 +41,14 @@ const SWITCHES: { key: EmailOptionKey; label: string; help: string }[] = [
  */
 export function EmailSettingsCard({
   options,
+  templates,
+  productName,
   gap,
 }: {
   options: EmailOptions
+  /** edited wording; a kind that is absent uses the original */
+  templates: EmailTemplates
+  productName: string
   /** why nothing can be sent yet; null when the service is ready */
   gap: string | null
 }) {
@@ -71,8 +84,8 @@ export function EmailSettingsCard({
           )}
         </div>
         <CardDescription>
-          Which emails the site sends about invites. All are off to start. Each saves as you switch
-          it.
+          Which emails the site sends about invites, and what they say. All are off to start. Each
+          switch saves as you change it.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -84,11 +97,16 @@ export function EmailSettingsCard({
         )}
         {SWITCHES.map((s) => (
           <div key={s.key} className="flex items-start justify-between gap-4">
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <p id={`email-${s.key}`} className="text-sm font-medium text-foreground">
                 {s.label}
               </p>
               <p className="mt-0.5 text-[13px] text-muted-foreground">{s.help}</p>
+              <EmailWordingEditor
+                kind={s.kind}
+                saved={templates[s.kind] ?? null}
+                productName={productName}
+              />
             </div>
             <button
               type="button"

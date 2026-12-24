@@ -128,3 +128,9 @@ export const emailOptionsSchema = z.object({
   invite_emails: z.boolean(),
   declined_emails: z.boolean(),
 })
+
+export const emailTemplateSchema = z.object({
+  kind: z.enum(['invite', 'declined']),
+  /** null puts the original wording back */
+  template: z.object({ subject: z.string().max(400), body: z.string().max(8000) }).nullable(),
+})

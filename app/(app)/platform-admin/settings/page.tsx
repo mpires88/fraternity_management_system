@@ -30,6 +30,8 @@ export default async function PlatformSettingsPage() {
 
       <EmailSettingsCard
         options={settings.email_options}
+        templates={settings.email_templates}
+        productName={settings.product_name}
         gap={emailServiceGap(emailServiceFrom(process.env))}
       />
 

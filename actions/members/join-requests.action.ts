@@ -15,7 +15,7 @@ import { notifyJoinRequest } from '@/dal/notification-triggers'
 import { getPlatformSettingsDal, getSendableEmailsDal } from '@/dal/platform-settings'
 import { sendEmailsDal } from '@/dal/site-email'
 import { createServiceRoleClient } from '@/lib/supabase/service-role'
-import { declinedEmail } from '@/lib/utils/site-email'
+import { declinedEmail, templateFor } from '@/lib/utils/site-email'
 import {
   decideJoinRequestSchema,
   joinRequestSchema,
@@ -59,11 +59,11 @@ export const decideJoinRequest = createValidatedOrgAction(
     if (token && sendable.invite_emails) {
       emailed = (await emailInviteLink(admin, token, 'invite')) != null
     } else if (requestEmail) {
-      const { product_name } = await getPlatformSettingsDal(supabase)
-      const mail = declinedEmail({
-        groupName: await getGroupPublicNameDal(admin, groupId),
-        productName: product_name,
-      })
+      const { product_name, email_templates } = await getPlatformSettingsDal(supabase)
+      const mail = declinedEmail(
+        { groupName: await getGroupPublicNameDal(admin, groupId), productName: product_name },
+        templateFor(email_templates, 'declined')
+      )
       emailed = (await sendEmailsDal([{ ...mail, to: [requestEmail] }]))[0] === true
     }
     return { claimPath: token ? `/claim/${token}` : null, emailed }

@@ -1,13 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import {
   canSendEmail,
+  DEFAULT_EMAIL_TEMPLATES,
   daysUntil,
   declinedEmail,
   emailServiceFrom,
   emailServiceGap,
+  emailTemplateProblem,
   inviteEmail,
   inviteRecipients,
   parseEmailOptions,
+  parseEmailTemplates,
+  renderEmail,
+  sampleEmail,
+  templateFor,
 } from './site-email'
 
 const READY = { connected: true, hasSiteUrl: true }
@@ -64,7 +70,9 @@ describe('inviteEmail', () => {
   })
   it('escapes what it puts in the page', () => {
     expect(mail.html).toContain('Sigma Nu &amp; Friends')
-    expect(mail.html).toContain('href="https://chapterportal.app/claim/abc?x=1&amp;y=2"')
+    expect(mail.html).toContain(
+      '<a href="https://chapterportal.app/claim/abc?x=1&amp;y=2">https://chapterportal.app/claim/abc?x=1&amp;y=2</a>'
+    )
     expect(mail.html).not.toContain('<b>')
   })
   it('handles a missing name and a last day', () => {
@@ -76,7 +84,7 @@ describe('inviteEmail', () => {
       daysLeft: 1,
     })
     expect(m.text).toContain('Hi there,')
-    expect(m.text).toContain('until tomorrow')
+    expect(m.text).toContain('for 1 day.')
   })
 })
 
@@ -101,5 +109,60 @@ describe('daysUntil and inviteRecipients', () => {
       'a@x.edu',
       'b@home.com',
     ])
+  })
+})
+
+describe('editable wording', () => {
+  const custom = { subject: 'Join {group}', body: 'Hey {first_name}!\nLine two.\n\n{link}' }
+  it('uses the saved wording, else the original', () => {
+    expect(templateFor({}, 'invite')).toBe(DEFAULT_EMAIL_TEMPLATES.invite)
+    expect(templateFor({ invite: custom }, 'invite')).toBe(custom)
+    expect(templateFor({ invite: custom }, 'declined')).toBe(DEFAULT_EMAIL_TEMPLATES.declined)
+  })
+  it('keeps only well-formed saved wording', () => {
+    expect(parseEmailTemplates(null)).toEqual({})
+    expect(
+      parseEmailTemplates({ invite: custom, declined: { subject: ' ', body: 'x' }, other: custom })
+    ).toEqual({ invite: custom })
+  })
+  it('fills the words in braces and builds paragraphs', () => {
+    const m = inviteEmail(
+      {
+        personName: 'Devon Brooks',
+        groupName: 'A & B',
+        productName: 'P',
+        url: 'https://x.app/c/1',
+        daysLeft: 3,
+      },
+      custom
+    )
+    expect(m.subject).toBe('Join A & B')
+    expect(m.text).toBe('Hey Devon!\nLine two.\n\nhttps://x.app/c/1')
+    expect(m.html).toBe(
+      '<p>Hey Devon!<br>Line two.</p>\n<p><a href="https://x.app/c/1">https://x.app/c/1</a></p>'
+    )
+  })
+  it('leaves an unknown word as written', () => {
+    expect(renderEmail({ subject: 's', body: '{nope}' }, {}).text).toBe('{nope}')
+  })
+  it('says what is wrong with a wording', () => {
+    const problem = (kind: 'invite' | 'declined', subject: string, body: string) =>
+      emailTemplateProblem(kind, { subject, body })
+    expect(emailTemplateProblem('invite', DEFAULT_EMAIL_TEMPLATES.invite)).toBeNull()
+    expect(emailTemplateProblem('declined', DEFAULT_EMAIL_TEMPLATES.declined)).toBeNull()
+    expect(problem('invite', 'Hi', 'No link here')).toMatch(/needs \{link\}/)
+    expect(problem('invite', '{link}', '{link}')).toMatch(/not the subject/)
+    expect(problem('declined', 'Hi', 'See {link}')).toMatch(/\{link\} is not/)
+    expect(problem('invite', ' ', '{link}')).toMatch(/subject/)
+    expect(problem('invite', 'a\nb', '{link}')).toMatch(/one line/)
+    expect(problem('invite', 'Hi', `{link}${'x'.repeat(4000)}`)).toMatch(/under 4000/)
+  })
+  it('shows a sample with made-up values', () => {
+    const m = sampleEmail('invite', DEFAULT_EMAIL_TEMPLATES.invite, 'Chapter Portal')
+    expect(m.subject).toBe('Your invitation to Example Chapter on Chapter Portal')
+    expect(m.text).toContain('Hi Jordan,')
+    expect(sampleEmail('declined', DEFAULT_EMAIL_TEMPLATES.declined, 'P').text).toContain(
+      'Example Chapter'
+    )
   })
 })

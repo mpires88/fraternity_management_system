@@ -6,6 +6,28 @@ this document wins.
 
 ## Progress
 
+- **2026-12-24 — Phase 25.3: the platform admin can edit what the emails
+  say — MIGRATION NOT YET PUSHED.** User: "Where emails can be toggled
+  off. Can there be a way to edit what the email says?"
+  `supabase/migrations/20261224000003_email_templates.sql`
+  (`platform_settings.email_templates`; a kind that is absent uses the
+  wording built into the app).
+  - Under each switch in Platform admin → Settings → Email: "Edit what it
+    says" opens the subject, the message, the words in braces it can fill
+    in (`{first_name}`, `{name}`, `{group}`, `{product}`, `{link}`,
+    `{days}` for the invite; `{group}`, `{product}` for the declined
+    note), and a preview with made-up names. "Use the original wording"
+    puts the built-in text back.
+  - Checked before saving, in the editor and again in the action
+    (`emailTemplateProblem`): a subject and a message, the invite must
+    contain `{link}`, no unknown word in braces, length limits.
+  - Messages are plain text; the sent page version has a paragraph per
+    blank line and the link made clickable (`renderEmail`).
+  - Also settled: an invite goes to both emails on a profile (user:
+    "Send to both").
+  - Checks: offline RLS suite green (2 new); `npm run check` green
+    (6 new unit tests); sample-data screenshot. NOT checked: a real send.
+
 - **2026-12-24 — Phase 25.2: platform email settings, invites by email,
   a note for declined requests — MIGRATION NOT YET PUSHED.**
   `supabase/migrations/20261224000002_platform_email_settings.sql`.

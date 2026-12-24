@@ -5,7 +5,7 @@ import { markInviteEmailedDal, sendEmailsDal } from '@/dal/site-email'
 import type { DbClient } from '@/dal/types'
 import { UserFacingError } from '@/lib/errors'
 import { inviteGroupLabel } from '@/lib/utils/group-names'
-import { daysUntil, inviteEmail, inviteRecipients } from '@/lib/utils/site-email'
+import { daysUntil, inviteEmail, inviteRecipients, templateFor } from '@/lib/utils/site-email'
 
 /**
  * Emails an invite link that already exists. `to` is 'profile' for the
@@ -27,14 +27,17 @@ export async function emailInviteLink(
       ? inviteRecipients(row.email)
       : inviteRecipients(row.email, row.personSchoolEmail, row.personPersonalEmail)
   if (recipients.length === 0) return null
-  const { product_name } = await getPlatformSettingsDal(admin)
-  const mail = inviteEmail({
-    personName: row.personName ?? '',
-    groupName: inviteGroupLabel(row),
-    productName: product_name,
-    url: `${base}/claim/${token}`,
-    daysLeft: daysUntil(row.expires_at),
-  })
+  const { product_name, email_templates } = await getPlatformSettingsDal(admin)
+  const mail = inviteEmail(
+    {
+      personName: row.personName ?? '',
+      groupName: inviteGroupLabel(row),
+      productName: product_name,
+      url: `${base}/claim/${token}`,
+      daysLeft: daysUntil(row.expires_at),
+    },
+    templateFor(email_templates, 'invite')
+  )
   const [sent] = await sendEmailsDal([{ ...mail, to: recipients }])
   if (!sent) return null
   await markInviteEmailedDal(admin, token)

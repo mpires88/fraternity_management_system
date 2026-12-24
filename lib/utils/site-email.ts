@@ -66,55 +66,180 @@ export function escapeHtml(text: string): string {
 
 export type SiteEmail = { subject: string; html: string; text: string }
 
-function wrap(paragraphs: string[]): string {
-  return paragraphs.map((p) => `<p>${p}</p>`).join('\n')
+/** The kinds of email whose wording the platform admin can edit. */
+export const EMAIL_KINDS = ['invite', 'declined'] as const
+export type EmailKind = (typeof EMAIL_KINDS)[number]
+
+/** A subject and a body; the body is plain text with blank lines between paragraphs. */
+export type EmailTemplate = { subject: string; body: string }
+export type EmailTemplates = Partial<Record<EmailKind, EmailTemplate>>
+
+/** The words in braces each kind may use, and what they stand for. */
+export const EMAIL_PLACEHOLDERS: Record<EmailKind, { token: string; meaning: string }[]> = {
+  invite: [
+    { token: 'first_name', meaning: 'their first name' },
+    { token: 'name', meaning: 'their full name' },
+    { token: 'group', meaning: 'the group they are invited to' },
+    { token: 'product', meaning: 'the name of this site' },
+    { token: 'link', meaning: 'their invite link (required)' },
+    { token: 'days', meaning: 'how long the link lasts, such as “30 days”' },
+  ],
+  declined: [
+    { token: 'group', meaning: 'the group they asked to join' },
+    { token: 'product', meaning: 'the name of this site' },
+  ],
 }
 
-/** The invite: who it is for, which group, the link, and how long it lasts. */
-export function inviteEmail(input: {
-  personName: string
-  groupName: string
-  productName: string
-  url: string
-  /** whole days until the link runs out */
-  daysLeft: number
-}): SiteEmail {
-  const first = input.personName.trim().split(/\s+/)[0] || 'there'
-  const lasts = input.daysLeft <= 1 ? 'until tomorrow' : `for ${input.daysLeft} days`
-  return {
-    subject: `Your invitation to ${input.groupName} on ${input.productName}`,
-    text: [
-      `Hi ${first},`,
-      `You are invited to ${input.groupName} on ${input.productName}. Open this link to set your password and sign in:`,
-      input.url,
-      `The link works once, ${lasts}. Use the email address this message was sent to.`,
+/** The wording built into the app, used until a kind is edited. */
+export const DEFAULT_EMAIL_TEMPLATES: Record<EmailKind, EmailTemplate> = {
+  invite: {
+    subject: 'Your invitation to {group} on {product}',
+    body: [
+      'Hi {first_name},',
+      'You are invited to {group} on {product}. Open this link to set your password and sign in:',
+      '{link}',
+      'The link works once, for {days}. Use the email address this message was sent to.',
       'If you were not expecting this, you can ignore it.',
     ].join('\n\n'),
-    html: wrap([
-      `Hi ${escapeHtml(first)},`,
-      `You are invited to ${escapeHtml(input.groupName)} on ${escapeHtml(input.productName)}. Open this link to set your password and sign in:`,
-      `<a href="${escapeHtml(input.url)}">Accept your invitation</a>`,
-      `The link works once, ${lasts}. Use the email address this message was sent to.`,
-      'If you were not expecting this, you can ignore it.',
-    ]),
+  },
+  // Neutral on purpose: no reason, and no word on whether a profile
+  // matched (user decision).
+  declined: {
+    subject: 'Your request to join {group}',
+    body: [
+      'Hello,',
+      'Thank you for asking to join {group} on {product}. We were not able to confirm your request, so no account was set up.',
+      'If you think this is a mistake, please get in touch with one of the group’s officers directly.',
+    ].join('\n\n'),
+  },
+}
+
+export const EMAIL_SUBJECT_MAX = 150
+export const EMAIL_BODY_MAX = 4000
+
+/** Saved wording, keeping only well-formed kinds. */
+export function parseEmailTemplates(json: unknown): EmailTemplates {
+  const out: EmailTemplates = {}
+  if (!json || typeof json !== 'object' || Array.isArray(json)) return out
+  for (const kind of EMAIL_KINDS) {
+    const t = (json as Record<string, unknown>)[kind]
+    if (!t || typeof t !== 'object') continue
+    const { subject, body } = t as Record<string, unknown>
+    if (typeof subject === 'string' && typeof body === 'string' && subject.trim() && body.trim()) {
+      out[kind] = { subject, body }
+    }
   }
+  return out
+}
+
+/** The wording in force for a kind: the saved one, else the original. */
+export function templateFor(templates: EmailTemplates, kind: EmailKind): EmailTemplate {
+  return templates[kind] ?? DEFAULT_EMAIL_TEMPLATES[kind]
+}
+
+const TOKEN = /\{([a-z_]+)\}/g
+
+/** What is wrong with a wording before it is saved; null when it is fine. */
+export function emailTemplateProblem(kind: EmailKind, template: EmailTemplate): string | null {
+  const subject = template.subject.trim()
+  const body = template.body.trim()
+  if (!subject) return 'Write a subject.'
+  if (!body) return 'Write the message.'
+  if (/[\r\n]/.test(subject)) return 'The subject must be one line.'
+  if (subject.length > EMAIL_SUBJECT_MAX) {
+    return `Keep the subject under ${EMAIL_SUBJECT_MAX} characters.`
+  }
+  if (body.length > EMAIL_BODY_MAX) return `Keep the message under ${EMAIL_BODY_MAX} characters.`
+  if (subject.includes('{link}')) return 'Put {link} in the message, not the subject.'
+  const known = new Set(EMAIL_PLACEHOLDERS[kind].map((p) => p.token))
+  for (const m of `${subject}\n${body}`.matchAll(TOKEN)) {
+    if (!known.has(m[1])) return `{${m[1]}} is not a word this email can fill in.`
+  }
+  if (kind === 'invite' && !body.includes('{link}')) {
+    return 'The message needs {link}, or nobody can accept the invite.'
+  }
+  return null
+}
+
+function fill(text: string, values: Record<string, string>): string {
+  return text.replace(TOKEN, (whole, token: string) => values[token] ?? whole)
 }
 
 /**
- * The note for a declined request to join. Fixed and neutral on purpose:
- * it never says whether a profile matched or why (user decision).
+ * Turns a wording and its values into the message that is sent: plain
+ * text as written, and a page version with paragraphs at blank lines and
+ * any address in `links` made clickable.
  */
-export function declinedEmail(input: { groupName: string; productName: string }): SiteEmail {
-  const lines = [
-    'Hello,',
-    `Thank you for asking to join ${input.groupName} on ${input.productName}. We were not able to confirm your request, so no account was set up.`,
-    'If you think this is a mistake, please get in touch with one of the group\u2019s officers directly.',
-  ]
-  return {
-    subject: `Your request to join ${input.groupName}`,
-    text: lines.join('\n\n'),
-    html: wrap(lines.map(escapeHtml)),
+export function renderEmail(
+  template: EmailTemplate,
+  values: Record<string, string>,
+  links: string[] = []
+): SiteEmail {
+  const text = fill(template.body.trim(), values)
+  let html = text
+    .split(/\n\s*\n/)
+    .map((p) => `<p>${escapeHtml(p.trim()).replace(/\n/g, '<br>')}</p>`)
+    .join('\n')
+  for (const url of links) {
+    const safe = escapeHtml(url)
+    html = html.split(safe).join(`<a href="${safe}">${safe}</a>`)
   }
+  return { subject: fill(template.subject.trim(), values).replace(/\s+/g, ' '), text, html }
+}
+
+/** The invite: who it is for, which group, the link, and how long it lasts. */
+export function inviteEmail(
+  input: {
+    personName: string
+    groupName: string
+    productName: string
+    url: string
+    /** whole days until the link runs out */
+    daysLeft: number
+  },
+  template: EmailTemplate = DEFAULT_EMAIL_TEMPLATES.invite
+): SiteEmail {
+  const name = input.personName.trim()
+  return renderEmail(
+    template,
+    {
+      first_name: name.split(/\s+/)[0] || 'there',
+      name: name || 'there',
+      group: input.groupName,
+      product: input.productName,
+      link: input.url,
+      days: input.daysLeft === 1 ? '1 day' : `${input.daysLeft} days`,
+    },
+    [input.url]
+  )
+}
+
+/** The note for a declined request to join. */
+export function declinedEmail(
+  input: { groupName: string; productName: string },
+  template: EmailTemplate = DEFAULT_EMAIL_TEMPLATES.declined
+): SiteEmail {
+  return renderEmail(template, { group: input.groupName, product: input.productName })
+}
+
+/** Made-up values, so the settings page can show what a wording will look like. */
+export function sampleEmail(
+  kind: EmailKind,
+  template: EmailTemplate,
+  productName: string
+): SiteEmail {
+  return kind === 'invite'
+    ? inviteEmail(
+        {
+          personName: 'Jordan Avery',
+          groupName: 'Example Chapter',
+          productName,
+          url: 'https://example.com/claim/sample-link',
+          daysLeft: 30,
+        },
+        template
+      )
+    : declinedEmail({ groupName: 'Example Chapter', productName }, template)
 }
 
 /** Whole days from now until a link runs out, never less than 1. */

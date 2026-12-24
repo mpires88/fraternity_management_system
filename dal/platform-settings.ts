@@ -16,8 +16,10 @@ import {
   canSendEmail,
   type EmailOptionKey,
   type EmailOptions,
+  type EmailTemplates,
   emailServiceFrom,
   parseEmailOptions,
+  parseEmailTemplates,
 } from '@/lib/utils/site-email'
 
 export type PlatformSettingsRow = {
@@ -31,12 +33,16 @@ export type PlatformSettingsRow = {
   plan_defaults: Record<string, unknown> | null
   /** which emails the site may send (Phase 25.2); all off until turned on */
   email_options: EmailOptions
+  /** edited wording per kind of email; a kind that is absent uses the original */
+  email_templates: EmailTemplates
   updated_at: string
 }
 
 // `email_options` is not in the generated types until `npm run types:db` is re-run.
 const emailOptionsOf = (row: unknown): EmailOptions =>
   parseEmailOptions((row as { email_options?: unknown } | null)?.email_options)
+const emailTemplatesOf = (row: unknown): EmailTemplates =>
+  parseEmailTemplates((row as { email_templates?: unknown } | null)?.email_templates)
 
 const FALLBACK: PlatformSettingsRow = {
   product_name: PRODUCT_NAME,
@@ -48,6 +54,7 @@ const FALLBACK: PlatformSettingsRow = {
   default_governance: {},
   plan_defaults: null,
   email_options: parseEmailOptions(null),
+  email_templates: {},
   updated_at: new Date(0).toISOString(),
 }
 
@@ -79,6 +86,7 @@ export const getPlatformSettingsDal = cache(
       default_governance: (data.default_governance as Record<string, unknown>) ?? {},
       plan_defaults: (data.plan_defaults as Record<string, unknown> | null) ?? null,
       email_options: emailOptionsOf(data),
+      email_templates: emailTemplatesOf(data),
       updated_at: data.updated_at,
     }
   }
@@ -105,6 +113,7 @@ export async function getPlatformSettingsForEditDal(
     default_governance: (data.default_governance as Record<string, unknown>) ?? {},
     plan_defaults: (data.plan_defaults as Record<string, unknown> | null) ?? null,
     email_options: emailOptionsOf(data),
+    email_templates: emailTemplatesOf(data),
     updated_at: data.updated_at,
   }
 }
@@ -342,6 +351,27 @@ export async function updateEmailOptionsDal(
     .from('platform_settings')
     .update({
       email_options: options,
+      updated_by: updatedBy,
+      updated_at: new Date().toISOString(),
+    } as never)
+    .eq('id', true)
+    .select('id')
+  if (error) return { success: false, error: error.message }
+  if (!data?.length)
+    return { success: false, error: 'Settings not saved — platform admin required' }
+  return { success: true }
+}
+
+/** Saves the edited email wording (all kinds at once). Platform admins only (RLS). */
+export async function updateEmailTemplatesDal(
+  supabase: DbClient,
+  templates: EmailTemplates,
+  updatedBy: string
+): Promise<MutationResult<void>> {
+  const { data, error } = await supabase
+    .from('platform_settings')
+    .update({
+      email_templates: templates,
       updated_by: updatedBy,
       updated_at: new Date().toISOString(),
     } as never)
