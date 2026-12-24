@@ -6,6 +6,31 @@ this document wins.
 
 ## Progress
 
+- **2026-12-24 — Phase 26.5: semester report — MIGRATION NOT YET
+  PUSHED.** `supabase/migrations/20261225000004_term_report.sql`
+  (`can_view_term_report`, `get_term_report`).
+  - Who sees it (user: "Reports viewable by platform admin, chapter
+    admin, and chapter president"): the group's admins, its presiding
+    officer and platform admins. The president and platform admins
+    cannot read every underlying row themselves, so the report is built
+    in one database function that returns totals and titles only, never
+    one member's record. Anyone else gets "not found".
+  - Screen: Officers → Semester report (`/reports?term=…`,
+    `components/reports/term-report-view.tsx`), with a term picker and a
+    Print button. Sections: requirements (assigned, finished, excused,
+    not finished, share settled; what was logged per unit, such as
+    service hours; review cases), events by category with average
+    attendance, money (approved budget, spent, left, waiting), members
+    by status, the term's officers, and the awards of those years.
+  - Known limits: "Members today" is the roster now, not as it was in
+    the term; events with no term set are placed by their date; awards
+    are matched by calendar year; no PDF file, the browser's Print is
+    the export.
+  - Checks: offline RLS suite 1207/1207 (13 new); `npm run check` green
+    (7 new unit tests); sample-data screenshots. NOT checked: signed in,
+    including whether a platform admin who is not a member of the group
+    can open the group's address and list its terms.
+
 - **2026-12-24 — Phase 26.4: member standing page.** No migration: a
   new view of what requirements and the review committee already record.
   - Who sees it (user: "Member and chapter admins"): the member at

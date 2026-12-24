@@ -55,7 +55,8 @@ Mostly new lists attached to a person; little risk to what exists.
   requirements, excuses and review decisions across semesters.
 - **Chapter history.** *Medium.* Composites, family trees by line, past
   officers.
-- **Semester report.** *Medium.* One page per term with attendance,
+- **Semester report.** *Built (Phase 26.5): Officers → Semester
+  report.* *Medium.* One page per term with attendance,
   requirements, budget and service hours, for national or the housing
   corporation. Gets better as the lists above exist.
 - **Scholarship tracking.** *Medium.* GPA requirements and study hours.
