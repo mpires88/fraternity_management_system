@@ -102,7 +102,15 @@ function Report({ report, today }: { report: TermReport; today: string }) {
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Current members" value={String(memberTotal(report.members))} />
+        <Stat
+          label="Members"
+          value={report.members_known ? String(memberTotal(report.members)) : '–'}
+          note={
+            report.members_known
+              ? `${running ? 'Today' : `On ${formatDay(report.members_as_of)}`}, alumni not counted`
+              : 'Not recorded for this term'
+          }
+        />
         <Stat
           label="Requirements settled"
           value={settled === null ? '–' : `${settled}%`}
@@ -222,16 +230,29 @@ function Report({ report, today }: { report: TermReport; today: string }) {
             <Row label="Reimbursement requests" value={String(money.requests)} />
           </dl>
         </Section>
-        <Section title="Current members" empty={report.members.length === 0 && 'No members.'}>
-          <dl className="space-y-2 text-sm">
-            {report.members.map((m) => (
-              <Row key={m.status} label={m.status} value={String(m.count)} />
-            ))}
-          </dl>
-          <p className="mt-3 text-[13px] text-muted-foreground">
-            Current members only: alumni are not counted. This is the roster as it is now, not as it
-            was during the term.
-          </p>
+        <Section title="Members">
+          {report.members_known ? (
+            <>
+              <dl className="space-y-2 text-sm">
+                {report.members.map((m) => (
+                  <Row key={m.status} label={m.status} value={String(m.count)} />
+                ))}
+              </dl>
+              <p className="mt-3 text-[13px] text-muted-foreground">
+                {running
+                  ? 'The members today.'
+                  : `The members on ${formatDay(report.members_as_of)}, the last day of the term.`}{' '}
+                Alumni are not counted; someone who has become an alumnus since still counts here.
+              </p>
+            </>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              The roster was not being recorded yet when this term ended, so the members at that
+              time are not known.
+              {report.members_with_requirements > 0 &&
+                ` ${report.members_with_requirements} people had requirements that term.`}
+            </p>
+          )}
         </Section>
         <Section
           title="Officers"

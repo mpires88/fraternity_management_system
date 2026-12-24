@@ -26,7 +26,14 @@ export type ReportEvents = {
 
 export type TermReport = {
   term: { id: string; name: string; starts_on: string; ends_on: string }
+  /** the day the roster is read: the term's last day, or today while it runs */
+  members_as_of: string
+  /** false for a term that ended before the roster started being recorded */
+  members_known: boolean
+  /** current members on that day, by standing; alumni are not counted */
   members: { status: string; count: number }[]
+  /** how many people had requirements that term: shown when the roster is not known */
+  members_with_requirements: number
   officers: { title: string; names: string[] }[]
   requirements: ReportRequirement[]
   events: ReportEvents[]

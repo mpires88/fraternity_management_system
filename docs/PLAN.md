@@ -6,6 +6,32 @@ this document wins.
 
 ## Progress
 
+- **2026-12-24 — Phase 26.5c: the semester report shows the members of
+  that term — MIGRATION NOT YET PUSHED.** User: "If you change the year
+  it should show the active members at that time and so awards at that
+  time should be shown even if the brother is now an alumnus."
+  - `group_memberships` keeps only today's status, so a past term's
+    roster could not be known. Added `membership_status_history` and a
+    trigger on `group_memberships` (same migration,
+    `20261225000004_term_report.sql`, not pushed before): every change
+    of status or end of a membership is kept from the day the migration
+    runs. Readable by the group's admins; written only by the trigger.
+  - The report reads the roster on the term's last day (today while the
+    term runs). Alumni and expelled members are not counted, but someone
+    who became an alumnus later still counts in a term when he was a
+    member. Awards were already listed whatever the recipient's status
+    is now.
+  - Nothing is known from before the migration runs. A term that ended
+    earlier says the roster was not recorded and gives the number of
+    people who had requirements that term.
+  - OPEN (user will come back to it): whether "Away" counts as a current
+    member. Statuses come from the national, and some may not have Away.
+    For now every status except alumni and expelled is counted and shown
+    on its own line.
+  - Checks: offline RLS suite 1216/1216 (6 new); `npm run check` green;
+    sample-data screenshots. NOT checked: signed in; the backfill on the
+    real roster.
+
 - **2026-12-24 — Phase 26.5b: the semester report counts current
   members only.** User: "The semester report should only talk about
   active members in the chapter not alumni". The members section of

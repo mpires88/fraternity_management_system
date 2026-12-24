@@ -8,6 +8,74 @@
 -- only totals and titles: no member's individual record. Anyone else
 -- gets NULL.
 
+-- ── Who was a member, and in what standing, on a given day ───────────────────
+-- group_memberships keeps only today's status, so a report on an earlier
+-- term could not say who the members were then. From this migration on,
+-- every change of status is kept: one row per membership per stretch of
+-- time in a status. `ended_on` is the first day NOT in that status.
+-- Nothing is known about the time before this migration: existing
+-- memberships start their history on the day it runs.
+
+CREATE TABLE IF NOT EXISTS membership_status_history (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  membership_id uuid NOT NULL REFERENCES group_memberships(id) ON DELETE CASCADE,
+  group_id uuid NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+  person_id uuid NOT NULL REFERENCES persons(id) ON DELETE CASCADE,
+  status_id uuid REFERENCES status_definitions(id) ON DELETE SET NULL,
+  started_on date NOT NULL,
+  ended_on date,
+  CHECK (ended_on IS NULL OR ended_on >= started_on)
+);
+CREATE INDEX IF NOT EXISTS membership_status_history_group_idx
+  ON membership_status_history (group_id, started_on);
+CREATE UNIQUE INDEX IF NOT EXISTS membership_status_history_open_key
+  ON membership_status_history (membership_id) WHERE ended_on IS NULL;
+
+ALTER TABLE membership_status_history ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS membership_status_history_select ON membership_status_history;
+CREATE POLICY membership_status_history_select ON membership_status_history FOR SELECT
+  USING (group_id IN (SELECT get_my_admin_group_ids()));
+-- written only by the trigger below
+REVOKE ALL ON membership_status_history FROM anon, authenticated;
+GRANT SELECT ON membership_status_history TO authenticated;
+
+CREATE OR REPLACE FUNCTION track_membership_status() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE
+  v_today date := group_today(NEW.group_id);
+BEGIN
+  IF TG_OP = 'UPDATE'
+     AND NEW.status_id IS NOT DISTINCT FROM OLD.status_id
+     AND NEW.ended_at IS NOT DISTINCT FROM OLD.ended_at THEN
+    RETURN NEW;
+  END IF;
+  -- close the stretch that was open (a change on its first day leaves no trace of it)
+  DELETE FROM membership_status_history
+   WHERE membership_id = NEW.id AND ended_on IS NULL AND started_on = v_today;
+  UPDATE membership_status_history SET ended_on = v_today
+   WHERE membership_id = NEW.id AND ended_on IS NULL;
+  IF NEW.ended_at IS NULL THEN
+    INSERT INTO membership_status_history (membership_id, group_id, person_id, status_id, started_on)
+    VALUES (NEW.id, NEW.group_id, NEW.person_id, NEW.status_id, v_today);
+  END IF;
+  RETURN NEW;
+END;
+$$;
+REVOKE ALL ON FUNCTION track_membership_status() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS group_memberships_track_status ON group_memberships;
+CREATE TRIGGER group_memberships_track_status
+  AFTER INSERT OR UPDATE OF status_id, ended_at ON group_memberships
+  FOR EACH ROW EXECUTE FUNCTION track_membership_status();
+
+-- Existing memberships: their history starts today, in today's status.
+INSERT INTO membership_status_history (membership_id, group_id, person_id, status_id, started_on)
+SELECT gm.id, gm.group_id, gm.person_id, gm.status_id, group_today(gm.group_id)
+FROM group_memberships gm
+WHERE gm.ended_at IS NULL
+  AND NOT EXISTS (SELECT 1 FROM membership_status_history h WHERE h.membership_id = gm.id);
+
+-- ── The report ───────────────────────────────────────────────────────────────
+
 CREATE OR REPLACE FUNCTION can_view_term_report(p_group_id uuid)
 RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER
@@ -27,6 +95,8 @@ SET search_path = public
 AS $$
 DECLARE
   v_term terms%ROWTYPE;
+  v_as_of date;
+  v_known boolean;
 BEGIN
   IF NOT can_view_term_report(p_group_id) THEN
     RETURN NULL;
@@ -36,23 +106,43 @@ BEGIN
     RETURN NULL;
   END IF;
 
+  -- The roster is read as of the term's last day, or today while it runs.
+  v_as_of := least(v_term.ends_on, group_today(p_group_id));
+  -- Was anything recorded for this group by then?
+  v_known := EXISTS (
+    SELECT 1 FROM membership_status_history h
+    WHERE h.group_id = p_group_id AND h.started_on <= v_as_of);
+
   RETURN jsonb_build_object(
     'term', jsonb_build_object(
       'id', v_term.id, 'name', v_term.name,
       'starts_on', v_term.starts_on, 'ends_on', v_term.ends_on),
 
-    -- Who is in the group today, by standing. Not a snapshot of the term.
-    -- Current members only: alumni and expelled members are left out.
+    -- The members as of that day, by standing: current members only, so
+    -- alumni and expelled members are left out. Someone who is an alumnus
+    -- today still counts in a term when they were active.
+    'members_as_of', v_as_of,
+    'members_known', v_known,
     'members', coalesce((
       SELECT jsonb_agg(jsonb_build_object('status', x.name, 'count', x.n) ORDER BY x.n DESC, x.name)
       FROM (
-        SELECT coalesce(sd.name, 'No status') AS name, count(DISTINCT gm.person_id) AS n
-        FROM group_memberships gm
-        LEFT JOIN status_definitions sd ON sd.id = gm.status_id
-        WHERE gm.group_id = p_group_id AND gm.ended_at IS NULL
+        SELECT coalesce(sd.name, 'No status') AS name, count(DISTINCT h.person_id) AS n
+        FROM membership_status_history h
+        LEFT JOIN status_definitions sd ON sd.id = h.status_id
+        WHERE h.group_id = p_group_id
+          AND h.started_on <= v_as_of
+          AND (h.ended_on IS NULL OR h.ended_on > v_as_of)
           AND coalesce(sd.slug, '') NOT IN ('alumni', 'alumni_brother', 'expelled')
         GROUP BY 1
       ) x), '[]'::jsonb),
+    -- For a term before the roster was recorded: how many people had
+    -- requirements that term, which is the nearest thing known.
+    'members_with_requirements', (
+      SELECT count(DISTINCT a.person_id)
+      FROM requirement_assignments a
+      JOIN requirements r ON r.id = a.requirement_id
+      WHERE r.group_id = p_group_id AND r.term_id = p_term_id
+        AND r.stage = 'published' AND a.voided_at IS NULL),
 
     'officers', coalesce((
       SELECT jsonb_agg(jsonb_build_object('title', x.title, 'names', x.names)
