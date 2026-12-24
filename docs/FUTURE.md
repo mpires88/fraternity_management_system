@@ -60,8 +60,12 @@ Mostly new lists attached to a person; little risk to what exists.
   report.* *Medium.* One page per term with attendance,
   requirements, budget and service hours, for national or the housing
   corporation. Gets better as the lists above exist.
-- **Scholarship tracking.** *Medium.* GPA requirements and study hours.
-  The work is mostly in the privacy rules.
+- **Scholarship tracking.** *Excluded for now (owner, 2026-12-24).*
+  *Medium.* GPA requirements and study hours. The work is mostly in the
+  privacy rules: grades are the most sensitive data the site would hold.
+  Until then a chapter can use a requirement run by the scholarship
+  chair ("Meet the 3.0 minimum"), which records met or not met and
+  never the number.
 - **Alumni directory and outreach.** *Medium.* Searchable alumni; settle
   the phone-number privacy decision first (chapter members do not see
   alumni phone numbers for now).
