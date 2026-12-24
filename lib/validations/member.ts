@@ -103,3 +103,17 @@ export const sendRecoveryLinkSchema = z.object({
   personId: z.string().uuid(),
   email: z.string().trim().email('Enter a valid email address').max(254),
 })
+
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1, 'Enter your current password').max(72),
+    newPassword: z.string().min(8, 'Your password needs at least 8 characters.').max(72),
+    confirmPassword: z.string(),
+    signOutOthers: z.boolean(),
+  })
+  .refine((v) => v.newPassword === v.confirmPassword, {
+    message: 'The two new passwords do not match.',
+    path: ['confirmPassword'],
+  })
+
+export const endSessionSchema = z.object({ sessionId: z.string().uuid() })

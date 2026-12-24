@@ -1,6 +1,7 @@
 'use server'
 
 import { createOptionalAuthAction } from '@/actions/utils/action-helpers'
+import { endAllSessionsDal } from '@/dal/account'
 import {
   type ClaimTokenRow,
   createLoginDal,
@@ -125,6 +126,9 @@ export const acceptInvite = createOptionalAuthAction(
             'We could not reset your sign-in. That email may belong to another account. Ask an officer for a new link.',
         }
       }
+      // Whoever was signed in with the old email and password is put out.
+      // The page signs the owner in afresh right after this.
+      await endAllSessionsDal(admin, row.personAuthUserId)
       return { success: true }
     }
 

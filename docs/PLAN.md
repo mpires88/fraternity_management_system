@@ -6,6 +6,36 @@ this document wins.
 
 ## Progress
 
+- **2026-12-24 — Phase 25.1: password change and signed-in devices —
+  MIGRATION NOT YET PUSHED.** First step of `docs/FUTURE.md` group 1, on
+  branch `claude/sign-in-and-email`.
+  `supabase/migrations/20261224000001_my_devices.sql`.
+  - My settings → "Password": current password, new one twice, and
+    "Sign out my other devices" (ticked by default; user: "it should
+    also offer sign out my other devices"). The current password is
+    checked server-side with the throwaway client; the new one is set
+    through the auth admin API. `changePassword` in
+    `actions/account.action.ts`, `components/my-settings/password-card.tsx`.
+  - My settings → "Devices" (user: "Is there a list of connected devices
+    … let's add that"): each sign-in on the account as "Chrome on
+    Windows", when it was last used and when it signed in, "This device"
+    marked, a "Sign out" per device and "Sign out all others".
+    `get_my_sessions()`, `end_my_session(id)` (never this device),
+    `end_my_other_sessions()` read and delete only the caller's own rows
+    in `auth.sessions`, which the API does not expose.
+    `lib/utils/devices.ts` (+ tests), `components/my-settings/devices-card.tsx`.
+    No IP address or location is shown.
+  - Recovery links now put the old sign-in out: `acceptInvite` calls
+    `end_all_sessions(user)` (service role only) after a recovery.
+  - Checks: offline RLS suite 1132/1132 (15 new,
+    `zz_my_devices.test.sql`; `auth.sessions` added to the test
+    bootstrap); `npm run check` green; sample-data screenshots, desktop
+    and phone. NOT checked: anything against real Supabase auth — that a
+    function owned by `postgres` may delete from `auth.sessions` on the
+    hosted project, and how soon a signed-out device is actually put out
+    (it should be on its next request). Try both on the local database
+    first.
+
 - **2026-12-23 — Phase 24 screens walked through signed in on the LOCAL
   database; three faults found and fixed** (user "yes"). Made-up people
   only ("Pat Roster", "Alex Alum"); nothing emailed, by design.

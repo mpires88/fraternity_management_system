@@ -1,10 +1,23 @@
 'use server'
 
-import { createValidatedAction } from '@/actions/utils/action-helpers'
-import { isPasswordCorrectDal, setSignInEmailDal } from '@/dal/account'
+import {
+  createNoInputAuthenticatedAction,
+  createValidatedAction,
+} from '@/actions/utils/action-helpers'
+import {
+  endMyOtherSessionsDal,
+  endMySessionDal,
+  isPasswordCorrectDal,
+  setPasswordDal,
+  setSignInEmailDal,
+} from '@/dal/account'
 import { UserFacingError } from '@/lib/errors'
 import { createServiceRoleClient } from '@/lib/supabase/service-role'
-import { changeSignInEmailSchema } from '@/lib/validations/member'
+import {
+  changePasswordSchema,
+  changeSignInEmailSchema,
+  endSessionSchema,
+} from '@/lib/validations/member'
 
 /**
  * A signed-in person changes the email they sign in with, for when they
@@ -27,5 +40,47 @@ export const changeSignInEmail = createValidatedAction(
     if (problem) throw new UserFacingError(problem)
     return { email: next }
   },
+  { revalidatePaths: ['/my-settings'] }
+)
+
+/**
+ * A signed-in person changes their password, proving the current one
+ * first. They may sign their other devices out in the same step.
+ */
+export const changePassword = createValidatedAction(
+  changePasswordSchema,
+  async (supabase, actor, input) => {
+    const email = actor.user.email
+    if (!email) throw new UserFacingError('Your account has no password to change.')
+    if (!(await isPasswordCorrectDal(email, input.currentPassword))) {
+      throw new UserFacingError('Your current password is not right.')
+    }
+    if (input.newPassword === input.currentPassword) {
+      throw new UserFacingError('That is the password you already have.')
+    }
+    if (!(await setPasswordDal(createServiceRoleClient(), actor.user.id, input.newPassword))) {
+      throw new UserFacingError('Your password could not be changed. Please try again.')
+    }
+    const signedOut = input.signOutOthers ? await endMyOtherSessionsDal(supabase) : 0
+    return { signedOut }
+  },
+  { revalidatePaths: ['/my-settings'] }
+)
+
+/** Signs one of the person's other devices out. */
+export const signOutDevice = createValidatedAction(
+  endSessionSchema,
+  async (supabase, _actor, input) => {
+    if (!(await endMySessionDal(supabase, input.sessionId))) {
+      throw new UserFacingError('That device could not be signed out. It may already be.')
+    }
+    return { ended: true }
+  },
+  { revalidatePaths: ['/my-settings'] }
+)
+
+/** Signs the person out on every device but this one. */
+export const signOutOtherDevices = createNoInputAuthenticatedAction(
+  async (supabase) => ({ signedOut: await endMyOtherSessionsDal(supabase) }),
   { revalidatePaths: ['/my-settings'] }
 )

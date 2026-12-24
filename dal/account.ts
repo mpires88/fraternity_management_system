@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js'
 import type { DbClient } from '@/dal/types'
+import type { DeviceSession } from '@/lib/utils/devices'
 
 /**
  * Checks a password without touching anyone's session: a throwaway client
@@ -39,4 +40,53 @@ export async function setSignInEmailDal(
   return /already|registered|exists/i.test(error.message)
     ? 'Another account already signs in with that email.'
     : 'Your sign-in email could not be changed. Please try again.'
+}
+
+/** Sets a new password. Service role: the caller has just proven the old one. */
+export async function setPasswordDal(
+  admin: DbClient,
+  authUserId: string,
+  password: string
+): Promise<boolean> {
+  const { error } = await admin.auth.admin.updateUserById(authUserId, { password })
+  return !error
+}
+
+// Not in the generated types until `npm run types:db` is re-run.
+function untyped(supabase: DbClient) {
+  return supabase as unknown as {
+    rpc: (
+      fn: string,
+      args?: Record<string, unknown>
+    ) => Promise<{ data: unknown; error: { message: string; code?: string } | null }>
+  }
+}
+
+/** The devices signed in to the caller's account, this one first. */
+export async function getMySessionsDal(supabase: DbClient): Promise<DeviceSession[]> {
+  const { data } = await untyped(supabase).rpc('get_my_sessions')
+  return (data as DeviceSession[] | null) ?? []
+}
+
+/** Signs one of the caller's other devices out; false when nothing was ended. */
+export async function endMySessionDal(supabase: DbClient, sessionId: string): Promise<boolean> {
+  const { data, error } = await untyped(supabase).rpc('end_my_session', {
+    p_session_id: sessionId,
+  })
+  return !error && data === true
+}
+
+/** Signs the caller out everywhere but here; returns how many devices. */
+export async function endMyOtherSessionsDal(supabase: DbClient): Promise<number> {
+  const { data, error } = await untyped(supabase).rpc('end_my_other_sessions')
+  return error ? 0 : Number(data ?? 0)
+}
+
+/**
+ * Ends every session of an account. Service role: used after a recovery
+ * link, so whoever held the old sign-in is put out.
+ */
+export async function endAllSessionsDal(admin: DbClient, authUserId: string): Promise<boolean> {
+  const { error } = await untyped(admin).rpc('end_all_sessions', { p_user_id: authUserId })
+  return !error
 }
