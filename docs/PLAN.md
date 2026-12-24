@@ -6,6 +6,24 @@ this document wins.
 
 ## Progress
 
+- **2026-12-24 — Phase 26.6: chapter history.** No migration: a new view
+  of the officer assignments and awards already recorded.
+  - Screen: `/history` (`components/history/chapter-history.tsx`),
+    reached from Officers → "Past officers" and from the Awards page.
+    One card per year, newest first: the officers of each term that
+    began that year (acting holders marked), then the year's awards,
+    with links to Family lines and Awards.
+  - Open to every member of the group, like the Officers and Awards
+    pages it is built from. Names link to profiles only for someone who
+    may open the roster.
+  - Not built: composites (photos need storage and a viewing path), and
+    entering officers for terms from before the group used the site.
+  - This closes FUTURE.md group 2 except the two items on hold
+    (scholarship tracking, alumni directory).
+  - Checks: `npm run check` green (4 new unit tests); sample-data
+    screenshots, desktop and phone. NOT checked: signed in, so the
+    officer query has not run against real rows.
+
 - **2026-12-24 — Phase 26.5c: the semester report shows the members of
   that term — MIGRATION NOT YET PUSHED.** User: "If you change the year
   it should show the active members at that time and so awards at that

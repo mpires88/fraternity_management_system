@@ -53,6 +53,9 @@ export default async function OfficersPage({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <Link href={`${base}/history`} className={`${PILL} ${PILL_QUIET}`}>
+            Past officers
+          </Link>
           <Link href={`${base}/officers/notes`} className={`${PILL} ${PILL_QUIET}`}>
             Transition notes
           </Link>

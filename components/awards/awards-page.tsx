@@ -82,7 +82,10 @@ export function AwardsPage({
             Awards
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Awards given to members and to {groupName}, by year.
+            Awards given to members and to {groupName}, by year.{' '}
+            <Link href={`${base}/history`} className="font-medium text-brand hover:underline">
+              See the full history
+            </Link>
           </p>
         </div>
         {canGive && (

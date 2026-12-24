@@ -53,7 +53,8 @@ Mostly new lists attached to a person; little risk to what exists.
 - **Member standing page.** *Built (Phase 26.4): My profile → My
   standing.* *Medium.* A member's own history of
   requirements, excuses and review decisions across semesters.
-- **Chapter history.** *Medium.* Composites, family trees by line, past
+- **Chapter history.** *Built (Phase 26.6) without composites: Officers →
+  Past officers.* *Medium.* Composites, family trees by line, past
   officers.
 - **Semester report.** *Built (Phase 26.5): Officers → Semester
   report.* *Medium.* One page per term with attendance,
