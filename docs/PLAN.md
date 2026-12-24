@@ -6,6 +6,25 @@ this document wins.
 
 ## Progress
 
+- **2026-12-24 — Phase 26.3: officer transition notes — MIGRATION NOT
+  YET PUSHED.**
+  `supabase/migrations/20261225000003_office_transition_notes.sql`
+  (`office_transition_notes`, one per office per term;
+  `can_write_transition_note`, `can_read_transition_notes`,
+  `get_my_transition_offices`).
+  - Write: whoever holds the office for that term; two holders share the
+    one note. It locks when their access ends, which is the end of the
+    handover period (user: "Only up to the end of the transition grace
+    period"). `position_assignments.term_end` already carries that date.
+  - Read: everyone who holds or has held the office, and the group's
+    admins. Admins do not edit a note, and nobody deletes one.
+  - Screen: Officers → Transition notes (`/officers/notes`,
+    `components/officers/transition-notes.tsx`). Each office shows the
+    note being written, with a line saying later holders and admins will
+    read it and when it locks, then the notes from earlier terms.
+  - Checks: offline RLS suite 1194/1194 (14 new); `npm run check` green
+    (3 new unit tests); sample-data screenshots. NOT checked: signed in.
+
 - **2026-12-24 — Phase 26.2b: the recipient is told about an award.**
   User: "Yes". `giveAward` now sends the member a notification ("You
   were given an award: … (year)") that opens Members → Awards

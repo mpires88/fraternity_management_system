@@ -48,11 +48,16 @@ export default async function OfficersPage({
             {roster.term && ' · Who holds each position, and how to reach them.'}
           </p>
         </div>
-        {perms.access_level === 'full' && (
-          <Link href={`${base}/admin?tab=positions`} className={`${PILL} ${PILL_QUIET}`}>
-            Change officers in Settings
+        <div className="flex flex-wrap items-center gap-2">
+          <Link href={`${base}/officers/notes`} className={`${PILL} ${PILL_QUIET}`}>
+            Transition notes
           </Link>
-        )}
+          {perms.access_level === 'full' && (
+            <Link href={`${base}/admin?tab=positions`} className={`${PILL} ${PILL_QUIET}`}>
+              Change officers in Settings
+            </Link>
+          )}
+        </div>
       </div>
       {roster.term && !roster.term.isActive && (
         <p className="mb-6 rounded-xl border border-warning/30 bg-warning/10 px-4 py-3 text-sm text-foreground">

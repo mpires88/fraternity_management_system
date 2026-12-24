@@ -47,7 +47,8 @@ Mostly new lists attached to a person; little risk to what exists.
   itself) and the year. Open questions: who records them, whether each
   chapter keeps its own list of award names, and where they show
   (profile, chapter history, semester report).
-- **Officer transition notes.** *Small.* A handover document each
+- **Officer transition notes.** *Built (Phase 26.3): Officers →
+  Transition notes.* *Small.* A handover document each
   officer leaves for their successor.
 - **Member standing page.** *Medium.* A member's own history of
   requirements, excuses and review decisions across semesters.
