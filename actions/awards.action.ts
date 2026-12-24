@@ -10,8 +10,10 @@ import {
   setAwardOfficesDal,
   setAwardTypeArchivedDal,
 } from '@/dal/awards'
+import { notifyAwardGiven } from '@/dal/notification-triggers'
 import type { DbClient, MutationResult } from '@/dal/types'
 import { UserFacingError } from '@/lib/errors'
+import { createServiceRoleClient } from '@/lib/supabase/service-role'
 import { awardProblem } from '@/lib/utils/awards'
 import {
   archiveAwardTypeSchema,
@@ -64,6 +66,16 @@ export const giveAward = createValidatedOrgAction(
     const problem = awardProblem(input, new Date().getFullYear())
     if (problem) throw new UserFacingError(problem)
     done(await giveAwardDal(supabase, groupId, input, actor.personId))
+    // Tell the recipient, unless they recorded it themselves or it went to the group
+    if (input.person_id && input.person_id !== actor.personId) {
+      await notifyAwardGiven(
+        createServiceRoleClient(),
+        groupId,
+        input.person_id,
+        input.award_type_id,
+        input.year
+      )
+    }
   },
   PATHS
 )

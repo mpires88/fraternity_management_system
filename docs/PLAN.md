@@ -6,6 +6,14 @@ this document wins.
 
 ## Progress
 
+- **2026-12-24 — Phase 26.2b: the recipient is told about an award.**
+  User: "Yes". `giveAward` now sends the member a notification ("You
+  were given an award: … (year)") that opens Members → Awards
+  (`notifyAwardGiven`, service-role client, addressed to the recipient's
+  group). None when the award goes to the group itself or the giver
+  records their own. No migration. Checks: `npm run check` green. NOT
+  checked: signed in.
+
 - **2026-12-24 — Phase 26.2: awards — MIGRATION NOT YET PUSHED.**
   `supabase/migrations/20261225000002_awards.sql`: `award_types` (the
   group's own list of names, each from the group or from national; a
