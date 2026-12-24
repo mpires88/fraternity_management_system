@@ -1,7 +1,8 @@
 'use client'
 
 import { GraduationCap, Hash, Mail, Phone, Shield, User } from 'lucide-react'
-import { useRouter } from 'next/navigation'
+import Link from 'next/link'
+import { usePathname, useRouter } from 'next/navigation'
 import { type ReactNode, useId, useState, useTransition } from 'react'
 import { updateProfile } from '@/actions/profile/update-profile.action'
 import { AwardsPanel } from '@/components/awards/awards-panel'
@@ -53,6 +54,7 @@ export function ProfilePage({
   )
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
+  const pathname = usePathname()
 
   function save(fields: Record<string, unknown>) {
     setError('')
@@ -84,6 +86,9 @@ export function ProfilePage({
         <p className="text-sm text-muted-foreground mt-1">
           What the people in your groups see about you. Some of it you can change yourself.
         </p>
+        <Link href={`${pathname}/standing`} className={`${PILL} ${PILL_QUIET} mt-3`}>
+          My standing
+        </Link>
       </div>
 
       <div className="mb-6 flex flex-wrap items-center gap-5 rounded-2xl border border-border bg-card p-6">

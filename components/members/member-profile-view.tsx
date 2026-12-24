@@ -131,6 +131,14 @@ export function MemberProfileView({
               Edit my profile
             </Link>
           )}
+          {(isAdmin || isSelf) && (
+            <Link
+              href={isSelf ? `${base}/profile/standing` : `${base}/members/${profile.id}/standing`}
+              className={`${PILL} ${PILL_QUIET}`}
+            >
+              Standing
+            </Link>
+          )}
           {isAdmin && !isSelf && login && (
             <SignInHelpButton
               person={{

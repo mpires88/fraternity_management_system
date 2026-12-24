@@ -6,6 +6,26 @@ this document wins.
 
 ## Progress
 
+- **2026-12-24 — Phase 26.4: member standing page.** No migration: a
+  new view of what requirements and the review committee already record.
+  - Who sees it (user: "Member and chapter admins"): the member at
+    My profile → My standing (`/profile/standing`); a group admin at a
+    member's profile → Standing (`/members/[id]/standing`). Anyone else
+    gets "not found". The existing RLS on assignments and review cases
+    gives the same answer.
+  - What it shows, per term, newest first: each requirement as finished,
+    excused (with the recorded reason), waiting for an officer, in
+    progress, or not finished; a count line; and any review case with
+    its decisions (`lib/utils/standing.ts`,
+    `components/standing/standing-view.tsx`, `dal/standing.ts`).
+    Something still owed is "in progress" until its due date, or the end
+    of its term when it has none, has passed.
+  - Not shown: voided assignments (someone who left mid-term), and
+    requests for an excuse that were declined or withdrawn.
+  - Checks: `npm run check` green (5 new unit tests); sample-data
+    screenshots. NOT checked: signed in, so the two queries have not
+    run against real rows.
+
 - **2026-12-24 — Phase 26.3: officer transition notes — MIGRATION NOT
   YET PUSHED.**
   `supabase/migrations/20261225000003_office_transition_notes.sql`

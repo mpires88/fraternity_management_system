@@ -50,7 +50,8 @@ Mostly new lists attached to a person; little risk to what exists.
 - **Officer transition notes.** *Built (Phase 26.3): Officers →
   Transition notes.* *Small.* A handover document each
   officer leaves for their successor.
-- **Member standing page.** *Medium.* A member's own history of
+- **Member standing page.** *Built (Phase 26.4): My profile → My
+  standing.* *Medium.* A member's own history of
   requirements, excuses and review decisions across semesters.
 - **Chapter history.** *Medium.* Composites, family trees by line, past
   officers.
