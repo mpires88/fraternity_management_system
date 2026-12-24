@@ -4,6 +4,7 @@ import { GraduationCap, Hash, Mail, Phone, Shield, User } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { type ReactNode, useId, useState, useTransition } from 'react'
 import { updateProfile } from '@/actions/profile/update-profile.action'
+import { AwardsPanel } from '@/components/awards/awards-panel'
 import { PILL, PILL_BRAND, PILL_QUIET } from '@/components/home/pill-styles'
 import { ERROR_BANNER, Panel, RolePill, StatusPill, TAG } from '@/components/members/member-styles'
 import { AddressCard } from '@/components/profile/address-card'
@@ -16,6 +17,7 @@ import { FIELD_INPUT } from '@/components/ui/form-dialog'
 import type { ChangeRequest } from '@/dal/change-requests'
 import type { PersonProfile } from '@/dal/person-profile'
 import type { PersonAddresses } from '@/lib/utils/addresses'
+import type { Award } from '@/lib/utils/awards'
 import type { CampusActivity } from '@/lib/utils/campus-activities'
 import { formatDay } from '@/lib/utils/dates'
 
@@ -31,6 +33,7 @@ export function ProfilePage({
   changeRequests,
   addresses,
   activities,
+  awards,
   today,
 }: {
   profile: PersonProfile
@@ -38,6 +41,7 @@ export function ProfilePage({
   changeRequests: ChangeRequest[]
   addresses: PersonAddresses
   activities: CampusActivity[]
+  awards: Award[]
   /** YYYY-MM-DD in the viewer's zone */
   today: string
 }) {
@@ -169,6 +173,8 @@ export function ProfilePage({
               />
             </div>
           </Panel>
+
+          <AwardsPanel awards={awards} />
 
           <CampusCard activities={activities} editable today={today} />
 

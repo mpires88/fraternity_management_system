@@ -1,5 +1,6 @@
 import { notFound, redirect } from 'next/navigation'
 import { ProfilePage } from '@/components/profile/profile-page'
+import { getPersonAwardsDal } from '@/dal/awards'
 import { getMyChangeRequests } from '@/dal/change-requests'
 import { getGroupContext } from '@/dal/group-context'
 import { getPersonActivitiesDal } from '@/dal/person-activities'
@@ -22,11 +23,12 @@ export default async function MyProfileRoute({
   if (!ctx) notFound()
 
   const today = dateInTimeZone()
-  const [profile, changeRequests, addresses, activities] = await Promise.all([
+  const [profile, changeRequests, addresses, activities, awards] = await Promise.all([
     getPersonProfile(supabase, ctx.person.id, ctx.group.id),
     getMyChangeRequests(supabase, ctx.person.id),
     getPersonAddressesDal(supabase, ctx.person.id, today),
     getPersonActivitiesDal(supabase, ctx.person.id),
+    getPersonAwardsDal(supabase, ctx.group.id, ctx.person.id),
   ])
   if (!profile) redirect('/login')
 
@@ -37,6 +39,7 @@ export default async function MyProfileRoute({
       changeRequests={changeRequests}
       addresses={addresses}
       activities={activities}
+      awards={awards}
       today={today}
     />
   )

@@ -6,6 +6,30 @@ this document wins.
 
 ## Progress
 
+- **2026-12-24 — Phase 26.2: awards — MIGRATION NOT YET PUSHED.**
+  `supabase/migrations/20261225000002_awards.sql`: `award_types` (the
+  group's own list of names, each from the group or from national; a
+  name can be retired), `awards` (name, year, optional note, a member or
+  the group itself), `positions.can_give_awards`,
+  `get_my_award_group_ids()`.
+  - Who gives awards: admins and the presiding officer always; plus the
+    holders of the offices an admin ticks under "Who can give awards"
+    (user: "Offices"). The same people keep the list of award names.
+    Everyone in the group reads awards.
+  - Screens: Members → Awards (`/members/awards`), by year, with "Give
+    an award", "Award names" and, for admins, "Who can give awards"
+    (`components/awards/awards-page.tsx`); an "Awards" panel on My
+    profile and on a member's profile, hidden when empty.
+  - Rules in the database: one of each award per recipient per year; the
+    award name and the recipient must belong to the same group (any
+    membership counts, so alumni can receive one); rows cannot move
+    between groups.
+  - Not built: editing an award after it is given (remove and give
+    again), and a notification to the recipient.
+  - Checks: offline RLS suite 1180/1180 (16 new); `npm run check` green
+    (5 new unit tests); sample-data screenshots, desktop and phone. NOT
+    checked: signed in.
+
 - **2026-12-24 — Phase 26.1: campus involvement on the profile —
   MIGRATION NOT YET PUSHED.** First step of FUTURE.md group 2 (member
   records and recognition), on branch `claude/member-records` (cut from

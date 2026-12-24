@@ -12,12 +12,14 @@ import {
 } from 'lucide-react'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
+import { AwardsPanel } from '@/components/awards/awards-panel'
 import { PILL, PILL_QUIET } from '@/components/home/pill-styles'
 import { AddressCard } from '@/components/profile/address-card'
 import { CampusCard } from '@/components/profile/campus-card'
 import { MemberAvatar } from '@/components/shared/member-avatar'
 import type { PersonProfile } from '@/dal/person-profile'
 import type { PersonAddresses } from '@/lib/utils/addresses'
+import type { Award } from '@/lib/utils/awards'
 import type { CampusActivity } from '@/lib/utils/campus-activities'
 import { formatDay } from '@/lib/utils/dates'
 import type { LoginState } from '@/lib/utils/member-invites'
@@ -46,6 +48,7 @@ export function MemberProfileView({
   statusDefinitions,
   addresses,
   activities,
+  awards,
   today,
   login,
   canRecover = false,
@@ -60,6 +63,7 @@ export function MemberProfileView({
   /** Null when the viewer may not see them (only the person and admins can) */
   addresses: PersonAddresses | null
   activities: CampusActivity[]
+  awards: Award[]
   /** YYYY-MM-DD in the group's time zone */
   today: string
   /** the member's sign-in state; only the group's admins are given it */
@@ -179,6 +183,8 @@ export function MemberProfileView({
               )}
             </div>
           </Panel>
+
+          <AwardsPanel awards={awards} />
 
           <CampusCard activities={activities} editable={isSelf} today={today} />
 

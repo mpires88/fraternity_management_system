@@ -41,7 +41,8 @@ Mostly new lists attached to a person; little risk to what exists.
   whether members enter their own or an officer does, whether an entry
   needs confirming, and where it shows (profile, semester report,
   national).
-- **Awards.** *Small.* Track awards given by the chapter or by national:
+- **Awards.** *Built (Phase 26.2): Members → Awards; what follows is the
+  original note.* *Small.* Track awards given by the chapter or by national:
   the award, who gave it, who received it (a member or the chapter
   itself) and the year. Open questions: who records them, whether each
   chapter keeps its own list of award names, and where they show
