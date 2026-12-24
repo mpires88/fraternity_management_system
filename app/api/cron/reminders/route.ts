@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { Resend } from 'resend'
 import { runMinutesRemindersDal } from '@/dal/meetings'
+import { emailPrefsOf } from '@/dal/person-profile'
 import { resolveGroupSettingsDal } from '@/dal/platform-settings'
 import { runReviewReferralsDal } from '@/dal/requirement-review'
 import { EMAIL_FROM, NOTIFICATION_TYPES } from '@/lib/constants/notifications'
@@ -8,6 +9,7 @@ import { createServiceRoleClient } from '@/lib/supabase/service-role'
 import { DEFAULT_TIME_ZONE } from '@/lib/utils/dates'
 import { escapeHtml } from '@/lib/utils/escape-html'
 import { buildGroupHref } from '@/lib/utils/hrefs'
+import { bestEmail } from '@/lib/utils/person-emails'
 import { dueReminderTitle, recipientTimeZone } from '@/lib/utils/reminders'
 import { chapterTimeZone } from '@/lib/utils/settings'
 
@@ -147,7 +149,7 @@ export async function GET(request: Request) {
       // persons has personal_email/school_email — there is no plain email column
       const { data: persons } = await supabase
         .from('persons')
-        .select('id, personal_email, school_email, full_name')
+        .select('*')
         .in('id', [...optedIn])
 
       const personMap = new Map((persons ?? []).map((p) => [p.id, p]))
@@ -168,7 +170,8 @@ export async function GET(request: Request) {
 
         for (const [personId, { titles, notifIds }] of byPerson) {
           const person = personMap.get(personId)
-          const email = person?.personal_email ?? person?.school_email
+          // The person's primary email, never one they marked as no longer used
+          const email = person ? bestEmail({ ...person, ...emailPrefsOf(person) }) : null
           if (!person || !email) continue
 
           const listHtml = titles.map((t) => `<li>${escapeHtml(t)}</li>`).join('')

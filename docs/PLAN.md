@@ -6,6 +6,34 @@ this document wins.
 
 ## Progress
 
+- **2026-12-24 — Phase 25.4: primary email, and emails no longer used —
+  MIGRATION NOT YET PUSHED.** User: "The user should be able to designate
+  their primary email or if an email is old and no longer used. Not sure
+  they should be able to delete an email."
+  `supabase/migrations/20261224000004_person_email_preferences.sql`:
+  `persons.primary_email` ('school' | 'personal' | null),
+  `school_email_inactive`, `personal_email_inactive`; a check stops the
+  primary being one marked as no longer used.
+  - My profile → "Which email should we use?": each email with "Make
+    primary" and "No longer used" / "In use again"
+    (`components/profile/email-choices.tsx`). Nothing is deleted here: a
+    marked email stays on the profile, struck through. The same controls
+    are in the officer's Edit member window, for someone who cannot sign
+    in to do it themselves. A member's profile shows "· Primary" or
+    "· No longer used" beside each email.
+  - What the choices change (`lib/utils/person-emails.ts`): invite emails
+    go to the emails in use, primary first, never to one marked as no
+    longer used; an invite link no longer accepts a marked email (it
+    would become the sign-in email); the reminder digest goes to the
+    primary email, else as before (personal, then school).
+  - Not changed: the personal email can still be cleared or replaced by
+    its owner as before (that field was already editable); the school
+    email still needs an officer. Housing contracts still read the
+    personal email.
+  - Checks: offline RLS suite 1152/1152 (9 new); `npm run check` green
+    (7 new unit tests); sample-data screenshots, desktop and phone. NOT
+    checked: signed in.
+
 - **2026-12-24 — Phase 25.3: the platform admin can edit what the emails
   say — MIGRATION NOT YET PUSHED.** User: "Where emails can be toggled
   off. Can there be a way to edit what the email says?"

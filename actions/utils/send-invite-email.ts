@@ -5,6 +5,7 @@ import { markInviteEmailedDal, sendEmailsDal } from '@/dal/site-email'
 import type { DbClient } from '@/dal/types'
 import { UserFacingError } from '@/lib/errors'
 import { inviteGroupLabel } from '@/lib/utils/group-names'
+import { contactEmails } from '@/lib/utils/person-emails'
 import { daysUntil, inviteEmail, inviteRecipients, templateFor } from '@/lib/utils/site-email'
 
 /**
@@ -25,7 +26,18 @@ export async function emailInviteLink(
   const recipients =
     to === 'invite'
       ? inviteRecipients(row.email)
-      : inviteRecipients(row.email, row.personSchoolEmail, row.personPersonalEmail)
+      : inviteRecipients(
+          ...contactEmails({
+            school_email: row.personSchoolEmail,
+            personal_email: row.personPersonalEmail,
+            ...row.personEmailPrefs,
+          }),
+          // the invite's own address: the school email unless the admin typed another
+          row.email === row.personSchoolEmail?.toLowerCase() &&
+            row.personEmailPrefs.school_email_inactive
+            ? null
+            : row.email
+        )
   if (recipients.length === 0) return null
   const { product_name, email_templates } = await getPlatformSettingsDal(admin)
   const mail = inviteEmail(

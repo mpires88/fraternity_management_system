@@ -8,6 +8,7 @@ import { PILL, PILL_BRAND, PILL_QUIET } from '@/components/home/pill-styles'
 import { ERROR_BANNER, Panel, RolePill, StatusPill, TAG } from '@/components/members/member-styles'
 import { AddressCard } from '@/components/profile/address-card'
 import { ChangeRequestDialog } from '@/components/profile/change-request-dialog'
+import { EmailChoices } from '@/components/profile/email-choices'
 import { ProfilePhotoUpload } from '@/components/profile/profile-photo-upload'
 import { MemberAvatar } from '@/components/shared/member-avatar'
 import { FIELD_INPUT } from '@/components/ui/form-dialog'
@@ -139,6 +140,9 @@ export function ProfilePage({
                 saving={isPending}
                 type="email"
               />
+              <div className="py-4">
+                <EmailChoices emails={profile} onChange={save} disabled={isPending} />
+              </div>
               <EditableField
                 label="Phone"
                 icon={<Phone size={15} />}

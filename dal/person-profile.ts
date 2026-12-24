@@ -11,6 +11,11 @@ export type PersonProfile = {
   school_email: string
   phone: string | null
   personal_email: string | null
+  /** the person's chosen main email; null when not chosen (Phase 25.4) */
+  primary_email: 'school' | 'personal' | null
+  /** marked as no longer used: kept on the profile, never written to */
+  school_email_inactive: boolean
+  personal_email_inactive: boolean
   emergency_contact_relationship: string | null
   profile_photo: string | null
   bio: string | null
@@ -257,6 +262,7 @@ export async function getPersonProfile(
     school_email: person.school_email,
     phone: person.phone,
     personal_email: person.personal_email,
+    ...emailPrefsOf(person),
     emergency_contact_relationship: sensitive?.emergency_contact_relationship ?? null,
     profile_photo: person.profile_photo,
     bio: person.bio,
@@ -288,10 +294,28 @@ export async function getPersonProfile(
   }
 }
 
+/** The email choices on a persons row; not in the generated types until `npm run types:db` is re-run. */
+export function emailPrefsOf(row: unknown): {
+  primary_email: 'school' | 'personal' | null
+  school_email_inactive: boolean
+  personal_email_inactive: boolean
+} {
+  const r = (row ?? {}) as Record<string, unknown>
+  return {
+    primary_email:
+      r.primary_email === 'school' || r.primary_email === 'personal' ? r.primary_email : null,
+    school_email_inactive: r.school_email_inactive === true,
+    personal_email_inactive: r.personal_email_inactive === true,
+  }
+}
+
 const SELF_EDITABLE_FIELDS = [
   'preferred_name',
   'nickname',
   'personal_email',
+  'primary_email',
+  'school_email_inactive',
+  'personal_email_inactive',
   'phone',
   'bio',
   'profile_photo',
@@ -306,6 +330,13 @@ export async function updateMyProfile(
   const update: Record<string, unknown> = {}
   for (const key of SELF_EDITABLE_FIELDS) {
     if (fields[key] !== undefined) update[key] = fields[key]
+  }
+  // Removing the personal email also removes what was said about it, or
+  // "primary" would point at nothing.
+  if (fields.personal_email === null) {
+    update.personal_email_inactive = false
+    const { data } = await supabase.from('persons').select('*').eq('id', personId).maybeSingle()
+    if (emailPrefsOf(data).primary_email === 'personal') update.primary_email = null
   }
   if (Object.keys(update).length > 0) {
     const { error } = await supabase.from('persons').update(update).eq('id', personId)

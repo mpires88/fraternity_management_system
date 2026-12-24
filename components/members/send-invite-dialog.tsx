@@ -7,6 +7,7 @@ import { emailMemberInvites } from '@/actions/members/email-member-invites.actio
 import { sendMemberInvite } from '@/actions/members/send-member-invite.action'
 import { PILL, PILL_BRAND, PILL_QUIET } from '@/components/home/pill-styles'
 import { FIELD_INPUT, FIELD_LABEL, FormDialog } from '@/components/ui/form-dialog'
+import { contactEmails } from '@/lib/utils/person-emails'
 import { ERROR_BANNER } from './member-styles'
 
 /** The profile an invite or recovery link is for. */
@@ -15,6 +16,9 @@ export type InvitePerson = {
   full_name: string
   school_email: string | null
   personal_email: string | null
+  primary_email?: 'school' | 'personal' | null
+  school_email_inactive?: boolean | null
+  personal_email_inactive?: boolean | null
 }
 
 /**
@@ -41,7 +45,8 @@ export function SendInviteDialog({
   const [emailedTo, setEmailedTo] = useState<string[] | null>(null)
   const [error, setError] = useState('')
   const [isPending, startTransition] = useTransition()
-  const onFile = [person.school_email, person.personal_email].filter(Boolean)
+  // Emails marked as no longer used are not offered: the link does not accept them.
+  const onFile = contactEmails(person)
 
   function make(e: React.FormEvent) {
     e.preventDefault()

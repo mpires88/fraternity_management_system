@@ -6,7 +6,7 @@ import { emailMemberInvites } from '@/actions/members/email-member-invites.actio
 import { PILL, PILL_BRAND, PILL_QUIET } from '@/components/home/pill-styles'
 import { FormDialog } from '@/components/ui/form-dialog'
 import type { MemberLogin } from '@/lib/utils/member-invites'
-import { inviteRecipients } from '@/lib/utils/site-email'
+import { contactEmails } from '@/lib/utils/person-emails'
 import { ERROR_BANNER } from './member-styles'
 import type { InvitePerson } from './send-invite-dialog'
 
@@ -37,7 +37,7 @@ export function EmailInvitesDialog({
     () =>
       people.map((p) => ({
         person: p,
-        to: inviteRecipients(p.school_email, p.personal_email),
+        to: contactEmails(p),
         emailedAt: logins.get(p.id)?.invite_emailed_at ?? null,
       })),
     [people, logins]
@@ -167,7 +167,7 @@ export function EmailInvitesDialog({
                   {person.full_name}
                 </span>
                 <span className="block break-words text-[13px] text-muted-foreground">
-                  {to.length > 0 ? to.join(' · ') : 'No email on their profile'}
+                  {to.length > 0 ? to.join(' · ') : 'No email in use on their profile'}
                 </span>
               </span>
               {emailedAt && (

@@ -1,3 +1,4 @@
+import { emailPrefsOf } from '@/dal/person-profile'
 import type { DbClient } from '@/dal/types'
 
 /**
@@ -13,6 +14,8 @@ export type ClaimTokenRow = {
   /** the emails on the profile, which the invite may also be accepted with */
   personSchoolEmail: string | null
   personPersonalEmail: string | null
+  /** what the person (or an officer) said about those emails (Phase 25.4) */
+  personEmailPrefs: ReturnType<typeof emailPrefsOf>
   personAuthUserId: string | null
   expires_at: string
   claimed_at: string | null
@@ -73,6 +76,13 @@ export async function getClaimTokenDal(
     .maybeSingle()
   const kind = (kindRow as { kind?: string } | null)?.kind === 'recovery' ? 'recovery' : 'invite'
 
+  // The email choices are not in the generated types yet either.
+  const { data: prefsRow } = await admin
+    .from('persons')
+    .select('*')
+    .eq('id', data.person_id)
+    .maybeSingle()
+
   let primaryGroupName: string | null = null
   if (groups && !groups.is_primary) {
     const { data: primary } = await admin
@@ -89,6 +99,7 @@ export async function getClaimTokenDal(
     email: data.email,
     personSchoolEmail: persons?.school_email ?? null,
     personPersonalEmail: persons?.personal_email ?? null,
+    personEmailPrefs: emailPrefsOf(prefsRow),
     personAuthUserId: persons?.auth_user_id ?? null,
     expires_at: data.expires_at,
     claimed_at: data.claimed_at,

@@ -74,10 +74,12 @@ export const getClaimTokenInfo = createOptionalAuthAction(
 
 /** The invite's own email and the two on the profile it is for. */
 function emailsFor(row: ClaimTokenRow): string[] {
+  // An email marked as no longer used is not accepted: it would become the
+  // sign-in email, and password resets would go to an inbox nobody opens.
   return acceptedInviteEmails({
     invite: row.email,
-    school: row.personSchoolEmail,
-    personal: row.personPersonalEmail,
+    school: row.personEmailPrefs.school_email_inactive ? null : row.personSchoolEmail,
+    personal: row.personEmailPrefs.personal_email_inactive ? null : row.personPersonalEmail,
   })
 }
 
