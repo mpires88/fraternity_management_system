@@ -6,6 +6,31 @@ this document wins.
 
 ## Progress
 
+- **2026-12-24 — Phase 26.6b: admins add officers of earlier semesters —
+  MIGRATION NOT YET PUSHED.** User: "Chapter and platform admin should be
+  able to add officers from previous semesters. Everyone can see the
+  history."
+  - `20261225000005_past_officers.sql`: `can_edit_group_history(group)`
+    (group admin or platform admin), `add_past_term(group, definition,
+    year)` (finds or creates a completed term from the group's term
+    definition), `add_past_officer(...)`, `remove_past_officer(id)`.
+    Functions rather than table policies because a platform admin is not
+    a member of the group.
+  - Safety: these only write to a term that has ended, and set
+    `term_end` to the day after it ended, so a past entry never gives
+    officer access today (tested against `get_my_position_ids()`). A
+    sitting officer cannot be removed this way; that stays in Settings.
+  - The person must be on the group's roster (any membership, alumni
+    included). Someone with no profile cannot be entered yet.
+  - Screen: "Add past officers" on `/history` for admins (pick a past
+    term or "An earlier semester…" with term + year; the window stays
+    open to enter several), and a small remove beside entries of terms
+    that are over. Members see neither.
+  - Checks: offline RLS suite 1231/1231 (15 new); `npm run check` green;
+    preview walkthrough. NOT checked: signed in; whether a platform
+    admin who is not a member can open the group's page and read its
+    terms, offices and roster for the window.
+
 - **2026-12-24 — Phase 26.6: chapter history.** No migration: a new view
   of the officer assignments and awards already recorded.
   - Screen: `/history` (`components/history/chapter-history.tsx`),

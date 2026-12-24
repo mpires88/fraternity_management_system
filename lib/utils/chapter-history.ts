@@ -6,10 +6,12 @@
 import type { Award } from '@/lib/utils/awards'
 
 export type PastOfficer = {
+  assignment_id: string
   term_id: string
   term_name: string
   /** first day of the term */
   term_starts_on: string
+  term_ends_on: string
   position_id: string
   title: string
   display_order: number | null
@@ -21,10 +23,16 @@ export type PastOfficer = {
 export type HistoryOffice = {
   position_id: string
   title: string
-  holders: { person_id: string; full_name: string; is_acting: boolean }[]
+  holders: { assignment_id: string; person_id: string; full_name: string; is_acting: boolean }[]
 }
 
-export type HistoryTerm = { term_id: string; name: string; offices: HistoryOffice[] }
+export type HistoryTerm = {
+  term_id: string
+  name: string
+  /** last day of the term: entries of a term that is over can be corrected */
+  ends_on: string
+  offices: HistoryOffice[]
+}
 
 export type HistoryYear = { year: number; terms: HistoryTerm[]; awards: Award[] }
 
@@ -56,6 +64,7 @@ export function buildHistory(officers: PastOfficer[], awards: Award[]): HistoryY
         .map((rows) => ({
           term_id: rows[0].term_id,
           name: rows[0].term_name,
+          ends_on: rows[0].term_ends_on,
           offices: offices(rows),
         })),
       awards: y.awards.sort(
@@ -80,7 +89,12 @@ function offices(rows: PastOfficer[]): HistoryOffice[] {
       position_id: list[0].position_id,
       title: list[0].title,
       holders: list
-        .map(({ person_id, full_name, is_acting }) => ({ person_id, full_name, is_acting }))
+        .map(({ assignment_id, person_id, full_name, is_acting }) => ({
+          assignment_id,
+          person_id,
+          full_name,
+          is_acting,
+        }))
         // one line per person, however the term's records were entered
         .filter((h, i, all) => all.findIndex((x) => x.person_id === h.person_id) === i)
         .sort((a, b) => a.full_name.localeCompare(b.full_name)),

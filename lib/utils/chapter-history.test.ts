@@ -3,6 +3,8 @@ import type { Award } from './awards'
 import { buildHistory, historySummary, type PastOfficer } from './chapter-history'
 
 const officer = (over: Partial<PastOfficer>): PastOfficer => ({
+  assignment_id: 'x',
+  term_ends_on: '2026-12-31',
   term_id: 'f26',
   term_name: 'Fall 2026',
   term_starts_on: '2026-09-01',

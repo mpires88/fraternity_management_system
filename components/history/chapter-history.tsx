@@ -1,7 +1,12 @@
 import { Award as AwardIcon, GitBranch } from 'lucide-react'
 import Link from 'next/link'
+import {
+  AddPastOfficersButton,
+  RemovePastOfficerButton,
+} from '@/components/history/past-officers-editor'
 import { PILL, PILL_QUIET } from '@/components/home/pill-styles'
 import { TAG } from '@/components/members/member-styles'
+import type { HistoryOptions } from '@/dal/chapter-history'
 import { type HistoryYear, historySummary } from '@/lib/utils/chapter-history'
 
 /** Officers of every term and awards of every year, newest first. */
@@ -10,12 +15,18 @@ export function ChapterHistory({
   groupName,
   years,
   memberBase,
+  editor,
+  today,
 }: {
   base: string
   groupName: string
   years: HistoryYear[]
   /** where a name links to; null when the viewer cannot open the roster */
   memberBase: string | null
+  /** what an admin needs to add officers of earlier semesters; null for everyone else */
+  editor: { options: HistoryOptions; people: { id: string; full_name: string }[] } | null
+  /** YYYY-MM-DD in the group's zone */
+  today: string
 }) {
   const name = (id: string, text: string) =>
     memberBase ? (
@@ -38,6 +49,13 @@ export function ChapterHistory({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {editor && (
+            <AddPastOfficersButton
+              options={editor.options}
+              people={editor.people}
+              thisYear={Number(today.slice(0, 4))}
+            />
+          )}
           <Link href={`${base}/members/family-lines`} className={`${PILL} ${PILL_QUIET} gap-1.5`}>
             <GitBranch size={14} aria-hidden="true" />
             Family lines
@@ -53,8 +71,8 @@ export function ChapterHistory({
         <div className="rounded-2xl border border-dashed border-border p-10 text-center">
           <p className="text-[15px] font-semibold text-foreground">No history recorded yet</p>
           <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
-            This page fills in as officers are entered each term and awards are recorded. Awards
-            from past years can be added on the Awards page.
+            This page fills in as officers are entered each term and awards are recorded. Admins can
+            add officers of earlier semesters here, and past awards on the Awards page.
           </p>
         </div>
       ) : (
@@ -77,6 +95,12 @@ export function ChapterHistory({
                               {i > 0 && ', '}
                               {name(h.person_id, h.full_name)}
                               {h.is_acting && ' (acting)'}
+                              {editor && t.ends_on < today && (
+                                <RemovePastOfficerButton
+                                  assignmentId={h.assignment_id}
+                                  label={`${h.full_name} as ${o.title}, ${t.name}`}
+                                />
+                              )}
                             </span>
                           ))}
                         </dd>
