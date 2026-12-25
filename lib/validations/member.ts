@@ -112,7 +112,6 @@ export const changePasswordSchema = z
     currentPassword: z.string().min(1, 'Enter your current password').max(72),
     newPassword: z.string().min(8, 'Your password needs at least 8 characters.').max(72),
     confirmPassword: z.string(),
-    signOutOthers: z.boolean(),
   })
   .refine((v) => v.newPassword === v.confirmPassword, {
     message: 'The two new passwords do not match.',

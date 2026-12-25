@@ -80,6 +80,10 @@ function emailsFor(row: ClaimTokenRow): string[] {
     invite: row.email,
     school: row.personEmailPrefs.school_email_inactive ? null : row.personSchoolEmail,
     personal: row.personEmailPrefs.personal_email_inactive ? null : row.personPersonalEmail,
+    notUsed: [
+      row.personEmailPrefs.school_email_inactive ? row.personSchoolEmail : null,
+      row.personEmailPrefs.personal_email_inactive ? row.personPersonalEmail : null,
+    ],
   })
 }
 

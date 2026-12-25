@@ -210,6 +210,52 @@ this document wins.
     (6 new unit tests); sample-data screenshots. NOT checked: signed in.
   - Next in this group: 26.2 awards, 26.3 officer transition notes, 26.4
     member standing page, then the semester report and chapter history.
+- **2026-12-25 — Phase 25 screens walked through signed in on the LOCAL
+  database; three faults found and fixed** (user "yes"). Made-up people
+  only; no email service is connected locally, so nothing was sent.
+  - **Every device showed as "Unknown device".** Sign-in and session
+    refresh happen on the server, so the auth server recorded the
+    server's own name ("node"). `lib/supabase/server.ts` and
+    `middleware.ts` now pass the browser's User-Agent on. Sessions made
+    before this keep "Unknown device" until they next refresh.
+  - **Changing the password signed this device out too**, though the
+    screen said it stays. The auth server ends every session when a
+    password is set through the admin API. The action now signs this
+    browser straight back in. The "Sign out my other devices" tick box
+    is gone: other devices are always signed out, and the form says so.
+  - **An invite link accepted an email marked "no longer used".** An
+    invite made without another email is addressed to the school email,
+    and that address was accepted whatever its mark; the invite window on
+    a member's profile also listed it. `acceptedInviteEmails` now drops
+    marked emails (unit test added), the profile passes the marks to the
+    window, and when no email is in use the window asks for the one they
+    use now.
+  - Seen working after the fixes: devices named ("Chrome on Windows",
+    "Safari on iPhone"), one signed out; password change refuses a wrong
+    current password, a mismatch and the same password, then signs the
+    other devices out and keeps this one; primary / no longer used / in
+    use again on My profile and in the officer's Edit window; platform
+    Email settings say "Not ready to send", switch saves, wording editor
+    refuses a message without `{link}`, saves, and goes back to the
+    original; a chapter admin cannot open platform settings.
+  - Not checked: sending a real email (invite, declined note, digest),
+    the "Email the invite" buttons (hidden without a service), phone
+    width. Open question for the owner: both of a person's emails can be
+    marked "no longer used", leaving the site nowhere to write.
+  - Checks: `npm run check` 654 tests. Offline suite not re-run (no SQL
+    changed). Not in production; not pushed.
+
+- **2026-12-25 — Phase 25 branch pulled down; its four migrations
+  (`20261224000001`–`04`) applied to the LOCAL database only; types
+  regenerated.** No renumbering needed: production ends at
+  `20261222000008`, and the branch already starts from current `main`.
+  - `lib/supabase/types.ts` had not been regenerated on this branch (the
+    new columns and the four session functions were missing); the code
+    gets by with casts in `dal/site-email.ts`, `dal/platform-settings.ts`
+    and `dal/account.ts`. Types now match the local database; the casts
+    are still there.
+  - Checks: `npm run check` 653 tests; `npm run test:rls` 45. Offline
+    suite not re-run here. Not in production. Not looked at signed in.
 
 - **2026-12-24 — Phase 25.4: primary email, and emails no longer used —
   MIGRATION NOT YET PUSHED.** User: "The user should be able to designate

@@ -256,6 +256,7 @@ export type Database = {
           created_at: string
           created_by: string
           email: string
+          emailed_at: string | null
           expires_at: string
           group_id: string
           id: string
@@ -268,6 +269,7 @@ export type Database = {
           created_at?: string
           created_by: string
           email: string
+          emailed_at?: string | null
           expires_at?: string
           group_id: string
           id?: string
@@ -280,6 +282,7 @@ export type Database = {
           created_at?: string
           created_by?: string
           email?: string
+          emailed_at?: string | null
           expires_at?: string
           group_id?: string
           id?: string
@@ -2827,12 +2830,15 @@ export type Database = {
           middle_name: string | null
           nickname: string | null
           personal_email: string | null
+          personal_email_inactive: boolean
           phone: string | null
           preferred_name: string | null
+          primary_email: string | null
           profile_photo: string | null
           quickbooks_customer_id: string | null
           quickbooks_vendor_id: string | null
           school_email: string
+          school_email_inactive: boolean
           time_zone: string | null
         }
         Insert: {
@@ -2852,12 +2858,15 @@ export type Database = {
           middle_name?: string | null
           nickname?: string | null
           personal_email?: string | null
+          personal_email_inactive?: boolean
           phone?: string | null
           preferred_name?: string | null
+          primary_email?: string | null
           profile_photo?: string | null
           quickbooks_customer_id?: string | null
           quickbooks_vendor_id?: string | null
           school_email: string
+          school_email_inactive?: boolean
           time_zone?: string | null
         }
         Update: {
@@ -2877,12 +2886,15 @@ export type Database = {
           middle_name?: string | null
           nickname?: string | null
           personal_email?: string | null
+          personal_email_inactive?: boolean
           phone?: string | null
           preferred_name?: string | null
+          primary_email?: string | null
           profile_photo?: string | null
           quickbooks_customer_id?: string | null
           quickbooks_vendor_id?: string | null
           school_email?: string
+          school_email_inactive?: boolean
           time_zone?: string | null
         }
         Relationships: [
@@ -2981,6 +2993,8 @@ export type Database = {
           default_features: Json
           default_governance: Json
           default_terminology: Json
+          email_options: Json
+          email_templates: Json
           id: boolean
           logo_url: string | null
           plan_defaults: Json | null
@@ -2994,6 +3008,8 @@ export type Database = {
           default_features?: Json
           default_governance?: Json
           default_terminology?: Json
+          email_options?: Json
+          email_templates?: Json
           id?: boolean
           logo_url?: string | null
           plan_defaults?: Json | null
@@ -3007,6 +3023,8 @@ export type Database = {
           default_features?: Json
           default_governance?: Json
           default_terminology?: Json
+          email_options?: Json
+          email_templates?: Json
           id?: boolean
           logo_url?: string | null
           plan_defaults?: Json | null
@@ -5351,7 +5369,10 @@ export type Database = {
         }
         Returns: Json
       }
+      end_all_sessions: { Args: { p_user_id: string }; Returns: number }
       end_meeting: { Args: { p_event_id: string }; Returns: undefined }
+      end_my_other_sessions: { Args: never; Returns: number }
+      end_my_session: { Args: { p_session_id: string }; Returns: boolean }
       ensure_executive_board: { Args: { p_group_id: string }; Returns: string }
       event_checkin_open: {
         Args: { p_ends_at: string; p_starts_at: string }
@@ -5395,6 +5416,7 @@ export type Database = {
       get_member_login_states: {
         Args: { p_group_id: string }
         Returns: {
+          invite_emailed_at: string
           invite_expires_at: string
           person_id: string
           state: string
@@ -5431,6 +5453,16 @@ export type Database = {
       get_my_run_assignment_ids: { Args: never; Returns: string[] }
       get_my_run_event_category_ids: { Args: never; Returns: string[] }
       get_my_run_requirement_ids: { Args: never; Returns: string[] }
+      get_my_sessions: {
+        Args: never
+        Returns: {
+          created_at: string
+          id: string
+          is_current: boolean
+          last_used_at: string
+          user_agent: string
+        }[]
+      }
       get_my_subgroup_ids: { Args: never; Returns: string[] }
       get_my_visible_change_proposal_ids: { Args: never; Returns: string[] }
       get_platform_feedback: { Args: never; Returns: Json }

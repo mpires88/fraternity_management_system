@@ -43,6 +43,24 @@ describe('acceptedInviteEmails', () => {
       acceptedInviteEmails({ invite: 'a@b.co', school: 'A@B.co', personal: 'a@b.co' })
     ).toEqual(['a@b.co'])
   })
+  it('never accepts an email marked as no longer used, even as the invite email', () => {
+    expect(
+      acceptedInviteEmails({
+        invite: 'old@school.edu',
+        school: null,
+        personal: 'now@mail.com',
+        notUsed: ['Old@School.edu ', null],
+      })
+    ).toEqual(['now@mail.com'])
+    expect(
+      acceptedInviteEmails({
+        invite: 'typed@mail.com',
+        school: null,
+        personal: null,
+        notUsed: ['old@school.edu'],
+      })
+    ).toEqual(['typed@mail.com'])
+  })
   it('accepts any of them whatever the capitals, and nothing else', () => {
     expect(isAcceptedInviteEmail(' JD@School.edu ', accepted)).toBe(true)
     expect(isAcceptedInviteEmail('someone@else.com', accepted)).toBe(false)
