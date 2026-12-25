@@ -14,6 +14,7 @@ import {
 } from '@/components/home/home-sections'
 import { PILL, PILL_QUIET } from '@/components/home/pill-styles'
 import { WaitingOnYou } from '@/components/home/waiting-on-you'
+import { InstallHint } from '@/components/pwa/install-hint'
 import { getDashboardData, getMyOpenPollsDal } from '@/dal/dashboard'
 import { getDocumentsForGroup } from '@/dal/documents'
 import { getGroupContext } from '@/dal/group-context'
@@ -24,6 +25,7 @@ import {
 } from '@/dal/home-screen'
 import { getMyAssignments, getRequirementsForGroup } from '@/dal/requirements'
 import { getMyWaitingItemsDal } from '@/dal/todo'
+import { PRODUCT_NAME } from '@/lib/constants/product'
 import { createClient, getAuthUser } from '@/lib/supabase/server'
 import { dateInTimeZone } from '@/lib/utils/dates'
 import { isEnabled } from '@/lib/utils/features'
@@ -146,6 +148,8 @@ export default async function DashboardPage({
           {receiptsOn && <ReceiptButton base={base} />}
         </div>
       </div>
+
+      {view === 'mine' && <InstallHint productName={PRODUCT_NAME} />}
 
       {view === 'mine' && (
         <div className="mb-7">

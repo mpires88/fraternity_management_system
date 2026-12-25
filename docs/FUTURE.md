@@ -82,7 +82,8 @@ Mostly new lists attached to a person; little risk to what exists.
   across requirements, chores, reimbursements and votes.
 - **Two-way calendar.** *Large.* Only if the one-way subscription link
   proves too limited; needs Google and Apple sign-in.
-- **Phone app or home-screen install.** *Large.* Push notifications
+- **Phone app or home-screen install.** *Home-screen install built
+  (Phase 27.2), push notifications next (27.3).* *Large.* Push notifications
   instead of in-app only. A home-screen install is the cheaper first
   step.
 

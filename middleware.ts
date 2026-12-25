@@ -57,7 +57,12 @@ export async function middleware(request: NextRequest) {
     pathname.startsWith('/claim/') ||
     pathname.startsWith('/join/') ||
     pathname.startsWith('/reset-password') ||
-    pathname.startsWith('/update-password')
+    pathname.startsWith('/update-password') ||
+    // home-screen install: a phone fetches these before anyone signs in
+    pathname === '/manifest.webmanifest' ||
+    pathname === '/sw.js' ||
+    pathname === '/offline.html' ||
+    pathname.startsWith('/icons/')
 
   if (!isAuthenticated && !isPublicPath) {
     const url = request.nextUrl.clone()

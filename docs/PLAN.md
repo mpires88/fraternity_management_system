@@ -6,6 +6,31 @@ this document wins.
 
 ## Progress
 
+- **2026-12-25 — Phase 27.2: home-screen install.** No migration. User:
+  both steps (install now, push next behind a switch); "Chapter Portal"
+  with "Portal" under the icon; indigo icon with the white doorway; the
+  hint also shows on Home for phone users.
+  - `app/manifest.ts` (served at `/manifest.webmanifest`), icons in
+    `public/icons/` rendered from the doorway mark (192, 512, Apple 180,
+    a badge for notifications), Apple web-app tags in `app/layout.tsx`.
+  - `public/sw.js`, registered in production only
+    (`components/pwa/service-worker.tsx`). It keeps NO copies of pages
+    (live, private data): offline shows `public/offline.html`. It
+    already holds the push and notification-click handlers for 27.3.
+  - `middleware.ts` lets the manifest, `/sw.js`, `/offline.html` and
+    `/icons/` through before sign-in.
+  - Install hint: `components/pwa/install-hint.tsx` on Home ("Mine"
+    view), phones only, gone once installed, away for 60 days after "Not
+    now" (kept on the device). `components/my-settings/install-card.tsx`
+    ("On your phone") always has the steps. iPhone gets the Share steps;
+    Android gets the browser's own prompt when it offers one.
+    `lib/utils/install-hint.ts` (+test).
+  - Checks: `npm run check` green; in a phone-sized browser the hint
+    shows for iPhone and Android, hides on a computer, when installed,
+    and after "Not now"; the manifest, worker, offline page and icons
+    are served. NOT checked: an actual install on a real phone, and the
+    service worker itself (it does not register in development).
+
 - **2026-12-25 — Phase 27.1: the to-do list — MIGRATION NOT YET PUSHED.**
   New branch `claude/staying-informed` (FUTURE.md group 3), cut from
   `claude/member-records`. User: Home section with a full page behind

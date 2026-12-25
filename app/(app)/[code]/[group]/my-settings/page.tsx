@@ -1,9 +1,11 @@
 import { AppearanceCard } from '@/components/my-settings/appearance-card'
 import { DevicesCard } from '@/components/my-settings/devices-card'
+import { InstallCard } from '@/components/my-settings/install-card'
 import { PasswordCard } from '@/components/my-settings/password-card'
 import { PersonalTimeZoneCard } from '@/components/my-settings/personal-time-zone-card'
 import { SignInEmailCard } from '@/components/my-settings/sign-in-email-card'
 import { getMySessionsDal } from '@/dal/account'
+import { PRODUCT_NAME } from '@/lib/constants/product'
 import { createClient, getAuthUser } from '@/lib/supabase/server'
 
 /** Settings that follow the person, not the group. The group layout has already checked sign-in. */
@@ -28,6 +30,7 @@ export default async function MySettingsPage() {
         )}
         {user && <DevicesCard sessions={sessions} />}
         <AppearanceCard />
+        <InstallCard productName={PRODUCT_NAME} />
       </div>
     </div>
   )
