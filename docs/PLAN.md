@@ -6,6 +6,19 @@ this document wins.
 
 ## Progress
 
+- **2026-12-25 — Phase 26 branch pulled down; `main` merged in (Phase 25
+  walkthrough fixes); its five migrations (`20261225000001`–`05`) applied
+  to the LOCAL database only; types regenerated.** No renumbering
+  needed: production ends at `20261224000004`. The only merge conflict
+  was this ledger; both sets of entries are kept.
+  - `lib/supabase/types.ts` had not been regenerated on this branch; it
+    now matches the local database.
+  - Public key: none of the fifteen functions the five migrations create
+    is executable by `anon` (confirmed locally); the five trigger
+    functions are closed to signed-in callers too.
+  - Checks: `npm run check` 684 tests; `npm run test:rls` 45. Offline
+    suite not re-run here. Not in production. Not looked at signed in.
+
 - **2026-12-24 — Phase 26.6b: admins add officers of earlier semesters —
   MIGRATION NOT YET PUSHED.** User: "Chapter and platform admin should be
   able to add officers from previous semesters. Everyone can see the
@@ -210,6 +223,7 @@ this document wins.
     (6 new unit tests); sample-data screenshots. NOT checked: signed in.
   - Next in this group: 26.2 awards, 26.3 officer transition notes, 26.4
     member standing page, then the semester report and chapter history.
+
 - **2026-12-25 — Phase 25 screens walked through signed in on the LOCAL
   database; three faults found and fixed** (user "yes"). Made-up people
   only; no email service is connected locally, so nothing was sent.
