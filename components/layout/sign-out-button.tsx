@@ -2,6 +2,7 @@
 
 import { LogOut } from 'lucide-react'
 import { useRouter } from 'next/navigation'
+import { forgetPushOnThisDevice } from '@/components/pwa/push-client'
 import { createClient } from '@/lib/supabase/client'
 
 /** Sign-out for screens that have no sidebar (the organization and group pickers). */
@@ -9,6 +10,8 @@ export function SignOutButton() {
   const router = useRouter()
 
   async function handleSignOut() {
+    // this device stops getting the person's notifications
+    await forgetPushOnThisDevice()
     const supabase = createClient()
     await supabase.auth.signOut()
     router.push('/login')

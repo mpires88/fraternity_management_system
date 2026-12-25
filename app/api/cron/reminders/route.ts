@@ -3,6 +3,7 @@ import { Resend } from 'resend'
 import { runMinutesRemindersDal } from '@/dal/meetings'
 import { emailPrefsOf } from '@/dal/person-profile'
 import { resolveGroupSettingsDal } from '@/dal/platform-settings'
+import { deliverPushDal } from '@/dal/push'
 import { runReviewReferralsDal } from '@/dal/requirement-review'
 import { EMAIL_FROM, NOTIFICATION_TYPES } from '@/lib/constants/notifications'
 import { createServiceRoleClient } from '@/lib/supabase/service-role'
@@ -122,7 +123,9 @@ export async function GET(request: Request) {
       }
     })
 
-    await supabase.from('notifications').insert(rows)
+    const { error: insertError } = await supabase.from('notifications').insert(rows)
+    // also to the phones of people who asked for it (Phase 27.3)
+    if (!insertError) await deliverPushDal(rows)
   }
 
   let emailedCount = 0

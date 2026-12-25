@@ -8,8 +8,11 @@ import {
 import { EmailSettingsCard } from '@/components/platform-admin/email-settings-card'
 import { PageHeader } from '@/components/platform-admin/pa-ui'
 import { PlatformSettingsForm } from '@/components/platform-admin/platform-settings-form'
+import { PushSettingsCard } from '@/components/platform-admin/push-settings-card'
 import { getPlatformSettingsForEditDal } from '@/dal/platform-settings'
+import { getPushEnabledDal } from '@/dal/push'
 import { createClient } from '@/lib/supabase/server'
+import { pushServiceFrom, pushServiceGap } from '@/lib/utils/push'
 import { emailServiceFrom, emailServiceGap } from '@/lib/utils/site-email'
 
 export default async function PlatformSettingsPage() {
@@ -33,6 +36,11 @@ export default async function PlatformSettingsPage() {
         templates={settings.email_templates}
         productName={settings.product_name}
         gap={emailServiceGap(emailServiceFrom(process.env))}
+      />
+
+      <PushSettingsCard
+        enabled={await getPushEnabledDal(supabase)}
+        gap={pushServiceGap(pushServiceFrom(process.env))}
       />
 
       <Card>

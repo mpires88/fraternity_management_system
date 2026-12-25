@@ -6,6 +6,42 @@ this document wins.
 
 ## Progress
 
+- **2026-12-25 — Phase 27.3: phone notifications behind a switch —
+  MIGRATION NOT YET PUSHED.** User: "Both steps with the toggle for
+  when things get setup".
+  - `20261226000002_push_notifications.sql`:
+    `platform_settings.push_enabled` (default false) and
+    `push_subscriptions` (one row per browser per device). A person
+    reads only their own rows; admins see none. Written only through
+    `save_push_subscription` / `delete_push_subscription`: a device
+    belongs to whoever turned it on last, ten devices at most.
+  - Nothing is sent, and nobody is offered the option, unless the site
+    switch is on AND `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`
+    and an https `NEXT_PUBLIC_APP_URL` are set (`lib/utils/push.ts`,
+    same idea as the email switches). Setup steps are in `docs/DEV.md`.
+  - Sending: `deliverPushDal` (`dal/push.ts`, `web-push` package) is
+    called from the one place notifications are inserted
+    (`insertNotifications`) and from the reminders cron, so every
+    notification under the bell also goes to the person's devices.
+    Service role, best-effort, never throws; a device the push service
+    reports gone is forgotten.
+  - The server only sends to known push services (Google, Apple,
+    Mozilla, Windows): the address comes from the browser, and without
+    the list a made-up one would have the server call anywhere.
+  - Screens: "Notifications on this device" in My settings (switch,
+    "Send a test", and a plain reason when it cannot be used: site not
+    set up, iPhone not yet on the home screen, blocked in the browser);
+    "Phone notifications" card in platform admin settings. Signing out
+    turns it off for that device.
+  - Not built: choosing which kinds of notification reach the phone
+    (all of them do), and quiet hours.
+  - Checks: offline RLS suite 1259/1259 (16 new); `npm run check` green;
+    the sending library loads on the server, encrypts, and reached
+    Google's push service (a made-up device was refused as expected);
+    screens in a desktop and iPhone-sized browser. NOT checked: a real
+    notification arriving on a real phone, subscribing in a browser
+    (needs a production build), and anything signed in.
+
 - **2026-12-25 — Phase 27.2: home-screen install.** No migration. User:
   both steps (install now, push next behind a switch); "Chapter Portal"
   with "Portal" under the icon; indigo icon with the white doorway; the

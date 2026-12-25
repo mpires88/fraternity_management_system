@@ -22,10 +22,12 @@ import {
   updateEmailTemplatesDal,
   updatePlatformSettingsDal,
 } from '@/dal/platform-settings'
+import { updatePushEnabledDal } from '@/dal/push'
 import { assertPlatformAdmin, isPlatformAdmin } from '@/lib/auth/org-context'
 import { UserFacingError } from '@/lib/errors'
 import { emailTemplateProblem } from '@/lib/utils/site-email'
 import { emailOptionsSchema, emailTemplateSchema } from '@/lib/validations/member'
+import { pushEnabledSchema } from '@/lib/validations/push'
 import { platformSettingsSchema, updateNationalSettingsSchema } from '@/lib/validations/settings'
 
 export const getParentOrgs = createNoInputQueryAction(async (supabase) => {
@@ -113,6 +115,22 @@ export const updateEmailOptions = createValidatedAction(
   async (supabase, actor, input) => {
     await assertPlatformAdmin(supabase)
     const result = await updateEmailOptionsDal(supabase, input, actor.user.id)
+    if (!result.success) throw new UserFacingError(result.error ?? 'Settings not saved')
+    return input
+  },
+  { revalidatePaths: ['/platform-admin/settings'] }
+)
+
+/**
+ * The site switch for phone notifications (Phase 27.3). Platform admins
+ * only. Off by default; when on, nothing is sent until the server has its
+ * push keys.
+ */
+export const updatePushEnabled = createValidatedAction(
+  pushEnabledSchema,
+  async (supabase, actor, input) => {
+    await assertPlatformAdmin(supabase)
+    const result = await updatePushEnabledDal(supabase, input.enabled, actor.user.id)
     if (!result.success) throw new UserFacingError(result.error ?? 'Settings not saved')
     return input
   },

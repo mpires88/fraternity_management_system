@@ -1,4 +1,5 @@
 import { getGroupSlugPathDal } from '@/dal/orgs'
+import { deliverPushDal } from '@/dal/push'
 import type { DbClient } from '@/dal/types'
 import { NOTIFICATION_TYPES } from '@/lib/constants/notifications'
 import { logger } from '@/lib/logging'
@@ -24,7 +25,11 @@ async function insertNotifications(
   const { error } = await supabase.from('notifications').insert(list)
   if (error) {
     log.error(error, { type: list[0]?.type, groupId: list[0]?.group_id, count: list.length })
+    return
   }
+  // The same news to the phones of people who asked for it (Phase 27.3).
+  // Does nothing unless the site switch is on and the server has its keys.
+  await deliverPushDal(list)
 }
 
 /**

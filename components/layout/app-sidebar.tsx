@@ -8,6 +8,7 @@ import { AdminSwitcher } from '@/components/layout/admin-switcher'
 import { NavIcon } from '@/components/layout/nav-icons'
 import { NotificationBell } from '@/components/layout/notification-bell'
 import { useNavigation } from '@/components/layout/use-navigation'
+import { forgetPushOnThisDevice } from '@/components/pwa/push-client'
 import { useOrg } from '@/lib/context/org-context'
 import { createClient } from '@/lib/supabase/client'
 import { chapterName, groupNamesFromContext } from '@/lib/utils/group-names'
@@ -43,6 +44,8 @@ export function AppSidebar() {
   }
 
   async function handleSignOut() {
+    // this device stops getting the person's notifications
+    await forgetPushOnThisDevice()
     const supabase = createClient()
     await supabase.auth.signOut()
     router.push('/login')
