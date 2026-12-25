@@ -19,6 +19,9 @@ export const updateMemberSchema = z.object({
   phone: z.string().nullable().optional(),
   personal_email: z.string().email().nullable().optional(),
   school_email: z.string().email().nullable().optional(),
+  primary_email: z.enum(['school', 'personal']).nullable().optional(),
+  school_email_inactive: z.boolean().optional(),
+  personal_email_inactive: z.boolean().optional(),
   major: z.string().nullable().optional(),
   bio: z.string().nullable().optional(),
   role_type_id: z.string().uuid().optional(),
@@ -102,4 +105,34 @@ export const changeSignInEmailSchema = z
 export const sendRecoveryLinkSchema = z.object({
   personId: z.string().uuid(),
   email: z.string().trim().email('Enter a valid email address').max(254),
+})
+
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1, 'Enter your current password').max(72),
+    newPassword: z.string().min(8, 'Your password needs at least 8 characters.').max(72),
+    confirmPassword: z.string(),
+  })
+  .refine((v) => v.newPassword === v.confirmPassword, {
+    message: 'The two new passwords do not match.',
+    path: ['confirmPassword'],
+  })
+
+export const endSessionSchema = z.object({ sessionId: z.string().uuid() })
+
+export const emailMemberInvitesSchema = z.object({
+  personIds: z.array(z.string().uuid()).min(1, 'Pick at least one person').max(100),
+  /** another address the link should also work with; only with one person */
+  email: z.string().trim().email('Enter a valid email address').max(254).nullish(),
+})
+
+export const emailOptionsSchema = z.object({
+  invite_emails: z.boolean(),
+  declined_emails: z.boolean(),
+})
+
+export const emailTemplateSchema = z.object({
+  kind: z.enum(['invite', 'declined']),
+  /** null puts the original wording back */
+  template: z.object({ subject: z.string().max(400), body: z.string().max(8000) }).nullable(),
 })

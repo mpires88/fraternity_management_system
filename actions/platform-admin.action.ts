@@ -16,9 +16,16 @@ import {
   updateParentOrgDal,
   updateParentOrgSettingsDal,
 } from '@/dal/platform-admin'
-import { updatePlatformSettingsDal } from '@/dal/platform-settings'
+import {
+  getPlatformSettingsForEditDal,
+  updateEmailOptionsDal,
+  updateEmailTemplatesDal,
+  updatePlatformSettingsDal,
+} from '@/dal/platform-settings'
 import { assertPlatformAdmin, isPlatformAdmin } from '@/lib/auth/org-context'
 import { UserFacingError } from '@/lib/errors'
+import { emailTemplateProblem } from '@/lib/utils/site-email'
+import { emailOptionsSchema, emailTemplateSchema } from '@/lib/validations/member'
 import { platformSettingsSchema, updateNationalSettingsSchema } from '@/lib/validations/settings'
 
 export const getParentOrgs = createNoInputQueryAction(async (supabase) => {
@@ -96,3 +103,45 @@ export const getStats = createNoInputQueryAction(async (supabase) => {
   if (!isAdmin) return { parentOrgs: 0, organizations: 0, groups: 0, persons: 0 }
   return getPlatformStats(supabase)
 }, 'Failed to load stats')
+
+/**
+ * Turns the site's invite emails on or off (Phase 25.2). Platform admins
+ * only; with a switch off the buttons that would send do not appear.
+ */
+export const updateEmailOptions = createValidatedAction(
+  emailOptionsSchema,
+  async (supabase, actor, input) => {
+    await assertPlatformAdmin(supabase)
+    const result = await updateEmailOptionsDal(supabase, input, actor.user.id)
+    if (!result.success) throw new UserFacingError(result.error ?? 'Settings not saved')
+    return input
+  },
+  { revalidatePaths: ['/platform-admin/settings'] }
+)
+
+/**
+ * Saves what one kind of email says, or puts the original wording back
+ * (Phase 25.3). Platform admins only. The wording is checked first: an
+ * invite without its link would be useless.
+ */
+export const updateEmailTemplate = createValidatedAction(
+  emailTemplateSchema,
+  async (supabase, actor, input) => {
+    await assertPlatformAdmin(supabase)
+    const template = input.template && {
+      subject: input.template.subject.trim(),
+      body: input.template.body.trim(),
+    }
+    const problem = template && emailTemplateProblem(input.kind, template)
+    if (problem) throw new UserFacingError(problem)
+    // Strict read: saving over a fallback would wipe the other kind's wording.
+    const { email_templates } = await getPlatformSettingsForEditDal(supabase)
+    const next = { ...email_templates }
+    if (template) next[input.kind] = template
+    else delete next[input.kind]
+    const result = await updateEmailTemplatesDal(supabase, next, actor.user.id)
+    if (!result.success) throw new UserFacingError(result.error ?? 'Wording not saved')
+    return { kind: input.kind, edited: template != null }
+  },
+  { revalidatePaths: ['/platform-admin/settings'] }
+)

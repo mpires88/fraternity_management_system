@@ -1,12 +1,13 @@
 'use client'
 
-import { ArrowDown, ArrowUp, ArrowUpDown, GitBranch, Inbox, Search, Send } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpDown, GitBranch, Inbox, Mail, Search, Send } from 'lucide-react'
 import Link from 'next/link'
 import { useMemo, useState } from 'react'
 import { PILL, PILL_QUIET } from '@/components/home/pill-styles'
 import { MemberAvatar } from '@/components/shared/member-avatar'
 import type { MemberRow } from '@/dal/members'
 import { hasSignedIn, loginNote, type MemberLogin } from '@/lib/utils/member-invites'
+import { EmailInvitesDialog } from './email-invites-dialog'
 import { InviteMemberButton, type RoleOption } from './invite-member-dialog'
 import { membersText, RolePill, StatusPill } from './member-styles'
 import { SendInviteDialog } from './send-invite-dialog'
@@ -25,6 +26,7 @@ export function MembersTable({
   roleTypes,
   logins = [],
   joinRequests = 0,
+  canEmailInvites = false,
 }: {
   members: MemberRow[]
   base: string
@@ -34,10 +36,13 @@ export function MembersTable({
   logins?: MemberLogin[]
   /** requests to join that are waiting for an admin */
   joinRequests?: number
+  /** the platform admin has invite emails on and the site can send */
+  canEmailInvites?: boolean
 }) {
   const [search, setSearch] = useState('')
   const [notSignedInOnly, setNotSignedInOnly] = useState(false)
   const [inviting, setInviting] = useState<MemberRow | null>(null)
+  const [emailing, setEmailing] = useState(false)
   const loginOf = useMemo(() => new Map(logins.map((l) => [l.person_id, l])), [logins])
   const notSignedIn = useMemo(
     () =>
@@ -202,6 +207,16 @@ export function MembersTable({
             Has not signed in <span className="font-normal opacity-70">{notSignedIn}</span>
           </button>
         )}
+        {canInvite && canEmailInvites && notSignedIn > 0 && (
+          <button
+            type="button"
+            onClick={() => setEmailing(true)}
+            className={`${PILL} ${PILL_QUIET} h-8 gap-1.5 px-3 text-[13px]`}
+          >
+            <Mail size={13} aria-hidden="true" />
+            Email invites
+          </button>
+        )}
         {narrowed && (
           <span className="ml-auto text-xs text-muted-foreground" aria-live="polite">
             Showing {sorted.length} of {members.length}
@@ -322,7 +337,22 @@ export function MembersTable({
         <SendInviteDialog
           person={inviting.person}
           hasOpenInvite={loginOf.get(inviting.person_id)?.invite_expires_at != null}
+          canEmail={canEmailInvites}
           onClose={() => setInviting(null)}
+        />
+      )}
+      {emailing && (
+        <EmailInvitesDialog
+          people={[
+            // one row per person, whatever number of roles they hold
+            ...new Map(
+              members
+                .filter((m) => !hasSignedIn(loginOf.get(m.person_id)))
+                .map((m) => [m.person_id, m.person])
+            ).values(),
+          ]}
+          logins={loginOf}
+          onClose={() => setEmailing(false)}
         />
       )}
     </div>

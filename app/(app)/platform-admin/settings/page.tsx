@@ -5,10 +5,12 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/admin/settings-card'
+import { EmailSettingsCard } from '@/components/platform-admin/email-settings-card'
 import { PageHeader } from '@/components/platform-admin/pa-ui'
 import { PlatformSettingsForm } from '@/components/platform-admin/platform-settings-form'
 import { getPlatformSettingsForEditDal } from '@/dal/platform-settings'
 import { createClient } from '@/lib/supabase/server'
+import { emailServiceFrom, emailServiceGap } from '@/lib/utils/site-email'
 
 export default async function PlatformSettingsPage() {
   const supabase = await createClient()
@@ -25,6 +27,13 @@ export default async function PlatformSettingsPage() {
       />
 
       <PlatformSettingsForm settings={settings} />
+
+      <EmailSettingsCard
+        options={settings.email_options}
+        templates={settings.email_templates}
+        productName={settings.product_name}
+        gap={emailServiceGap(emailServiceFrom(process.env))}
+      />
 
       <Card>
         <CardHeader>

@@ -170,11 +170,13 @@ function CandidateLine({ c }: { c: JoinCandidate }) {
 function RequestCard({
   request,
   candidates,
+  declineEmails,
   onLinked,
 }: {
   request: JoinRequest
   candidates: JoinCandidate[]
-  onLinked: (name: string, email: string, claimPath: string) => void
+  declineEmails: boolean
+  onLinked: (name: string, email: string, claimPath: string, emailed: boolean) => void
 }) {
   const router = useRouter()
   const matches = useMemo(() => rankJoinMatches(request, candidates), [request, candidates])
@@ -210,7 +212,7 @@ function RequestCard({
         setError(result.error ?? 'The request could not be linked. Please try again.')
         return
       }
-      onLinked(c.full_name, request.email, result.data.claimPath)
+      onLinked(c.full_name, request.email, result.data.claimPath, result.data.emailed)
       router.refresh()
     })
   }
@@ -337,7 +339,9 @@ function RequestCard({
           {confirmDecline ? (
             <>
               <span className="text-[13px] text-foreground">
-                Decline? They are not told, and can send another request.
+                {declineEmails
+                  ? 'Decline? They get a short email that gives no reason, and can send another request.'
+                  : 'Decline? They are not told, and can send another request.'}
               </span>
               <button
                 type="button"
@@ -381,14 +385,22 @@ export function JoinRequestsManager({
   requests,
   candidates,
   matchedNames,
+  declineEmails = false,
 }: {
   link: JoinLink | null
   requests: JoinRequest[]
   candidates: JoinCandidate[]
   /** person id → name, for requests already linked */
   matchedNames: Record<string, string>
+  /** a declined request is sent the platform's short neutral note */
+  declineEmails?: boolean
 }) {
-  const [linked, setLinked] = useState<{ name: string; email: string; url: string } | null>(null)
+  const [linked, setLinked] = useState<{
+    name: string
+    email: string
+    url: string
+    emailed: boolean
+  } | null>(null)
   const waiting = requests.filter((r) => r.status === 'pending')
   const decided = requests.filter((r) => r.status !== 'pending')
 
@@ -415,8 +427,14 @@ export function JoinRequestsManager({
                 key={r.id}
                 request={r}
                 candidates={candidates}
-                onLinked={(name, email, claimPath) =>
-                  setLinked({ name, email, url: `${window.location.origin}${claimPath}` })
+                declineEmails={declineEmails}
+                onLinked={(name, email, claimPath, emailed) =>
+                  setLinked({
+                    name,
+                    email,
+                    url: `${window.location.origin}${claimPath}`,
+                    emailed,
+                  })
                 }
               />
             ))}
@@ -454,7 +472,11 @@ export function JoinRequestsManager({
       {linked && (
         <FormDialog
           title={`Linked to ${linked.name}`}
-          description={`Nothing was emailed. Send this link to ${linked.email} yourself: they choose a password and land on that profile. It works for 30 days, and only once.`}
+          description={
+            linked.emailed
+              ? `We emailed this link to ${linked.email}: they choose a password and land on that profile. It works for 30 days, and only once.`
+              : `Nothing was emailed. Send this link to ${linked.email} yourself: they choose a password and land on that profile. It works for 30 days, and only once.`
+          }
           onClose={() => setLinked(null)}
           footer={
             <button

@@ -5,6 +5,7 @@ import { JoinRequestsManager } from '@/components/members/join-requests-manager'
 import { getGroupContext } from '@/dal/group-context'
 import { getJoinLinkDal, listJoinRequestsDal } from '@/dal/join-requests'
 import { getMemberLoginStatesDal, getMembersByOrg } from '@/dal/members'
+import { getSendableEmailsDal } from '@/dal/platform-settings'
 import { createClient, getAuthUser } from '@/lib/supabase/server'
 import type { JoinCandidate } from '@/lib/utils/join-requests'
 import { resolvePermissionsFromContext } from '@/lib/utils/resolve-permissions'
@@ -23,11 +24,12 @@ export default async function JoinRequestsPage({
   if (!ctx) notFound()
   if (resolvePermissionsFromContext(ctx).access_level !== 'full') notFound()
 
-  const [link, requests, members, logins] = await Promise.all([
+  const [link, requests, members, logins, sendable] = await Promise.all([
     getJoinLinkDal(supabase, ctx.group.id),
     listJoinRequestsDal(supabase, ctx.group.id),
     getMembersByOrg(supabase, ctx.group.id),
     getMemberLoginStatesDal(supabase, ctx.group.id),
+    getSendableEmailsDal(supabase),
   ])
 
   // A request can only be linked to a profile nobody has signed in to.
@@ -78,6 +80,7 @@ export default async function JoinRequestsPage({
         requests={requests}
         candidates={candidates}
         matchedNames={Object.fromEntries(nameOf)}
+        declineEmails={sendable.declined_emails}
       />
     </div>
   )

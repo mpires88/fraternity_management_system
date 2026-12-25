@@ -1,6 +1,7 @@
 'use server'
 
 import { createOptionalAuthAction } from '@/actions/utils/action-helpers'
+import { endAllSessionsDal } from '@/dal/account'
 import {
   type ClaimTokenRow,
   createLoginDal,
@@ -73,10 +74,16 @@ export const getClaimTokenInfo = createOptionalAuthAction(
 
 /** The invite's own email and the two on the profile it is for. */
 function emailsFor(row: ClaimTokenRow): string[] {
+  // An email marked as no longer used is not accepted: it would become the
+  // sign-in email, and password resets would go to an inbox nobody opens.
   return acceptedInviteEmails({
     invite: row.email,
-    school: row.personSchoolEmail,
-    personal: row.personPersonalEmail,
+    school: row.personEmailPrefs.school_email_inactive ? null : row.personSchoolEmail,
+    personal: row.personEmailPrefs.personal_email_inactive ? null : row.personPersonalEmail,
+    notUsed: [
+      row.personEmailPrefs.school_email_inactive ? row.personSchoolEmail : null,
+      row.personEmailPrefs.personal_email_inactive ? row.personPersonalEmail : null,
+    ],
   })
 }
 
@@ -125,6 +132,9 @@ export const acceptInvite = createOptionalAuthAction(
             'We could not reset your sign-in. That email may belong to another account. Ask an officer for a new link.',
         }
       }
+      // Whoever was signed in with the old email and password is put out.
+      // The page signs the owner in afresh right after this.
+      await endAllSessionsDal(admin, row.personAuthUserId)
       return { success: true }
     }
 

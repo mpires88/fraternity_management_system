@@ -163,3 +163,27 @@ export function groupRowName(row: {
   if (!row.is_primary || !org?.name) return row.name
   return org.legal_name?.trim() || chapterName(org.name, row.name)
 }
+
+/**
+ * How an invitation names the group to the person invited: the chapter by
+ * its public name, any other group by its own name with the chapter after.
+ */
+export function inviteGroupLabel(row: {
+  groupName: string | null
+  groupIsPrimary: boolean
+  orgName: string | null
+  orgLegalName: string | null
+  parentName: string | null
+  primaryGroupName: string | null
+}): string {
+  if (!row.groupName) return 'your group'
+  if (!row.orgName) return row.groupName
+  const chapter = publicGroupName({
+    groupName: row.groupIsPrimary ? row.groupName : (row.primaryGroupName ?? ''),
+    isPrimary: true,
+    orgName: row.orgName,
+    legalName: row.orgLegalName,
+    parentName: row.parentName,
+  })
+  return row.groupIsPrimary ? chapter : `${row.groupName}, ${chapter}`
+}

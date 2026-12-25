@@ -11,6 +11,8 @@ export type MemberLogin = {
   state: LoginState
   /** when the open invite link runs out; null when there is none */
   invite_expires_at: string | null
+  /** when the open invite link was emailed by the site; null when it was not */
+  invite_emailed_at?: string | null
 }
 
 export function hasSignedIn(login: MemberLogin | undefined): boolean {
@@ -30,13 +32,26 @@ const clean = (email: string | null | undefined) => (email ?? '').trim().toLower
  * The emails an invite may be accepted with: the one it was addressed to
  * and the two on the profile. Anyone holding the link still has to know
  * one of them.
+ *
+ * `notUsed` are the profile's emails marked as no longer used. None of
+ * them is accepted, also not as the invite's own email: an invite made
+ * without another email is addressed to the school email by default, and
+ * the email typed here becomes the one the person signs in with.
  */
 export function acceptedInviteEmails(emails: {
   invite: string | null
   school: string | null
   personal: string | null
+  notUsed?: (string | null)[]
 }): string[] {
-  return [...new Set([emails.invite, emails.school, emails.personal].map(clean).filter(Boolean))]
+  const dead = new Set((emails.notUsed ?? []).map(clean).filter(Boolean))
+  return [
+    ...new Set(
+      [emails.invite, emails.school, emails.personal]
+        .map(clean)
+        .filter((e) => e !== '' && !dead.has(e))
+    ),
+  ]
 }
 
 export function isAcceptedInviteEmail(email: string, accepted: string[]): boolean {

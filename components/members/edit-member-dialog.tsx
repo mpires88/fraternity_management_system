@@ -5,6 +5,7 @@ import { useEffect, useId, useState, useTransition } from 'react'
 import { updateMember } from '@/actions/members/update-member.action'
 import { getUnfinishedItems } from '@/actions/requirements/readiness.action'
 import { PILL, PILL_BRAND, PILL_QUIET } from '@/components/home/pill-styles'
+import { EmailChoices } from '@/components/profile/email-choices'
 import { FIELD_INPUT, FIELD_LABEL, FormDialog } from '@/components/ui/form-dialog'
 import type { PersonProfile } from '@/dal/person-profile'
 import { type UnfinishedItem, unfinishedHeadline, warningName } from '@/lib/utils/readiness'
@@ -63,6 +64,12 @@ export function EditMemberDialog({
         )
       : null
 
+  const [emailChoice, setEmailChoice] = useState({
+    primary_email: profile.primary_email,
+    school_email_inactive: profile.school_email_inactive,
+    personal_email_inactive: profile.personal_email_inactive,
+  })
+
   function update(key: string, value: string) {
     setForm((f) => ({ ...f, [key]: value }))
   }
@@ -80,6 +87,15 @@ export function EditMemberDialog({
         nickname: form.nickname || null,
         phone: form.phone || null,
         personal_email: form.personal_email || null,
+        // With no personal email there is nothing to say about it
+        ...(form.personal_email
+          ? emailChoice
+          : {
+              ...emailChoice,
+              personal_email_inactive: false,
+              primary_email:
+                emailChoice.primary_email === 'personal' ? null : emailChoice.primary_email,
+            }),
         major: form.major || null,
         bio: form.bio || null,
         role_type_id: form.role_type_id,
@@ -239,6 +255,23 @@ export function EditMemberDialog({
               value={form.personal_email}
               onChange={(v) => update('personal_email', v)}
               type="email"
+            />
+          </div>
+          <div className="mt-4">
+            <EmailChoices
+              whose="them"
+              emails={{
+                school_email: profile.school_email,
+                personal_email: form.personal_email || null,
+                ...emailChoice,
+              }}
+              onChange={(c) =>
+                setEmailChoice({
+                  primary_email: c.primary_email ?? null,
+                  school_email_inactive: c.school_email_inactive === true,
+                  personal_email_inactive: c.personal_email_inactive === true,
+                })
+              }
             />
           </div>
         </Section>

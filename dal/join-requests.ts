@@ -131,3 +131,13 @@ export async function submitJoinRequestDal(
   if (error) return 'invalid'
   return data as JoinSubmitResult
 }
+
+/** One request's email, for the note sent when it is declined. Admins of its group only (RLS). */
+export async function getJoinRequestEmailDal(
+  supabase: DbClient,
+  groupId: string,
+  requestId: string
+): Promise<string | null> {
+  const rows = await listJoinRequestsDal(supabase, groupId)
+  return rows.find((r) => r.id === requestId)?.email ?? null
+}

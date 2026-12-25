@@ -26,6 +26,14 @@ import { SignInHelpButton } from './sign-in-help'
 
 const FULL_DATE: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric', year: 'numeric' }
 
+/** "School email · Primary" or "· No longer used", so nobody writes to a dead address. */
+function emailLabel(label: string, profile: PersonProfile, slot: 'school' | 'personal'): string {
+  const inactive =
+    slot === 'school' ? profile.school_email_inactive : profile.personal_email_inactive
+  if (inactive) return `${label} · No longer used`
+  return profile.primary_email === slot ? `${label} · Primary` : label
+}
+
 /** One member's profile as the rest of the group sees it. */
 export function MemberProfileView({
   profile,
@@ -38,6 +46,7 @@ export function MemberProfileView({
   today,
   login,
   canRecover = false,
+  canEmailInvites = false,
 }: {
   profile: PersonProfile
   base: string
@@ -53,6 +62,7 @@ export function MemberProfileView({
   login?: { state: LoginState; hasOpenInvite: boolean } | null
   /** platform admins only: may make a sign-in recovery link */
   canRecover?: boolean
+  canEmailInvites?: boolean
 }) {
   const formalName =
     [profile.first_name, profile.middle_name, profile.last_name].filter(Boolean).join(' ') ||
@@ -120,9 +130,13 @@ export function MemberProfileView({
                 full_name: profile.full_name,
                 school_email: profile.school_email,
                 personal_email: profile.personal_email,
+                primary_email: profile.primary_email,
+                school_email_inactive: profile.school_email_inactive,
+                personal_email_inactive: profile.personal_email_inactive,
               }}
               login={login}
               canRecover={canRecover}
+              canEmail={canEmailInvites}
             />
           )}
           {isAdmin && !isSelf && (
@@ -142,14 +156,14 @@ export function MemberProfileView({
               <InfoRow icon={<User size={15} />} label="Full name" value={formalName} />
               <InfoRow
                 icon={<Mail size={15} />}
-                label="School email"
+                label={emailLabel('School email', profile, 'school')}
                 value={profile.school_email}
                 href={`mailto:${profile.school_email}`}
               />
               {profile.personal_email && profile.personal_email !== profile.school_email && (
                 <InfoRow
                   icon={<Mail size={15} />}
-                  label="Personal email"
+                  label={emailLabel('Personal email', profile, 'personal')}
                   value={profile.personal_email}
                   href={`mailto:${profile.personal_email}`}
                 />

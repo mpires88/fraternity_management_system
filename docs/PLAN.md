@@ -6,6 +6,170 @@ this document wins.
 
 ## Progress
 
+- **2026-12-25 — Phase 25 screens walked through signed in on the LOCAL
+  database; three faults found and fixed** (user "yes"). Made-up people
+  only; no email service is connected locally, so nothing was sent.
+  - **Every device showed as "Unknown device".** Sign-in and session
+    refresh happen on the server, so the auth server recorded the
+    server's own name ("node"). `lib/supabase/server.ts` and
+    `middleware.ts` now pass the browser's User-Agent on. Sessions made
+    before this keep "Unknown device" until they next refresh.
+  - **Changing the password signed this device out too**, though the
+    screen said it stays. The auth server ends every session when a
+    password is set through the admin API. The action now signs this
+    browser straight back in. The "Sign out my other devices" tick box
+    is gone: other devices are always signed out, and the form says so.
+  - **An invite link accepted an email marked "no longer used".** An
+    invite made without another email is addressed to the school email,
+    and that address was accepted whatever its mark; the invite window on
+    a member's profile also listed it. `acceptedInviteEmails` now drops
+    marked emails (unit test added), the profile passes the marks to the
+    window, and when no email is in use the window asks for the one they
+    use now.
+  - Seen working after the fixes: devices named ("Chrome on Windows",
+    "Safari on iPhone"), one signed out; password change refuses a wrong
+    current password, a mismatch and the same password, then signs the
+    other devices out and keeps this one; primary / no longer used / in
+    use again on My profile and in the officer's Edit window; platform
+    Email settings say "Not ready to send", switch saves, wording editor
+    refuses a message without `{link}`, saves, and goes back to the
+    original; a chapter admin cannot open platform settings.
+  - Not checked: sending a real email (invite, declined note, digest),
+    the "Email the invite" buttons (hidden without a service), phone
+    width. Open question for the owner: both of a person's emails can be
+    marked "no longer used", leaving the site nowhere to write.
+  - Checks: `npm run check` 654 tests. Offline suite not re-run (no SQL
+    changed). Not in production; not pushed.
+
+- **2026-12-25 — Phase 25 branch pulled down; its four migrations
+  (`20261224000001`–`04`) applied to the LOCAL database only; types
+  regenerated.** No renumbering needed: production ends at
+  `20261222000008`, and the branch already starts from current `main`.
+  - `lib/supabase/types.ts` had not been regenerated on this branch (the
+    new columns and the four session functions were missing); the code
+    gets by with casts in `dal/site-email.ts`, `dal/platform-settings.ts`
+    and `dal/account.ts`. Types now match the local database; the casts
+    are still there.
+  - Checks: `npm run check` 653 tests; `npm run test:rls` 45. Offline
+    suite not re-run here. Not in production. Not looked at signed in.
+
+- **2026-12-24 — Phase 25.4: primary email, and emails no longer used —
+  MIGRATION NOT YET PUSHED.** User: "The user should be able to designate
+  their primary email or if an email is old and no longer used. Not sure
+  they should be able to delete an email."
+  `supabase/migrations/20261224000004_person_email_preferences.sql`:
+  `persons.primary_email` ('school' | 'personal' | null),
+  `school_email_inactive`, `personal_email_inactive`; a check stops the
+  primary being one marked as no longer used.
+  - My profile → "Which email should we use?": each email with "Make
+    primary" and "No longer used" / "In use again"
+    (`components/profile/email-choices.tsx`). Nothing is deleted here: a
+    marked email stays on the profile, struck through. The same controls
+    are in the officer's Edit member window, for someone who cannot sign
+    in to do it themselves. A member's profile shows "· Primary" or
+    "· No longer used" beside each email.
+  - What the choices change (`lib/utils/person-emails.ts`): invite emails
+    go to the emails in use, primary first, never to one marked as no
+    longer used; an invite link no longer accepts a marked email (it
+    would become the sign-in email); the reminder digest goes to the
+    primary email, else as before (personal, then school).
+  - Not changed: the personal email can still be cleared or replaced by
+    its owner as before (that field was already editable); the school
+    email still needs an officer. Housing contracts still read the
+    personal email.
+  - Checks: offline RLS suite 1152/1152 (9 new); `npm run check` green
+    (7 new unit tests); sample-data screenshots, desktop and phone. NOT
+    checked: signed in.
+
+- **2026-12-24 — Phase 25.3: the platform admin can edit what the emails
+  say — MIGRATION NOT YET PUSHED.** User: "Where emails can be toggled
+  off. Can there be a way to edit what the email says?"
+  `supabase/migrations/20261224000003_email_templates.sql`
+  (`platform_settings.email_templates`; a kind that is absent uses the
+  wording built into the app).
+  - Under each switch in Platform admin → Settings → Email: "Edit what it
+    says" opens the subject, the message, the words in braces it can fill
+    in (`{first_name}`, `{name}`, `{group}`, `{product}`, `{link}`,
+    `{days}` for the invite; `{group}`, `{product}` for the declined
+    note), and a preview with made-up names. "Use the original wording"
+    puts the built-in text back.
+  - Checked before saving, in the editor and again in the action
+    (`emailTemplateProblem`): a subject and a message, the invite must
+    contain `{link}`, no unknown word in braces, length limits.
+  - Messages are plain text; the sent page version has a paragraph per
+    blank line and the link made clickable (`renderEmail`).
+  - Also settled: an invite goes to both emails on a profile (user:
+    "Send to both").
+  - Checks: offline RLS suite green (2 new); `npm run check` green
+    (6 new unit tests); sample-data screenshot. NOT checked: a real send.
+
+- **2026-12-24 — Phase 25.2: platform email settings, invites by email,
+  a note for declined requests — MIGRATION NOT YET PUSHED.**
+  `supabase/migrations/20261224000002_platform_email_settings.sql`.
+  User decisions: a platform email setting with a switch per kind
+  ("Email hasn't been setup yet and so I don't want to get errors"); the
+  declined note is part of the same settings; bulk invites: "Admin should
+  pick who … with an option for everyone"; the declined note is a "fixed
+  neutral message"; the alumni-group join link waits.
+  - Platform admin → Settings → "Email": two switches, both off to start
+    (`platform_settings.email_options`): invite emails, declined request
+    emails. The card says whether the site is ready to send.
+  - Nothing is sent, and no send button appears, unless the switch is on
+    AND `RESEND_API_KEY` and `NEXT_PUBLIC_APP_URL` are both set
+    (`canSendEmail` in `lib/utils/site-email.ts`,
+    `getSendableEmailsDal`). Actions check again; a failed send is
+    reported as "not sent", never thrown.
+  - Members page: "Email invites" opens a list of everyone who has not
+    signed in; nobody is ticked to start, "Everyone who has not signed
+    in" ticks all. Each picked person gets a fresh link at the emails on
+    their profile (both, when there are two). The single invite window
+    gains "Email the invite" beside copying a link.
+    `actions/members/email-member-invites.action.ts`,
+    `actions/utils/send-invite-email.ts`,
+    `components/members/email-invites-dialog.tsx`. 100 people a time.
+  - `claim_tokens.emailed_at` records a link that was emailed;
+    `get_member_login_states` returns it and the bulk list shows it.
+  - Requests to join: with invite emails on, linking a request emails
+    the link to the address the person gave; with declined emails on,
+    declining sends the fixed note, which gives no reason and never says
+    whether a profile matched.
+  - Checks: offline RLS suite 1141/1141 (9 new); `npm run check` green
+    (unit tests for the switches and both messages); sample-data
+    screenshots. NOT checked: a real send (no key here, and the dev
+    database holds the real roster: never test sends outside the test
+    chapter); the sender address is still the placeholder in
+    `lib/constants/notifications.ts`.
+
+- **2026-12-24 — Phase 25.1: password change and signed-in devices —
+  MIGRATION NOT YET PUSHED.** First step of `docs/FUTURE.md` group 1, on
+  branch `claude/sign-in-and-email`.
+  `supabase/migrations/20261224000001_my_devices.sql`.
+  - My settings → "Password": current password, new one twice, and
+    "Sign out my other devices" (ticked by default; user: "it should
+    also offer sign out my other devices"). The current password is
+    checked server-side with the throwaway client; the new one is set
+    through the auth admin API. `changePassword` in
+    `actions/account.action.ts`, `components/my-settings/password-card.tsx`.
+  - My settings → "Devices" (user: "Is there a list of connected devices
+    … let's add that"): each sign-in on the account as "Chrome on
+    Windows", when it was last used and when it signed in, "This device"
+    marked, a "Sign out" per device and "Sign out all others".
+    `get_my_sessions()`, `end_my_session(id)` (never this device),
+    `end_my_other_sessions()` read and delete only the caller's own rows
+    in `auth.sessions`, which the API does not expose.
+    `lib/utils/devices.ts` (+ tests), `components/my-settings/devices-card.tsx`.
+    No IP address or location is shown.
+  - Recovery links now put the old sign-in out: `acceptInvite` calls
+    `end_all_sessions(user)` (service role only) after a recovery.
+  - Checks: offline RLS suite 1132/1132 (15 new,
+    `zz_my_devices.test.sql`; `auth.sessions` added to the test
+    bootstrap); `npm run check` green; sample-data screenshots, desktop
+    and phone. NOT checked: anything against real Supabase auth — that a
+    function owned by `postgres` may delete from `auth.sessions` on the
+    hosted project, and how soon a signed-out device is actually put out
+    (it should be on its next request). Try both on the local database
+    first.
+
 - **2026-12-23 — Phase 24 screens walked through signed in on the LOCAL
   database; three faults found and fixed** (user "yes"). Made-up people
   only ("Pat Roster", "Alex Alum"); nothing emailed, by design.
