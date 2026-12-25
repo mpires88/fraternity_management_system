@@ -158,19 +158,12 @@ export function SummaryCards({
   done: number
   total: number
   next: { date: string; assignment: HomeAssignment } | null
-  /** null hides the card (members have no review queue) */
-  waiting: { submissions: number; receipts: number } | null
+  /** null hides the card (nothing is waiting on this person as an officer) */
+  waiting: { count: number; summary: string } | null
   today: string
 }) {
   const left = total - done
-  const waitingCount = waiting ? waiting.submissions + waiting.receipts : 0
-  const waitingParts = waiting
-    ? [
-        waiting.submissions > 0 && `${waiting.submissions} to verify`,
-        waiting.receipts > 0 &&
-          `${waiting.receipts} ${waiting.receipts === 1 ? 'receipt' : 'receipts'}`,
-      ].filter(Boolean)
-    : []
+  const waitingCount = waiting?.count ?? 0
   return (
     <div className={`grid grid-cols-1 gap-4 ${waiting ? 'lg:grid-cols-3' : 'lg:grid-cols-2'}`}>
       <div className={SUMMARY_CARD}>
@@ -234,15 +227,12 @@ export function SummaryCards({
           <span className="flex-1 min-w-0">
             <span className={SUMMARY_LABEL}>Waiting on you</span>
             <span className="block text-[15px] font-semibold text-foreground truncate">
-              {waitingCount > 0 ? waitingParts.join(', ') : 'Nothing to review'}
+              {waitingCount > 0 ? waiting.summary : 'Nothing to review'}
             </span>
           </span>
           {waitingCount > 0 && (
-            <Link
-              href={`${base}/dashboard?view=chapter`}
-              className={`${PILL} ${PILL_BRAND} shrink-0`}
-            >
-              Review
+            <Link href={`${base}/todo`} className={`${PILL} ${PILL_BRAND} shrink-0`}>
+              See all
             </Link>
           )}
         </div>

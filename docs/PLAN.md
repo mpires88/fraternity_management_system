@@ -6,6 +6,39 @@ this document wins.
 
 ## Progress
 
+- **2026-12-25 — Phase 27.1: the to-do list — MIGRATION NOT YET PUSHED.**
+  New branch `claude/staying-informed` (FUTURE.md group 3), cut from
+  `claude/member-records`. User: Home section with a full page behind
+  it; two lists ("What I owe", "Waiting on me as an officer"); no
+  personal or assigned one-off tasks; issues assigned to me included.
+  Announcements are ON HOLD (user: worried they get abused, or so much
+  is posted that things get overlooked).
+  - A read-only view, nothing stored. `20261226000001_my_todo.sql`:
+    `get_my_waiting_items(group)` returns what waits on the caller,
+    each kind with the same test as the page that does the work:
+    submissions to verify, excuse requests, receipts to approve,
+    approved receipts to pay, join requests, minutes of an adjourned
+    meeting still in draft, agenda requests, review-committee cases,
+    requirement changes to decide, issues assigned to me, and a
+    transition note not yet written (from 30 days before term end).
+    `[]` for anyone outside the group.
+  - `lib/utils/todo.ts` (+test) turns them into rows: overdue first,
+    then due date, then longest waiting; an emergency issue counts as
+    overdue. `dal/todo.ts`.
+  - Screens: `/todo` ("Waiting on you", then "What I owe" reusing the
+    Home sections); Home shows the first five waiting items with "See
+    all", the "Waiting on you" card now counts every kind and shows for
+    any officer (it was admins only: submissions and receipts), and a
+    "To do" link sits in the Home header.
+  - "What I owe" is unchanged in content: requirements, open polls,
+    signatures. Not included: a receipt sent back to its officer is
+    listed for them as a receipt to approve, not marked "sent back".
+  - Checks: offline RLS suite 1243/1243 (12 new); `npm run check`
+    green; sample-data screenshots desktop and phone. NOT checked:
+    signed in. Excuse, minutes, agenda, review and change-proposal
+    lines have no offline test of their own (only verify, receipt,
+    payment, join request, issue and transition note do).
+
 - **2026-12-24 — Phase 26.6b: admins add officers of earlier semesters —
   MIGRATION NOT YET PUSHED.** User: "Chapter and platform admin should be
   able to add officers from previous semesters. Everyone can see the

@@ -74,9 +74,11 @@ Mostly new lists attached to a person; little risk to what exists.
 
 - **Feedback replies and screenshots.** *Small to medium.* Both were
   left out of the first version; screenshots need private storage.
-- **Announcements.** *(SPEC)* *Medium.* Posts to a group or an audience,
+- **Announcements.** *On hold (owner, 2026-12-25): risk of abuse, and of
+  so much being posted that things get overlooked.* *(SPEC)* *Medium.* Posts to a group or an audience,
   with read tracking.
-- **Unified task list.** *(SPEC)* *Medium.* One "what do I owe" view
+- **Unified task list.** *Built (Phase 27.1): Home → To do.* *(SPEC)*
+  *Medium.* One "what do I owe" view
   across requirements, chores, reimbursements and votes.
 - **Two-way calendar.** *Large.* Only if the one-way subscription link
   proves too limited; needs Google and Apple sign-in.

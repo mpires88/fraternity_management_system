@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import {
   CaughtUp,
@@ -11,6 +12,8 @@ import {
   ViewSwitch,
   WaitingForOfficer,
 } from '@/components/home/home-sections'
+import { PILL, PILL_QUIET } from '@/components/home/pill-styles'
+import { WaitingOnYou } from '@/components/home/waiting-on-you'
 import { getDashboardData, getMyOpenPollsDal } from '@/dal/dashboard'
 import { getDocumentsForGroup } from '@/dal/documents'
 import { getGroupContext } from '@/dal/group-context'
@@ -20,6 +23,7 @@ import {
   getSubmissionsToVerifyDal,
 } from '@/dal/home-screen'
 import { getMyAssignments, getRequirementsForGroup } from '@/dal/requirements'
+import { getMyWaitingItemsDal } from '@/dal/todo'
 import { createClient, getAuthUser } from '@/lib/supabase/server'
 import { dateInTimeZone } from '@/lib/utils/dates'
 import { isEnabled } from '@/lib/utils/features'
@@ -27,6 +31,7 @@ import { groupNamesFromContext } from '@/lib/utils/group-names'
 import { bucketChecklist, comingUp, nextDeadline, summarizeChapter } from '@/lib/utils/home'
 import { resolvePermissionsFromContext } from '@/lib/utils/resolve-permissions'
 import { chapterTimeZone } from '@/lib/utils/settings'
+import { waitingRows, waitingSummary } from '@/lib/utils/todo'
 
 const DOC_STATUS_LABELS: Record<string, string> = {
   draft: 'Draft',
@@ -72,20 +77,29 @@ export default async function DashboardPage({
   const dash = await getDashboardData(supabase, group.id)
   const termId = dash.currentTerm?.id ?? null
 
-  const [assignments, openPolls, documents, signatures, requirements, submissions, receipts] =
-    await Promise.all([
-      termId ? getMyAssignments(supabase, person.id, termId) : Promise.resolve([]),
-      getMyOpenPollsDal(supabase, group.id, person.id),
-      getDocumentsForGroup(supabase, group.id),
-      getMyPendingSignaturesDal(supabase, group.id, person.id),
-      // Officer-only data: RLS would return nothing to a member anyway —
-      // skipping the queries keeps the member's home fast.
-      isAdmin && termId ? getRequirementsForGroup(supabase, group.id, termId) : Promise.resolve([]),
-      isAdmin && termId
-        ? getSubmissionsToVerifyDal(supabase, group.id, termId)
-        : Promise.resolve([]),
-      isAdmin && receiptsOn ? getReceiptsToReviewDal(supabase, group.id) : Promise.resolve([]),
-    ])
+  const [
+    assignments,
+    openPolls,
+    documents,
+    signatures,
+    requirements,
+    submissions,
+    receipts,
+    waitingItems,
+  ] = await Promise.all([
+    termId ? getMyAssignments(supabase, person.id, termId) : Promise.resolve([]),
+    getMyOpenPollsDal(supabase, group.id, person.id),
+    getDocumentsForGroup(supabase, group.id),
+    getMyPendingSignaturesDal(supabase, group.id, person.id),
+    // Officer-only data: RLS would return nothing to a member anyway —
+    // skipping the queries keeps the member's home fast.
+    isAdmin && termId ? getRequirementsForGroup(supabase, group.id, termId) : Promise.resolve([]),
+    isAdmin && termId ? getSubmissionsToVerifyDal(supabase, group.id, termId) : Promise.resolve([]),
+    isAdmin && receiptsOn ? getReceiptsToReviewDal(supabase, group.id) : Promise.resolve([]),
+    // What is waiting on me as an officer, admin or committee member (Phase 27.1)
+    getMyWaitingItemsDal(supabase, group.id),
+  ])
+  const waiting = waitingRows(waitingItems, today, timeZone)
 
   const buckets = bucketChecklist(assignments, today, timeZone)
   const summary = summarizeChapter(requirements, today, timeZone)
@@ -93,7 +107,12 @@ export default async function DashboardPage({
 
   const upcoming = comingUp(buckets, openPolls, timeZone)
   const nothingOpen =
-    buckets.overdue.length + signatures.length + upcoming.length + buckets.waiting.length === 0
+    buckets.overdue.length +
+      signatures.length +
+      upcoming.length +
+      buckets.waiting.length +
+      waiting.length ===
+    0
 
   const firstName = person.nickname ?? person.full_name.split(' ')[0]
   const standing =
@@ -119,6 +138,11 @@ export default async function DashboardPage({
         </div>
         <div className="flex flex-wrap items-center gap-3">
           {isAdmin && <ViewSwitch base={base} view={view} waitingCount={waitingCount} />}
+          {view === 'mine' && (
+            <Link href={`${base}/todo`} className={`${PILL} ${PILL_QUIET}`}>
+              To do
+            </Link>
+          )}
           {receiptsOn && <ReceiptButton base={base} />}
         </div>
       </div>
@@ -131,7 +155,9 @@ export default async function DashboardPage({
             total={buckets.total}
             next={nextDeadline(upcoming)}
             waiting={
-              isAdmin ? { submissions: submissions.length, receipts: receipts.length } : null
+              isAdmin || waiting.length > 0
+                ? { count: waiting.length, summary: waitingSummary(waiting) }
+                : null
             }
             today={today}
           />
@@ -154,6 +180,7 @@ export default async function DashboardPage({
             <CaughtUp hasAssignments={buckets.total > 0} />
           ) : (
             <>
+              <WaitingOnYou rows={waiting} base={base} limit={5} />
               <NeedsAttention
                 overdue={buckets.overdue}
                 signatures={signatures}
