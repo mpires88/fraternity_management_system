@@ -52,6 +52,20 @@ export async function setPasswordDal(
   return !error
 }
 
+/**
+ * Signs this browser in with the given password, on the caller's own
+ * cookie client. Used straight after a password change, which ends every
+ * session the account had.
+ */
+export async function signInDal(
+  supabase: DbClient,
+  email: string,
+  password: string
+): Promise<boolean> {
+  const { error } = await supabase.auth.signInWithPassword({ email, password })
+  return !error
+}
+
 // Not in the generated types until `npm run types:db` is re-run.
 function untyped(supabase: DbClient) {
   return supabase as unknown as {
