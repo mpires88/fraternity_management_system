@@ -6,6 +6,18 @@ this document wins.
 
 ## Progress
 
+- **2026-12-25 — Phase 25 branch pulled down; its four migrations
+  (`20261224000001`–`04`) applied to the LOCAL database only; types
+  regenerated.** No renumbering needed: production ends at
+  `20261222000008`, and the branch already starts from current `main`.
+  - `lib/supabase/types.ts` had not been regenerated on this branch (the
+    new columns and the four session functions were missing); the code
+    gets by with casts in `dal/site-email.ts`, `dal/platform-settings.ts`
+    and `dal/account.ts`. Types now match the local database; the casts
+    are still there.
+  - Checks: `npm run check` 653 tests; `npm run test:rls` 45. Offline
+    suite not re-run here. Not in production. Not looked at signed in.
+
 - **2026-12-24 — Phase 25.4: primary email, and emails no longer used —
   MIGRATION NOT YET PUSHED.** User: "The user should be able to designate
   their primary email or if an email is old and no longer used. Not sure
