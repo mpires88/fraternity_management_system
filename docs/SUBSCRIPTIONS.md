@@ -204,9 +204,11 @@ Not built; recorded here because it shares the provider.
   comes back out of the chapter's balance, not Chapter Portal's.
 - Disputed payments are likewise between the chapter and the provider.
 
-Open: when a chapter refunds a member, does Chapter Portal return its
-0.75% (the provider's default is to return it in proportion) or keep it?
-The provider generally keeps its own fee on a refund; to be confirmed.
+- **Chapter Portal keeps its 0.75% when a chapter refunds a member.
+  (owner)** The fee paid for the payment being processed, which
+  happened. The provider generally keeps its own fee on a refund too; to
+  be confirmed. The refund screen must tell the treasurer this before
+  they confirm.
 
 ## 11. Payment provider
 
@@ -225,6 +227,41 @@ Organisations such as FCI serve many chapters across nationals and are
 not part of any chapter's organisation. They are **not add-on groups and
 not subscribers**. The first need is narrow: FCI's repair contact is
 notified when a house needs a repair. See `docs/FUTURE.md`.
+
+## 12a. Also to settle before charging
+
+Raised 2026-12-26; none decided.
+
+- **The card outlives the officer.** A treasurer's personal card stops
+  working when they graduate. Prefer the chapter's bank account or its
+  own card, allow more than one billing contact, and remind admins to
+  check billing at each officer handover.
+- **Bank payment for groups**, not only cards: cheaper for the group and
+  it does not expire.
+- **Failed payments.** How many retries, over how long, and who is told,
+  before the lapse stages in section 8 begin.
+- **Changes mid-period.** Moving tier, or a jump in members after
+  recruitment: charge the difference at once, or from the next bill.
+- **Price changes.** How much notice an existing subscriber gets, in
+  writing in the terms.
+- **Refunds of the subscription itself** (as distinct from a chapter
+  refunding a member): the policy when a group cancels mid-year after
+  paying yearly.
+- **Cancelling.** How long data is kept, and a way for the group to
+  take a copy of its records.
+- **Sales tax.** Some states tax software subscriptions, and many
+  chapters and housing corporations are tax-exempt. Needs an
+  accountant; the provider can calculate and collect it.
+- **Receipts and invoices** a treasurer can hand to an auditor or the
+  national, with the group's legal name.
+- **Who may commit the group to paying.** Any admin, or only named
+  people such as the treasurer or the adviser.
+- **A record of every billing change**: who changed the tier, contact
+  or payment method, and when.
+- **Terms of service, a privacy policy and a business entity** before
+  the first charge.
+- **A national paying for its chapters**: one bill covering many
+  groups.
 
 ## 13. Suggested build order
 
@@ -246,7 +283,7 @@ database part of step 1 was written on 2026-12-26 and set aside.
 1. Do "away" members count toward a per-member bill?
 2. Can a chapter pause over the summer?
 3. Read-only stage before lock, or straight to locked?
-4. Does Chapter Portal return its 0.75% when a chapter refunds a member?
+4. (Settled: Chapter Portal keeps its 0.75% on a refund.)
 5. Can a chapter pay for its add-on groups, or always the group's own
    contact?
 6. Stripe confirmed as the provider?
