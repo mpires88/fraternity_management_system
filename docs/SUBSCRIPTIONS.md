@@ -65,9 +65,12 @@ with no limit.
   bill, which also carries the full price from then on. The prompt the
   admin approves shows both figures. On a yearly plan the same rule
   applies over the days left in the year.
+- **Dropping back under the limit mid-period gives no money back for
+  the period under way; the lower price starts with the next period.
+  (owner, 2026-12-26)**
 - Consequences to build with it: only a group admin (or platform admin)
   can make the approval; the approval is recorded (who, when, what
-  price); and going back under the limit lowers the next bill.
+  price).
 - **Alumni chapters** are the hard case: possibly hundreds of people,
   most signing in once a year, and their presence is what makes
   donations worth having later. "Who can act" already keeps the passive
@@ -341,6 +344,5 @@ database. Starting offices per kind were left out of step 2.
    included, and the price of a block of extra people.
 8. Exactly which roles count as "can sign in and act".
 9. What the Alumni plan includes, how many people, and its price.
-10. When a group drops back under its limit mid-period: suggested, no
-    money back for the period under way, and the lower price from the
-    next one. To confirm.
+10. (Settled: see section 2a. No money back mid-period; the lower
+    price starts with the next period.)
