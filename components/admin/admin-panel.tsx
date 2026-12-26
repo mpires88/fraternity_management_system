@@ -6,6 +6,7 @@ import {
   CalendarCheck,
   ClipboardCheck,
   ClipboardList,
+  CreditCard,
   NotebookPen,
   RefreshCw,
   Settings,
@@ -22,6 +23,7 @@ import type { PositionRow } from '@/dal/positions'
 import type { EventCategory } from '@/lib/utils/events'
 import type { CategoryMinutes, MeetingTemplate } from '@/lib/utils/meetings'
 import type { EffectiveSettings } from '@/lib/utils/settings'
+import type { GroupSubscription, SubscriptionPayment } from '@/lib/utils/subscription'
 import { CandidatesCard } from './tabs/candidates-card'
 import { BoardVoteCard, ChangeApprovalCard } from './tabs/change-approval-cards'
 import { ChangeRequestsTab } from './tabs/change-requests-tab'
@@ -43,6 +45,7 @@ import { RoleTypesTab } from './tabs/role-types-tab'
 import { RolloverTab } from './tabs/rollover-tab'
 import { RushPeriodCard } from './tabs/rush-period-card'
 import { StatusDefinitionsTab } from './tabs/status-definitions-tab'
+import { SubscriptionTab } from './tabs/subscription-tab'
 import { TermDefinitionsTab } from './tabs/term-definitions-tab'
 import { TerminologyTab } from './tabs/terminology-tab'
 import { TimeZoneCard } from './tabs/time-zone-card'
@@ -64,6 +67,13 @@ const ALL_TABS = [
     label: 'Features',
     icon: <ToggleLeft size={16} />,
     superOnly: true,
+  },
+  {
+    id: 'subscription',
+    group: 'Chapter',
+    label: 'Subscription',
+    icon: <CreditCard size={16} />,
+    superOnly: false,
   },
   { id: 'roles', group: 'People', label: 'Roles', icon: <Users size={16} />, superOnly: false },
   {
@@ -142,6 +152,8 @@ export function AdminPanel({
   nationalName,
   overseerName,
   initialTab,
+  subscription,
+  payments,
 }: {
   settings: AdminSettingsData
   isSuperUser: boolean
@@ -156,6 +168,9 @@ export function AdminPanel({
   effectiveSettings: EffectiveSettings
   nationalName: string | null
   overseerName: string | null
+  /** this group's own subscription; null when it could not be loaded */
+  subscription: GroupSubscription | null
+  payments: SubscriptionPayment[]
   /** The section to open first (`?tab=positions`); General when absent or unknown. */
   initialTab?: string
 }) {
@@ -220,6 +235,13 @@ export function AdminPanel({
             </div>
           )}
           {activeTab === 'features' && isSuperUser && <FeatureFlagsTab settings={settings} />}
+          {activeTab === 'subscription' && (
+            <SubscriptionTab
+              subscription={subscription}
+              payments={payments}
+              groupName={groupName}
+            />
+          )}
           {activeTab === 'terminology' && (
             <TerminologyTab
               section="terminology"

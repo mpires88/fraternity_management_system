@@ -1,0 +1,50 @@
+import { z } from 'zod'
+import { FEATURE_CATALOG } from '@/lib/constants/features'
+import { BILLING_PERIODS, SUBSCRIPTION_STATUSES } from '@/lib/utils/subscription'
+
+const FEATURE_KEYS = FEATURE_CATALOG.map((f) => f.key) as [string, ...string[]]
+const cents = z.number().int().min(0).max(10_000_000)
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
+
+export const planSchema = z
+  .object({
+    id: z.string().uuid().nullable(),
+    name: z.string().trim().min(1, 'Give the plan a name').max(60),
+    description: z.string().trim().max(300).nullable(),
+    applies_to: z.enum(['primary', 'secondary']),
+    price_per_member_cents: cents.max(100_000).nullable(),
+    minimum_cents: cents.nullable(),
+    flat_price_cents: cents.nullable(),
+    yearly_months: z.number().int().min(1).max(12),
+    features: z.array(z.enum(FEATURE_KEYS)).max(FEATURE_KEYS.length),
+    is_active: z.boolean(),
+    sort_order: z.number().int().min(0).max(1000),
+  })
+  .refine(
+    (p) =>
+      p.applies_to === 'primary'
+        ? p.price_per_member_cents != null && p.flat_price_cents == null
+        : p.flat_price_cents != null && p.price_per_member_cents == null && p.minimum_cents == null,
+    { message: 'A chapter plan is priced per member; an add-on plan has one flat price.' }
+  )
+export type PlanInput = z.infer<typeof planSchema>
+
+export const setSubscriptionSchema = z.object({
+  group_id: z.string().uuid(),
+  /** null keeps the terms the group already has */
+  plan_id: z.string().uuid().nullable(),
+  status: z.enum(SUBSCRIPTION_STATUSES),
+  billing_period: z.enum(BILLING_PERIODS),
+  trial_ends_on: day.nullable(),
+  renews_on: day.nullable(),
+})
+export type SetSubscriptionInput = z.infer<typeof setSubscriptionSchema>
+
+export const billingContactSchema = z.object({
+  name: z.string().trim().max(120),
+  email: z.union([
+    z.literal(''),
+    z.string().trim().email('That email address does not look right'),
+  ]),
+})
+export type BillingContactInput = z.infer<typeof billingContactSchema>

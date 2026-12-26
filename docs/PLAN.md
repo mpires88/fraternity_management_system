@@ -6,6 +6,39 @@ this document wins.
 
 ## Progress
 
+- **2026-12-26 — Phase 28.1: subscription plans and one subscription
+  per group (a record only) — MIGRATION NOT YET PUSHED.** Step 1 of
+  `docs/SUBSCRIPTIONS.md`. User: "Keep the code on a separate branch and
+  continue coding" (branch `claude/group-subscriptions-build`; the plan
+  itself is on `claude/group-subscriptions`).
+  - `20261227000001_group_subscriptions.sql`: `subscription_plans`
+    (per member a month with a minimum for the chapter; one flat price
+    for any other group; months charged for a year; feature keys;
+    retired, never deleted), `group_subscriptions` (one row per group,
+    made by trigger and backfilled as complimentary; carries its own
+    copy of the plan's price and features so a later plan edit does not
+    change an existing subscriber), `subscription_payments` (empty; no
+    writes from the app). Four starting plans with placeholder prices.
+  - Who: platform admins read and write plans and move groups
+    (`set_group_subscription`); a group's own admins read their
+    subscription and payments and change only the billing contact
+    (`set_billing_contact`); members and the admins of a related group
+    see nothing.
+  - The count for a per-member plan (`subscription_member_count`) is
+    people with a current membership who are not alumni and not
+    expelled. "Away" is still the open question.
+  - Screens: Platform admin → Subscriptions (groups list with a change
+    form, plans list and editor); group Settings → Subscription (plan,
+    standing, price at today's count, billing contact, payment history).
+  - NOTHING is charged, no card is asked for, and no status limits what
+    a group can do. A plan's feature list is a record; it switches
+    nothing off.
+  - Not built: kinds of add-on group, lapse stages, charging, features
+    by plan (steps 2 to 6 of the plan).
+  - Checks: offline RLS suite 1192/1192 (38 new); `npm run check` green;
+    both screens with sample data in a browser. NOT checked: anything
+    signed in, and the migration against the hosted database.
+
 - **2026-12-25 — Phase 25 screens walked through signed in on the LOCAL
   database; three faults found and fixed** (user "yes"). Made-up people
   only; no email service is connected locally, so nothing was sent.

@@ -9,6 +9,7 @@ import { getSubgroupOptionsDal } from '@/dal/lookups'
 import { getCategoryMinutesDal, getMeetingTemplatesDal } from '@/dal/meetings'
 import { getOverseerTierDal } from '@/dal/platform-settings'
 import { getPositionsForGroupDal } from '@/dal/positions'
+import { getGroupSubscriptionDal, listGroupPaymentsDal } from '@/dal/subscriptions'
 import { isPlatformAdmin } from '@/lib/auth/org-context'
 import { createClient, getAuthUser } from '@/lib/supabase/server'
 import { groupNamesFromContext } from '@/lib/utils/group-names'
@@ -44,6 +45,8 @@ export default async function AdminPage({
     subgroups,
     categoryMinutes,
     meetingTemplates,
+    subscription,
+    payments,
   ] = await Promise.all([
     getAdminSettings(supabase, ctx.group.id),
     getPendingChangeRequests(supabase, ctx.group.id),
@@ -55,6 +58,8 @@ export default async function AdminPage({
     getSubgroupOptionsDal(supabase, ctx.group.id),
     getCategoryMinutesDal(supabase, ctx.group.id),
     getMeetingTemplatesDal(supabase, ctx.group.id),
+    getGroupSubscriptionDal(supabase, ctx.group.id),
+    listGroupPaymentsDal(supabase, ctx.group.id),
   ])
   if (!settings) notFound()
 
@@ -85,6 +90,8 @@ export default async function AdminPage({
         effectiveSettings={ctx.effectiveSettings}
         nationalName={ctx.parentOrg?.name ?? null}
         overseerName={overseer?.overseerName ?? null}
+        subscription={subscription}
+        payments={payments}
       />
     </div>
   )
