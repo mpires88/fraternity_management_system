@@ -177,11 +177,107 @@ Rough stages (*estimate*):
 - **Edge:** day-to-day operations, the chapter plus housing corporation
   structure, and a clearer price.
 
+## Route to the first 20 chapters
+
+Recommendation, not researched fact. The first 20 come from two
+networks the owner already belongs to (MIT and Sigma Nu) plus housing
+corporations, mostly free or discounted in exchange for proof.
+
+| Stage | When | Who | Offer |
+|---|---|---|---|
+| 1. Own chapter | Spring term | The owner's chapter | — |
+| 2. Chapters 2 to 6 | Next fall | Other MIT chapters; the housing corporation's contacts | Free for a year as founding chapters, for feedback and a reference |
+| 3. Chapters 7 to 20 | The year after | Other Sigma Nu chapters; nearby Boston campuses | One free semester, then half price for the first year |
+
+How to sell:
+
+- Lead with one pain, not the feature list: requirements and attendance,
+  or minutes, whichever the owner's officers say saved them the most.
+- Sell to the person who stays. The adviser or housing corporation
+  president holds the account; officers use it.
+- Time it to officer handover: April to May, and August.
+- Do the setup for them (roster, offices, requirements) for the first 20.
+- Do not ask them to leave their billing vendor.
+- Put the end date of any free period in writing at the start.
+
+Must be ready before chapter two:
+
+- Onboarding without the owner: roster import, an office template per
+  national, a setup checklist.
+- A second national's vocabulary, before any non-Sigma Nu chapter.
+- Terms of service and a privacy policy.
+- A business entity and a way to invoice.
+- A support route beyond the feedback panel.
+
+Sigma Nu headquarters: approach with numbers once 8 to 10 Sigma Nu
+chapters use it. Before that, a courtesy note, and check whether the
+national has rules or a vendor contract covering chapter software.
+
+Risks: the owner's time (hands-on setup for 20 chapters is a second
+job); a champion graduating; free users who never pay.
+
+## The proof semester (stage 1)
+
+Goal: by May the chapter runs its real work on Chapter Portal, and there
+are numbers and quotes to show another chapter.
+
+Before the term (January):
+
+- Merge and deploy the pending branches, push the waiting migrations,
+  and do the signed-in walkthrough in the test chapter.
+- Turn on email, and phone notifications if wanted.
+- Record a baseline from the fall: how requirements were tracked, days
+  to publish minutes, how reimbursements were handled, house issues
+  reported and days to fix.
+- The Commander and executive team commit to the term; one officer
+  besides the owner learns the system.
+- Tell members what is collected and who sees it.
+
+Rollout in three waves, not all at once:
+
+| When | What goes live | Who uses it |
+|---|---|---|
+| Weeks 1 to 2 | Sign-in, profiles, roster, events and calendar, to-do list, phone install | Everyone |
+| Weeks 3 to 5 | Requirements and excuses, attendance, meetings and minutes | Officers run it; members see their own |
+| Weeks 6 to 9 | Reimbursements and budget, house issues, housing corporation oversight | Treasurer, house managers, alumni board |
+| Weeks 10 to 15 | Steady use, no new features; awards, semester report and transition notes at handover | Everyone |
+
+Whether the housing corporation joins in the third wave is not yet
+decided by the owner (recommended: yes).
+
+What to measure:
+
+| Measure | Why it sells |
+|---|---|
+| Share of members who signed in, and who return weekly | Members really use it |
+| Requirement completion against last term | What officers and nationals care about |
+| Days from meeting to published minutes | Visible and easy to explain |
+| Days from reimbursement request to payment | The treasurer's pain |
+| House issues reported, and days to fix | The housing corporation's pain |
+| Officer hours per week on admin, before and after | The headline number (short survey at start and end) |
+
+During the term:
+
+- Fix bugs fast; hold new features for the summer.
+- A fifteen-minute weekly check-in with the officers.
+- Watch what nobody opens.
+- Keep a paper fallback for the first month of each wave.
+
+To have by May:
+
+- A one-page summary with five or six numbers.
+- Two or three quotes: Commander, treasurer, a housing corporation
+  officer.
+- A written setup checklist, which becomes the onboarding guide.
+- A ranked list of what to fix before another chapter sees it.
+- A second officer who can demo it.
+
 ## Next
 
 - Ask the chapter's treasurer what it pays today, and to whom.
 - Settle the two lower tier prices and the housing corporation price.
-- Plan the route to the first 20 chapters.
+- Decide whether the housing corporation joins the proof semester.
+- Plan the pitch to other MIT chapters.
 - Confirm the payment provider and the three open checks above.
 
 ## Sources
