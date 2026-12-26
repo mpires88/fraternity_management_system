@@ -5,6 +5,7 @@ import { NationalOrgTabs } from '@/components/platform-admin/national-org-tabs'
 import { PageHeader } from '@/components/platform-admin/pa-ui'
 import { getParentOrg, listNationalOrgTemplatesDal } from '@/dal/platform-admin'
 import { getPlatformSettingsDal } from '@/dal/platform-settings'
+import { listGroupKindsDal, listPlansDal, listRelationshipChoicesDal } from '@/dal/subscriptions'
 import { getLabel, ORG_TYPE_LABELS } from '@/lib/constants/labels'
 import { createClient } from '@/lib/supabase/server'
 import { flattenSettingsJson } from '@/lib/utils/settings'
@@ -14,10 +15,13 @@ const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 export default async function EditNationalOrgPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   const supabase = await createClient()
-  const [org, templates, platformRow] = await Promise.all([
+  const [org, templates, platformRow, kinds, relationships, plans] = await Promise.all([
     getParentOrg(supabase, id),
     listNationalOrgTemplatesDal(supabase, id),
     getPlatformSettingsDal(supabase),
+    listGroupKindsDal(supabase, id),
+    listRelationshipChoicesDal(supabase),
+    listPlansDal(supabase),
   ])
   if (!org) notFound()
 
@@ -49,6 +53,9 @@ export default async function EditNationalOrgPage({ params }: { params: Promise<
         templates={templates}
         platformValues={platformValues}
         platformFeatures={platformRow.default_features}
+        kinds={kinds}
+        relationships={relationships}
+        addOnPlans={plans.filter((p) => p.applies_to === 'secondary' && p.is_active)}
       />
     </div>
   )

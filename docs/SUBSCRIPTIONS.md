@@ -1,6 +1,6 @@
 # Subscriptions and billing — plan
 
-A plan. Step 1 of section 13 is built; nothing else is. Written from the owner's discussion
+A plan. Steps 1 and 2 of section 13 are built; nothing else is. Written from the owner's discussion
 of 2026-12-26; items marked **(owner)** are decisions, the rest are
 proposals to confirm before building. Build order still belongs to
 `docs/PLAN.md`; this document is what a future phase would be cut from.
@@ -275,8 +275,9 @@ Raised 2026-12-26; none decided.
 5. **Turning features on and off by tier.**
 6. **Members paying their chapter**, with the 0.75% fee.
 
-Steps 1 to 3 need no provider and charge nothing. Step 1 is built on the
-branch `claude/group-subscriptions-build` (Phase 28.1 in `docs/PLAN.md`).
+Steps 1 to 3 need no provider and charge nothing. Steps 1 and 2 are built on
+the branch `claude/group-subscriptions-build` (Phases 28.1 and 28.2 in
+`docs/PLAN.md`). Starting offices per kind were left out of step 2.
 
 ## 14. Open questions
 

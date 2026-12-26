@@ -33,19 +33,13 @@ export const provisionChapterSchema = z.object({
   admin_email: z.string().email().max(255),
 })
 
-/** Kinds of advisory group the setup step offers (18.7). */
-export const ADVISORY_GROUP_TYPES = [
-  { value: 'housing_corp', label: 'Housing corporation' },
-  { value: 'alumni_chapter', label: 'Alumni chapter' },
-  { value: 'advisory_board', label: 'Advisory board' },
-] as const
-
 export const provisionAdvisoryGroupSchema = z.object({
   organization_id: z.string().uuid(),
   group_name: z.string().min(2).max(120),
   group_slug: slug,
-  group_type: z.enum(['housing_corp', 'alumni_chapter', 'advisory_board']),
-  relationship_slug: z.string().regex(/^[a-z][a-z0-9_]{1,40}$/),
+  /** one of the national's kinds of group (Phase 28.2); it decides the
+   * group's type and its link to the chapter */
+  kind_id: z.string().uuid(),
   /** false = keep the relationship on record but pending (a dormant group) */
   active: z.boolean(),
   admin_name: z.string().min(2).max(120),

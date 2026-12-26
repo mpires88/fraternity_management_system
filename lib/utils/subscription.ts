@@ -167,3 +167,53 @@ export function centsToDollars(cents: number | null): string {
   if (cents == null) return ''
   return cents % 100 === 0 ? String(cents / 100) : (cents / 100).toFixed(2)
 }
+
+/** A kind of group a national allows beside a chapter (Phase 28.2). */
+export type GroupKind = {
+  id: string
+  parent_organization_id: string
+  slug: string
+  name: string
+  description: string | null
+  relationship_type_id: string
+  relationship_name: string
+  /** what a group of this kind may see of the chapter */
+  sees: Record<string, boolean>
+  plan_id: string | null
+  plan_name: string | null
+  plan_flat_price_cents: number | null
+  features: string[] | null
+  is_active: boolean
+  sort_order: number
+}
+
+const SEES: [string, string][] = [
+  ['can_view_members', 'members'],
+  ['can_view_leadership', 'officers'],
+  ['can_view_events', 'events'],
+  ['can_view_documents', 'documents'],
+  ['can_view_financials', 'finances'],
+  ['can_view_housing', 'housing'],
+  ['can_view_roster_count', 'member count'],
+]
+
+/** "Sees the chapter's members, officers and events." from a relationship's permissions. */
+export function seesLine(permissions: Record<string, boolean> | null | undefined): string {
+  const seen = SEES.filter(([key]) => permissions?.[key] === true).map(([, label]) => label)
+  if (seen.length === 0) return 'Sees nothing of the chapter.'
+  const list =
+    seen.length === 1 ? seen[0] : `${seen.slice(0, -1).join(', ')} and ${seen[seen.length - 1]}`
+  return `Sees the chapter's ${list}.`
+}
+
+/** A short name for links and records from a typed name: "Parents' Club" -> "parents_club". */
+export function kindSlug(name: string): string {
+  const slug = name
+    .toLowerCase()
+    .replace(/['’]/g, '')
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .replace(/^[^a-z]+/, '')
+    .slice(0, 41)
+  return slug
+}

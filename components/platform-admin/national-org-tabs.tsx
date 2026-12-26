@@ -1,14 +1,17 @@
 'use client'
 
-import { Palette, SlidersHorizontal } from 'lucide-react'
+import { Boxes, Palette, SlidersHorizontal } from 'lucide-react'
 import { useState } from 'react'
+import { GroupKindsManager } from '@/components/platform-admin/group-kinds-manager'
 import { NationalSettingsForm } from '@/components/platform-admin/national-settings-form'
 import { OrgBrandingForm } from '@/components/platform-admin/org-branding-form'
 import type { NationalOrgTemplateRow, ParentOrgRow } from '@/dal/platform-admin'
+import type { GroupKind, SubscriptionPlan } from '@/lib/utils/subscription'
 
 const TABS = [
   { id: 'branding', label: 'Branding', icon: <Palette size={14} /> },
   { id: 'settings', label: 'Settings', icon: <SlidersHorizontal size={14} /> },
+  { id: 'kinds', label: 'Group kinds', icon: <Boxes size={14} /> },
 ] as const
 
 type TabId = (typeof TABS)[number]['id']
@@ -18,11 +21,17 @@ export function NationalOrgTabs({
   templates,
   platformValues,
   platformFeatures,
+  kinds,
+  relationships,
+  addOnPlans,
 }: {
   org: ParentOrgRow
   templates: NationalOrgTemplateRow[]
   platformValues: Record<string, unknown>
   platformFeatures: Record<string, boolean>
+  kinds: GroupKind[]
+  relationships: { id: string; name: string; sees: Record<string, boolean> }[]
+  addOnPlans: SubscriptionPlan[]
 }) {
   const [activeTab, setActiveTab] = useState<TabId>('branding')
 
@@ -53,6 +62,14 @@ export function NationalOrgTabs({
 
       {activeTab === 'branding' ? (
         <OrgBrandingForm org={org} />
+      ) : activeTab === 'kinds' ? (
+        <GroupKindsManager
+          parentOrganizationId={org.id}
+          nationalName={org.name}
+          kinds={kinds}
+          relationships={relationships}
+          plans={addOnPlans}
+        />
       ) : (
         <NationalSettingsForm
           org={org}

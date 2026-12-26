@@ -1,22 +1,16 @@
 import { AdvisoryGroupForm } from '@/components/platform-admin/advisory-group-form'
 import { OnboardingWizard } from '@/components/platform-admin/onboarding-wizard'
 import { PageHeader } from '@/components/platform-admin/pa-ui'
-import {
-  listOrganizations,
-  listParentOrgs,
-  listRelationshipTypesDal,
-  listUniversitiesDal,
-} from '@/dal/platform-admin'
+import { listOrganizations, listParentOrgs, listUniversitiesDal } from '@/dal/platform-admin'
 import { createClient } from '@/lib/supabase/server'
 
 export default async function OnboardingPage() {
   const supabase = await createClient()
 
-  const [nationals, universities, organizations, relationshipTypes] = await Promise.all([
+  const [nationals, universities, organizations] = await Promise.all([
     listParentOrgs(supabase),
     listUniversitiesDal(supabase),
     listOrganizations(supabase),
-    listRelationshipTypesDal(supabase),
   ])
 
   return (
@@ -28,7 +22,6 @@ export default async function OnboardingPage() {
       <OnboardingWizard
         nationals={nationals.map((n) => ({ id: n.id, name: n.name, slug: n.slug }))}
         universities={universities}
-        relationshipTypes={relationshipTypes}
       />
 
       {organizations.length > 0 && (
@@ -38,14 +31,11 @@ export default async function OnboardingPage() {
               Add a group to a chapter that is already here
             </h2>
             <p className="text-sm text-muted-foreground mt-1">
-              A housing corporation, alumni chapter or advisory board, with its link to the chapter
-              and an invitation for its first admin.
+              One of the kinds of group its national allows, such as a housing corporation or
+              advisory board, with an invitation for its first admin.
             </p>
           </div>
-          <AdvisoryGroupForm
-            chapters={organizations.map((o) => ({ id: o.id, name: o.name }))}
-            relationshipTypes={relationshipTypes}
-          />
+          <AdvisoryGroupForm chapters={organizations.map((o) => ({ id: o.id, name: o.name }))} />
         </section>
       )}
     </div>

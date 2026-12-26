@@ -6,6 +6,33 @@ this document wins.
 
 ## Progress
 
+- **2026-12-26 — Phase 28.2: kinds of add-on group, per national —
+  MIGRATION NOT YET PUSHED.** Step 2 of `docs/SUBSCRIPTIONS.md`. User:
+  "generalize the add-on groups so they can be anything depending on
+  the national and their structure".
+  - `20261227000002_group_kinds.sql`: `group_kinds` per national (name,
+    short name that becomes `groups.group_type`, relationship to the
+    chapter, add-on plan, starting features; retired, never deleted; a
+    kind keeps its national and short name). Every national, existing
+    and new, starts with the three the setup step used to offer.
+  - What a kind may see of the chapter is its relationship type's
+    existing permissions; nothing new was added there.
+  - `provision_group_of_kind` replaces the fixed three in "add a group":
+    the browser sends a kind, and the group's type and relationship come
+    from the kind on the server. A new group of a kind starts with the
+    kind's features (BEFORE INSERT trigger on `groups`) and on the
+    kind's plan, recorded as a free trial with no end date.
+  - Screens: "Group kinds" tab on a national's page; the "add a group"
+    form now has one "Kind of group" list loaded for the chosen
+    chapter's national.
+  - Not built: starting offices per kind (in the plan, left out here);
+    existing groups are not tied to a kind beyond sharing its short
+    name.
+  - Checks: offline RLS suite 1213/1213 (21 new); `npm run check` green;
+    the kinds editor with sample data in a browser. NOT checked: the
+    "add a group" form with kinds loaded (it reads them from the
+    database), anything signed in, and the hosted database.
+
 - **2026-12-26 — Phase 28.1: subscription plans and one subscription
   per group (a record only) — MIGRATION NOT YET PUSHED.** Step 1 of
   `docs/SUBSCRIPTIONS.md`. User: "Keep the code on a separate branch and

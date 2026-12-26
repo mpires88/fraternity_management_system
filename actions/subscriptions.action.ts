@@ -2,11 +2,19 @@
 
 import { createValidatedAction, createValidatedOrgAction } from '@/actions/utils/action-helpers'
 import { assertGroupAdmin } from '@/actions/utils/assert-group-admin'
-import { savePlanDal, setBillingContactDal, setGroupSubscriptionDal } from '@/dal/subscriptions'
+import {
+  listGroupKindsForOrganizationDal,
+  saveGroupKindDal,
+  savePlanDal,
+  setBillingContactDal,
+  setGroupSubscriptionDal,
+} from '@/dal/subscriptions'
 import { assertPlatformAdmin } from '@/lib/auth/org-context'
 import { UserFacingError } from '@/lib/errors'
 import {
   billingContactSchema,
+  groupKindSchema,
+  kindsForOrganizationSchema,
   planSchema,
   setSubscriptionSchema,
 } from '@/lib/validations/subscription'
@@ -44,5 +52,25 @@ export const setBillingContact = createValidatedOrgAction(
     )
     const result = await setBillingContactDal(supabase, groupId, input.name, input.email)
     if (!result.success) throw new UserFacingError(result.error)
+  }
+)
+
+/** Platform admins add a kind of group to a national, or change one. */
+export const saveGroupKind = createValidatedAction(
+  groupKindSchema,
+  async (supabase, _actor, input) => {
+    await assertPlatformAdmin(supabase)
+    const result = await saveGroupKindDal(supabase, input)
+    if (!result.success) throw new UserFacingError(result.error)
+  },
+  { revalidatePaths: ['/platform-admin/national-orgs'] }
+)
+
+/** The kinds of group on offer for one chapter, for the "add a group" form. */
+export const getGroupKindsForOrganization = createValidatedAction(
+  kindsForOrganizationSchema,
+  async (supabase, _actor, input) => {
+    await assertPlatformAdmin(supabase)
+    return listGroupKindsForOrganizationDal(supabase, input.organization_id)
   }
 )

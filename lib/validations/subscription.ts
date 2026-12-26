@@ -48,3 +48,21 @@ export const billingContactSchema = z.object({
   ]),
 })
 export type BillingContactInput = z.infer<typeof billingContactSchema>
+
+export const groupKindSchema = z.object({
+  id: z.string().uuid().nullable(),
+  parent_organization_id: z.string().uuid(),
+  /** used only when adding; a kind keeps its short name */
+  slug: z.string().regex(/^[a-z][a-z0-9_]{1,40}$/, 'Give the kind a name with letters in it'),
+  name: z.string().trim().min(1, 'Give the kind a name').max(60),
+  description: z.string().trim().max(300).nullable(),
+  relationship_type_id: z.string().uuid(),
+  plan_id: z.string().uuid().nullable(),
+  /** null = the usual starting features */
+  features: z.array(z.enum(FEATURE_KEYS)).max(FEATURE_KEYS.length).nullable(),
+  is_active: z.boolean(),
+  sort_order: z.number().int().min(0).max(1000),
+})
+export type GroupKindInput = z.infer<typeof groupKindSchema>
+
+export const kindsForOrganizationSchema = z.object({ organization_id: z.string().uuid() })

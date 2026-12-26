@@ -9,16 +9,13 @@ import { todayLocal } from '@/lib/utils/dates'
 
 type National = { id: string; name: string; slug: string }
 type University = { id: string; name: string }
-type RelationshipType = { slug: string; name: string; description: string | null }
 
 export function OnboardingWizard({
   nationals,
   universities,
-  relationshipTypes,
 }: {
   nationals: National[]
   universities: University[]
-  relationshipTypes: RelationshipType[]
 }) {
   const router = useRouter()
   const [busy, setBusy] = useState(false)
@@ -139,15 +136,11 @@ export function OnboardingWizard({
                 Add its other groups (optional)
               </h2>
               <p className="mt-1 text-[13px] text-muted-foreground">
-                Add {provisioned.name}&apos;s housing corporation, alumni chapter or advisory board
-                now, or later from this page.
+                Add {provisioned.name}&apos;s other groups now, such as its housing corporation or
+                advisory board, or later from this page.
               </p>
             </div>
-            <AdvisoryGroupForm
-              chapters={[provisioned]}
-              relationshipTypes={relationshipTypes}
-              fixedChapterId={provisioned.id}
-            />
+            <AdvisoryGroupForm chapters={[provisioned]} fixedChapterId={provisioned.id} />
           </section>
         )}
       </div>

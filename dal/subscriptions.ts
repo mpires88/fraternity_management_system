@@ -1,12 +1,17 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { DbClient, MutationResult } from '@/dal/types'
 import type {
+  GroupKind,
   GroupSubscription,
   GroupSubscriptionRow,
   SubscriptionPayment,
   SubscriptionPlan,
 } from '@/lib/utils/subscription'
-import type { PlanInput, SetSubscriptionInput } from '@/lib/validations/subscription'
+import type {
+  GroupKindInput,
+  PlanInput,
+  SetSubscriptionInput,
+} from '@/lib/validations/subscription'
 
 // Phase 28.1 tables and functions are not in the generated types until
 // `npm run types:db` is re-run after the migration is pushed.
@@ -107,5 +112,96 @@ export async function setBillingContactDal(
     p_email: email,
   })
   if (error) return { success: false, error: error.message }
+  return { success: true }
+}
+
+type KindRow = Omit<
+  GroupKind,
+  'relationship_name' | 'sees' | 'plan_name' | 'plan_flat_price_cents'
+> & {
+  org_relationship_types: { name: string; default_permissions: Record<string, boolean> } | null
+  subscription_plans: { name: string; flat_price_cents: number | null } | null
+}
+
+const KIND_COLUMNS =
+  'id, parent_organization_id, slug, name, description, relationship_type_id, plan_id, features, is_active, sort_order, org_relationship_types(name, default_permissions), subscription_plans(name, flat_price_cents)'
+
+const toKind = ({
+  org_relationship_types: rel,
+  subscription_plans: plan,
+  ...k
+}: KindRow): GroupKind => ({
+  ...k,
+  relationship_name: rel?.name ?? '',
+  sees: rel?.default_permissions ?? {},
+  plan_name: plan?.name ?? null,
+  plan_flat_price_cents: plan?.flat_price_cents ?? null,
+})
+
+/** A national's kinds of group, retired ones included. Platform admins only (RLS). */
+export async function listGroupKindsDal(
+  supabase: DbClient,
+  parentOrganizationId: string
+): Promise<GroupKind[]> {
+  const { data } = await untyped(supabase)
+    .from('group_kinds')
+    .select(KIND_COLUMNS)
+    .eq('parent_organization_id', parentOrganizationId)
+    .order('sort_order')
+    .order('name')
+  return ((data as unknown as KindRow[] | null) ?? []).map(toKind)
+}
+
+/** The kinds on offer for one chapter: its national's, without the retired ones. */
+export async function listGroupKindsForOrganizationDal(
+  supabase: DbClient,
+  organizationId: string
+): Promise<GroupKind[]> {
+  const { data: org } = await supabase
+    .from('organizations')
+    .select('parent_organization_id')
+    .eq('id', organizationId)
+    .maybeSingle()
+  if (!org?.parent_organization_id) return []
+  const kinds = await listGroupKindsDal(supabase, org.parent_organization_id)
+  return kinds.filter((k) => k.is_active)
+}
+
+/** How a group can relate to a chapter, with what each lets it see. */
+export async function listRelationshipChoicesDal(
+  supabase: DbClient
+): Promise<{ id: string; name: string; sees: Record<string, boolean> }[]> {
+  const { data } = await supabase
+    .from('org_relationship_types')
+    .select('id, name, default_permissions')
+    .order('name')
+  return (data ?? []).map((t) => ({
+    id: t.id,
+    name: t.name,
+    sees: (t.default_permissions ?? {}) as Record<string, boolean>,
+  }))
+}
+
+/** Adds a kind, or changes one. A kind keeps its national and short name. */
+export async function saveGroupKindDal(
+  supabase: DbClient,
+  input: GroupKindInput
+): Promise<MutationResult<void>> {
+  const { id, parent_organization_id, slug, ...fields } = input
+  const query = id
+    ? untyped(supabase).from('group_kinds').update(fields).eq('id', id).select('id')
+    : untyped(supabase)
+        .from('group_kinds')
+        .insert({ ...fields, parent_organization_id, slug })
+        .select('id')
+  const { data, error } = await query
+  if (error) {
+    return {
+      success: false,
+      error:
+        error.code === '23505' ? 'This national already has a kind with that name.' : error.message,
+    }
+  }
+  if (!data?.length) return { success: false, error: 'The kind was not saved.' }
   return { success: true }
 }

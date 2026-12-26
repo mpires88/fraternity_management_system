@@ -3,10 +3,12 @@ import {
   centsToDollars,
   dollarsToCents,
   formatCents,
+  kindSlug,
   minimumApplies,
   monthlyCents,
   periodCents,
   priceLine,
+  seesLine,
   standingLine,
   yearlyLine,
 } from './subscription'
@@ -90,5 +92,21 @@ describe('dollars and cents', () => {
     expect(centsToDollars(300)).toBe('3')
     expect(centsToDollars(450)).toBe('4.50')
     expect(centsToDollars(null)).toBe('')
+  })
+})
+
+describe('group kinds', () => {
+  it('says what a kind sees of the chapter', () => {
+    expect(
+      seesLine({ can_view_members: true, can_view_events: true, can_view_financials: false })
+    ).toBe("Sees the chapter's members and events.")
+    expect(seesLine({ can_view_roster_count: true })).toBe("Sees the chapter's member count.")
+    expect(seesLine({})).toBe('Sees nothing of the chapter.')
+    expect(seesLine(null)).toBe('Sees nothing of the chapter.')
+  })
+  it('makes a short name from a typed one', () => {
+    expect(kindSlug("Parents' Club")).toBe('parents_club')
+    expect(kindSlug('  2nd Alumni  Board ')).toBe('nd_alumni_board')
+    expect(kindSlug('!!!')).toBe('')
   })
 })
