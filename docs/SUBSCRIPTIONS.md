@@ -21,13 +21,50 @@ payment provider and nothing else.
 - **The chapter is the core subscription.** One per chapter (the primary
   group), on a tier, priced per member per month with a minimum.
   **(owner)**
-- **Every other group is an add-on at a flat price**: housing
+- **Every other group is an add-on at a flat price** (refined in
+  section 2a: by plan, with a limit on people): housing
   corporation, alumni chapter, advisory board, or whatever the national
   has. Each add-on has its own subscription and its own billing contact,
   so it can be billed separately from the chapter. **(owner)**
 - **Alumni are not counted.** A per-member plan counts people with a
   current membership who are not alumni and not expelled. Whether "away"
   members count is open (the same open question as the semester report).
+
+## 2a. Add-on pricing: by what the group does, with a limit on people
+
+Decided 2026-12-26. Not built: today every add-on is one flat price
+with no limit.
+
+- **The price follows what the group can do and see, not its name.
+  (owner)** "An oversight group is more than an advisory group." Three
+  add-on plans to start, each an ordinary plan a platform admin can
+  edit, and each kind of group (section 5) points at one:
+
+  | Plan | For | What it gets |
+  |---|---|---|
+  | Advisory | Advisory boards | Its own events, documents, polls and minutes; a limited view of the chapter |
+  | Oversight | Housing corporations | All of that, plus housing, issues, budget, and a view of the chapter's finances and members |
+  | Alumni | Alumni chapters | Its own rule, apart from the other two **(owner)**. Not yet worked out |
+
+- **Each plan includes a number of people; more cost extra. (owner)**
+- **Who counts: people who can sign in and act. (owner)** Not everyone
+  on the group's list. The working definition, to confirm: a person
+  with a current membership whose role lets them add or change things.
+  Someone who can only look does not count.
+- **Extra people are sold in blocks** (say 15 included, then a fixed
+  amount per further 10), so a bill does not move with every person.
+  A suggestion, not yet confirmed by the owner.
+- **Going over the limit needs the group admin's yes. (owner)** When an
+  admin gives someone a role that would pass the limit, they are told
+  the extra cost and must approve it before the role is given. The
+  cost appears on the next bill. Nothing is charged in the moment.
+- Consequences to build with it: only a group admin (or platform admin)
+  can make the approval; the approval is recorded (who, when, what
+  price); and going back under the limit lowers the next bill.
+- **Alumni chapters** are the hard case: possibly hundreds of people,
+  most signing in once a year, and their presence is what makes
+  donations worth having later. "Who can act" already keeps the passive
+  list free; what the plan includes and costs is open.
 
 ## 3. Tiers
 
@@ -293,4 +330,9 @@ database. Starting offices per kind were left out of step 2.
 5. Can a chapter pay for its add-on groups, or always the group's own
    contact?
 6. Stripe confirmed as the provider?
-7. Final tier names and prices; add-on price per kind.
+7. Final tier names and prices; add-on price per plan, people
+   included, and the price of a block of extra people.
+8. Exactly which roles count as "can sign in and act".
+9. What the Alumni plan includes, how many people, and its price.
+10. When a group drops back under its limit mid-period: does the bill
+    fall at once or at the next period?
