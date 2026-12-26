@@ -179,3 +179,85 @@ describe('revalidation', () => {
     expect(revalidatePath).not.toHaveBeenCalled()
   })
 })
+
+describe('an overdue subscription payment', () => {
+  const lapsed = (stage: string) => ({ data: { stage, past_due_since: '2027-03-01' }, error: null })
+
+  it('refuses a group change while the group is read-only', async () => {
+    const db = signedIn()
+    db.reply('group_lapse', 'rpc', lapsed('read_only'))
+    const handler = vi.fn()
+
+    const result = await executeNoInputAction(
+      { withOrgContext: true, whenLapsed: 'block' },
+      handler
+    )()
+
+    expect(result.success).toBe(false)
+    expect(result.error).toMatch(/overdue/)
+    expect(handler).not.toHaveBeenCalled()
+  })
+
+  it('refuses a group change while the group is locked', async () => {
+    const db = signedIn()
+    db.reply('group_lapse', 'rpc', lapsed('locked'))
+    const handler = vi.fn()
+
+    const result = await executeNoInputAction(
+      { withOrgContext: true, whenLapsed: 'block' },
+      handler
+    )()
+
+    expect(result.success).toBe(false)
+    expect(handler).not.toHaveBeenCalled()
+  })
+
+  it('lets a change through during the warning', async () => {
+    const db = signedIn()
+    db.reply('group_lapse', 'rpc', lapsed('warning'))
+    const handler = vi.fn().mockResolvedValue('ok')
+
+    const result = await executeNoInputAction(
+      { withOrgContext: true, whenLapsed: 'block' },
+      handler
+    )()
+
+    expect(result).toEqual({ success: true, data: 'ok' })
+  })
+
+  it('hands the stage to an action that stays open', async () => {
+    const db = signedIn()
+    db.reply('group_lapse', 'rpc', lapsed('locked'))
+    const handler = vi.fn().mockResolvedValue('ok')
+
+    const result = await executeNoInputAction(
+      { withOrgContext: true, whenLapsed: 'allow' },
+      handler
+    )()
+
+    expect(result.success).toBe(true)
+    expect(handler.mock.calls[0][0].lapse.stage).toBe('locked')
+  })
+
+  it('never blocks when the check itself fails', async () => {
+    const db = signedIn()
+    db.reply('group_lapse', 'rpc', { data: null, error: { message: 'function does not exist' } })
+    const handler = vi.fn().mockResolvedValue('ok')
+
+    const result = await executeNoInputAction(
+      { withOrgContext: true, whenLapsed: 'block' },
+      handler
+    )()
+
+    expect(result).toEqual({ success: true, data: 'ok' })
+  })
+
+  it('does not ask for an action that only reads', async () => {
+    const db = signedIn()
+    const handler = vi.fn().mockResolvedValue('ok')
+
+    await executeNoInputAction({ withOrgContext: true }, handler)()
+
+    expect(db.calls.some((c) => c.operation === 'rpc')).toBe(false)
+  })
+})

@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { DbClient, MutationResult } from '@/dal/types'
+import { type Lapse, parseLapse } from '@/lib/utils/lapse'
 import type {
   GroupKind,
   GroupSubscription,
@@ -203,5 +204,54 @@ export async function saveGroupKindDal(
     }
   }
   if (!data?.length) return { success: false, error: 'The kind was not saved.' }
+  return { success: true }
+}
+
+/** Where a group stands on an overdue payment. Any fault reads as no lapse. */
+export async function getGroupLapseDal(supabase: DbClient, groupId: string): Promise<Lapse> {
+  const { data, error } = await untyped(supabase).rpc('group_lapse', { p_group_id: groupId })
+  return parseLapse(error ? null : data)
+}
+
+export type LapseSettings = { enabled: boolean; readOnlyDays: number; lockDays: number }
+
+/** The overdue-payment switch and its two periods. Off, 14 and 45 until set. */
+export async function getLapseSettingsDal(supabase: DbClient): Promise<LapseSettings> {
+  const { data } = await untyped(supabase)
+    .from('platform_settings')
+    .select('lapse_enabled, lapse_read_only_days, lapse_lock_days')
+    .maybeSingle()
+  const row = data as {
+    lapse_enabled?: boolean
+    lapse_read_only_days?: number
+    lapse_lock_days?: number
+  } | null
+  return {
+    enabled: row?.lapse_enabled === true,
+    readOnlyDays: row?.lapse_read_only_days ?? 14,
+    lockDays: row?.lapse_lock_days ?? 45,
+  }
+}
+
+/** Platform admins only (RLS on platform_settings). */
+export async function updateLapseSettingsDal(
+  supabase: DbClient,
+  settings: LapseSettings,
+  updatedBy: string
+): Promise<MutationResult<void>> {
+  const { data, error } = await untyped(supabase)
+    .from('platform_settings')
+    .update({
+      lapse_enabled: settings.enabled,
+      lapse_read_only_days: settings.readOnlyDays,
+      lapse_lock_days: settings.lockDays,
+      updated_by: updatedBy,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', true)
+    .select('id')
+  if (error) return { success: false, error: error.message }
+  if (!data?.length)
+    return { success: false, error: 'Settings not saved — platform admin required' }
   return { success: true }
 }

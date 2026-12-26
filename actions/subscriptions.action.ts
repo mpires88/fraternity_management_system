@@ -8,6 +8,7 @@ import {
   savePlanDal,
   setBillingContactDal,
   setGroupSubscriptionDal,
+  updateLapseSettingsDal,
 } from '@/dal/subscriptions'
 import { assertPlatformAdmin } from '@/lib/auth/org-context'
 import { UserFacingError } from '@/lib/errors'
@@ -15,6 +16,7 @@ import {
   billingContactSchema,
   groupKindSchema,
   kindsForOrganizationSchema,
+  lapseSettingsSchema,
   planSchema,
   setSubscriptionSchema,
 } from '@/lib/validations/subscription'
@@ -52,7 +54,9 @@ export const setBillingContact = createValidatedOrgAction(
     )
     const result = await setBillingContactDal(supabase, groupId, input.name, input.email)
     if (!result.success) throw new UserFacingError(result.error)
-  }
+  },
+  // fixing billing is the one thing a lapsed group must still be able to do
+  { allowWhenLapsed: true }
 )
 
 /** Platform admins add a kind of group to a national, or change one. */
@@ -73,4 +77,15 @@ export const getGroupKindsForOrganization = createValidatedAction(
     await assertPlatformAdmin(supabase)
     return listGroupKindsForOrganizationDal(supabase, input.organization_id)
   }
+)
+
+/** Platform admins turn the overdue-payment stages on or off and set their lengths. */
+export const updateLapseSettings = createValidatedAction(
+  lapseSettingsSchema,
+  async (supabase, actor, input) => {
+    await assertPlatformAdmin(supabase)
+    const result = await updateLapseSettingsDal(supabase, input, actor.user.id)
+    if (!result.success) throw new UserFacingError(result.error)
+  },
+  { revalidatePaths: ['/platform-admin/subscriptions'] }
 )

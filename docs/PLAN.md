@@ -6,6 +6,39 @@ this document wins.
 
 ## Progress
 
+- **2026-12-26 — Phase 28.3: what an overdue payment does, behind a
+  switch that starts off — MIGRATION NOT YET PUSHED.** Step 3 of
+  `docs/SUBSCRIPTIONS.md`. User: "Read-only first and then locked".
+  - `20261227000003_subscription_lapse.sql`: `platform_settings`
+    `lapse_enabled` (default false), `lapse_read_only_days` (14),
+    `lapse_lock_days` (45); `group_lapse(group)` returns the stage
+    (ok / warning / read_only / locked) with its dates, counted from
+    `past_due_since`. 'ok' whenever the switch is off, the group is not
+    past due, or the caller is not in the group.
+  - Each group stands on its own. Nothing is deleted. Only "Payment
+    overdue" triggers it; "Cancelled" limits nothing yet.
+  - Read-only and locked: the action engine refuses group mutations
+    made through the three group mutation helpers
+    (`whenLapsed: 'block'`, `actions/utils/action-core.ts`). Two stay
+    open with `allowWhenLapsed`: the billing contact, and reporting an
+    issue when its priority is emergency.
+  - Locked: `[group]/layout.tsx` shows a locked page in place of every
+    page except Issues (everyone) and Settings (admins). A banner shows
+    from the warning on; members do not see the warning stage.
+  - A fault in the check (function missing, network) reads as no lapse,
+    so billing can never be the reason a group cannot work.
+  - Screen: "Overdue payments" card on Platform admin → Subscriptions.
+  - LIMITS, stated plainly: this is enforced in the app, not in the
+    database. Mutations that do not go through the group helpers
+    (actions built with the plain helpers that take a group id as
+    input, and anything calling the API directly) are not blocked.
+    It is a billing nudge, not a security boundary.
+  - Checks: offline RLS suite 1228/1228 (15 new); engine tests for
+    block, allow, warning and a failing check; `npm run check` green;
+    banner, locked page and settings card in a browser. NOT checked:
+    anything signed in, so the banner and lock in the real layout, and
+    the read-only refusal on a real action, are untested end to end.
+
 - **2026-12-26 — Phase 28.2: kinds of add-on group, per national —
   MIGRATION NOT YET PUSHED.** Step 2 of `docs/SUBSCRIPTIONS.md`. User:
   "generalize the add-on groups so they can be anything depending on

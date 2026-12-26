@@ -110,8 +110,8 @@ export function GroupSubscriptionsManager({
       <CardHeader>
         <CardTitle>Groups</CardTitle>
         <CardDescription>
-          Every group and what it is on. Nothing is charged yet, and no status here limits what a
-          group can do.
+          Every group and what it is on. Nothing is charged yet. “Payment overdue” limits a group
+          only when Overdue payments, below, is turned on.
         </CardDescription>
       </CardHeader>
       <CardContent>

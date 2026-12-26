@@ -14,6 +14,7 @@ import type { DbClient } from '@/dal/types'
 import { DalError, UserFacingError } from '@/lib/errors'
 import { logger } from '@/lib/logging'
 import { createClient } from '@/lib/supabase/server'
+import { blocksChanges, CHANGES_BLOCKED_MESSAGE, type Lapse, parseLapse } from '@/lib/utils/lapse'
 import { resolveRevalidateTargets } from '@/lib/utils/revalidate-targets'
 import type { ActionResult } from '@/types/actions'
 
@@ -30,6 +31,8 @@ export interface ActionContext {
   user: User
   groupId?: string
   personId?: string
+  /** where the group stands on an overdue payment; set for group mutations */
+  lapse?: Lapse
 }
 
 export interface OptionalAuthContext {
@@ -46,6 +49,13 @@ export interface ActionConfig {
   withOrgContext?: boolean
   /** Require a linked persons row; ctx.personId is guaranteed when set */
   requirePerson?: boolean
+  /**
+   * This action changes the group's data. 'block' refuses it while the
+   * group is read-only or locked for an overdue payment (Phase 28.3);
+   * 'allow' lets it through with ctx.lapse set, for the few things that
+   * stay open (billing contact, an emergency issue). Needs withOrgContext.
+   */
+  whenLapsed?: 'block' | 'allow'
   /** Zod schema for input validation (runs before auth) */
   schema?: z.ZodSchema
   /** Convert null handler result to this error message */
@@ -114,6 +124,27 @@ function buildResult<T>(data: T, nullError?: string): ActionResult<T> {
 // Auth Resolution
 // ============================================================================
 
+/**
+ * Where the group stands on an overdue payment. A fault here (the function
+ * not deployed yet, a network error) counts as no lapse: billing must
+ * never be the reason a group cannot work.
+ */
+async function readLapse(supabase: DbClient, groupId: string): Promise<Lapse> {
+  try {
+    const { data, error } = await (
+      supabase as unknown as {
+        rpc: (
+          fn: string,
+          args: Record<string, unknown>
+        ) => Promise<{ data: unknown; error: unknown }>
+      }
+    ).rpc('group_lapse', { p_group_id: groupId })
+    return parseLapse(error ? null : data)
+  } catch {
+    return parseLapse(null)
+  }
+}
+
 async function resolveAuth(config: ActionConfig): Promise<ActionContext> {
   const supabase = await createClient()
   const {
@@ -129,6 +160,14 @@ async function resolveAuth(config: ActionConfig): Promise<ActionContext> {
     if (!groupId) throw new AuthError('No organization selected')
   }
 
+  let lapse: Lapse | undefined
+  if (groupId && config.whenLapsed) {
+    lapse = await readLapse(supabase, groupId)
+    if (config.whenLapsed === 'block' && blocksChanges(lapse.stage)) {
+      throw new AuthError(CHANGES_BLOCKED_MESSAGE)
+    }
+  }
+
   const { data: personRow } = await supabase
     .from('persons')
     .select('id')
@@ -140,7 +179,7 @@ async function resolveAuth(config: ActionConfig): Promise<ActionContext> {
     throw new AuthError('No member record is linked to this account')
   }
 
-  return { supabase, user, groupId, personId }
+  return { supabase, user, groupId, personId, lapse }
 }
 
 async function resolveOptionalAuth(): Promise<OptionalAuthContext> {

@@ -1,6 +1,6 @@
 # Subscriptions and billing — plan
 
-A plan. Steps 1 and 2 of section 13 are built; nothing else is. Written from the owner's discussion
+A plan. Steps 1 to 3 of section 13 are built; charging is not. Written from the owner's discussion
 of 2026-12-26; items marked **(owner)** are decisions, the rest are
 proposals to confirm before building. Build order still belongs to
 `docs/PLAN.md`; this document is what a future phase would be cut from.
@@ -157,8 +157,7 @@ stages:
   like email and phone notifications.
 - **Emergency house issues can still be reported while locked.**
 
-Open: whether the read-only stage is wanted or a lapse goes straight
-from banner to locked.
+**Read-only first, then locked. (owner)**
 
 ## 9. Card details and security
 
@@ -275,15 +274,16 @@ Raised 2026-12-26; none decided.
 5. **Turning features on and off by tier.**
 6. **Members paying their chapter**, with the 0.75% fee.
 
-Steps 1 to 3 need no provider and charge nothing. Steps 1 and 2 are built on
-the branch `claude/group-subscriptions-build` (Phases 28.1 and 28.2 in
-`docs/PLAN.md`). Starting offices per kind were left out of step 2.
+Steps 1 to 3 need no provider and charge nothing. Steps 1 to 3 are built on
+the branch `claude/group-subscriptions-build` (Phases 28.1 to 28.3 in
+`docs/PLAN.md`). The lapse stages are enforced in the app, not the
+database, and only "Payment overdue" triggers them. Starting offices per kind were left out of step 2.
 
 ## 14. Open questions
 
 1. Do "away" members count toward a per-member bill?
 2. Can a chapter pause over the summer?
-3. Read-only stage before lock, or straight to locked?
+3. (Settled: read-only first, then locked.)
 4. (Settled: Chapter Portal keeps its 0.75% on a refund.)
 5. Can a chapter pay for its add-on groups, or always the group's own
    contact?

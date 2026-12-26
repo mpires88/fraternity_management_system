@@ -1,0 +1,172 @@
+'use client'
+
+import { useRouter } from 'next/navigation'
+import { useState, useTransition } from 'react'
+import { updateLapseSettings } from '@/actions/subscriptions.action'
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  S_ERROR,
+  S_LABEL,
+  S_PRIMARY,
+} from '@/components/admin/settings-card'
+import { Input, PA_PILL } from '@/components/platform-admin/pa-ui'
+
+/**
+ * What an overdue payment does to a group. Off to start: while it is off
+ * a "Payment overdue" status is a label and nothing more.
+ */
+export function LapseSettingsCard({
+  enabled,
+  readOnlyDays,
+  lockDays,
+  overdueCount,
+}: {
+  enabled: boolean
+  readOnlyDays: number
+  lockDays: number
+  /** groups marked overdue right now, which turning this on would affect */
+  overdueCount: number
+}) {
+  const router = useRouter()
+  const [on, setOn] = useState(enabled)
+  const [readOnly, setReadOnly] = useState(String(readOnlyDays))
+  const [lock, setLock] = useState(String(lockDays))
+  const [error, setError] = useState('')
+  const [saved, setSaved] = useState(false)
+  const [isPending, startTransition] = useTransition()
+
+  function save() {
+    const r = Number(readOnly)
+    const l = Number(lock)
+    if (!Number.isInteger(r) || r < 0 || !Number.isInteger(l) || l < 0)
+      return setError('Enter whole numbers of days.')
+    if (l < r) return setError('The lock cannot come before read-only.')
+    setError('')
+    setSaved(false)
+    startTransition(async () => {
+      const result = await updateLapseSettings({ enabled: on, readOnlyDays: r, lockDays: l })
+      if (!result.success) {
+        setError(result.error ?? 'The settings were not saved. Please try again.')
+        return
+      }
+      setSaved(true)
+      router.refresh()
+    })
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <CardTitle>Overdue payments</CardTitle>
+          <span
+            className={`${PA_PILL} ${enabled ? 'bg-success/15 text-success' : 'bg-muted text-muted-foreground'}`}
+          >
+            {enabled ? 'On' : 'Off'}
+          </span>
+        </div>
+        <CardDescription>
+          What happens to a group marked “Payment overdue”. Off to start, and while it is off the
+          status limits nothing. Each group stands on its own, and nothing is ever deleted.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <form
+          className="space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault()
+            save()
+          }}
+        >
+          <div className="flex items-start justify-between gap-4">
+            <div className="min-w-0 flex-1">
+              <p id="lapse-switch" className="text-sm font-medium text-foreground">
+                Limit groups with an overdue payment
+              </p>
+              <p className="mt-0.5 text-[13px] text-muted-foreground">
+                First the group’s admins see a warning. Then nothing can be added or changed. Then
+                the group is locked: members see a notice, and admins reach only Settings to fix
+                billing. An emergency house issue can be reported throughout.
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={on}
+              aria-labelledby="lapse-switch"
+              onClick={() => {
+                setOn(!on)
+                setSaved(false)
+              }}
+              className={`relative mt-0.5 h-5 w-9 shrink-0 rounded-full transition-colors ${on ? 'bg-brand' : 'bg-input'}`}
+            >
+              <span
+                className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-white transition-transform ${on ? 'translate-x-4' : ''}`}
+              />
+            </button>
+          </div>
+          <div className="grid gap-4 md:grid-cols-2">
+            <div>
+              <label htmlFor="lapse-read-only" className={S_LABEL}>
+                Read-only after (days overdue)
+              </label>
+              <Input
+                id="lapse-read-only"
+                type="number"
+                min={0}
+                max={365}
+                value={readOnly}
+                onChange={(e) => {
+                  setReadOnly(e.target.value)
+                  setSaved(false)
+                }}
+              />
+            </div>
+            <div>
+              <label htmlFor="lapse-lock" className={S_LABEL}>
+                Locked after (days overdue)
+              </label>
+              <Input
+                id="lapse-lock"
+                type="number"
+                min={0}
+                max={730}
+                value={lock}
+                onChange={(e) => {
+                  setLock(e.target.value)
+                  setSaved(false)
+                }}
+              />
+            </div>
+          </div>
+          {on && !enabled && overdueCount > 0 && (
+            <p className="rounded-xl bg-warning/10 px-3.5 py-2.5 text-[13px] text-foreground">
+              {overdueCount === 1
+                ? '1 group is marked overdue now and will be limited as soon as you save.'
+                : `${overdueCount} groups are marked overdue now and will be limited as soon as you save.`}
+            </p>
+          )}
+          {error && (
+            <div role="alert" className={S_ERROR}>
+              {error}
+            </div>
+          )}
+          <div className="flex items-center gap-3">
+            <button type="submit" className={S_PRIMARY} disabled={isPending}>
+              {isPending ? 'Saving…' : 'Save'}
+            </button>
+            {saved && (
+              <span role="status" className="text-[13px] text-success">
+                Saved
+              </span>
+            )}
+          </div>
+        </form>
+      </CardContent>
+    </Card>
+  )
+}

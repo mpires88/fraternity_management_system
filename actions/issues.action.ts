@@ -29,6 +29,7 @@ import type { DbClient } from '@/dal/types'
 import { UserFacingError } from '@/lib/errors'
 import { createServiceRoleClient } from '@/lib/supabase/service-role'
 import { bestEffort } from '@/lib/utils/best-effort'
+import { blocksChanges, EMERGENCY_ONLY_MESSAGE } from '@/lib/utils/lapse'
 import {
   assignIssueSchema,
   deleteIssueSchema,
@@ -123,6 +124,12 @@ export const getFacilityRooms = createOrgQueryAction<
 export const reportIssue = createValidatedOrgAction(
   reportIssueSchema,
   async (supabase, actor, groupId, input) => {
+    // While the group is read-only or locked for an overdue payment, an
+    // emergency can still be reported; nothing else can (Phase 28.3).
+    if (actor.lapse && blocksChanges(actor.lapse.stage) && input.priority !== 'emergency') {
+      throw new UserFacingError(EMERGENCY_ONLY_MESSAGE)
+    }
+
     // Photos must live in the reporter's own storage folder
     if (input.photo_paths?.some((p) => !p.startsWith(`${actor.personId}/`))) {
       throw new UserFacingError('Photo paths must be your own uploads')
@@ -146,7 +153,7 @@ export const reportIssue = createValidatedOrgAction(
 
     return id
   },
-  { revalidatePaths: ['/issues'] }
+  { revalidatePaths: ['/issues'], allowWhenLapsed: true }
 )
 
 // ── Update status ──────────────────────────────────────────────────────────

@@ -66,3 +66,13 @@ export const groupKindSchema = z.object({
 export type GroupKindInput = z.infer<typeof groupKindSchema>
 
 export const kindsForOrganizationSchema = z.object({ organization_id: z.string().uuid() })
+
+export const lapseSettingsSchema = z
+  .object({
+    enabled: z.boolean(),
+    readOnlyDays: z.number().int().min(0).max(365),
+    lockDays: z.number().int().min(0).max(730),
+  })
+  .refine((v) => v.lockDays >= v.readOnlyDays, {
+    message: 'The lock cannot come before read-only.',
+  })
