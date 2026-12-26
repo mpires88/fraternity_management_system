@@ -58,6 +58,13 @@ with no limit.
   admin gives someone a role that would pass the limit, they are told
   the extra cost and must approve it before the role is given. The
   cost appears on the next bill. Nothing is charged in the moment.
+- **An extra added mid-period is charged for the part of the period
+  that is left, not the whole of it. (owner, 2026-12-26)** Worked out
+  by the day: an extra block approved 10 days into a 30-day month
+  costs 20/30 of its monthly price. That part-charge goes on the next
+  bill, which also carries the full price from then on. The prompt the
+  admin approves shows both figures. On a yearly plan the same rule
+  applies over the days left in the year.
 - Consequences to build with it: only a group admin (or platform admin)
   can make the approval; the approval is recorded (who, when, what
   price); and going back under the limit lowers the next bill.
@@ -334,5 +341,6 @@ database. Starting offices per kind were left out of step 2.
    included, and the price of a block of extra people.
 8. Exactly which roles count as "can sign in and act".
 9. What the Alumni plan includes, how many people, and its price.
-10. When a group drops back under its limit mid-period: does the bill
-    fall at once or at the next period?
+10. When a group drops back under its limit mid-period: suggested, no
+    money back for the period under way, and the lower price from the
+    next one. To confirm.
