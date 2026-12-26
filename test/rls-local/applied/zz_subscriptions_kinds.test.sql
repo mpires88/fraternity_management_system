@@ -6,7 +6,7 @@ SELECT parent_organization_id AS nat FROM organizations WHERE id = :org \gset
 SELECT id AS hc FROM group_kinds WHERE parent_organization_id = :'nat' AND slug = 'housing_corp' \gset
 SELECT id AS advises FROM org_relationship_types WHERE slug = 'advises' \gset
 SELECT id AS complete FROM subscription_plans WHERE name = 'Complete' \gset
-SELECT id AS addon FROM subscription_plans WHERE name = 'Add-on group' \gset
+SELECT id AS addon FROM subscription_plans WHERE name = 'Oversight' \gset
 
 SELECT t.ok((SELECT count(*) FROM group_kinds WHERE parent_organization_id = :'nat') = 3, 'a national starts with three kinds');
 SELECT t.ok((SELECT plan_id FROM group_kinds WHERE id = :'hc') = :'addon', 'each starting kind is on the add-on plan');
@@ -42,7 +42,7 @@ SELECT t.ok((SELECT group_type FROM groups WHERE id = :'newgroup') = 'parents_cl
 SELECT t.ok((SELECT (features ->> 'events')::boolean FROM groups WHERE id = :'newgroup'), 'the new group has the kind''s feature on');
 SELECT t.ok((SELECT NOT EXISTS (SELECT 1 FROM jsonb_each_text(features) WHERE key <> 'events' AND value = 'true') FROM groups WHERE id = :'newgroup'), 'and nothing else on');
 SELECT t.ok((SELECT t2.slug FROM group_relationships r JOIN org_relationship_types t2 ON t2.id = r.relationship_type_id WHERE r.parent_group_id = :'newgroup') = 'advises', 'the link to the chapter comes from the kind');
-SELECT t.ok((SELECT plan_name = 'Add-on group' AND status = 'trial' AND flat_price_cents = 5000 AND trial_ends_on IS NULL FROM group_subscriptions WHERE group_id = :'newgroup'), 'the new group is put on the kind''s plan, uncharged');
+SELECT t.ok((SELECT plan_name = 'Oversight' AND status = 'trial' AND flat_price_cents = 5000 AND trial_ends_on IS NULL FROM group_subscriptions WHERE group_id = :'newgroup'), 'the new group is put on the kind''s plan, uncharged');
 UPDATE group_kinds SET is_active = false WHERE id = :'pc';
 SELECT t.ok(t.rows(format($$SELECT provision_group_of_kind('0a000000-0000-0000-0000-000000000001', %L, 'Second', 'second', true, 'two@example.com', 'Two Person')$$, :'pc')) < 0, 'a retired kind cannot be used');
 SELECT t.ok(t.rows(format($$SELECT provision_group_of_kind('0a000000-0000-0000-0000-000000000001', %L, 'Elsewhere', 'elsewhere', true, 'three@example.com', 'Three Person')$$, :'foreign_kind')) < 0, 'another national''s kind cannot be used for this chapter');

@@ -7,7 +7,7 @@
 SELECT t.ok((SELECT count(*) FROM group_subscriptions) = (SELECT count(*) FROM groups), 'every group has a subscription row');
 SELECT t.ok((SELECT bool_and(status = 'complimentary' AND plan_id IS NULL) FROM group_subscriptions), 'every existing group starts complimentary with no plan');
 SELECT id AS complete FROM subscription_plans WHERE name = 'Complete' \gset
-SELECT id AS addon FROM subscription_plans WHERE name = 'Add-on group' \gset
+SELECT id AS addon FROM subscription_plans WHERE name = 'Oversight' \gset
 
 BEGIN;  -- a new group gets its row
 INSERT INTO groups (id, organization_id, name, slug, group_type, is_primary) VALUES ('6a000000-0000-0000-0000-0000000000aa', '0a000000-0000-0000-0000-000000000001', 'Parents Club', 'parents', 'parents_club', false);
@@ -54,7 +54,7 @@ ROLLBACK;
 BEGIN;  -- platform admin
 SELECT t.platform_admin('aa000000-0000-0000-0000-000000000009');
 SELECT t.login('aa000000-0000-0000-0000-000000000009');
-SELECT t.ok((SELECT count(*) FROM subscription_plans) = 4, 'a platform admin reads the plans');
+SELECT t.ok((SELECT count(*) FROM subscription_plans) = 5, 'a platform admin reads the plans');
 SELECT t.ok(jsonb_array_length(list_group_subscriptions()) = (SELECT count(*) FROM groups), 'a platform admin lists every group');
 SELECT t.ok(t.rows(format($$SELECT set_group_subscription('6a000000-0000-0000-0000-000000000001', %L, 'active', 'monthly', NULL, NULL)$$, :'addon')) < 0, 'an add-on plan cannot be given to the chapter');
 SELECT t.ok(t.rows(format($$SELECT set_group_subscription('6a000000-0000-0000-0000-000000000002', %L, 'active', 'monthly', NULL, NULL)$$, :'complete')) < 0, 'a chapter plan cannot be given to an add-on group');

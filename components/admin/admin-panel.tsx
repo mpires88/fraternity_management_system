@@ -23,7 +23,11 @@ import type { PositionRow } from '@/dal/positions'
 import type { EventCategory } from '@/lib/utils/events'
 import type { CategoryMinutes, MeetingTemplate } from '@/lib/utils/meetings'
 import type { EffectiveSettings } from '@/lib/utils/settings'
-import type { GroupSubscription, SubscriptionPayment } from '@/lib/utils/subscription'
+import type {
+  GroupSubscription,
+  PeopleApproval,
+  SubscriptionPayment,
+} from '@/lib/utils/subscription'
 import { CandidatesCard } from './tabs/candidates-card'
 import { BoardVoteCard, ChangeApprovalCard } from './tabs/change-approval-cards'
 import { ChangeRequestsTab } from './tabs/change-requests-tab'
@@ -154,6 +158,7 @@ export function AdminPanel({
   initialTab,
   subscription,
   payments,
+  peopleApprovals,
 }: {
   settings: AdminSettingsData
   isSuperUser: boolean
@@ -171,6 +176,7 @@ export function AdminPanel({
   /** this group's own subscription; null when it could not be loaded */
   subscription: GroupSubscription | null
   payments: SubscriptionPayment[]
+  peopleApprovals: PeopleApproval[]
   /** The section to open first (`?tab=positions`); General when absent or unknown. */
   initialTab?: string
 }) {
@@ -239,6 +245,7 @@ export function AdminPanel({
             <SubscriptionTab
               subscription={subscription}
               payments={payments}
+              approvals={peopleApprovals}
               groupName={groupName}
             />
           )}

@@ -6,6 +6,45 @@ this document wins.
 
 ## Progress
 
+- **2026-12-26 — Phase 28.4: add-on plans by function, and a limit on
+  people behind a switch that starts off — MIGRATION NOT YET PUSHED.**
+  `docs/SUBSCRIPTIONS.md` section 2a. User: "Build".
+  - `20261227000004_addon_people_limit.sql`. Plans gain
+    `included_people`, `extra_block_size`, `extra_block_cents` (add-on
+    plans only, all three or none). "Add-on group" is renamed
+    **Oversight** ($50, 15 people, +10 for $20); new **Advisory** ($25,
+    10 people, +10 for $10). Placeholder prices. Kinds that oversee
+    point at Oversight, the rest (alumni chapters included) at Advisory.
+  - Who counts: a person holding an admin role (`access_level = 'full'`)
+    or a current office in the group, counted once
+    (`subscription_people_count`). Ordinary members never count.
+  - `extra_people_quote` / `approve_extra_people`: a group admin (or
+    platform admin) approves more blocks; the price, and the part-charge
+    for the days left in a period being charged, are recorded in
+    `subscription_people_approvals` (kept for good). Nothing is charged.
+    Giving a block back is refused while its people are still there, and
+    records no refund.
+  - `platform_settings.people_limit_enabled` (default false). When on,
+    triggers on `group_memberships` and `position_assignments` refuse a
+    change that adds one more counted person than the group covers.
+    Someone who already counts can be changed freely; a group already
+    over keeps its people. The refusal is marked `PEOPLE_LIMIT:` and the
+    action engine passes that one sentence on to the person.
+  - Screens: People card under Settings → Subscription (count, cover,
+    approve, history); three fields on add-on plans; "Limit on people"
+    switch on Platform admin → Subscriptions.
+  - NOT as planned: the admin is not prompted at the moment they give
+    the role. The role is refused with a sentence sending them to
+    Settings → Subscription, where they approve the cost, then they give
+    the role again. An in-place prompt would have to be added to every
+    screen that gives a role or office.
+  - Known gap: an outgoing officer inside the handover period still
+    counts, so a term change can briefly need more room.
+  - Checks: offline RLS suite 1268/1268 (34 new); `npm run check`
+    green; People card and switch in a browser with sample data. NOT
+    checked: anything signed in — the refusal reaching a real screen,
+    and the approve button end to end.
+
 - **2026-12-26 — Phase 28.3b: a cancelled subscription locks at the end
   of its paid period.** User: "Cancelled should lock the group too",
   then "Lock happens at the end of the billing period". Edited

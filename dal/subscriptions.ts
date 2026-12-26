@@ -2,9 +2,11 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { DbClient, MutationResult } from '@/dal/types'
 import { type Lapse, parseLapse } from '@/lib/utils/lapse'
 import type {
+  ExtraPeopleQuote,
   GroupKind,
   GroupSubscription,
   GroupSubscriptionRow,
+  PeopleApproval,
   SubscriptionPayment,
   SubscriptionPlan,
 } from '@/lib/utils/subscription'
@@ -245,6 +247,82 @@ export async function updateLapseSettingsDal(
       lapse_enabled: settings.enabled,
       lapse_read_only_days: settings.readOnlyDays,
       lapse_lock_days: settings.lockDays,
+      updated_by: updatedBy,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', true)
+    .select('id')
+  if (error) return { success: false, error: error.message }
+  if (!data?.length)
+    return { success: false, error: 'Settings not saved — platform admin required' }
+  return { success: true }
+}
+
+/** What more (or fewer) people would cost. The database checks who is asking. */
+export async function getExtraPeopleQuoteDal(
+  supabase: DbClient,
+  groupId: string,
+  blocksTo: number
+): Promise<MutationResult<ExtraPeopleQuote>> {
+  const { data, error } = await untyped(supabase).rpc('extra_people_quote', {
+    p_group_id: groupId,
+    p_blocks_to: blocksTo,
+  })
+  if (error || !data) return { success: false, error: error?.message ?? 'No price found' }
+  return { success: true, data: data as ExtraPeopleQuote }
+}
+
+/** A group admin agrees to cover more people, or gives blocks back. */
+export async function approveExtraPeopleDal(
+  supabase: DbClient,
+  groupId: string,
+  blocksTo: number
+): Promise<MutationResult<void>> {
+  const { error } = await untyped(supabase).rpc('approve_extra_people', {
+    p_group_id: groupId,
+    p_blocks_to: blocksTo,
+  })
+  if (error) return { success: false, error: error.message }
+  return { success: true }
+}
+
+/** Every approval for the group, newest first. RLS: its admins and platform admins. */
+export async function listPeopleApprovalsDal(
+  supabase: DbClient,
+  groupId: string
+): Promise<PeopleApproval[]> {
+  const { data } = await untyped(supabase)
+    .from('subscription_people_approvals')
+    .select(
+      'id, approved_at, blocks_from, blocks_to, block_size, block_cents, billing_period, part_charge_cents, persons(full_name)'
+    )
+    .eq('group_id', groupId)
+    .order('approved_at', { ascending: false })
+    .limit(50)
+  return (
+    (data ?? []) as unknown as (PeopleApproval & { persons: { full_name: string } | null })[]
+  ).map(({ persons, ...row }) => ({ ...row, approved_by_name: persons?.full_name ?? null }))
+}
+
+/** Whether going past a plan's limit on people is refused. Off until set. */
+export async function getPeopleLimitEnabledDal(supabase: DbClient): Promise<boolean> {
+  const { data } = await untyped(supabase)
+    .from('platform_settings')
+    .select('people_limit_enabled')
+    .maybeSingle()
+  return (data as { people_limit_enabled?: boolean } | null)?.people_limit_enabled === true
+}
+
+/** Platform admins only (RLS on platform_settings). */
+export async function setPeopleLimitEnabledDal(
+  supabase: DbClient,
+  enabled: boolean,
+  updatedBy: string
+): Promise<MutationResult<void>> {
+  const { data, error } = await untyped(supabase)
+    .from('platform_settings')
+    .update({
+      people_limit_enabled: enabled,
       updated_by: updatedBy,
       updated_at: new Date().toISOString(),
     })

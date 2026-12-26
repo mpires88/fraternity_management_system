@@ -261,3 +261,28 @@ describe('an overdue subscription payment', () => {
     expect(db.calls.some((c) => c.operation === 'rpc')).toBe(false)
   })
 })
+
+describe('the limit on people', () => {
+  it('passes on the database sentence, without its marker', async () => {
+    signedIn()
+    const handler = vi.fn().mockRejectedValue({
+      message: "PEOPLE_LIMIT: This group's plan covers 15 people, and this would make 16.",
+    })
+
+    const result = await executeNoInputAction({}, handler)()
+
+    expect(result).toEqual({
+      success: false,
+      error: "This group's plan covers 15 people, and this would make 16.",
+    })
+  })
+
+  it('still hides any other database message', async () => {
+    signedIn()
+    const handler = vi.fn().mockRejectedValue({ message: 'relation "x" does not exist' })
+
+    const result = await executeNoInputAction({}, handler)()
+
+    expect(result).toEqual({ success: false, error: 'Operation failed' })
+  })
+})

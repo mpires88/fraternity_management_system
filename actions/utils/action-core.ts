@@ -93,6 +93,26 @@ function doRevalidate(paths: string[] | undefined): void {
   }
 }
 
+/**
+ * The database refuses a change that would take an add-on group past the
+ * people its plan covers (Phase 28.4) with a message marked PEOPLE_LIMIT.
+ * That sentence is written for the person, so it is passed on; any other
+ * database message stays hidden.
+ */
+function peopleLimitMessage(error: unknown): string | null {
+  const texts: unknown[] = []
+  if (error && typeof error === 'object') {
+    const e = error as Record<string, unknown>
+    texts.push(e.message, e.technicalDetails, e.userMessage, e.details)
+  }
+  for (const text of texts) {
+    if (typeof text !== 'string') continue
+    const at = text.indexOf('PEOPLE_LIMIT: ')
+    if (at >= 0) return text.slice(at + 'PEOPLE_LIMIT: '.length)
+  }
+  return null
+}
+
 function handleError<T>(error: unknown): ActionResult<T> {
   // Let Next.js dynamic-rendering bailouts propagate.
   if (error instanceof Error && error.message.startsWith('Dynamic server usage:')) {
@@ -101,6 +121,8 @@ function handleError<T>(error: unknown): ActionResult<T> {
   if (error instanceof AuthError) {
     return { success: false, error: error.message }
   }
+  const limit = peopleLimitMessage(error)
+  if (limit) return { success: false, error: limit }
   if (error instanceof UserFacingError) {
     return { success: false, error: error.message }
   }

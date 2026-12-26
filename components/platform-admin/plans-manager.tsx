@@ -20,6 +20,7 @@ import { FEATURE_CATALOG } from '@/lib/constants/features'
 import {
   centsToDollars,
   dollarsToCents,
+  peopleLine,
   priceLine,
   type SubscriptionPlan,
   yearlyLine,
@@ -33,6 +34,9 @@ type Draft = {
   perMember: string
   minimum: string
   flat: string
+  includedPeople: string
+  blockSize: string
+  blockPrice: string
   yearly_months: number
   features: string[]
   is_active: boolean
@@ -52,6 +56,9 @@ function draftOf(
     perMember: centsToDollars(plan?.price_per_member_cents ?? null),
     minimum: centsToDollars(plan?.minimum_cents ?? null),
     flat: centsToDollars(plan?.flat_price_cents ?? null),
+    includedPeople: plan?.included_people?.toString() ?? '',
+    blockSize: plan?.extra_block_size?.toString() ?? '',
+    blockPrice: centsToDollars(plan?.extra_block_cents ?? null),
     yearly_months: plan?.yearly_months ?? 10,
     features: plan?.features ?? [],
     is_active: plan?.is_active ?? true,
@@ -79,7 +86,7 @@ export function PlansManager({ plans }: { plans: SubscriptionPlan[] }) {
     {
       key: 'secondary' as const,
       title: 'Add-on group plans',
-      help: 'One flat price a month for any group beside the chapter.',
+      help: 'One flat price a month for a group beside the chapter. A plan can cover a number of people who hold an office or admin role, with more sold in lots.',
     },
   ]
 
@@ -99,6 +106,17 @@ export function PlansManager({ plans }: { plans: SubscriptionPlan[] }) {
     if (primary && draft.minimum.trim() !== '' && minimum == null)
       return setError('The minimum should be an amount, such as 75.')
     if (!primary && flat == null) return setError('Enter the monthly price, such as 50.')
+    // An add-on plan may limit people: all three numbers, or none of them.
+    const limited = !primary && draft.includedPeople.trim() !== ''
+    const includedPeople = limited ? Number(draft.includedPeople) : null
+    const blockSize = limited ? Number(draft.blockSize) : null
+    const blockPrice = limited ? dollarsToCents(draft.blockPrice) : null
+    if (limited && (!Number.isInteger(includedPeople) || (includedPeople ?? 0) < 1))
+      return setError('People included should be a whole number, such as 15.')
+    if (limited && (!Number.isInteger(blockSize) || (blockSize ?? 0) < 1))
+      return setError('Say how many extra people are sold at a time, such as 10.')
+    if (limited && blockPrice == null)
+      return setError('Enter the monthly price of those extra people, such as 20.')
     setError('')
     startTransition(async () => {
       const result = await savePlan({
@@ -113,6 +131,9 @@ export function PlansManager({ plans }: { plans: SubscriptionPlan[] }) {
         features: draft.features,
         is_active: draft.is_active,
         sort_order: draft.sort_order,
+        included_people: includedPeople,
+        extra_block_size: blockSize,
+        extra_block_cents: blockPrice,
       })
       if (!result.success) {
         setError(result.error ?? 'The plan was not saved. Please try again.')
@@ -175,6 +196,9 @@ export function PlansManager({ plans }: { plans: SubscriptionPlan[] }) {
                             <span className="text-muted-foreground"> · {yearlyLine(plan)}</span>
                           )}
                         </p>
+                        {peopleLine(plan) && (
+                          <p className="text-[13px] text-muted-foreground">{peopleLine(plan)}</p>
+                        )}
                         {plan.description && (
                           <p className="mt-0.5 text-[13px] text-muted-foreground">
                             {plan.description}
@@ -298,6 +322,44 @@ export function PlansManager({ plans }: { plans: SubscriptionPlan[] }) {
                     onChange={(e) => setDraft({ ...draft, flat: e.target.value })}
                   />
                 </div>
+              )}
+              {draft.applies_to === 'secondary' && (
+                <>
+                  <div>
+                    <label htmlFor="plan-people" className={S_LABEL}>
+                      People included
+                    </label>
+                    <Input
+                      id="plan-people"
+                      inputMode="numeric"
+                      placeholder="No limit"
+                      value={draft.includedPeople}
+                      onChange={(e) => setDraft({ ...draft, includedPeople: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="plan-block" className={S_LABEL}>
+                      Extra people, sold in lots of
+                    </label>
+                    <Input
+                      id="plan-block"
+                      inputMode="numeric"
+                      value={draft.blockSize}
+                      onChange={(e) => setDraft({ ...draft, blockSize: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="plan-block-price" className={S_LABEL}>
+                      Price of each lot a month ($)
+                    </label>
+                    <Input
+                      id="plan-block-price"
+                      inputMode="decimal"
+                      value={draft.blockPrice}
+                      onChange={(e) => setDraft({ ...draft, blockPrice: e.target.value })}
+                    />
+                  </div>
+                </>
               )}
               <div>
                 <label htmlFor="plan-yearly" className={S_LABEL}>

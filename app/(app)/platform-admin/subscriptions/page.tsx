@@ -1,16 +1,23 @@
 import { GroupSubscriptionsManager } from '@/components/platform-admin/group-subscriptions-manager'
-import { LapseSettingsCard } from '@/components/platform-admin/lapse-settings-card'
+import { LapseSettingsCard, PeopleLimitCard } from '@/components/platform-admin/lapse-settings-card'
 import { PageHeader } from '@/components/platform-admin/pa-ui'
 import { PlansManager } from '@/components/platform-admin/plans-manager'
-import { getLapseSettingsDal, listGroupSubscriptionsDal, listPlansDal } from '@/dal/subscriptions'
+import {
+  getLapseSettingsDal,
+  getPeopleLimitEnabledDal,
+  listGroupSubscriptionsDal,
+  listPlansDal,
+} from '@/dal/subscriptions'
 import { createClient } from '@/lib/supabase/server'
+import { peopleCovered } from '@/lib/utils/subscription'
 
 export default async function SubscriptionsPage() {
   const supabase = await createClient()
-  const [plans, rows, lapse] = await Promise.all([
+  const [plans, rows, lapse, peopleLimit] = await Promise.all([
     listPlansDal(supabase),
     listGroupSubscriptionsDal(supabase),
     getLapseSettingsDal(supabase),
+    getPeopleLimitEnabledDal(supabase),
   ])
 
   return (
@@ -27,6 +34,15 @@ export default async function SubscriptionsPage() {
         lockDays={lapse.lockDays}
         overdueCount={
           rows.filter((r) => r.status === 'past_due' || r.status === 'cancelled').length
+        }
+      />
+      <PeopleLimitCard
+        enabled={peopleLimit}
+        overCount={
+          rows.filter((r) => {
+            const covered = peopleCovered(r)
+            return covered != null && (r.people_count ?? 0) > covered
+          }).length
         }
       />
     </div>

@@ -14,6 +14,7 @@ import {
   S_LABEL,
   S_PRIMARY,
 } from '@/components/admin/settings-card'
+import { SubscriptionPeopleCard } from '@/components/admin/tabs/subscription-people-card'
 import { SubscriptionStatusPill } from '@/components/subscriptions/status-pill'
 import { FEATURE_CATALOG } from '@/lib/constants/features'
 import { formatDay } from '@/lib/utils/dates'
@@ -21,6 +22,7 @@ import {
   formatCents,
   type GroupSubscription,
   minimumApplies,
+  type PeopleApproval,
   periodCents,
   priceLine,
   type SubscriptionPayment,
@@ -39,10 +41,13 @@ const day = (d: string | null) => (d ? formatDay(d, DATE) : null)
 export function SubscriptionTab({
   subscription,
   payments,
+  approvals,
   groupName,
 }: {
   subscription: GroupSubscription | null
   payments: SubscriptionPayment[]
+  /** every time an admin agreed to cover more people */
+  approvals: PeopleApproval[]
   groupName: string
 }) {
   const router = useRouter()
@@ -153,6 +158,8 @@ export function SubscriptionTab({
           </CardContent>
         )}
       </Card>
+
+      <SubscriptionPeopleCard subscription={sub} approvals={approvals} />
 
       <Card>
         <CardHeader>

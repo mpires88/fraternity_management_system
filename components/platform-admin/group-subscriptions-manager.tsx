@@ -22,6 +22,7 @@ import {
   type BillingPeriod,
   formatCents,
   type GroupSubscriptionRow,
+  peopleCovered,
   periodCents,
   priceLine,
   STATUS_LABEL,
@@ -152,7 +153,9 @@ export function GroupSubscriptionsManager({
                             {row.organization_name}
                             {row.is_primary
                               ? ` · ${row.member_count} ${row.member_count === 1 ? 'member' : 'members'}`
-                              : ' · add-on group'}
+                              : row.included_people != null
+                                ? ` · ${row.people_count ?? 0} of ${peopleCovered(row)} people`
+                                : ' · add-on group'}
                           </p>
                         </td>
                         <td className="px-3.5 py-3">

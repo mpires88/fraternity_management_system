@@ -21,6 +21,14 @@ export type PlanTerms = {
   minimum_cents: number | null
   flat_price_cents: number | null
   yearly_months: number
+  /** add-on plans: people who hold an office or admin role that the price covers; null = no limit */
+  included_people?: number | null
+  /** more people are sold this many at a time */
+  extra_block_size?: number | null
+  /** the price of one such block, a month */
+  extra_block_cents?: number | null
+  /** on a group's subscription: blocks its admin has approved */
+  approved_extra_blocks?: number
 }
 
 export type SubscriptionPlan = PlanTerms & {
@@ -47,6 +55,10 @@ export type GroupSubscription = PlanTerms & {
   billing_email: string | null
   is_primary: boolean
   member_count: number
+  /** people who hold an office or an admin role today */
+  people_count?: number
+  /** whether going past the limit is refused, or only shown */
+  people_limit_enforced?: boolean
 }
 
 export type GroupSubscriptionRow = GroupSubscription & {
@@ -68,7 +80,11 @@ export type SubscriptionPayment = {
 
 /** One month's charge: a flat price, or per member with a floor. Null when the terms carry no price. */
 export function monthlyCents(terms: PlanTerms, members: number): number | null {
-  if (terms.flat_price_cents != null) return terms.flat_price_cents
+  if (terms.flat_price_cents != null) {
+    return (
+      terms.flat_price_cents + (terms.approved_extra_blocks ?? 0) * (terms.extra_block_cents ?? 0)
+    )
+  }
   if (terms.price_per_member_cents == null) return null
   const byMember = terms.price_per_member_cents * Math.max(0, Math.trunc(members))
   return Math.max(byMember, terms.minimum_cents ?? 0)
@@ -218,4 +234,71 @@ export function kindSlug(name: string): string {
     .replace(/^[^a-z]+/, '')
     .slice(0, 41)
   return slug
+}
+
+// ── People on an add-on group (Phase 28.4) ───────────────────────────────
+
+/** How many people the subscription covers, or null when its plan has no limit. */
+export function peopleCovered(terms: PlanTerms): number | null {
+  if (terms.included_people == null) return null
+  return terms.included_people + (terms.approved_extra_blocks ?? 0) * (terms.extra_block_size ?? 0)
+}
+
+/** Blocks needed to cover this many people. */
+export function blocksNeeded(people: number, terms: PlanTerms): number {
+  if (terms.included_people == null || !terms.extra_block_size) return 0
+  return Math.max(0, Math.ceil((people - terms.included_people) / terms.extra_block_size))
+}
+
+/** "Covers 15 people; each further 10 is $20.00 a month", or null with no limit. */
+export function peopleLine(terms: PlanTerms): string | null {
+  if (terms.included_people == null) return null
+  const base = `Covers ${terms.included_people} ${terms.included_people === 1 ? 'person' : 'people'}`
+  if (!terms.extra_block_size || terms.extra_block_cents == null) return base
+  return `${base}; each further ${terms.extra_block_size} is ${formatCents(terms.extra_block_cents)} a month`
+}
+
+/** What the database says more people would cost (`extra_people_quote`). */
+export type ExtraPeopleQuote = {
+  people_count: number
+  included_people: number
+  block_size: number
+  block_cents: number
+  billing_period: BillingPeriod
+  blocks_now: number
+  blocks_to: number
+  covers_now: number
+  covers_to: number
+  /** the extra blocks' price for a whole period from now on */
+  period_extra_cents: number
+  /** the rest of the period under way; null when nothing is being charged */
+  part_charge_cents: number | null
+  renews_on: string | null
+}
+
+export type PeopleApproval = {
+  id: string
+  approved_at: string
+  approved_by_name: string | null
+  blocks_from: number
+  blocks_to: number
+  block_size: number
+  block_cents: number
+  billing_period: BillingPeriod
+  part_charge_cents: number | null
+}
+
+/** The sentence an admin agrees to. `renews` is an already formatted date. */
+export function quoteLine(q: ExtraPeopleQuote, renews: string | null): string {
+  const per = q.billing_period === 'yearly' ? 'a year' : 'a month'
+  if (q.blocks_to < q.blocks_now) {
+    return `This group will cover ${q.covers_to} people instead of ${q.covers_now}. Nothing is refunded for the period under way; the lower price starts with the next one.`
+  }
+  const added = (q.covers_to - q.covers_now).toString()
+  const on = q.period_extra_cents
+  const part =
+    q.part_charge_cents != null
+      ? ` The next bill also carries ${formatCents(q.part_charge_cents)} for the rest of this period${renews ? `, up to ${renews}` : ''}.`
+      : ' Nothing is charged for it yet.'
+  return `This adds room for ${added} more people (${q.covers_to} in all). Extra people will then cost ${formatCents(on)} ${per}.${part}`
 }

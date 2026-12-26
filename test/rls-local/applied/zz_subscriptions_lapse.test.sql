@@ -63,7 +63,7 @@ ROLLBACK;
 
 BEGIN;  -- each group on its own; outsiders learn nothing
 UPDATE platform_settings SET lapse_enabled = true;
-UPDATE group_subscriptions SET status = 'past_due', past_due_since = :'today'::date - 60, plan_name = 'Add-on group' WHERE group_id = :snhc;
+UPDATE group_subscriptions SET status = 'past_due', past_due_since = :'today'::date - 60, plan_name = 'Oversight' WHERE group_id = :snhc;
 SELECT t.login('aa000000-0000-0000-0000-000000000001');
 SELECT t.ok(group_lapse(:chapter) ->> 'stage' = 'ok', 'the housing corporation falling behind does not limit the chapter');
 SELECT t.ok(group_lapse(:snhc) ->> 'stage' = 'ok', 'someone outside the housing corporation is not told it is overdue');

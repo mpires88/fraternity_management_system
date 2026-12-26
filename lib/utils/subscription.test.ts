@@ -1,13 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import {
+  blocksNeeded,
   centsToDollars,
   dollarsToCents,
   formatCents,
   kindSlug,
   minimumApplies,
   monthlyCents,
+  peopleCovered,
+  peopleLine,
   periodCents,
   priceLine,
+  quoteLine,
   seesLine,
   standingLine,
   yearlyLine,
@@ -108,5 +112,63 @@ describe('group kinds', () => {
     expect(kindSlug("Parents' Club")).toBe('parents_club')
     expect(kindSlug('  2nd Alumni  Board ')).toBe('nd_alumni_board')
     expect(kindSlug('!!!')).toBe('')
+  })
+})
+
+describe('people on an add-on group', () => {
+  const oversight = { ...flat, included_people: 15, extra_block_size: 10, extra_block_cents: 2000 }
+
+  it('has no limit unless the plan sets one', () => {
+    expect(peopleCovered(flat)).toBeNull()
+    expect(peopleLine(flat)).toBeNull()
+    expect(blocksNeeded(40, flat)).toBe(0)
+  })
+  it('covers the included people plus approved blocks', () => {
+    expect(peopleCovered(oversight)).toBe(15)
+    expect(peopleCovered({ ...oversight, approved_extra_blocks: 2 })).toBe(35)
+  })
+  it('adds approved blocks to the price', () => {
+    expect(monthlyCents(oversight, 0)).toBe(5000)
+    expect(monthlyCents({ ...oversight, approved_extra_blocks: 2 }, 0)).toBe(9000)
+    expect(periodCents({ ...oversight, approved_extra_blocks: 1 }, 0, 'yearly')).toBe(70000)
+  })
+  it('works out the blocks a head count needs', () => {
+    expect(blocksNeeded(15, oversight)).toBe(0)
+    expect(blocksNeeded(16, oversight)).toBe(1)
+    expect(blocksNeeded(25, oversight)).toBe(1)
+    expect(blocksNeeded(26, oversight)).toBe(2)
+  })
+  it('describes the limit', () => {
+    expect(peopleLine(oversight)).toBe('Covers 15 people; each further 10 is $20 a month')
+  })
+
+  const quote = {
+    people_count: 15,
+    included_people: 15,
+    block_size: 10,
+    block_cents: 2000,
+    billing_period: 'monthly' as const,
+    blocks_now: 0,
+    blocks_to: 1,
+    covers_now: 15,
+    covers_to: 25,
+    period_extra_cents: 2000,
+    part_charge_cents: 1333,
+    renews_on: '2027-03-31',
+  }
+  it('tells the admin the price from now on and the part-period charge', () => {
+    expect(quoteLine(quote, 'March 31, 2027')).toBe(
+      'This adds room for 10 more people (25 in all). Extra people will then cost $20 a month. The next bill also carries $13.33 for the rest of this period, up to March 31, 2027.'
+    )
+  })
+  it('says so when nothing is being charged yet', () => {
+    expect(quoteLine({ ...quote, part_charge_cents: null }, null)).toMatch(
+      /Nothing is charged for it yet\.$/
+    )
+  })
+  it('promises no refund when blocks are given back', () => {
+    expect(
+      quoteLine({ ...quote, blocks_now: 1, blocks_to: 0, covers_now: 25, covers_to: 15 }, null)
+    ).toMatch(/Nothing is refunded/)
   })
 })

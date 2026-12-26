@@ -3,20 +3,25 @@
 import { createValidatedAction, createValidatedOrgAction } from '@/actions/utils/action-helpers'
 import { assertGroupAdmin } from '@/actions/utils/assert-group-admin'
 import {
+  approveExtraPeopleDal,
+  getExtraPeopleQuoteDal,
   listGroupKindsForOrganizationDal,
   saveGroupKindDal,
   savePlanDal,
   setBillingContactDal,
   setGroupSubscriptionDal,
+  setPeopleLimitEnabledDal,
   updateLapseSettingsDal,
 } from '@/dal/subscriptions'
 import { assertPlatformAdmin } from '@/lib/auth/org-context'
 import { UserFacingError } from '@/lib/errors'
 import {
   billingContactSchema,
+  extraPeopleSchema,
   groupKindSchema,
   kindsForOrganizationSchema,
   lapseSettingsSchema,
+  peopleLimitSchema,
   planSchema,
   setSubscriptionSchema,
 } from '@/lib/validations/subscription'
@@ -85,6 +90,43 @@ export const updateLapseSettings = createValidatedAction(
   async (supabase, actor, input) => {
     await assertPlatformAdmin(supabase)
     const result = await updateLapseSettingsDal(supabase, input, actor.user.id)
+    if (!result.success) throw new UserFacingError(result.error)
+  },
+  { revalidatePaths: ['/platform-admin/subscriptions'] }
+)
+
+const PEOPLE_ADMIN_ONLY = "Only this group's admins can change how many people it covers"
+
+/** What covering more (or fewer) people would cost, for the prompt an admin approves. */
+export const getExtraPeopleQuote = createValidatedOrgAction(
+  extraPeopleSchema,
+  async (supabase, _actor, groupId, input) => {
+    await assertGroupAdmin(supabase, groupId, PEOPLE_ADMIN_ONLY)
+    const result = await getExtraPeopleQuoteDal(supabase, groupId, input.blocks_to)
+    if (!result.success) throw new UserFacingError(result.error)
+    return result.data
+  },
+  // only reads
+  { allowWhenLapsed: true }
+)
+
+/** A group admin agrees to the cost of more people. It goes on the next bill. */
+export const approveExtraPeople = createValidatedOrgAction(
+  extraPeopleSchema,
+  async (supabase, _actor, groupId, input) => {
+    await assertGroupAdmin(supabase, groupId, PEOPLE_ADMIN_ONLY)
+    const result = await approveExtraPeopleDal(supabase, groupId, input.blocks_to)
+    if (!result.success) throw new UserFacingError(result.error)
+  },
+  { revalidatePaths: ['/admin'] }
+)
+
+/** Platform admins decide whether going past a plan's limit on people is refused. */
+export const setPeopleLimitEnabled = createValidatedAction(
+  peopleLimitSchema,
+  async (supabase, actor, input) => {
+    await assertPlatformAdmin(supabase)
+    const result = await setPeopleLimitEnabledDal(supabase, input.enabled, actor.user.id)
     if (!result.success) throw new UserFacingError(result.error)
   },
   { revalidatePaths: ['/platform-admin/subscriptions'] }

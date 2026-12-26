@@ -19,7 +19,19 @@ export const planSchema = z
     features: z.array(z.enum(FEATURE_KEYS)).max(FEATURE_KEYS.length),
     is_active: z.boolean(),
     sort_order: z.number().int().min(0).max(1000),
+    included_people: z.number().int().min(1).max(10_000).nullable(),
+    extra_block_size: z.number().int().min(1).max(1000).nullable(),
+    extra_block_cents: cents.nullable(),
   })
+  .refine(
+    (p) => {
+      const set = [p.included_people, p.extra_block_size, p.extra_block_cents].filter(
+        (v) => v != null
+      ).length
+      return set === 0 || (set === 3 && p.applies_to === 'secondary')
+    },
+    { message: 'A limit on people needs all three numbers, and only add-on plans have one.' }
+  )
   .refine(
     (p) =>
       p.applies_to === 'primary'
@@ -76,3 +88,9 @@ export const lapseSettingsSchema = z
   .refine((v) => v.lockDays >= v.readOnlyDays, {
     message: 'The lock cannot come before read-only.',
   })
+
+export const extraPeopleSchema = z.object({
+  blocks_to: z.number().int().min(0).max(100),
+})
+
+export const peopleLimitSchema = z.object({ enabled: z.boolean() })

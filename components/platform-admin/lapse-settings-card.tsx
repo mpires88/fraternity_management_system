@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation'
 import { useState, useTransition } from 'react'
-import { updateLapseSettings } from '@/actions/subscriptions.action'
+import { setPeopleLimitEnabled, updateLapseSettings } from '@/actions/subscriptions.action'
 import {
   Card,
   CardContent,
@@ -168,6 +168,83 @@ export function LapseSettingsCard({
             )}
           </div>
         </form>
+      </CardContent>
+    </Card>
+  )
+}
+
+/**
+ * Whether an add-on group is held to the people its plan covers. Off to
+ * start: until then the count is shown and nothing is refused.
+ */
+export function PeopleLimitCard({ enabled, overCount }: { enabled: boolean; overCount: number }) {
+  const router = useRouter()
+  const [error, setError] = useState('')
+  const [isPending, startTransition] = useTransition()
+
+  function toggle() {
+    setError('')
+    startTransition(async () => {
+      const result = await setPeopleLimitEnabled({ enabled: !enabled })
+      if (!result.success) {
+        setError(result.error ?? 'The setting was not saved. Please try again.')
+        return
+      }
+      router.refresh()
+    })
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <CardTitle>Limit on people</CardTitle>
+          <span
+            className={`${PA_PILL} ${enabled ? 'bg-success/15 text-success' : 'bg-muted text-muted-foreground'}`}
+          >
+            {enabled ? 'On' : 'Off'}
+          </span>
+        </div>
+        <CardDescription>
+          An add-on plan covers a number of people who hold an office or an admin role. Off to
+          start, and while it is off groups only see the count.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        <div className="flex items-start justify-between gap-4">
+          <div className="min-w-0 flex-1">
+            <p id="people-switch" className="text-sm font-medium text-foreground">
+              Hold add-on groups to their limit
+            </p>
+            <p className="mt-0.5 text-[13px] text-muted-foreground">
+              Giving one more person an office or an admin role is refused once the plan is full,
+              until an admin of that group approves the extra cost under Settings, Subscription.
+              Ordinary members are never counted.
+              {overCount > 0 &&
+                (overCount === 1
+                  ? ' 1 group is over its limit now; it keeps the people it has.'
+                  : ` ${overCount} groups are over their limit now; they keep the people they have.`)}
+            </p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={enabled}
+            aria-labelledby="people-switch"
+            onClick={toggle}
+            disabled={isPending}
+            className={`relative mt-0.5 h-5 w-9 shrink-0 rounded-full transition-colors ${enabled ? 'bg-brand' : 'bg-input'}`}
+          >
+            <span
+              className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-white transition-transform ${enabled ? 'translate-x-4' : ''}`}
+            />
+          </button>
+        </div>
+        {error && (
+          <div role="alert" className={S_ERROR}>
+            {error}
+          </div>
+        )}
       </CardContent>
     </Card>
   )
