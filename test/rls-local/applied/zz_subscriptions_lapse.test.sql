@@ -42,6 +42,25 @@ SELECT t.login('aa000000-0000-0000-0000-000000000002');
 SELECT t.ok(group_lapse(:chapter) ->> 'stage' = 'locked', 'forty-five days overdue is locked');
 ROLLBACK;
 
+BEGIN;  -- cancelled: works to the end of the paid period, then locks
+UPDATE group_subscriptions SET status = 'cancelled', plan_name = 'Complete', renews_on = :'today'::date + 20 WHERE group_id = :chapter;
+SELECT t.login('aa000000-0000-0000-0000-000000000002');
+SELECT t.ok(group_lapse(:chapter) ->> 'stage' = 'ok', 'with the switch off, a cancelled group is not limited');
+RESET ROLE;
+UPDATE platform_settings SET lapse_enabled = true;
+SELECT t.login('aa000000-0000-0000-0000-000000000002');
+SELECT t.ok(group_lapse(:chapter) ->> 'stage' = 'warning' AND group_lapse(:chapter) ->> 'reason' = 'cancelled', 'a cancelled group keeps working inside the period it paid for');
+SELECT t.ok((group_lapse(:chapter) ->> 'locks_on')::date = :'today'::date + 20, 'and is told the day it ends');
+RESET ROLE;
+UPDATE group_subscriptions SET renews_on = :'today'::date WHERE group_id = :chapter;
+SELECT t.login('aa000000-0000-0000-0000-000000000002');
+SELECT t.ok(group_lapse(:chapter) ->> 'stage' = 'locked', 'it locks on the day the period ends');
+RESET ROLE;
+UPDATE group_subscriptions SET renews_on = NULL WHERE group_id = :chapter;
+SELECT t.login('aa000000-0000-0000-0000-000000000002');
+SELECT t.ok(group_lapse(:chapter) ->> 'stage' = 'locked', 'with no period on record a cancelled group locks at once');
+ROLLBACK;
+
 BEGIN;  -- each group on its own; outsiders learn nothing
 UPDATE platform_settings SET lapse_enabled = true;
 UPDATE group_subscriptions SET status = 'past_due', past_due_since = :'today'::date - 60, plan_name = 'Add-on group' WHERE group_id = :snhc;

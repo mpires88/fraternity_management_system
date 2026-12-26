@@ -149,6 +149,9 @@ stages:
 | After a longer period (about 45 days) | Locked: members see a "subscription lapsed" page; admins reach only the Subscription section. |
 | Paid | Everything returns at once. |
 
+- **A cancelled subscription locks the group at the end of the period
+  it paid for. (owner)** Until then it works as usual and its admins
+  see the date. With no period on record it locks at once.
 - Each group lapses on its own. A housing corporation falling behind
   does not lock the chapter.
 - Data is never deleted because of a lapse.
@@ -277,7 +280,7 @@ Raised 2026-12-26; none decided.
 Steps 1 to 3 need no provider and charge nothing. Steps 1 to 3 are built on
 the branch `claude/group-subscriptions-build` (Phases 28.1 to 28.3 in
 `docs/PLAN.md`). The lapse stages are enforced in the app, not the
-database, and only "Payment overdue" triggers them. Starting offices per kind were left out of step 2.
+database. Starting offices per kind were left out of step 2.
 
 ## 14. Open questions
 

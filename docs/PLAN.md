@@ -6,6 +6,23 @@ this document wins.
 
 ## Progress
 
+- **2026-12-26 — Phase 28.3b: a cancelled subscription locks at the end
+  of its paid period.** User: "Cancelled should lock the group too",
+  then "Lock happens at the end of the billing period". Edited
+  `20261227000001` and `20261227000003` in place (neither is pushed).
+  - `set_group_subscription` keeps `renews_on` for a cancelled
+    subscription: it is the end of the period paid for ("Paid through"
+    in platform admin).
+  - `group_lapse`: cancelled reads as a warning (admins only, with the
+    date) until that day, then locked. With no date on record it locks
+    at once. Still nothing unless the switch is on. The answer carries a
+    `reason` (overdue or cancelled) so the wording does not tell a
+    cancelled group to "update billing".
+  - Read this as about cancelling. An overdue payment still goes
+    warning, read-only after 14 days, locked after 45.
+  - Checks: offline RLS suite and `npm run check` green (counts in the
+    commit). NOT checked signed in.
+
 - **2026-12-26 — Phase 28.3: what an overdue payment does, behind a
   switch that starts off — MIGRATION NOT YET PUSHED.** Step 3 of
   `docs/SUBSCRIPTIONS.md`. User: "Read-only first and then locked".

@@ -28,7 +28,7 @@ export function LapseSettingsCard({
   enabled: boolean
   readOnlyDays: number
   lockDays: number
-  /** groups marked overdue right now, which turning this on would affect */
+  /** groups marked overdue or cancelled right now, which turning this on would affect */
   overdueCount: number
 }) {
   const router = useRouter()
@@ -70,8 +70,9 @@ export function LapseSettingsCard({
           </span>
         </div>
         <CardDescription>
-          What happens to a group marked “Payment overdue”. Off to start, and while it is off the
-          status limits nothing. Each group stands on its own, and nothing is ever deleted.
+          What happens to a group marked “Payment overdue” or “Cancelled”. Off to start, and while
+          it is off the status limits nothing. Each group stands on its own, and nothing is ever
+          deleted.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -90,7 +91,8 @@ export function LapseSettingsCard({
               <p className="mt-0.5 text-[13px] text-muted-foreground">
                 First the group’s admins see a warning. Then nothing can be added or changed. Then
                 the group is locked: members see a notice, and admins reach only Settings to fix
-                billing. An emergency house issue can be reported throughout.
+                billing. An emergency house issue can be reported throughout. A group set to
+                “Cancelled” keeps working until the end of the period it paid for, then is locked.
               </p>
             </div>
             <button
@@ -146,8 +148,8 @@ export function LapseSettingsCard({
           {on && !enabled && overdueCount > 0 && (
             <p className="rounded-xl bg-warning/10 px-3.5 py-2.5 text-[13px] text-foreground">
               {overdueCount === 1
-                ? '1 group is marked overdue now and will be limited as soon as you save.'
-                : `${overdueCount} groups are marked overdue now and will be limited as soon as you save.`}
+                ? '1 group is marked overdue or cancelled now and will be limited as soon as you save.'
+                : `${overdueCount} groups are marked overdue or cancelled now and will be limited as soon as you save.`}
             </p>
           )}
           {error && (

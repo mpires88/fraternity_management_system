@@ -73,6 +73,8 @@ SELECT set_group_subscription(:snhc, :'addon', 'active', 'yearly', NULL, '2028-0
 SELECT t.ok((SELECT flat_price_cents = 5000 AND price_per_member_cents IS NULL FROM group_subscriptions WHERE group_id = :snhc), 'an add-on group takes the flat price');
 SELECT set_group_subscription(:snhc, NULL, 'complimentary', 'monthly', NULL, NULL);
 SELECT t.ok((SELECT plan_name IS NULL AND flat_price_cents IS NULL AND renews_on IS NULL FROM group_subscriptions WHERE group_id = :snhc), 'complimentary clears the plan');
+SELECT set_group_subscription(:chapter, NULL, 'cancelled', 'monthly', NULL, '2027-05-01');
+SELECT t.ok((SELECT status = 'cancelled' AND renews_on = '2027-05-01' FROM group_subscriptions WHERE group_id = :chapter), 'a cancelled subscription keeps the end of its paid period');
 SELECT t.ok(t.rows($$DELETE FROM subscription_plans$$) <= 0, 'a plan cannot be deleted, only retired');
 SELECT t.ok(t.rows($$INSERT INTO subscription_plans (name, applies_to, flat_price_cents) VALUES (' essentials ', 'secondary', 1)$$) < 0, 'two plans cannot share a name');
 SELECT t.ok(t.rows($$INSERT INTO subscription_plans (name, applies_to, flat_price_cents, price_per_member_cents) VALUES ('Both', 'primary', 1, 1)$$) < 0, 'a chapter plan cannot carry a flat price');

@@ -36,12 +36,16 @@ export function LapseBanner({
 /** What stands in for a page while the group is locked. */
 export function LapseLocked({
   groupName,
-  isAdmin,
+  explanation,
+  showBilling,
   billingHref,
   issuesHref,
 }: {
   groupName: string
-  isAdmin: boolean
+  /** why it is locked and how it gets going again */
+  explanation: string
+  /** an admin, and billing is what fixes it */
+  showBilling: boolean
   billingHref: string
   issuesHref: string
 }) {
@@ -53,14 +57,9 @@ export function LapseLocked({
       <h1 className="text-[22px] font-semibold tracking-tight text-foreground">
         {groupName} is locked
       </h1>
-      <p className="mt-2 text-sm text-muted-foreground">
-        A subscription payment is overdue.{' '}
-        {isAdmin
-          ? 'Everything comes back as soon as billing is updated. Nothing has been deleted.'
-          : 'An admin of this group needs to update billing. Everything comes back as soon as they do; nothing has been deleted.'}
-      </p>
+      <p className="mt-2 text-sm text-muted-foreground">{explanation}</p>
       <div className="mt-6 flex flex-wrap justify-center gap-2">
-        {isAdmin && (
+        {showBilling && (
           <Link
             href={billingHref}
             className="inline-flex items-center rounded-full bg-brand px-4 py-2 text-[13px] font-semibold text-brand-foreground hover:bg-brand-hover"

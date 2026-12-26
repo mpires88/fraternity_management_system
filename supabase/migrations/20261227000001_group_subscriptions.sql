@@ -246,7 +246,8 @@ BEGIN
     status = p_status,
     billing_period = p_billing_period,
     trial_ends_on = CASE WHEN p_status = 'trial' THEN p_trial_ends_on END,
-    renews_on = CASE WHEN p_status IN ('active', 'past_due') THEN p_renews_on END,
+    -- for a cancelled subscription this is the end of the period paid for
+    renews_on = CASE WHEN p_status IN ('active', 'past_due', 'cancelled') THEN p_renews_on END,
     past_due_since = CASE
       WHEN p_status <> 'past_due' THEN NULL
       ELSE COALESCE(past_due_since, group_today(p_group_id))

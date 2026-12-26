@@ -152,7 +152,9 @@ export function standingLine(
         ? `A payment for ${plan} has been overdue since ${dates.pastDueSince}.`
         : `A payment for ${plan} is overdue.`
     case 'cancelled':
-      return `${plan} was cancelled.`
+      return dates.renews
+        ? `${plan} was cancelled. It ends ${dates.renews}.`
+        : `${plan} was cancelled.`
   }
 }
 

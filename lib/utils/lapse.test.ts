@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { blocksChanges, lapseBanner, NO_LAPSE, openWhileLocked, parseLapse } from './lapse'
+import {
+  blocksChanges,
+  changesBlockedMessage,
+  lapseBanner,
+  lockedExplanation,
+  NO_LAPSE,
+  openWhileLocked,
+  parseLapse,
+} from './lapse'
 
 describe('parseLapse', () => {
   it('reads a stage and its dates', () => {
@@ -12,6 +20,7 @@ describe('parseLapse', () => {
       })
     ).toEqual({
       stage: 'read_only',
+      reason: 'overdue',
       past_due_since: '2027-03-01',
       read_only_on: '2027-03-15',
       locks_on: '2027-04-15',
@@ -67,5 +76,31 @@ describe('lapseBanner', () => {
   })
   it('says nothing when all is well', () => {
     expect(lapseBanner(NO_LAPSE, true, dates)).toBeNull()
+  })
+})
+
+describe('a cancelled subscription', () => {
+  it('reads as locked with its reason', () => {
+    expect(parseLapse({ stage: 'locked', reason: 'cancelled' })).toMatchObject({
+      stage: 'locked',
+      reason: 'cancelled',
+    })
+  })
+  it('tells admins when the paid period ends', () => {
+    const lapse = { ...NO_LAPSE, stage: 'warning' as const, reason: 'cancelled' as const }
+    expect(lapseBanner(lapse, true, { readOnlyOn: null, locksOn: 'May 1' })).toBe(
+      'The subscription was cancelled. From May 1 this group is locked.'
+    )
+    expect(lapseBanner(lapse, false, { readOnlyOn: null, locksOn: 'May 1' })).toBeNull()
+  })
+  it('does not tell anyone to update billing', () => {
+    const lapse = { ...NO_LAPSE, stage: 'locked' as const, reason: 'cancelled' as const }
+    expect(lapseBanner(lapse, true, { readOnlyOn: null, locksOn: null })).toBe(
+      'This group is locked because its subscription was cancelled.'
+    )
+    expect(lockedExplanation('cancelled', true, 'Chapter Portal')).toMatch(
+      /Get in touch with Chapter Portal/
+    )
+    expect(changesBlockedMessage('cancelled')).not.toMatch(/billing/)
   })
 })

@@ -9,11 +9,12 @@ import { LapseBanner, LapseLocked } from '@/components/subscriptions/lapse-banne
 import { getGroupContext } from '@/dal/group-context'
 import { getOrgCodeByLegacySlugsDal } from '@/dal/orgs'
 import { getGroupLapseDal } from '@/dal/subscriptions'
+import { PRODUCT_NAME } from '@/lib/constants/product'
 import { OrgProvider } from '@/lib/context/org-context'
 import { createClient, getAuthUser } from '@/lib/supabase/server'
 import { formatDay } from '@/lib/utils/dates'
 import { groupNamesFromContext } from '@/lib/utils/group-names'
-import { lapseBanner, openWhileLocked } from '@/lib/utils/lapse'
+import { lapseBanner, lockedExplanation, openWhileLocked } from '@/lib/utils/lapse'
 import { resolvePermissionsFromContext } from '@/lib/utils/resolve-permissions'
 
 /**
@@ -84,13 +85,14 @@ export default async function GroupLayout({
               <LapseBanner
                 text={banner}
                 serious={lapse.stage !== 'warning'}
-                billingHref={isAdmin ? billingHref : null}
+                billingHref={isAdmin && lapse.reason === 'overdue' ? billingHref : null}
               />
             )}
             {shut ? (
               <LapseLocked
                 groupName={groupNamesFromContext(ctx).short}
-                isAdmin={isAdmin}
+                explanation={lockedExplanation(lapse.reason, isAdmin, PRODUCT_NAME)}
+                showBilling={isAdmin && lapse.reason === 'overdue'}
                 billingHref={billingHref}
                 issuesHref={`${base}/issues`}
               />

@@ -46,6 +46,7 @@ function nextDate(row: GroupSubscriptionRow): string {
     return `Trial ends ${formatDay(row.trial_ends_on, DATE)}`
   if (row.status === 'past_due' && row.past_due_since)
     return `Overdue since ${formatDay(row.past_due_since, DATE)}`
+  if (row.status === 'cancelled' && row.renews_on) return `Ends ${formatDay(row.renews_on, DATE)}`
   if (row.renews_on) return `Renews ${formatDay(row.renews_on, DATE)}`
   return '—'
 }
@@ -91,7 +92,10 @@ export function GroupSubscriptionsManager({
         billing_period: draft.period,
         trial_ends_on: draft.status === 'trial' && draft.trialEnds ? draft.trialEnds : null,
         renews_on:
-          (draft.status === 'active' || draft.status === 'past_due') && draft.renews
+          (draft.status === 'active' ||
+            draft.status === 'past_due' ||
+            draft.status === 'cancelled') &&
+          draft.renews
             ? draft.renews
             : null,
       })
@@ -110,8 +114,8 @@ export function GroupSubscriptionsManager({
       <CardHeader>
         <CardTitle>Groups</CardTitle>
         <CardDescription>
-          Every group and what it is on. Nothing is charged yet. “Payment overdue” limits a group
-          only when Overdue payments, below, is turned on.
+          Every group and what it is on. Nothing is charged yet. “Payment overdue” or “Cancelled”
+          limits a group only when Overdue payments, below, is turned on.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -276,10 +280,12 @@ export function GroupSubscriptionsManager({
                                     />
                                   </div>
                                 )}
-                                {(draft.status === 'active' || draft.status === 'past_due') && (
+                                {(draft.status === 'active' ||
+                                  draft.status === 'past_due' ||
+                                  draft.status === 'cancelled') && (
                                   <div>
                                     <label htmlFor={`rn-${row.group_id}`} className={S_LABEL}>
-                                      Renews
+                                      {draft.status === 'cancelled' ? 'Paid through' : 'Renews'}
                                     </label>
                                     <Input
                                       id={`rn-${row.group_id}`}
@@ -293,6 +299,9 @@ export function GroupSubscriptionsManager({
                                 )}
                               </div>
                               <p className="text-[13px] text-muted-foreground">
+                                {draft.status === 'cancelled'
+                                  ? 'A cancelled group keeps working until the end of the period it paid for, then is locked if Overdue payments is on. With no date it is locked at once. '
+                                  : ''}
                                 {draft.status === 'complimentary'
                                   ? 'Complimentary removes the plan; the group is not charged.'
                                   : 'Choosing a plan gives the group that plan as it is today. Keeping it leaves the price and features the group already has.'}

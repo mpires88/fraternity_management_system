@@ -14,7 +14,7 @@ import type { DbClient } from '@/dal/types'
 import { DalError, UserFacingError } from '@/lib/errors'
 import { logger } from '@/lib/logging'
 import { createClient } from '@/lib/supabase/server'
-import { blocksChanges, CHANGES_BLOCKED_MESSAGE, type Lapse, parseLapse } from '@/lib/utils/lapse'
+import { blocksChanges, changesBlockedMessage, type Lapse, parseLapse } from '@/lib/utils/lapse'
 import { resolveRevalidateTargets } from '@/lib/utils/revalidate-targets'
 import type { ActionResult } from '@/types/actions'
 
@@ -164,7 +164,7 @@ async function resolveAuth(config: ActionConfig): Promise<ActionContext> {
   if (groupId && config.whenLapsed) {
     lapse = await readLapse(supabase, groupId)
     if (config.whenLapsed === 'block' && blocksChanges(lapse.stage)) {
-      throw new AuthError(CHANGES_BLOCKED_MESSAGE)
+      throw new AuthError(changesBlockedMessage(lapse.reason))
     }
   }
 

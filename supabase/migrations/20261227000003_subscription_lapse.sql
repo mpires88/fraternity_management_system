@@ -4,7 +4,9 @@
 -- subscription is past due goes through three stages, counted from the
 -- day it became overdue: a warning, then read-only, then locked. Each
 -- group stands on its own: a housing corporation falling behind does not
--- touch the chapter. Nothing is ever deleted.
+-- touch the chapter. A cancelled subscription locks the group at the end
+-- of the period it paid for (`renews_on`), or at once if none is recorded.
+-- Nothing is ever deleted.
 
 ALTER TABLE platform_settings
   ADD COLUMN lapse_enabled boolean NOT NULL DEFAULT false,
@@ -15,7 +17,7 @@ ALTER TABLE platform_settings
   ADD CONSTRAINT platform_settings_lapse_order CHECK (lapse_lock_days >= lapse_read_only_days);
 
 -- Where a group stands. 'ok' unless the switch is on and the group is
--- past due. Only the group's own people and platform admins get a real
+-- past due or cancelled. Only the group's own people and platform admins get a real
 -- answer; anyone else is told 'ok'.
 CREATE FUNCTION group_lapse(p_group_id uuid) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public AS $$
@@ -24,6 +26,8 @@ DECLARE
   v_read_only integer;
   v_lock integer;
   v_since date;
+  v_status text;
+  v_ends date;
   v_today date;
   v_stage text;
 BEGIN
@@ -35,9 +39,15 @@ BEGIN
   IF v_enabled IS NOT TRUE THEN
     RETURN jsonb_build_object('stage', 'ok');
   END IF;
-  SELECT past_due_since INTO v_since FROM group_subscriptions
-   WHERE group_id = p_group_id AND status = 'past_due';
-  IF v_since IS NULL THEN
+  SELECT status, past_due_since, renews_on INTO v_status, v_since, v_ends
+    FROM group_subscriptions WHERE group_id = p_group_id;
+  IF v_status = 'cancelled' THEN
+    IF v_ends IS NOT NULL AND group_today(p_group_id) < v_ends THEN
+      RETURN jsonb_build_object('stage', 'warning', 'reason', 'cancelled', 'locks_on', v_ends);
+    END IF;
+    RETURN jsonb_build_object('stage', 'locked', 'reason', 'cancelled');
+  END IF;
+  IF v_status IS DISTINCT FROM 'past_due' OR v_since IS NULL THEN
     RETURN jsonb_build_object('stage', 'ok');
   END IF;
   v_today := group_today(p_group_id);
@@ -48,6 +58,7 @@ BEGIN
   END;
   RETURN jsonb_build_object(
     'stage', v_stage,
+    'reason', 'overdue',
     'past_due_since', v_since,
     'read_only_on', v_since + v_read_only,
     'locks_on', v_since + v_lock

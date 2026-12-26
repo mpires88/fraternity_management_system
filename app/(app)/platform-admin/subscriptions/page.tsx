@@ -25,7 +25,9 @@ export default async function SubscriptionsPage() {
         enabled={lapse.enabled}
         readOnlyDays={lapse.readOnlyDays}
         lockDays={lapse.lockDays}
-        overdueCount={rows.filter((r) => r.status === 'past_due').length}
+        overdueCount={
+          rows.filter((r) => r.status === 'past_due' || r.status === 'cancelled').length
+        }
       />
     </div>
   )
