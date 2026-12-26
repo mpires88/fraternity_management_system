@@ -6,6 +6,50 @@ this document wins.
 
 ## Progress
 
+- **2026-12-25 — Phase 26 screens walked through signed in on the LOCAL
+  database; one fault fixed, one gap found and left for the owner** (user
+  "yes"). Made-up people and data only.
+  - **Fixed: the semester report counted events still ahead as "held".**
+    `get_term_report` now counts only events that have started. Edited in
+    `20261225000004_term_report.sql`, which is in no production database;
+    re-applied locally; one offline test added.
+  - **GAP, not fixed: a platform admin who is not a member of the group
+    gets empty screens.** The report says "No term to report on yet",
+    History says "No history recorded yet", and the Add past officers
+    window has no terms, offices or people to pick. The database
+    functions allow a platform admin; the pages read terms, offices,
+    roster and awards through the member-only rules, which return
+    nothing. The same is true of Members and Officers on `main`, so this
+    is how the app treats non-member platform admins everywhere, not a
+    Phase 26 regression. A platform admin who is also a member is fine.
+    Needs a decision on how platform admins should read a group.
+  - Seen working: On campus card (add, end-before-start refused, edit,
+    remove offered); My standing, and a member's standing for an admin;
+    award names (duplicate refused, national marked), giving to a member
+    and to the group, duplicate refused, recipient notified, Awards panel
+    on the profile; "Who can give awards": the Secretary ticked, and a
+    member holding that office then sees Give an award and Award names
+    but not the setting; transition notes: the President writes and
+    saves, the Secretary sees only their own office, an admin reads all
+    and cannot edit; semester report for the running and an earlier
+    term, checked against the database; History with Add past officers
+    (running term refused, duplicate refused, future year blocked) and
+    remove on ended terms only.
+  - Access: a plain member gets "not found" for the report and for
+    another member's standing, and sees History and Awards without the
+    admin buttons. An outsider gets "not found" everywhere.
+  - Smaller notes: removing a past officer asks with the browser's own
+    confirm box, unlike the app's other confirmations; a past term
+    created by "An earlier semester…" stays in the term pickers after
+    its last entry is removed; someone entered as a past officer can
+    read that office's transition notes (as designed: "has held the
+    office"); a Fall report lists awards of both calendar years it spans.
+  - Not checked: Print, retiring an award name, removing an award, the
+    two-holders-share-a-note case, a note locking after the handover
+    period, phone width.
+  - Checks: `npm run check` 684 tests; offline suite 1232 passed, 0
+    failed, both modes. Not in production; not pushed.
+
 - **2026-12-25 — Phase 26 branch pulled down; `main` merged in (Phase 25
   walkthrough fixes); its five migrations (`20261225000001`–`05`) applied
   to the LOCAL database only; types regenerated.** No renumbering

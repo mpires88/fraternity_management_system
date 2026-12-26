@@ -174,6 +174,8 @@ BEGIN
       ) x), '[]'::jsonb),
 
     -- Events of the term by category, with attendance where it was taken.
+    -- Only events that have started: while the term runs, the ones still
+    -- ahead have not been held.
     'events', coalesce((
       SELECT jsonb_agg(to_jsonb(x) ORDER BY x.events DESC, x.category)
       FROM (
@@ -187,6 +189,7 @@ BEGIN
                   WHERE ea.event_id = ev.id AND ea.status = 'present') AS present
           FROM events ev
           WHERE ev.group_id = p_group_id
+            AND ev.starts_at <= now()
             AND (ev.term_id = p_term_id
                  OR (ev.term_id IS NULL
                      AND ev.starts_at::date BETWEEN v_term.starts_on AND v_term.ends_on))
