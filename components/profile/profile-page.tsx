@@ -1,12 +1,15 @@
 'use client'
 
 import { GraduationCap, Hash, Mail, Phone, Shield, User } from 'lucide-react'
-import { useRouter } from 'next/navigation'
+import Link from 'next/link'
+import { usePathname, useRouter } from 'next/navigation'
 import { type ReactNode, useId, useState, useTransition } from 'react'
 import { updateProfile } from '@/actions/profile/update-profile.action'
+import { AwardsPanel } from '@/components/awards/awards-panel'
 import { PILL, PILL_BRAND, PILL_QUIET } from '@/components/home/pill-styles'
 import { ERROR_BANNER, Panel, RolePill, StatusPill, TAG } from '@/components/members/member-styles'
 import { AddressCard } from '@/components/profile/address-card'
+import { CampusCard } from '@/components/profile/campus-card'
 import { ChangeRequestDialog } from '@/components/profile/change-request-dialog'
 import { EmailChoices } from '@/components/profile/email-choices'
 import { ProfilePhotoUpload } from '@/components/profile/profile-photo-upload'
@@ -15,6 +18,8 @@ import { FIELD_INPUT } from '@/components/ui/form-dialog'
 import type { ChangeRequest } from '@/dal/change-requests'
 import type { PersonProfile } from '@/dal/person-profile'
 import type { PersonAddresses } from '@/lib/utils/addresses'
+import type { Award } from '@/lib/utils/awards'
+import type { CampusActivity } from '@/lib/utils/campus-activities'
 import { formatDay } from '@/lib/utils/dates'
 
 const FULL_DATE: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric', year: 'numeric' }
@@ -28,11 +33,18 @@ export function ProfilePage({
   groupId,
   changeRequests,
   addresses,
+  activities,
+  awards,
+  today,
 }: {
   profile: PersonProfile
   groupId: string
   changeRequests: ChangeRequest[]
   addresses: PersonAddresses
+  activities: CampusActivity[]
+  awards: Award[]
+  /** YYYY-MM-DD in the viewer's zone */
+  today: string
 }) {
   const [crDialog, setCrDialog] = useState<Request | null>(null)
   const [error, setError] = useState('')
@@ -42,6 +54,7 @@ export function ProfilePage({
   )
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
+  const pathname = usePathname()
 
   function save(fields: Record<string, unknown>) {
     setError('')
@@ -73,6 +86,9 @@ export function ProfilePage({
         <p className="text-sm text-muted-foreground mt-1">
           What the people in your groups see about you. Some of it you can change yourself.
         </p>
+        <Link href={`${pathname}/standing`} className={`${PILL} ${PILL_QUIET} mt-3`}>
+          My standing
+        </Link>
       </div>
 
       <div className="mb-6 flex flex-wrap items-center gap-5 rounded-2xl border border-border bg-card p-6">
@@ -162,6 +178,10 @@ export function ProfilePage({
               />
             </div>
           </Panel>
+
+          <AwardsPanel awards={awards} />
+
+          <CampusCard activities={activities} editable today={today} />
 
           <AddressCard personId={profile.id} addresses={addresses} editable />
 

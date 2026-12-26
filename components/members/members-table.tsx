@@ -1,6 +1,16 @@
 'use client'
 
-import { ArrowDown, ArrowUp, ArrowUpDown, GitBranch, Inbox, Mail, Search, Send } from 'lucide-react'
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  Award,
+  GitBranch,
+  Inbox,
+  Mail,
+  Search,
+  Send,
+} from 'lucide-react'
 import Link from 'next/link'
 import { useMemo, useState } from 'react'
 import { PILL, PILL_QUIET } from '@/components/home/pill-styles'
@@ -142,6 +152,10 @@ export function MembersTable({
           <Link href={`${base}/members/family-lines`} className={`${PILL} ${PILL_QUIET} gap-1.5`}>
             <GitBranch size={14} aria-hidden="true" />
             Family lines
+          </Link>
+          <Link href={`${base}/members/awards`} className={`${PILL} ${PILL_QUIET} gap-1.5`}>
+            <Award size={14} aria-hidden="true" />
+            Awards
           </Link>
           {canInvite && (
             <Link href={`${base}/members/requests`} className={`${PILL} ${PILL_QUIET} gap-1.5`}>

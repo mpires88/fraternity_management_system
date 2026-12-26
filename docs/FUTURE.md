@@ -34,28 +34,38 @@ platform email switches). One idea is left:
 
 Mostly new lists attached to a person; little risk to what exists.
 
-- **Campus leadership positions.** *Small.* Track the positions members
+- **Campus leadership positions.** *Built (Phase 26.1): the "On campus"
+  card on the profile; what follows is the original note.* *Small.* Track the positions members
   hold outside the chapter, such as club president or class secretary:
   the organization, the title and the terms held. Open questions:
   whether members enter their own or an officer does, whether an entry
   needs confirming, and where it shows (profile, semester report,
   national).
-- **Awards.** *Small.* Track awards given by the chapter or by national:
+- **Awards.** *Built (Phase 26.2): Members → Awards; what follows is the
+  original note.* *Small.* Track awards given by the chapter or by national:
   the award, who gave it, who received it (a member or the chapter
   itself) and the year. Open questions: who records them, whether each
   chapter keeps its own list of award names, and where they show
   (profile, chapter history, semester report).
-- **Officer transition notes.** *Small.* A handover document each
+- **Officer transition notes.** *Built (Phase 26.3): Officers →
+  Transition notes.* *Small.* A handover document each
   officer leaves for their successor.
-- **Member standing page.** *Medium.* A member's own history of
+- **Member standing page.** *Built (Phase 26.4): My profile → My
+  standing.* *Medium.* A member's own history of
   requirements, excuses and review decisions across semesters.
-- **Chapter history.** *Medium.* Composites, family trees by line, past
+- **Chapter history.** *Built (Phase 26.6) without composites: Officers →
+  Past officers.* *Medium.* Composites, family trees by line, past
   officers.
-- **Semester report.** *Medium.* One page per term with attendance,
+- **Semester report.** *Built (Phase 26.5): Officers → Semester
+  report.* *Medium.* One page per term with attendance,
   requirements, budget and service hours, for national or the housing
   corporation. Gets better as the lists above exist.
-- **Scholarship tracking.** *Medium.* GPA requirements and study hours.
-  The work is mostly in the privacy rules.
+- **Scholarship tracking.** *Excluded for now (owner, 2026-12-24).*
+  *Medium.* GPA requirements and study hours. The work is mostly in the
+  privacy rules: grades are the most sensitive data the site would hold.
+  Until then a chapter can use a requirement run by the scholarship
+  chair ("Meet the 3.0 minimum"), which records met or not met and
+  never the number.
 - **Alumni directory and outreach.** *Medium.* Searchable alumni; settle
   the phone-number privacy decision first (chapter members do not see
   alumni phone numbers for now).

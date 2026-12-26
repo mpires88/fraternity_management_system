@@ -6,6 +6,268 @@ this document wins.
 
 ## Progress
 
+- **2026-12-25 — Phase 26 screens walked through signed in on the LOCAL
+  database; one fault fixed, one gap found and left for the owner** (user
+  "yes"). Made-up people and data only.
+  - **Fixed: the semester report counted events still ahead as "held".**
+    `get_term_report` now counts only events that have started. Edited in
+    `20261225000004_term_report.sql`, which is in no production database;
+    re-applied locally; one offline test added.
+  - **GAP, not fixed: a platform admin who is not a member of the group
+    gets empty screens.** The report says "No term to report on yet",
+    History says "No history recorded yet", and the Add past officers
+    window has no terms, offices or people to pick. The database
+    functions allow a platform admin; the pages read terms, offices,
+    roster and awards through the member-only rules, which return
+    nothing. The same is true of Members and Officers on `main`, so this
+    is how the app treats non-member platform admins everywhere, not a
+    Phase 26 regression. A platform admin who is also a member is fine.
+    Needs a decision on how platform admins should read a group.
+  - Seen working: On campus card (add, end-before-start refused, edit,
+    remove offered); My standing, and a member's standing for an admin;
+    award names (duplicate refused, national marked), giving to a member
+    and to the group, duplicate refused, recipient notified, Awards panel
+    on the profile; "Who can give awards": the Secretary ticked, and a
+    member holding that office then sees Give an award and Award names
+    but not the setting; transition notes: the President writes and
+    saves, the Secretary sees only their own office, an admin reads all
+    and cannot edit; semester report for the running and an earlier
+    term, checked against the database; History with Add past officers
+    (running term refused, duplicate refused, future year blocked) and
+    remove on ended terms only.
+  - Access: a plain member gets "not found" for the report and for
+    another member's standing, and sees History and Awards without the
+    admin buttons. An outsider gets "not found" everywhere.
+  - Smaller notes: removing a past officer asks with the browser's own
+    confirm box, unlike the app's other confirmations; a past term
+    created by "An earlier semester…" stays in the term pickers after
+    its last entry is removed; someone entered as a past officer can
+    read that office's transition notes (as designed: "has held the
+    office"); a Fall report lists awards of both calendar years it spans.
+  - Not checked: Print, retiring an award name, removing an award, the
+    two-holders-share-a-note case, a note locking after the handover
+    period, phone width.
+  - Checks: `npm run check` 684 tests; offline suite 1232 passed, 0
+    failed, both modes. Not in production; not pushed.
+
+- **2026-12-25 — Phase 26 branch pulled down; `main` merged in (Phase 25
+  walkthrough fixes); its five migrations (`20261225000001`–`05`) applied
+  to the LOCAL database only; types regenerated.** No renumbering
+  needed: production ends at `20261224000004`. The only merge conflict
+  was this ledger; both sets of entries are kept.
+  - `lib/supabase/types.ts` had not been regenerated on this branch; it
+    now matches the local database.
+  - Public key: none of the fifteen functions the five migrations create
+    is executable by `anon` (confirmed locally); the five trigger
+    functions are closed to signed-in callers too.
+  - Checks: `npm run check` 684 tests; `npm run test:rls` 45. Offline
+    suite not re-run here. Not in production. Not looked at signed in.
+
+- **2026-12-24 — Phase 26.6b: admins add officers of earlier semesters —
+  MIGRATION NOT YET PUSHED.** User: "Chapter and platform admin should be
+  able to add officers from previous semesters. Everyone can see the
+  history."
+  - `20261225000005_past_officers.sql`: `can_edit_group_history(group)`
+    (group admin or platform admin), `add_past_term(group, definition,
+    year)` (finds or creates a completed term from the group's term
+    definition), `add_past_officer(...)`, `remove_past_officer(id)`.
+    Functions rather than table policies because a platform admin is not
+    a member of the group.
+  - Safety: these only write to a term that has ended, and set
+    `term_end` to the day after it ended, so a past entry never gives
+    officer access today (tested against `get_my_position_ids()`). A
+    sitting officer cannot be removed this way; that stays in Settings.
+  - The person must be on the group's roster (any membership, alumni
+    included). Someone with no profile cannot be entered yet.
+  - Screen: "Add past officers" on `/history` for admins (pick a past
+    term or "An earlier semester…" with term + year; the window stays
+    open to enter several), and a small remove beside entries of terms
+    that are over. Members see neither.
+  - Checks: offline RLS suite 1231/1231 (15 new); `npm run check` green;
+    preview walkthrough. NOT checked: signed in; whether a platform
+    admin who is not a member can open the group's page and read its
+    terms, offices and roster for the window.
+
+- **2026-12-24 — Phase 26.6: chapter history.** No migration: a new view
+  of the officer assignments and awards already recorded.
+  - Screen: `/history` (`components/history/chapter-history.tsx`),
+    reached from Officers → "Past officers" and from the Awards page.
+    One card per year, newest first: the officers of each term that
+    began that year (acting holders marked), then the year's awards,
+    with links to Family lines and Awards.
+  - Open to every member of the group, like the Officers and Awards
+    pages it is built from. Names link to profiles only for someone who
+    may open the roster.
+  - Not built: composites (photos need storage and a viewing path), and
+    entering officers for terms from before the group used the site.
+  - This closes FUTURE.md group 2 except the two items on hold
+    (scholarship tracking, alumni directory).
+  - Checks: `npm run check` green (4 new unit tests); sample-data
+    screenshots, desktop and phone. NOT checked: signed in, so the
+    officer query has not run against real rows.
+
+- **2026-12-24 — Phase 26.5c: the semester report shows the members of
+  that term — MIGRATION NOT YET PUSHED.** User: "If you change the year
+  it should show the active members at that time and so awards at that
+  time should be shown even if the brother is now an alumnus."
+  - `group_memberships` keeps only today's status, so a past term's
+    roster could not be known. Added `membership_status_history` and a
+    trigger on `group_memberships` (same migration,
+    `20261225000004_term_report.sql`, not pushed before): every change
+    of status or end of a membership is kept from the day the migration
+    runs. Readable by the group's admins; written only by the trigger.
+  - The report reads the roster on the term's last day (today while the
+    term runs). Alumni and expelled members are not counted, but someone
+    who became an alumnus later still counts in a term when he was a
+    member. Awards were already listed whatever the recipient's status
+    is now.
+  - Nothing is known from before the migration runs. A term that ended
+    earlier says the roster was not recorded and gives the number of
+    people who had requirements that term.
+  - OPEN (user will come back to it): whether "Away" counts as a current
+    member. Statuses come from the national, and some may not have Away.
+    For now every status except alumni and expelled is counted and shown
+    on its own line.
+  - Checks: offline RLS suite 1216/1216 (6 new); `npm run check` green;
+    sample-data screenshots. NOT checked: signed in; the backfill on the
+    real roster.
+
+- **2026-12-24 — Phase 26.5b: the semester report counts current
+  members only.** User: "The semester report should only talk about
+  active members in the chapter not alumni". The members section of
+  `get_term_report` now leaves out the `alumni`, `alumni_brother` and
+  `expelled` statuses, and the screen says "Current members". Edited in
+  `20261225000004_term_report.sql`, which has not been pushed. Awards
+  still list an alumnus who received one. Checks: offline RLS suite 1210/1210
+  (1 new); `npm run check` green. NOT checked: signed in.
+
+- **2026-12-24 — Phase 26.5: semester report — MIGRATION NOT YET
+  PUSHED.** `supabase/migrations/20261225000004_term_report.sql`
+  (`can_view_term_report`, `get_term_report`).
+  - Who sees it (user: "Reports viewable by platform admin, chapter
+    admin, and chapter president"): the group's admins, its presiding
+    officer and platform admins. The president and platform admins
+    cannot read every underlying row themselves, so the report is built
+    in one database function that returns totals and titles only, never
+    one member's record. Anyone else gets "not found".
+  - Screen: Officers → Semester report (`/reports?term=…`,
+    `components/reports/term-report-view.tsx`), with a term picker and a
+    Print button. Sections: requirements (assigned, finished, excused,
+    not finished, share settled; what was logged per unit, such as
+    service hours; review cases), events by category with average
+    attendance, money (approved budget, spent, left, waiting), members
+    by status, the term's officers, and the awards of those years.
+  - Known limits: "Members today" is the roster now, not as it was in
+    the term; events with no term set are placed by their date; awards
+    are matched by calendar year; no PDF file, the browser's Print is
+    the export.
+  - Checks: offline RLS suite 1207/1207 (13 new); `npm run check` green
+    (7 new unit tests); sample-data screenshots. NOT checked: signed in,
+    including whether a platform admin who is not a member of the group
+    can open the group's address and list its terms.
+
+- **2026-12-24 — Phase 26.4: member standing page.** No migration: a
+  new view of what requirements and the review committee already record.
+  - Who sees it (user: "Member and chapter admins"): the member at
+    My profile → My standing (`/profile/standing`); a group admin at a
+    member's profile → Standing (`/members/[id]/standing`). Anyone else
+    gets "not found". The existing RLS on assignments and review cases
+    gives the same answer.
+  - What it shows, per term, newest first: each requirement as finished,
+    excused (with the recorded reason), waiting for an officer, in
+    progress, or not finished; a count line; and any review case with
+    its decisions (`lib/utils/standing.ts`,
+    `components/standing/standing-view.tsx`, `dal/standing.ts`).
+    Something still owed is "in progress" until its due date, or the end
+    of its term when it has none, has passed.
+  - Not shown: voided assignments (someone who left mid-term), and
+    requests for an excuse that were declined or withdrawn.
+  - Checks: `npm run check` green (5 new unit tests); sample-data
+    screenshots. NOT checked: signed in, so the two queries have not
+    run against real rows.
+
+- **2026-12-24 — Phase 26.3: officer transition notes — MIGRATION NOT
+  YET PUSHED.**
+  `supabase/migrations/20261225000003_office_transition_notes.sql`
+  (`office_transition_notes`, one per office per term;
+  `can_write_transition_note`, `can_read_transition_notes`,
+  `get_my_transition_offices`).
+  - Write: whoever holds the office for that term; two holders share the
+    one note. It locks when their access ends, which is the end of the
+    handover period (user: "Only up to the end of the transition grace
+    period"). `position_assignments.term_end` already carries that date.
+  - Read: everyone who holds or has held the office, and the group's
+    admins. Admins do not edit a note, and nobody deletes one.
+  - Screen: Officers → Transition notes (`/officers/notes`,
+    `components/officers/transition-notes.tsx`). Each office shows the
+    note being written, with a line saying later holders and admins will
+    read it and when it locks, then the notes from earlier terms.
+  - Checks: offline RLS suite 1194/1194 (14 new); `npm run check` green
+    (3 new unit tests); sample-data screenshots. NOT checked: signed in.
+
+- **2026-12-24 — Phase 26.2b: the recipient is told about an award.**
+  User: "Yes". `giveAward` now sends the member a notification ("You
+  were given an award: … (year)") that opens Members → Awards
+  (`notifyAwardGiven`, service-role client, addressed to the recipient's
+  group). None when the award goes to the group itself or the giver
+  records their own. No migration. Checks: `npm run check` green. NOT
+  checked: signed in.
+
+- **2026-12-24 — Phase 26.2: awards — MIGRATION NOT YET PUSHED.**
+  `supabase/migrations/20261225000002_awards.sql`: `award_types` (the
+  group's own list of names, each from the group or from national; a
+  name can be retired), `awards` (name, year, optional note, a member or
+  the group itself), `positions.can_give_awards`,
+  `get_my_award_group_ids()`.
+  - Who gives awards: admins and the presiding officer always; plus the
+    holders of the offices an admin ticks under "Who can give awards"
+    (user: "Offices"). The same people keep the list of award names.
+    Everyone in the group reads awards.
+  - Screens: Members → Awards (`/members/awards`), by year, with "Give
+    an award", "Award names" and, for admins, "Who can give awards"
+    (`components/awards/awards-page.tsx`); an "Awards" panel on My
+    profile and on a member's profile, hidden when empty.
+  - Rules in the database: one of each award per recipient per year; the
+    award name and the recipient must belong to the same group (any
+    membership counts, so alumni can receive one); rows cannot move
+    between groups.
+  - Not built: editing an award after it is given (remove and give
+    again), and a notification to the recipient.
+  - Checks: offline RLS suite 1180/1180 (16 new); `npm run check` green
+    (5 new unit tests); sample-data screenshots, desktop and phone. NOT
+    checked: signed in.
+
+- **2026-12-24 — Phase 26.1: campus involvement on the profile —
+  MIGRATION NOT YET PUSHED.** First step of FUTURE.md group 2 (member
+  records and recognition), on branch `claude/member-records` (cut from
+  `claude/sign-in-and-email`, which is not merged yet).
+  `supabase/migrations/20261225000001_person_activities.sql`
+  (`person_activities`: organization, optional position, start month, end
+  month or still involved).
+  - User's decisions for group 2: campus entries have date ranges and
+    also cover organizations a member is only part of ("chess club fall
+    2024 to spring 2026"); members enter their own, no confirmation, the
+    whole chapter can see them. Awards: chapter admins and the president
+    assign them, with a setting to let others; each chapter keeps its own
+    list of award names; national awards are entered by the chapter for
+    now; the chapter itself can receive one. Transition notes: a new
+    note each term, kept as a history that later holders and admins can
+    read, with a line telling the writer so. Reports: viewable by
+    platform admins, chapter admins and the chapter president.
+    Scholarship tracking and the alumni directory: hold.
+  - Built: "On campus" card on My profile (add, edit, remove) and, read
+    only, on a member's profile (`components/profile/campus-card.tsx`).
+    Dates are a month and a year, shown as "Sep 2024 – May 2026" or
+    "– now"; not tied to chapter terms, because a person's entries can
+    predate the chapter's terms and belong to the person, not a group.
+  - Rules: anyone who can see the person reads the list; the person
+    writes their own. The database also lets an admin who may edit the
+    profile correct an entry, but there is no screen for that yet.
+  - Checks: offline RLS suite 1164/1164 (12 new); `npm run check` green
+    (6 new unit tests); sample-data screenshots. NOT checked: signed in.
+  - Next in this group: 26.2 awards, 26.3 officer transition notes, 26.4
+    member standing page, then the semester report and chapter history.
+
 - **2026-12-25 — Phase 25 screens walked through signed in on the LOCAL
   database; three faults found and fixed** (user "yes"). Made-up people
   only; no email service is connected locally, so nothing was sent.

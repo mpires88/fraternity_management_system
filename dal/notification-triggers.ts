@@ -855,3 +855,31 @@ export async function notifyRecoveryLinkMade(
     }))
   )
 }
+
+/**
+ * Tells a member they were given an award (Phase 26.2b). Sent with the
+ * service-role client: the giver cannot write someone else's notification.
+ */
+export async function notifyAwardGiven(
+  admin: DbClient,
+  groupId: string,
+  personId: string,
+  awardTypeId: string,
+  year: number
+) {
+  const { data } = await (admin as unknown as { from: (t: string) => ReturnType<DbClient['from']> })
+    .from('award_types')
+    .select('name')
+    .eq('id', awardTypeId)
+    .eq('group_id', groupId)
+    .maybeSingle()
+  const name = (data as { name?: string } | null)?.name
+  if (!name) return
+  await insertNotifications(admin, {
+    person_id: personId,
+    group_id: groupId,
+    type: NOTIFICATION_TYPES.AWARD_GIVEN,
+    title: `You were given an award: ${name} (${year})`,
+    href: await resolveHref(admin, groupId, '/members/awards'),
+  })
+}
