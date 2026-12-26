@@ -36,21 +36,20 @@ Decided 2026-12-26. Not built: today every add-on is one flat price
 with no limit.
 
 - **The price follows what the group can do and see, not its name.
-  (owner)** "An oversight group is more than an advisory group." Three
-  add-on plans to start, each an ordinary plan a platform admin can
+  (owner)** "An oversight group is more than an advisory group." Two
+  add-on plans to start, a third later, each an ordinary plan a platform admin can
   edit, and each kind of group (section 5) points at one:
 
   | Plan | For | What it gets |
   |---|---|---|
   | Advisory | Advisory boards | Its own events, documents, polls and minutes; a limited view of the chapter |
   | Oversight | Housing corporations | All of that, plus housing, issues, budget, and a view of the chapter's finances and members |
-  | Alumni | Alumni chapters | Its own rule, apart from the other two **(owner)**. Not yet worked out |
+  | Alumni | Alumni chapters | Not offered yet: see "Alumni chapters" below |
 
 - **Each plan includes a number of people; more cost extra. (owner)**
-- **Who counts: people who can sign in and act. (owner)** Not everyone
-  on the group's list. The working definition, to confirm: a person
-  with a current membership whose role lets them add or change things.
-  Someone who can only look does not count.
+- **Who counts: people who can sign in and act. (owner)** That means
+  holding an office or an admin role in the group. Everyone else on
+  the group's list is free, however long the list.
 - **Extra people are sold in blocks** (say 15 included, then a fixed
   amount per further 10), so a bill does not move with every person.
   A suggestion, not yet confirmed by the owner.
@@ -71,10 +70,20 @@ with no limit.
 - Consequences to build with it: only a group admin (or platform admin)
   can make the approval; the approval is recorded (who, when, what
   price).
-- **Alumni chapters** are the hard case: possibly hundreds of people,
-  most signing in once a year, and their presence is what makes
-  donations worth having later. "Who can act" already keeps the passive
-  list free; what the plan includes and costs is open.
+- **Alumni chapters: no plan of their own until donations exist.
+  (owner, 2026-12-26)** "We'll have to think through what an alumni
+  account would be for without a donation section."
+  - Today an alumni chapter could use events, meetings and minutes,
+    polls, documents, officers and history: the same as an advisory
+    board, and of use mainly to its officers.
+  - What would draw ordinary alumni is all parked: donations and
+    campaigns, the alumni directory, announcements (`docs/FUTURE.md`).
+  - So for now an alumni chapter goes on the Advisory plan and only
+    its officers count toward the limit.
+  - The alumni list stays free. Alumni keeping their contact details
+    current is what donations will run on later.
+  - Create the Alumni plan when donations are built; its price can then
+    follow what it earns (a flat fee plus the 0.75% on gifts).
 
 ## 3. Tiers
 
@@ -342,7 +351,7 @@ database. Starting offices per kind were left out of step 2.
 6. Stripe confirmed as the provider?
 7. Final tier names and prices; add-on price per plan, people
    included, and the price of a block of extra people.
-8. Exactly which roles count as "can sign in and act".
-9. What the Alumni plan includes, how many people, and its price.
+8. (Settled: an office or admin role counts; see section 2a.)
+9. (Deferred until donations are built: the Alumni plan.)
 10. (Settled: see section 2a. No money back mid-period; the lower
     price starts with the next period.)
