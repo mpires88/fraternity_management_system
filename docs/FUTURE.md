@@ -92,6 +92,17 @@ Mostly new lists attached to a person; little risk to what exists.
   collection, and how it ties to the existing housing and room pages.
   Without rent collection this is medium.
 
+- **Outside repair contacts.** *Small to medium.* An outside
+  organisation (for this chapter, FCI) has a person who handles
+  emergency repairs, so they should be told when a house issue needs a
+  repair. Each chapter lists its outside contacts and which urgencies
+  reach them; the notice goes by email with the issue's details. Open
+  questions: whether the contact only receives notices or can also
+  update the issue, and whether a vendor serving many chapters should
+  later get its own sign-in with access each chapter grants area by
+  area. Not an add-on group and not a subscriber
+  (`docs/SUBSCRIPTIONS.md` §12).
+
 ## 5. Governance and administration
 
 - **Audit log for admins.** *Medium.* Who changed what in settings,
@@ -124,7 +135,8 @@ bookkeeping. Choosing the provider once would serve all of them.
   questions: who receives the money (chapter, housing corporation or a
   foundation), which payment provider, tax receipts, and whether donors
   are shown.
-- **Pricing tiers and monetization.** *Large.* A way for Chapter Portal
+- **Pricing tiers and monetization.** *Large.* **Planned in
+  `docs/SUBSCRIPTIONS.md` (2026-12-26); not built.** A way for Chapter Portal
   itself to earn money: plans a chapter subscribes to, with features
   switched on or off by plan, billing, and a platform admin view of who
   is on what. Other possible sources: a small fee on money that moves
