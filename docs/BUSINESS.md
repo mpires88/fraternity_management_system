@@ -242,8 +242,7 @@ Rollout in three waves, not all at once:
 | Weeks 6 to 9 | Reimbursements and budget, house issues, housing corporation oversight | Treasurer, house managers, alumni board |
 | Weeks 10 to 15 | Steady use, no new features; awards, semester report and transition notes at handover | Everyone |
 
-Whether the housing corporation joins in the third wave is not yet
-decided by the owner (recommended: yes).
+The housing corporation joins in the third wave (owner, 2026-12-26).
 
 What to measure:
 
@@ -276,7 +275,6 @@ To have by May:
 
 - Ask the chapter's treasurer what it pays today, and to whom.
 - Settle the two lower tier prices and the housing corporation price.
-- Decide whether the housing corporation joins the proof semester.
 - Plan the pitch to other MIT chapters.
 - Confirm the payment provider and the three open checks above.
 
