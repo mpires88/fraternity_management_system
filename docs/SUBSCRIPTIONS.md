@@ -149,6 +149,8 @@ stages:
 | After a longer period (about 45 days) | Locked: members see a "subscription lapsed" page; admins reach only the Subscription section. |
 | Paid | Everything returns at once. |
 
+- **An overdue payment keeps the 14 and 45 days; it does not wait for
+  the end of the billing period. (owner, 2026-12-26)**
 - **A cancelled subscription locks the group at the end of the period
   it paid for. (owner)** Until then it works as usual and its admins
   see the date. With no period on record it locks at once.
