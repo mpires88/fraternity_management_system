@@ -33,11 +33,9 @@ payment provider and nothing else.
 ## 2a. Add-on pricing: by what the group does, with a limit on people
 
 Decided 2026-12-26. Built as Phase 28.4 (`docs/PLAN.md`), with the limit
-behind a platform switch that starts off. One difference from what is
-written below: the admin is not prompted in the moment. The role is
-refused with a pointer to Settings, Subscription, where the cost is
-approved; then the role is given again. Extras are sold in blocks of 10
-at placeholder prices.
+behind a platform switch that starts off. The admin is prompted where
+the role is given (Phase 28.5) and can also approve under Settings,
+Subscription. Extras are sold in blocks of 10 at placeholder prices.
 
 - **The price follows what the group can do and see, not its name.
   (owner)** "An oversight group is more than an advisory group." Two

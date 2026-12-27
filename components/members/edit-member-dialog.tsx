@@ -6,6 +6,7 @@ import { updateMember } from '@/actions/members/update-member.action'
 import { getUnfinishedItems } from '@/actions/requirements/readiness.action'
 import { PILL, PILL_BRAND, PILL_QUIET } from '@/components/home/pill-styles'
 import { EmailChoices } from '@/components/profile/email-choices'
+import { usePeopleLimitPrompt } from '@/components/subscriptions/people-limit-prompt'
 import { FIELD_INPUT, FIELD_LABEL, FormDialog } from '@/components/ui/form-dialog'
 import type { PersonProfile } from '@/dal/person-profile'
 import { type UnfinishedItem, unfinishedHeadline, warningName } from '@/lib/utils/readiness'
@@ -24,6 +25,7 @@ export function EditMemberDialog({
 }) {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
+  const { guard, prompt } = usePeopleLimitPrompt()
   const [error, setError] = useState('')
 
   const [form, setForm] = useState({
@@ -78,29 +80,31 @@ export function EditMemberDialog({
     e.preventDefault()
     setError('')
     startTransition(async () => {
-      const result = await updateMember({
-        personId: profile.id,
-        full_name: form.full_name,
-        first_name: form.first_name || null,
-        last_name: form.last_name || null,
-        preferred_name: form.preferred_name || null,
-        nickname: form.nickname || null,
-        phone: form.phone || null,
-        personal_email: form.personal_email || null,
-        // With no personal email there is nothing to say about it
-        ...(form.personal_email
-          ? emailChoice
-          : {
-              ...emailChoice,
-              personal_email_inactive: false,
-              primary_email:
-                emailChoice.primary_email === 'personal' ? null : emailChoice.primary_email,
-            }),
-        major: form.major || null,
-        bio: form.bio || null,
-        role_type_id: form.role_type_id,
-        status_id: form.status_id,
-      })
+      const result = await guard(() =>
+        updateMember({
+          personId: profile.id,
+          full_name: form.full_name,
+          first_name: form.first_name || null,
+          last_name: form.last_name || null,
+          preferred_name: form.preferred_name || null,
+          nickname: form.nickname || null,
+          phone: form.phone || null,
+          personal_email: form.personal_email || null,
+          // With no personal email there is nothing to say about it
+          ...(form.personal_email
+            ? emailChoice
+            : {
+                ...emailChoice,
+                personal_email_inactive: false,
+                primary_email:
+                  emailChoice.primary_email === 'personal' ? null : emailChoice.primary_email,
+              }),
+          major: form.major || null,
+          bio: form.bio || null,
+          role_type_id: form.role_type_id,
+          status_id: form.status_id,
+        })
+      )
       if (!result.success) {
         setError(result.error ?? 'Could not save. Please try again.')
         return
@@ -298,6 +302,7 @@ export function EditMemberDialog({
           </p>
         )}
       </form>
+      {prompt}
     </FormDialog>
   )
 }

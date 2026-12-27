@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
+  blocksForOneMore,
   blocksNeeded,
   centsToDollars,
   dollarsToCents,
   formatCents,
+  isPeopleLimitError,
   kindSlug,
   minimumApplies,
   monthlyCents,
@@ -170,5 +172,25 @@ describe('people on an add-on group', () => {
     expect(
       quoteLine({ ...quote, blocks_now: 1, blocks_to: 0, covers_now: 25, covers_to: 15 }, null)
     ).toMatch(/Nothing is refunded/)
+  })
+})
+
+describe('the in-place prompt', () => {
+  const oversight = { ...flat, included_people: 15, extra_block_size: 10, extra_block_cents: 2000 }
+  it('recognises the database refusal and nothing else', () => {
+    expect(
+      isPeopleLimitError(
+        "This group's plan covers 15 people who hold an office or an admin role, and this would make 16. An admin of the group can approve more in Settings, under Subscription."
+      )
+    ).toBe(true)
+    expect(isPeopleLimitError('Could not update this membership')).toBe(false)
+    expect(isPeopleLimitError(undefined)).toBe(false)
+  })
+  it('asks for one more block when the plan is full', () => {
+    expect(blocksForOneMore(15, oversight)).toBe(1)
+    expect(blocksForOneMore(25, { ...oversight, approved_extra_blocks: 1 })).toBe(2)
+  })
+  it('asks for enough when the group is already well over', () => {
+    expect(blocksForOneMore(40, oversight)).toBe(3)
   })
 })

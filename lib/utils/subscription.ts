@@ -302,3 +302,17 @@ export function quoteLine(q: ExtraPeopleQuote, renews: string | null): string {
       : ' Nothing is charged for it yet.'
   return `This adds room for ${added} more people (${q.covers_to} in all). Extra people will then cost ${formatCents(on)} ${per}.${part}`
 }
+
+/**
+ * True for the sentence the database gives when a role or office would
+ * take a group past the people its plan covers. Screens that give a role
+ * use it to offer the extra cost in place (Phase 28.5).
+ */
+export function isPeopleLimitError(message: string | null | undefined): boolean {
+  return !!message && /plan covers \d+ people who hold an office or an admin role/.test(message)
+}
+
+/** The fewest blocks that make room for one more person than there are now. */
+export function blocksForOneMore(people: number, terms: PlanTerms): number {
+  return Math.max((terms.approved_extra_blocks ?? 0) + 1, blocksNeeded(people + 1, terms))
+}

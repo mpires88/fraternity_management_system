@@ -1,10 +1,15 @@
 'use server'
 
-import { createValidatedAction, createValidatedOrgAction } from '@/actions/utils/action-helpers'
+import {
+  createNoInputOrgAuthenticatedAction,
+  createValidatedAction,
+  createValidatedOrgAction,
+} from '@/actions/utils/action-helpers'
 import { assertGroupAdmin } from '@/actions/utils/assert-group-admin'
 import {
   approveExtraPeopleDal,
   getExtraPeopleQuoteDal,
+  getGroupSubscriptionDal,
   listGroupKindsForOrganizationDal,
   saveGroupKindDal,
   savePlanDal,
@@ -15,6 +20,7 @@ import {
 } from '@/dal/subscriptions'
 import { assertPlatformAdmin } from '@/lib/auth/org-context'
 import { UserFacingError } from '@/lib/errors'
+import { blocksForOneMore } from '@/lib/utils/subscription'
 import {
   billingContactSchema,
   extraPeopleSchema,
@@ -103,6 +109,29 @@ export const getExtraPeopleQuote = createValidatedOrgAction(
   async (supabase, _actor, groupId, input) => {
     await assertGroupAdmin(supabase, groupId, PEOPLE_ADMIN_ONLY)
     const result = await getExtraPeopleQuoteDal(supabase, groupId, input.blocks_to)
+    if (!result.success) throw new UserFacingError(result.error)
+    return result.data
+  },
+  // only reads
+  { allowWhenLapsed: true }
+)
+
+/**
+ * The price of making room for one more person, for the prompt shown where
+ * a role or office was just refused.
+ */
+export const getOneMorePersonQuote = createNoInputOrgAuthenticatedAction(
+  async (supabase, _actor, groupId) => {
+    await assertGroupAdmin(supabase, groupId, PEOPLE_ADMIN_ONLY)
+    const sub = await getGroupSubscriptionDal(supabase, groupId)
+    if (!sub || sub.included_people == null) {
+      throw new UserFacingError("This group's plan has no limit on people")
+    }
+    const result = await getExtraPeopleQuoteDal(
+      supabase,
+      groupId,
+      blocksForOneMore(sub.people_count ?? 0, sub)
+    )
     if (!result.success) throw new UserFacingError(result.error)
     return result.data
   },

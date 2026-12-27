@@ -6,6 +6,30 @@ this document wins.
 
 ## Progress
 
+- **2026-12-27 — Phase 28.5: the cost of more people is offered where
+  the role is given.** Closes the "NOT as planned" note in 28.4. User:
+  "Yes". No migration.
+  - `components/subscriptions/people-limit-prompt.tsx`:
+    `usePeopleLimitPrompt()` gives a `guard` to wrap an action and a
+    `prompt` to render. When the action comes back with the people-limit
+    refusal, the admin sees what room for more costs (the same quote as
+    Settings → Subscription); on yes the cost is approved and the action
+    runs again; on no the original refusal is shown.
+  - Wired into the four screens that give a role or office: edit a
+    member, add a member, officer handover, and approving a requested
+    role change.
+  - `getOneMorePersonQuote` action: the fewest blocks that make room for
+    one more. A handover bringing in several people can ask more than
+    once (at most three times).
+  - Someone who is not a group admin cannot approve, so they see the
+    plain refusal.
+  - Fixed on the way: approving a requested role change did not check
+    whether the change was applied. A refusal now puts the request back
+    to waiting instead of reading as done (`dal/change-requests.ts`).
+  - Checks: `npm run check` green; the window and its two buttons in a
+    browser, desktop and phone width. NOT checked: the whole loop
+    (refusal, prompt, approval, retry) on a real action, signed in.
+
 - **2026-12-26 — Phase 28.4: add-on plans by function, and a limit on
   people behind a switch that starts off — MIGRATION NOT YET PUSHED.**
   `docs/SUBSCRIPTIONS.md` section 2a. User: "Build".
