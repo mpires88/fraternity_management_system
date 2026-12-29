@@ -1,12 +1,13 @@
 'use server'
 
-import { createValidatedOrgAction } from '@/actions/utils/action-helpers'
+import { createOrgQueryAction, createValidatedOrgAction } from '@/actions/utils/action-helpers'
 import {
   addChoreTurnDal,
   checkChoreDal,
   checkPickupDal,
   claimChoreDal,
   excuseChoreDal,
+  getChorePhotoUrlDal,
   getChorePickupGroupDal,
   getChoreTurnGroupDal,
   giveBackChoreDal,
@@ -28,6 +29,7 @@ import {
   choreSettingsSchema,
   excuseSchema,
   markDoneSchema,
+  photoPathSchema,
   pickupDoneSchema,
   pickupIdSchema,
   refusePickupSchema,
@@ -142,7 +144,7 @@ export const markChoreDone = createValidatedOrgAction(
   markDoneSchema,
   async (supabase, _actor, groupId, input) => {
     await assertTurnInGroup(supabase, input.turn_id, groupId)
-    done(await markChoreDoneDal(supabase, input.turn_id, input.note))
+    done(await markChoreDoneDal(supabase, input.turn_id, input.note, input.photo_path))
   },
   PATHS
 )
@@ -185,7 +187,7 @@ export const markPickupDone = createValidatedOrgAction(
   pickupDoneSchema,
   async (supabase, _actor, groupId, input) => {
     await assertPickupInGroup(supabase, input.pickup_id, groupId)
-    done(await markPickupDoneDal(supabase, input.pickup_id, input.note))
+    done(await markPickupDoneDal(supabase, input.pickup_id, input.note, input.photo_path))
   },
   PATHS
 )
@@ -208,4 +210,21 @@ export const refusePickup = createValidatedOrgAction(
     done(await refusePickupDal(supabase, input.pickup_id, input.reason))
   },
   PATHS
+)
+
+// ── Photos ──────────────────────────────────────────────────────────────
+
+/**
+ * A link to view one chore photo, good for five minutes. The storage rules
+ * decide who may: the person who took it and the house managers.
+ */
+export const getChorePhotoUrl = createOrgQueryAction<{ path: string }, string>(
+  async (supabase, _actor, groupId, input) => {
+    const parsed = photoPathSchema.safeParse(input)
+    if (!parsed.success || !parsed.data.path.startsWith(`${groupId}/`)) {
+      throw new UserFacingError('That photo is not in this group')
+    }
+    return getChorePhotoUrlDal(supabase, parsed.data.path)
+  },
+  'The photo could not be opened'
 )

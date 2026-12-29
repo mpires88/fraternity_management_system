@@ -6,6 +6,43 @@ this document wins.
 
 ## Progress
 
+- **2026-12-29 — Phase 29.3: chore photos taken live in the app —
+  MIGRATIONS NOT YET PUSHED.** Branch `claude/chores`.
+  - `20261228000003_chore_photos.sql`: `photo_path` / `photo_taken_at`
+    on `chore_turns` and `chore_pickups`; `mark_chore_done` and
+    `mark_pickup_done` take a photo path (old two-argument versions
+    dropped) and refuse a photo-required chore without a photo in that
+    turn's or claim's own folder; undo lets go of the photo; a chore
+    sent back needs a new one. `chore_photo_can_add` /
+    `chore_photo_can_see` decide who may add or see a photo.
+  - `20261228000004_chore_photos_bucket.sql`: private bucket
+    `chore-photos` (4 MB, JPEG only), insert and select rules calling
+    those two functions, no update or delete rule, and the real
+    `chore_photo_is_fresh` (the file exists and was added in the last
+    15 minutes). The offline suite has no storage schema, so
+    `test/rls-local/run.sh` now skips migrations that touch it; this
+    file was run once by hand against a stand-in storage table (7
+    checks passed) and still needs proving on a real Supabase stack.
+  - App: `components/chores/chore-camera.tsx` opens the camera
+    (`getUserMedia`, back camera preferred), draws the chore name and
+    chapter time into the picture, shows Retake / Send and mark done,
+    uploads to `<group>/turn|pickup/<id>/<uuid>.jpg`. There is no file
+    input anywhere. "View photo" (`chore-photo.tsx`,
+    `getChorePhotoUrl`, five-minute signed link) for the person and the
+    house managers. The chore form has "Photo required".
+  - `next.config.ts`: Permissions-Policy `camera=()` → `camera=(self)`,
+    or the browser would refuse the camera on the live site.
+  - LIMITS: "live" is enforced by the app offering only the camera and
+    by the 15-minute freshness rule; someone technical could still send
+    a different JPEG through the API within that window. The time stamp
+    in the picture is drawn by the device. A laptop with a webcam works;
+    the app does not insist on a phone. Photos are never deleted (an
+    undone or re-taken photo stays in the bucket, unseen).
+  - Checks: offline RLS suite 1344/1344 (21 new); `npm run check`
+    green; camera flow run in a browser with a fake camera (take,
+    retake/send, upload request, refused-camera message). NOT checked:
+    a real phone, the real bucket, anything signed in.
+
 - **2026-12-29 — Phase 29.2: missed chores open to the group — MIGRATION
   NOT YET PUSHED.** Branch `claude/chores`.
   - `20261228000002_chore_pickups.sql`: table `chore_pickups` (one row

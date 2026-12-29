@@ -27,6 +27,7 @@ import {
   TurnPill,
   when,
 } from '@/components/chores/chore-bits'
+import { ChorePhoto } from '@/components/chores/chore-photo'
 import { FormDialog } from '@/components/ui/form-dialog'
 import { useOrg } from '@/lib/context/org-context'
 import {
@@ -193,6 +194,12 @@ export function ManageChores({
                   {view === 'waiting' && t.done_note && (
                     <p className="mt-0.5 text-[13px] text-foreground">Note: “{t.done_note}”</p>
                   )}
+                  {t.photo_path && (view === 'waiting' || view === 'done') && (
+                    <ChorePhoto
+                      path={t.photo_path}
+                      label={`${t.person_name}'s photo of ${t.chore_name}`}
+                    />
+                  )}
                   {view === 'excused' && (
                     <p className="mt-0.5 text-[13px] text-foreground">
                       Excused: “{t.excuse_reason}”
@@ -210,6 +217,12 @@ export function ManageChores({
                         `${k.person_name} picked it up${k.done_at ? ` ${when(k.done_at, zone)}` : ''} · waiting for a check${k.done_note ? ` · “${k.done_note}”` : ''}`}
                       {offer === 'picked_up' && k && `Picked up by ${k.person_name}`}
                     </p>
+                  )}
+                  {k?.photo_path && (offer === 'waiting' || offer === 'picked_up') && (
+                    <ChorePhoto
+                      path={k.photo_path}
+                      label={`${k.person_name}'s photo of ${t.chore_name}`}
+                    />
                   )}
                 </div>
                 <TurnPill view={view} />
@@ -317,6 +330,7 @@ export function ManageChores({
                     </p>
                     <p className="text-[13px] text-muted-foreground">
                       {c.needs_check ? 'Checked by a house manager' : 'Counts when marked'}
+                      {c.requires_photo ? ' · photo' : ''}
                       {amountsText(c, settings.consequence, settings.open_missed)}
                     </p>
                   </div>
@@ -587,6 +601,7 @@ function ChoreDialog({
   const [name, setName] = useState(chore?.name ?? '')
   const [checklist, setChecklist] = useState((chore?.checklist ?? []).join('\n'))
   const [needsCheck, setNeedsCheck] = useState(chore?.needs_check ?? true)
+  const [photo, setPhoto] = useState(chore?.requires_photo ?? false)
   const [active, setActive] = useState(chore?.is_active ?? true)
   const money = consequence === 'fines'
   const points = consequence === 'points'
@@ -644,7 +659,7 @@ function ChoreDialog({
         id: chore?.id ?? null,
         name,
         checklist: checklistFromText(checklist),
-        requires_photo: chore?.requires_photo ?? false,
+        requires_photo: photo,
         needs_check: needsCheck,
         penalty_cents: cents,
         reward_cents: money && typed != null ? typed : keep(cents, chore?.reward_cents ?? 0),
@@ -752,7 +767,22 @@ function ChoreDialog({
           </p>
         </div>
       )}
-      <p className={C_SUB}>A photo taken in the app can be required once photos are added.</p>
+      <label className="flex cursor-pointer items-start gap-2.5 text-sm">
+        <input
+          type="checkbox"
+          className="mt-1"
+          checked={photo}
+          onChange={(e) => setPhoto(e.target.checked)}
+        />
+        <span>
+          <span className="font-medium text-foreground">Photo required</span>
+          <span className="block text-[13px] text-muted-foreground">
+            Taken with the camera inside the app when the chore is finished, and stamped with the
+            time. It cannot be picked from a photo library, so it needs a phone or a device with a
+            camera.
+          </span>
+        </span>
+      </label>
       {chore && (
         <label className="flex cursor-pointer items-center gap-2.5 text-sm">
           <input type="checkbox" checked={!active} onChange={(e) => setActive(!e.target.checked)} />

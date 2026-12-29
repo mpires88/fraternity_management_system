@@ -31,7 +31,12 @@ load "$ROOT/test/rls-local/fixture.sql"
 # Same order as before the move: fixture first, then the newer migrations on top.
 for f in "$ROOT"/supabase/migrations/*.sql; do
   v=$(basename "$f"); v=${v%%_*}
-  if [ "$v" -gt "$REF_UPTO" ]; then load "$f"; fi
+  if [ "$v" -gt "$REF_UPTO" ]; then
+    # No storage schema here (see below): a migration that touches storage
+    # is skipped and has to be verified against a real Supabase stack.
+    if grep -q 'storage\.' "$f"; then continue; fi
+    load "$f"
+  fi
 done
 if [ "$MODE" = proposed ]; then
   for f in "$ROOT"/supabase/proposed/*.sql; do

@@ -70,6 +70,8 @@ export type ChoreTurn = Amounts & {
   missed_by_hand: boolean
   excused_at: string | null
   excuse_reason: string | null
+  /** the photo taken when it was marked done, for a chore that requires one */
+  photo_path: string | null
   /** whoever has taken, or finished, this missed chore; house managers only */
   pickup: TurnPickup | null
 }
@@ -82,6 +84,7 @@ export type TurnPickup = {
   expires_at: string
   done_at: string | null
   done_note: string | null
+  photo_path: string | null
 }
 
 /** What a missed chore on offer looks like to the person reading. */
@@ -309,4 +312,9 @@ export function sortForManager(turns: ChoreTurn[], now: Date = new Date()): Chor
       a.due_at.localeCompare(b.due_at) ||
       a.person_name.localeCompare(b.person_name)
   )
+}
+
+/** The storage folder a turn's or a claim's photo goes in. */
+export function photoFolder(groupId: string, kind: 'turn' | 'pickup', id: string): string {
+  return `${groupId}/${kind}/${id}`
 }

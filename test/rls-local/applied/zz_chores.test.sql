@@ -53,16 +53,16 @@ SELECT t.ok((SELECT count(*) FROM chore_turns) = 3, 'the house manager sees ever
 
 -- ── marking done ──
 SELECT t.login('aa000000-0000-0000-0000-000000000003');
-SELECT t.ok(t.rows(format($$SELECT mark_chore_done(%L, NULL)$$, :'k2')) < 0, 'nobody marks another person''s turn');
+SELECT t.ok(t.rows(format($$SELECT mark_chore_done(%L, NULL, NULL)$$, :'k2')) < 0, 'nobody marks another person''s turn');
 SELECT t.login('aa000000-0000-0000-0000-000000000002');
-SELECT t.ok(t.rows(format($$SELECT mark_chore_done(%L, NULL)$$, :'t2')) < 0, 'a chore with a window cannot be marked before it opens');
+SELECT t.ok(t.rows(format($$SELECT mark_chore_done(%L, NULL, NULL)$$, :'t2')) < 0, 'a chore with a window cannot be marked before it opens');
 SELECT t.ok(t.rows(format($$UPDATE chore_turns SET status = 'done' WHERE id = %L$$, :'k2')) <= 0, 'a turn cannot be changed directly');
-SELECT t.ok(mark_chore_done(:'k2', ' out of spray ') = 'waiting', 'a chore that needs a check waits for one');
+SELECT t.ok(mark_chore_done(:'k2', ' out of spray ', NULL) = 'waiting', 'a chore that needs a check waits for one');
 SELECT t.ok((SELECT done_note FROM chore_turns WHERE id = :'k2') = 'out of spray', 'the note is kept');
 SELECT t.ok(t.rows(format($$SELECT check_chore(%L)$$, :'k2')) < 0, 'a member cannot check their own chore');
 SELECT undo_chore_done(:'k2');
 SELECT t.ok((SELECT status FROM chore_turns WHERE id = :'k2') = 'todo', 'it can be undone while it waits');
-SELECT mark_chore_done(:'k2', NULL);
+SELECT mark_chore_done(:'k2', NULL, NULL);
 
 -- ── checking and sending back ──
 SELECT t.login('aa000000-0000-0000-0000-000000000001');
@@ -71,7 +71,7 @@ SELECT t.ok(t.rows(format($$SELECT send_chore_back(%L, 'Floor', now() - interval
 SELECT send_chore_back(:'k2', 'The floor still needs sweeping.', now() + interval '3 days');
 SELECT t.ok((SELECT status = 'sent_back' AND closes_at >= fix_by FROM chore_turns WHERE id = :'k2'), 'a chore sent back gets extra time');
 SELECT t.login('aa000000-0000-0000-0000-000000000002');
-SELECT mark_chore_done(:'k2', NULL);
+SELECT mark_chore_done(:'k2', NULL, NULL);
 SELECT t.login('aa000000-0000-0000-0000-000000000001');
 SELECT check_chore(:'k2');
 SELECT t.ok((SELECT status = 'done' AND checked_by = :p1 FROM chore_turns WHERE id = :'k2'), 'the house manager checks it off');
@@ -82,7 +82,7 @@ SELECT t.ok(t.rows(format($$SELECT undo_chore_done(%L)$$, :'k2')) < 0, 'a checke
 RESET ROLE;
 UPDATE chore_turns SET opens_at = now() - interval '1 hour' WHERE id = :'t2';
 SELECT t.login('aa000000-0000-0000-0000-000000000002');
-SELECT t.ok(mark_chore_done(:'t2', NULL) = 'done', 'a chore with no check counts as soon as it is marked');
+SELECT t.ok(mark_chore_done(:'t2', NULL, NULL) = 'done', 'a chore with no check counts as soon as it is marked');
 SELECT undo_chore_done(:'t2');
 SELECT t.ok((SELECT status FROM chore_turns WHERE id = :'t2') = 'todo', 'and can be undone until it closes');
 
@@ -95,7 +95,7 @@ SELECT t.ok(settle_chore_turns(:chapter) = 0, 'someone outside the group settles
 SELECT t.login('aa000000-0000-0000-0000-000000000002');
 SELECT t.ok(settle_chore_turns(:chapter) = 1, 'a window that closed is recorded as a miss');
 SELECT t.ok((SELECT status = 'missed' AND missed_by IS NULL AND missed_at = due_at FROM chore_turns WHERE id = :'t2'), 'by the app, at the time the window closed');
-SELECT t.ok(t.rows(format($$SELECT mark_chore_done(%L, NULL)$$, :'t2')) < 0, 'a missed chore cannot be marked done');
+SELECT t.ok(t.rows(format($$SELECT mark_chore_done(%L, NULL, NULL)$$, :'t2')) < 0, 'a missed chore cannot be marked done');
 -- no window: late is allowed until a manager calls it
 RESET ROLE;
 UPDATE chore_turns SET due_at = now() - interval '1 hour' WHERE id = :'k3';
@@ -132,5 +132,5 @@ SELECT settle_chore_turns(:chapter);
 SELECT t.ok((SELECT status = 'missed' AND missed_at = closes_at FROM chore_turns WHERE slot_id = :'s3'), 'any chore is a miss once it closes for good');
 ROLLBACK;
 
-SELECT t.ok(NOT has_function_privilege('anon', 'mark_chore_done(uuid, text)', 'execute') AND NOT has_function_privilege('anon', 'settle_chore_turns(uuid)', 'execute') AND NOT has_function_privilege('anon', 'chore_tally(uuid, uuid)', 'execute'), 'the public key cannot call the chore functions');
+SELECT t.ok(NOT has_function_privilege('anon', 'mark_chore_done(uuid, text, text)', 'execute') AND NOT has_function_privilege('anon', 'settle_chore_turns(uuid)', 'execute') AND NOT has_function_privilege('anon', 'chore_tally(uuid, uuid)', 'execute'), 'the public key cannot call the chore functions');
 SELECT t.ok(NOT has_function_privilege('authenticated', 'chores_i_manage(uuid)', 'execute') AND NOT has_function_privilege('authenticated', 'chore_term_for(uuid, timestamptz)', 'execute'), 'the internal helpers are closed');

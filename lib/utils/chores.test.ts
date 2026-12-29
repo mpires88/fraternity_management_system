@@ -125,6 +125,7 @@ describe('a missed chore and the group', () => {
     expires_at: '2027-02-15T22:30:00Z',
     done_at: null,
     done_note: null,
+    photo_path: null,
   }
   const on = { open_missed: true }
   it('is open until it closes for good', () => {

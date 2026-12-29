@@ -48,13 +48,13 @@ SELECT t.login('aa000000-0000-0000-0000-000000000002');
 SELECT t.ok(chores_up_for_grabs(:chapter) -> 0 ->> 'state' = 'taken', 'others see that it is taken');
 SELECT t.ok((SELECT count(*) FROM chore_pickups) = 0, 'but not by whom');
 SELECT t.ok(t.rows(format($$SELECT claim_chore('6a000000-0000-0000-0000-000000000001', %L)$$, :'t1')) < 0, 'nobody else can take it meanwhile');
-SELECT t.ok(t.rows(format($$SELECT mark_pickup_done(%L, NULL)$$, :'k3')) < 0, 'nor finish someone else''s claim');
+SELECT t.ok(t.rows(format($$SELECT mark_pickup_done(%L, NULL, NULL)$$, :'k3')) < 0, 'nor finish someone else''s claim');
 
 -- ── the hour runs out ──
 RESET ROLE;
 UPDATE chore_pickups SET expires_at = now() - interval '1 minute' WHERE id = :'k3';
 SELECT t.login('aa000000-0000-0000-0000-000000000003');
-SELECT t.ok(t.rows(format($$SELECT mark_pickup_done(%L, NULL)$$, :'k3')) < 0, 'it cannot be marked done after the time is up');
+SELECT t.ok(t.rows(format($$SELECT mark_pickup_done(%L, NULL, NULL)$$, :'k3')) < 0, 'it cannot be marked done after the time is up');
 SELECT settle_chore_turns(:chapter);
 SELECT t.ok((SELECT status FROM chore_pickups WHERE id = :'k3') = 'lapsed', 'a claim that ran out goes back to the group');
 SELECT t.ok(chores_up_for_grabs(:chapter) -> 0 ->> 'state' = 'barred', 'the person who let it lapse is told they had their try');
@@ -72,7 +72,7 @@ SELECT t.ok(t.rows(format($$SELECT claim_chore('6a000000-0000-0000-0000-00000000
 -- ── finishing: no check needed ──
 SELECT t.login('aa000000-0000-0000-0000-000000000001');
 SELECT claim_chore(:chapter, :'t1') AS k1 \gset
-SELECT t.ok(mark_pickup_done(:'k1', NULL) = 'done', 'a chore that needs no check counts when the pick-up is marked');
+SELECT t.ok(mark_pickup_done(:'k1', NULL, NULL) = 'done', 'a chore that needs no check counts when the pick-up is marked');
 SELECT t.ok((SELECT (r ->> 'picked_up')::int = 1 AND (r ->> 'cents')::int = 500 FROM jsonb_array_elements(chore_tally(:chapter, :term)) r WHERE r ->> 'person_id' = 'bb000000-0000-0000-0000-000000000001'), 'the reward goes on the tally of whoever did it');
 SELECT t.ok((SELECT (r ->> 'missed')::int = 1 AND (r ->> 'cents')::int = -1000 FROM jsonb_array_elements(chore_tally(:chapter, :term)) r WHERE r ->> 'person_id' = 'bb000000-0000-0000-0000-000000000002'), 'and the original miss still counts');
 SELECT t.login('aa000000-0000-0000-0000-000000000003');
@@ -83,7 +83,7 @@ SELECT t.login('aa000000-0000-0000-0000-000000000001');
 SELECT mark_chore_missed(:'t2');
 SELECT t.login('aa000000-0000-0000-0000-000000000003');
 SELECT claim_chore(:chapter, :'t2') AS c3 \gset
-SELECT t.ok(mark_pickup_done(:'c3', 'done') = 'waiting', 'a chore that needs a check waits for one');
+SELECT t.ok(mark_pickup_done(:'c3', 'done', NULL) = 'waiting', 'a chore that needs a check waits for one');
 SELECT t.ok(t.rows(format($$SELECT check_pickup(%L)$$, :'c3')) < 0, 'a member cannot check their own pick-up');
 SELECT t.ok(chores_up_for_grabs(:chapter) -> 0 ->> 'state' = 'waiting', 'it shows as waiting');
 SELECT t.login('aa000000-0000-0000-0000-000000000002');
@@ -95,7 +95,7 @@ SELECT t.login('aa000000-0000-0000-0000-000000000003');
 SELECT t.ok(chores_up_for_grabs(:chapter) -> 0 ->> 'state' = 'barred' AND (chore_tally(:chapter, :term) -> 0) IS NULL, 'a pick-up turned down earns nothing and cannot be retried');
 SELECT t.login('aa000000-0000-0000-0000-000000000002');
 SELECT claim_chore(:chapter, :'t2') AS c2 \gset
-SELECT mark_pickup_done(:'c2', NULL);
+SELECT mark_pickup_done(:'c2', NULL, NULL);
 SELECT t.login('aa000000-0000-0000-0000-000000000001');
 SELECT check_pickup(:'c2');
 SELECT t.ok((SELECT (r ->> 'cents')::int = -1500 AND (r ->> 'picked_up')::int = 1 AND (r ->> 'missed')::int = 2 FROM jsonb_array_elements(chore_tally(:chapter, :term)) r WHERE r ->> 'person_id' = 'bb000000-0000-0000-0000-000000000002'), 'picking up your own missed chore earns the reward but the miss stands');
@@ -122,4 +122,4 @@ SELECT t.login('aa000000-0000-0000-0000-000000000001');
 SELECT t.ok((SELECT count(*) FROM chore_pickups) = 6, 'the house manager sees every claim');
 ROLLBACK;
 
-SELECT t.ok(NOT has_function_privilege('anon', 'claim_chore(uuid, uuid)', 'execute') AND NOT has_function_privilege('anon', 'chores_up_for_grabs(uuid)', 'execute') AND NOT has_function_privilege('anon', 'mark_pickup_done(uuid, text)', 'execute') AND NOT has_function_privilege('anon', 'check_pickup(uuid)', 'execute') AND NOT has_function_privilege('anon', 'refuse_pickup(uuid, text)', 'execute') AND NOT has_function_privilege('anon', 'give_back_chore(uuid)', 'execute'), 'the public key cannot call the pick-up functions');
+SELECT t.ok(NOT has_function_privilege('anon', 'claim_chore(uuid, uuid)', 'execute') AND NOT has_function_privilege('anon', 'chores_up_for_grabs(uuid)', 'execute') AND NOT has_function_privilege('anon', 'mark_pickup_done(uuid, text, text)', 'execute') AND NOT has_function_privilege('anon', 'check_pickup(uuid)', 'execute') AND NOT has_function_privilege('anon', 'refuse_pickup(uuid, text)', 'execute') AND NOT has_function_privilege('anon', 'give_back_chore(uuid)', 'execute'), 'the public key cannot call the pick-up functions');

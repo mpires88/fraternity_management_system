@@ -50,9 +50,16 @@ export const addTurnSchema = z
 export type AddTurnInput = z.infer<typeof addTurnSchema>
 
 export const turnIdSchema = z.object({ turn_id: z.string().uuid() })
+const photoPath = z
+  .string()
+  .max(300)
+  .regex(/^[0-9a-f-]{36}\/(turn|pickup)\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.jpg$/)
+export const photoPathSchema = z.object({ path: photoPath })
+
 export const markDoneSchema = z.object({
   turn_id: z.string().uuid(),
   note: z.string().trim().max(500).nullable(),
+  photo_path: photoPath.nullable(),
 })
 export const sendBackSchema = z.object({
   turn_id: z.string().uuid(),
@@ -69,6 +76,7 @@ export const pickupIdSchema = z.object({ pickup_id: z.string().uuid() })
 export const pickupDoneSchema = z.object({
   pickup_id: z.string().uuid(),
   note: z.string().trim().max(500).nullable(),
+  photo_path: photoPath.nullable(),
 })
 export const refusePickupSchema = z.object({
   pickup_id: z.string().uuid(),

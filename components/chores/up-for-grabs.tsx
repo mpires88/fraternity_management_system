@@ -12,8 +12,15 @@ import {
   C_SUB,
   when,
 } from '@/components/chores/chore-bits'
+import { ChoreCamera } from '@/components/chores/chore-camera'
 import { useOrg } from '@/lib/context/org-context'
-import { type ChoreSettings, claimTimeText, type Grab, rewardLine } from '@/lib/utils/chores'
+import {
+  type ChoreSettings,
+  claimTimeText,
+  type Grab,
+  photoFolder,
+  rewardLine,
+} from '@/lib/utils/chores'
 
 const PILL =
   'inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-[12px] font-semibold'
@@ -52,7 +59,8 @@ function GrabRow({
   onToggle: () => void
 }) {
   const router = useRouter()
-  const { chapterTimeZone: zone } = useOrg()
+  const { chapterTimeZone: zone, group } = useOrg()
+  const [camera, setCamera] = useState(false)
   const [note, setNote] = useState('')
   const [error, setError] = useState('')
   const [isPending, startTransition] = useTransition()
@@ -128,6 +136,7 @@ function GrabRow({
                 {reward ? `Finishing earns ${reward} on your term tally. ` : ''}
                 Nobody else can take it during that time. If you do not finish, it goes back to the
                 group and you cannot take this one again.
+                {grab.requires_photo ? ' It needs a photo taken in the app.' : ''}
                 {grab.needs_check ? ' A house manager checks it before it counts.' : ''}
               </p>
               <button
@@ -153,11 +162,7 @@ function GrabRow({
                   take.
                 </p>
               </div>
-              {grab.requires_photo ? (
-                <p className={C_SUB}>
-                  This chore needs a photo taken in the app. Photos are not available yet.
-                </p>
-              ) : (
+              {
                 <div className="space-y-2">
                   <label htmlFor={`grab-note-${grab.turn_id}`} className="sr-only">
                     Note for the house manager (optional)
@@ -176,15 +181,18 @@ function GrabRow({
                       className={C_PRIMARY}
                       disabled={isPending}
                       onClick={() =>
-                        run(() =>
-                          markPickupDone({
-                            pickup_id: grab.pickup_id as string,
-                            note: note.trim() || null,
-                          })
-                        )
+                        grab.requires_photo
+                          ? setCamera(true)
+                          : run(() =>
+                              markPickupDone({
+                                pickup_id: grab.pickup_id as string,
+                                note: note.trim() || null,
+                                photo_path: null,
+                              })
+                            )
                       }
                     >
-                      {isPending ? 'Saving…' : 'Mark done'}
+                      {isPending ? 'Saving…' : grab.requires_photo ? 'Take the photo' : 'Mark done'}
                     </button>
                     <button
                       type="button"
@@ -199,6 +207,23 @@ function GrabRow({
                   </div>
                   <p className={C_SUB}>If you give it back you cannot take this one again.</p>
                 </div>
+              }
+              {camera && (
+                <ChoreCamera
+                  choreName={grab.chore_name}
+                  folder={photoFolder(group.id, 'pickup', grab.pickup_id)}
+                  onClose={() => setCamera(false)}
+                  onSent={(path) => {
+                    setCamera(false)
+                    run(() =>
+                      markPickupDone({
+                        pickup_id: grab.pickup_id as string,
+                        note: note.trim() || null,
+                        photo_path: path,
+                      })
+                    )
+                  }}
+                />
               )}
             </>
           )}

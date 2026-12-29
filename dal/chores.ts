@@ -63,7 +63,7 @@ type TurnRow = Omit<
 }
 
 const TURN_SELECT =
-  'id, chore_id, slot_id, person_id, term_id, opens_at, due_at, closes_at, requires_photo, needs_check, penalty_cents, reward_cents, penalty_tenths, reward_tenths, status, done_at, done_note, checked_at, sent_back_reason, fix_by, missed_at, missed_by, excused_at, excuse_reason, chores(name, checklist), person:persons!chore_turns_person_id_fkey(full_name), checker:persons!chore_turns_checked_by_fkey(full_name), sender:persons!chore_turns_sent_back_by_fkey(full_name)'
+  'id, chore_id, slot_id, person_id, term_id, opens_at, due_at, closes_at, requires_photo, needs_check, penalty_cents, reward_cents, penalty_tenths, reward_tenths, status, done_at, done_note, checked_at, sent_back_reason, fix_by, missed_at, missed_by, excused_at, excuse_reason, photo_path, chores(name, checklist), person:persons!chore_turns_person_id_fkey(full_name), checker:persons!chore_turns_checked_by_fkey(full_name), sender:persons!chore_turns_sent_back_by_fkey(full_name)'
 
 /**
  * Turns due from `fromIso` on, plus anything earlier that is still open.
@@ -109,7 +109,7 @@ export async function listChoreTurnsDal(
     const { data: live } = await untyped(supabase)
       .from('chore_pickups')
       .select(
-        'id, turn_id, status, expires_at, done_at, done_note, person:persons!chore_pickups_person_id_fkey(full_name)'
+        'id, turn_id, status, expires_at, done_at, done_note, photo_path, person:persons!chore_pickups_person_id_fkey(full_name)'
       )
       .in('turn_id', missedIds)
       .in('status', ['claimed', 'waiting', 'done'])
@@ -205,8 +205,17 @@ export function addChoreTurnDal(supabase: DbClient, t: AddTurnInput) {
 
 export const removeChoreTurnDal = (supabase: DbClient, turnId: string) =>
   call(supabase, 'remove_chore_turn', { p_turn_id: turnId })
-export const markChoreDoneDal = (supabase: DbClient, turnId: string, note: string | null) =>
-  call(supabase, 'mark_chore_done', { p_turn_id: turnId, p_note: note })
+export const markChoreDoneDal = (
+  supabase: DbClient,
+  turnId: string,
+  note: string | null,
+  photoPath: string | null
+) =>
+  call(supabase, 'mark_chore_done', {
+    p_turn_id: turnId,
+    p_note: note,
+    p_photo_path: photoPath,
+  })
 export const undoChoreDoneDal = (supabase: DbClient, turnId: string) =>
   call(supabase, 'undo_chore_done', { p_turn_id: turnId })
 export const checkChoreDal = (supabase: DbClient, turnId: string) =>
@@ -226,8 +235,17 @@ export const claimChoreDal = (supabase: DbClient, groupId: string, turnId: strin
   call(supabase, 'claim_chore', { p_group_id: groupId, p_turn_id: turnId })
 export const giveBackChoreDal = (supabase: DbClient, pickupId: string) =>
   call(supabase, 'give_back_chore', { p_pickup_id: pickupId })
-export const markPickupDoneDal = (supabase: DbClient, pickupId: string, note: string | null) =>
-  call(supabase, 'mark_pickup_done', { p_pickup_id: pickupId, p_note: note })
+export const markPickupDoneDal = (
+  supabase: DbClient,
+  pickupId: string,
+  note: string | null,
+  photoPath: string | null
+) =>
+  call(supabase, 'mark_pickup_done', {
+    p_pickup_id: pickupId,
+    p_note: note,
+    p_photo_path: photoPath,
+  })
 export const checkPickupDal = (supabase: DbClient, pickupId: string) =>
   call(supabase, 'check_pickup', { p_pickup_id: pickupId })
 export const refusePickupDal = (supabase: DbClient, pickupId: string, reason: string) =>
@@ -257,4 +275,18 @@ export async function getChoreTurnGroupDal(
     .eq('id', turnId)
     .maybeSingle()
   return (data as { group_id: string } | null)?.group_id ?? null
+}
+
+const CHORE_PHOTOS_BUCKET = 'chore-photos'
+
+/**
+ * A short-lived link to one chore photo (private bucket). Storage rules let
+ * only the person who took it and the house managers sign one.
+ */
+export async function getChorePhotoUrlDal(
+  supabase: DbClient,
+  path: string
+): Promise<string | null> {
+  const { data } = await supabase.storage.from(CHORE_PHOTOS_BUCKET).createSignedUrl(path, 5 * 60)
+  return data?.signedUrl ?? null
 }

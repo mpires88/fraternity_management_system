@@ -15,6 +15,8 @@ import {
   TurnPill,
   when,
 } from '@/components/chores/chore-bits'
+import { ChoreCamera } from '@/components/chores/chore-camera'
+import { ChorePhoto } from '@/components/chores/chore-photo'
 import { UpForGrabs } from '@/components/chores/up-for-grabs'
 import { useOrg } from '@/lib/context/org-context'
 import {
@@ -24,6 +26,7 @@ import {
   canUndo,
   type Grab,
   missLine,
+  photoFolder,
   type TallyRow,
   tallyFootnote,
   tallyLine,
@@ -61,22 +64,20 @@ export function MyChores({
           <p className="text-sm text-muted-foreground">You have no chores coming up.</p>
         </div>
       ) : (
-        <>
-          {current.length > 0 && (
-            <ul className={`${C_CARD} divide-y divide-border`}>
-              {current.map((t) => (
-                <TurnRow
-                  key={t.id}
-                  turn={t}
-                  settings={settings}
-                  open={openId === t.id}
-                  onToggle={() => setOpenId(openId === t.id ? null : t.id)}
-                  now={now}
-                />
-              ))}
-            </ul>
-          )}
-        </>
+        current.length > 0 && (
+          <ul className={`${C_CARD} divide-y divide-border`}>
+            {current.map((t) => (
+              <TurnRow
+                key={t.id}
+                turn={t}
+                settings={settings}
+                open={openId === t.id}
+                onToggle={() => setOpenId(openId === t.id ? null : t.id)}
+                now={now}
+              />
+            ))}
+          </ul>
+        )
       )}
 
       <UpForGrabs grabs={grabs} settings={settings} />
@@ -146,7 +147,8 @@ function TurnRow({
   now: Date
 }) {
   const router = useRouter()
-  const { chapterTimeZone: zone } = useOrg()
+  const { chapterTimeZone: zone, group } = useOrg()
+  const [camera, setCamera] = useState(false)
   const [note, setNote] = useState('')
   const [error, setError] = useState('')
   const [isPending, startTransition] = useTransition()
@@ -264,37 +266,64 @@ function TurnRow({
             <p className={C_SUB}>You can mark it done from {when(turn.opens_at, zone)}.</p>
           )}
 
-          {canMarkDone(turn, now) &&
-            (turn.requires_photo ? (
-              <p className={C_SUB}>
-                This chore needs a photo taken in the app. Photos are not available yet, so ask a
-                house manager to check it off.
-              </p>
-            ) : (
-              <div className="space-y-2">
-                <label htmlFor={`note-${turn.id}`} className="sr-only">
-                  Note for the house manager (optional)
-                </label>
-                <input
-                  id={`note-${turn.id}`}
-                  className={C_INPUT}
-                  placeholder="Add a note (optional)"
-                  maxLength={500}
-                  value={note}
-                  onChange={(e) => setNote(e.target.value)}
-                />
-                <button
-                  type="button"
-                  className={C_PRIMARY}
-                  disabled={isPending}
-                  onClick={() =>
-                    run(() => markChoreDone({ turn_id: turn.id, note: note.trim() || null }))
-                  }
-                >
-                  {isPending ? 'Saving…' : view === 'sent_back' ? 'Mark done again' : 'Mark done'}
-                </button>
-              </div>
-            ))}
+          {canMarkDone(turn, now) && (
+            <div className="space-y-2">
+              <label htmlFor={`note-${turn.id}`} className="sr-only">
+                Note for the house manager (optional)
+              </label>
+              <input
+                id={`note-${turn.id}`}
+                className={C_INPUT}
+                placeholder="Add a note (optional)"
+                maxLength={500}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+              />
+              <button
+                type="button"
+                className={C_PRIMARY}
+                disabled={isPending}
+                onClick={() =>
+                  turn.requires_photo
+                    ? setCamera(true)
+                    : run(() =>
+                        markChoreDone({
+                          turn_id: turn.id,
+                          note: note.trim() || null,
+                          photo_path: null,
+                        })
+                      )
+                }
+              >
+                {isPending
+                  ? 'Saving…'
+                  : turn.requires_photo
+                    ? 'Take the photo'
+                    : view === 'sent_back'
+                      ? 'Mark done again'
+                      : 'Mark done'}
+              </button>
+              {turn.requires_photo && (
+                <p className={C_SUB}>The camera opens here. Sending the photo marks it done.</p>
+              )}
+            </div>
+          )}
+          {camera && (
+            <ChoreCamera
+              choreName={turn.chore_name}
+              folder={photoFolder(group.id, 'turn', turn.id)}
+              onClose={() => setCamera(false)}
+              onSent={(path) => {
+                setCamera(false)
+                run(() =>
+                  markChoreDone({ turn_id: turn.id, note: note.trim() || null, photo_path: path })
+                )
+              }}
+            />
+          )}
+          {turn.photo_path && (view === 'waiting' || view === 'done') && (
+            <ChorePhoto path={turn.photo_path} label={`Your photo of ${turn.chore_name}`} />
+          )}
           {canUndo(turn, now) && (
             <button
               type="button"
