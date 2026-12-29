@@ -12,17 +12,27 @@ Product ideas live in `docs/FUTURE.md`; the build order is `docs/PLAN.md`.
 | Topic | Decision |
 |---|---|
 | Trial | Free trial, not a permanent free tier |
-| Pricing unit | Per member, per year |
+| Pricing unit | Per member, per month, with a minimum (changed 2026-12-26 from per year) |
+| Billing | Monthly, or a year up front at ten months' price |
 | Tiers | Three: basic, enhanced, enhanced plus finance |
-| Top tier price | $50 per member per year |
+| Top tier price | $5 per member per month: $50 per member for a year paid up front (2026-12-29) |
 | Finance | A separate tier, not included in the enhanced tier |
-| Housing corporation | Sold separately from the chapter |
+| Other groups | Each buys its own plan at a flat monthly price, set by what the group can do, with a number of people included and more sold in tens |
+| Housing corporation | Sold separately from the chapter. Full oversight is $100 a month: $1,000 for a year paid up front (2026-12-29) |
+| House issues only | A small plan for issue reporting alone, flat per house per month, bought by a chapter or by another group for itself |
+| Summer | No pause. Billing runs all twelve months (2026-12-29) |
+| Leaving and returning | A group that comes back within a year pays for the months it skipped (2026-12-29) |
+| Alumni | Free. Making someone an alumnus is permanent; only a platform admin can undo it (2026-12-29) |
 | Payment fee | 0.75% of each payment |
 | Processor fees | The chapter absorbs them (not added to the member's bill) |
 
-Still open: the names and prices of the two lower tiers (suggestions
-below), the housing corporation price, national pricing, and the choice
-of payment provider (Stripe recommended, not yet confirmed by the owner).
+Still open: the prices of the two lower chapter tiers, of the Advisory
+plan and of House issues (placeholders below), national pricing, whether
+"away" members count, and the choice of payment provider (Stripe
+recommended, not yet confirmed by the owner).
+
+The detail of how subscriptions work is in `docs/SUBSCRIPTIONS.md` on
+the subscriptions branch; this document keeps the business side.
 
 ## The market
 
@@ -80,24 +90,60 @@ What this says:
 
 ## Pricing
 
-Per active member, per year. Alumni are free. Bill once a year or once a
-semester. One semester free on the top tier as the trial.
+Revised 2026-12-29. Prices marked *placeholder* are not decided.
 
-| Tier | Price | Includes |
+### Chapters
+
+Per current member, per month. Alumni are free. A minimum of about 25
+members' worth applies. Paid monthly, or a year up front at ten months'
+price. One semester free on the top tier as the trial.
+
+| Tier | Per member per month | Includes |
 |---|---|---|
-| **Essentials** (basic) | $15 *suggested* | Roster and profiles, events and calendar sync, polls, documents, officers and history, to-do list, phone install and notifications |
-| **Operations** (enhanced) | $30 *suggested* | Essentials, plus requirements and excuses, attendance, meetings and minutes, programs, review committee, standing, awards, transition notes, semester report, recruitment, house issues |
-| **Complete** (enhanced plus finance) | **$50** (owner) | Operations, plus budgets, reimbursements, and dues billing with online payment once built |
+| **Essentials** (basic) | $1.50 *placeholder* | Roster and profiles, events and calendar sync, polls, documents, officers and history, to-do list, phone install and notifications |
+| **Operations** (enhanced) | $3.00 *placeholder* | Essentials, plus requirements and excuses, attendance, meetings and minutes, programs, review committee, standing, awards, transition notes, semester report, recruitment, house issues |
+| **Complete** (enhanced plus finance) | **$5.00** (owner) | Operations, plus budgets, reimbursements, and dues billing with online payment once built |
 
-A 60-member chapter pays $900, $1,800 or $3,000 a year.
+What a chapter pays in a year:
 
-Also discussed, not decided:
+| Tier | 60 members, monthly | 60 members, yearly | 15 members, yearly (the minimum) |
+|---|---|---|---|
+| Essentials | $1,080 | $900 | $375 |
+| Operations | $2,160 | $1,800 | $750 |
+| Complete | $3,600 | $3,000 | $1,250 |
 
-- **Housing corporation:** a flat yearly price ($600 was suggested) for
-  its own group, contracts, rooms, oversight and escalated issues.
-- **National:** a custom contract, roughly $10 to $14 per member per
-  year across all chapters, with national settings and cross-chapter
-  reports. About $105,000 a year for 160 chapters of 55 members at $12.
+### Other groups
+
+Each group other than the chapter buys its own plan at a flat monthly
+price. The price follows what the group can do, not what it is called.
+Each plan includes a number of people; more are sold in blocks of ten,
+and the group's admin approves the extra cost before it applies.
+
+| Plan | For | Per month | Per year, paid up front | People included |
+|---|---|---|---|---|
+| **Oversight** | Housing corporation with the full view | **$100** (owner) | $1,000 | 15 officers and admins; ordinary members free |
+| **Advisory** | Advisory board; alumni chapter for now | $25 *placeholder* | $250 | 10 officers and admins |
+| **House issues** | A chapter, or any other group for itself | $30 *placeholder* | $300 | 10 people, every current member counted; $10 a month per further 10 |
+
+House issues is the way in for a house that is not ready for a full
+tier: a 35-person house pays $60 a month ($600 for the year).
+
+### Keeping billing to twelve months
+
+- No pause. To stop paying a group cancels, and it is locked at the
+  end of the period it paid for.
+- A group that comes back within a year pays for the months it skipped.
+- Making someone an alumnus is permanent for the chapter's own admins,
+  so the member count cannot be shrunk for the summer and restored.
+- The yearly price is the cheaper one, and a chapter that paid for the
+  year has nothing to pause.
+
+### National
+
+Discussed, not decided: a custom contract, roughly $10 to $14 per
+member per year across all chapters, with national settings and
+cross-chapter reports. About $105,000 a year for 160 chapters of 55
+members at $12.
 
 ## Payments
 
@@ -141,22 +187,35 @@ covers a disputed payment.
 
 ## What revenue could look like
 
-Subscription only, on a market of about 9,000 chapters:
+Revised 2026-12-29. Subscription only, a year paid up front, 60 members:
 
-| Share | Chapters | At $1,200 a year | At $3,000 a year |
-|---|---|---|---|
-| 1% | 90 | $108,000 | $270,000 |
-| 5% | 450 | $540,000 | $1.35 million |
-| 10% | 900 | $1.08 million | $2.7 million |
+| One house buys | A year |
+|---|---|
+| House issues only (35 people) | $600 |
+| Chapter on Operations | $1,800 |
+| Chapter on Complete | $3,000 |
+| Complete, plus the housing corporation on Oversight | $4,000 |
+| Complete, Oversight, plus an advisory board on Advisory | $4,250 |
+
+Paid monthly, each figure is a fifth higher.
+
+On a market of about 9,000 chapters:
+
+| Share | Chapters | At $1,800 | At $3,000 | At $4,000 |
+|---|---|---|---|---|
+| 1% | 90 | $162,000 | $270,000 | $360,000 |
+| 5% | 450 | $810,000 | $1.35 million | $1.8 million |
+| 10% | 900 | $1.62 million | $2.7 million | $3.6 million |
 
 Payment fees come on top. A housed chapter moving $300,000 a year pays
-$2,250 at 0.75%, which nearly doubles the income from a 60-member
-chapter on Complete ($3,000). University cost sheets show live-in
-members paying roughly $4,500 to $7,800 a semester.
+$2,250 at 0.75%. University cost sheets show live-in members paying
+roughly $4,500 to $7,800 a semester.
 
-Watch the total: $3,000 subscription plus $2,250 in fees is $5,250,
-against roughly $4,400 before card fees for OmegaFi. Complete with
-payments is not the cheap option; it has to win on what it does.
+Watch the total: $3,000 subscription plus $2,250 in fees is $5,250
+($5,850 if paid monthly), against roughly $4,400 before card fees for
+OmegaFi. Complete with payments is not the cheap option; it has to win
+on what it does. The housing corporation's $1,000 is a separate buyer
+with a separate budget.
 
 Rough stages (*estimate*):
 
@@ -174,6 +233,16 @@ Rough stages (*estimate*):
 - **Officer turnover** causes churn. The housing corporation and alumni
   advisers stay for years and are the steadier customer.
 - **Nationals mandate vendors**, mostly for billing.
+- **Monthly billing fails more often.** Twelve payments a year can go
+  wrong where one could. The overdue stages (read-only, then locked)
+  are built for this; steer customers to the yearly price.
+- **Support time on the cheapest plan.** Help costs the same whoever
+  asks. At $300 to $360 a year, an hour of help a month uses up a House
+  issues customer, and about $1.17 of each $30 card payment goes to the
+  processor. Keep it self-serve, help by email, and bill it yearly.
+- **Settling for the small plan.** A chapter could stay on House issues
+  and never move up. Judged a small risk: issues are a minor part of
+  Operations.
 - **Edge:** day-to-day operations, the chapter plus housing corporation
   structure, and a clearer price.
 
@@ -198,6 +267,9 @@ How to sell:
 - Time it to officer handover: April to May, and August.
 - Do the setup for them (roster, offices, requirements) for the first 20.
 - Do not ask them to leave their billing vendor.
+- Where a full tier is too much to ask, offer House issues first. It
+  suits a chapter tied to another vendor for dues, and it can be sold
+  straight to the housing corporation, the buyer who stays for years.
 - Put the end date of any free period in writing at the start.
 
 Must be ready before chapter two:
