@@ -110,8 +110,10 @@ Starting tiers (prices are placeholders):
 |---|---|---|---|
 | Essentials | Chapter | $1.50 per member | Roster, events, polls, documents, to-do list, install and notifications |
 | Operations | Chapter | $3.00 per member | Requirements, attendance, minutes, standing, awards, recruitment, house issues |
-| Complete | Chapter | $4.50 per member | Budget, reimbursements, dues billing when built |
-| Add-on | Any other group | Flat, set per kind of group | What that kind of group needs |
+| Complete | Chapter | **$5.00 per member (owner, 2026-12-29)**: $50 a member for a year paid up front | Budget, reimbursements, dues billing when built |
+| Oversight | Housing corporation or similar | **$100 flat (owner, 2026-12-29)**: $1,000 for a year paid up front | See section 2a |
+| Advisory | Advisory board or similar | $25 flat (placeholder) | See section 2a |
+| House issues | A chapter or any other group | $30 flat, 10 people, $10 per further 10 (placeholders) | Members and issues only |
 
 A minimum of about 25 members' worth applies to chapter tiers.
 
@@ -127,8 +129,21 @@ front at a discount (for example ten months' price for twelve).
 - The member count is recorded on each billing date, so every bill can
   be explained later.
 
-Open: whether a chapter can pause over the summer, or billing runs all
-twelve months.
+**No summer pause. Billing runs all twelve months. (owner, 2026-12-29)**
+Three rules keep it that way:
+
+- There is no pause. The only way to stop paying is to cancel, and a
+  cancelled group is locked at the end of the period it paid for
+  (section 8).
+- **A group that comes back within a year pays for the months it
+  skipped. (owner)** Not built: it belongs with charging.
+- **Making someone an alumnus is permanent for the group's admins; only
+  a platform admin can make an alumnus a current member again. (owner)**
+  This stops a chapter shrinking its member count for the summer. Built
+  as Phase 28.9. The same holds for removing an alumnus and adding them
+  again. A current member who is removed outright and added again in the
+  autumn is NOT caught by this rule; the minimum charge is the only
+  floor there.
 
 ## 5. Kinds of add-on group
 

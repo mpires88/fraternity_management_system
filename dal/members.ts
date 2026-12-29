@@ -222,6 +222,22 @@ export async function updateMemberDal(
   if (role_type_id !== undefined) membershipUpdate.role_type_id = role_type_id
   if (status_id !== undefined) membershipUpdate.status_id = status_id
 
+  // A platform admin changes a standing through their own door (Phase 28.9):
+  // they may not be in the group, and only they can make an alumnus a
+  // current member again.
+  if (status_id !== undefined) {
+    const { data: isPlatformAdmin } = await supabase.rpc('is_platform_admin')
+    if (isPlatformAdmin === true) {
+      const { error } = await untyped(supabase).rpc('platform_set_member_status', {
+        p_group_id: groupId,
+        p_person_id: personId,
+        p_status_id: status_id,
+      })
+      if (error) throw new UserFacingError(error.message)
+      delete membershipUpdate.status_id
+    }
+  }
+
   if (Object.keys(membershipUpdate).length > 0) {
     const { data, error } = await supabase
       .from('group_memberships')

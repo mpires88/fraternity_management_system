@@ -6,6 +6,30 @@ this document wins.
 
 ## Progress
 
+- **2026-12-29 — Phase 28.9: two prices, and alumni stay alumni —
+  MIGRATION NOT YET PUSHED.** Branch `claude/group-subscriptions-build`.
+  - Owner, 2026-12-29: Complete is $5 a member a month ($50 a year paid
+    up front); Oversight is $100 a month ($1,000 a year paid up front);
+    no summer pause; a group that returns within a year pays the months
+    it skipped (recorded, not built); making someone an alumnus is
+    permanent and only a platform admin can undo it (chosen in place of
+    billing on the highest count of the last 90 days).
+  - `20261227000008_prices_and_alumni_final.sql`: the two prices;
+    trigger `alumni_is_final` on `group_memberships` (refuses a change
+    from alumni to any billed standing, and adding the person afresh as
+    a current member, unless a platform admin does it; expelling an
+    alumnus is still allowed; work with no signed-in person passes);
+    `platform_set_member_status` because the table's rules let only a
+    group's own admins change a membership.
+  - App: editing a member warns before the change to alumni and
+    explains it on an alumnus; a platform admin's status change goes
+    through the new function.
+  - Not covered: a current member removed outright and added again
+    later; "alumni" is recognised by the built-in standings only
+    (`alumni`, `alumni_brother`), the same test the member count uses.
+  - Checks: offline RLS suite 1318/1318 (12 new); `npm run check`
+    green. NOT checked: anything signed in.
+
 - **2026-12-29 — Phase 28.8: adding a member when the plan is full
   — MIGRATION NOT YET PUSHED.** Branch
   `claude/group-subscriptions-build`.

@@ -114,6 +114,12 @@ export function EditMemberDialog({
     })
   }
 
+  // Phase 28.9: alumni stay alumni
+  const isAlumniStatus = (id: string) =>
+    ['alumni', 'alumni_brother'].includes(statusDefinitions.find((d) => d.id === id)?.slug ?? '')
+  const wasAlumni = isAlumniStatus(profile.membership.status_id ?? '')
+  const becomingAlumni = !wasAlumni && isAlumniStatus(form.status_id)
+
   // Separate base and extended statuses for clarity
   const baseStatuses = statusDefinitions.filter((s) => s.is_base)
   const extendedStatuses = statusDefinitions.filter((s) => !s.is_base)
@@ -193,6 +199,17 @@ export function EditMemberDialog({
           <p className="text-xs text-muted-foreground">
             The role is what they are in the group. The status is how they stand right now.
           </p>
+          {becomingAlumni && (
+            <p role="status" className="rounded-xl bg-warning/10 px-4 py-3 text-sm text-foreground">
+              Making someone an alumnus is permanent. Only a platform admin can make them a current
+              member again.
+            </p>
+          )}
+          {wasAlumni && !becomingAlumni && (
+            <p className="text-xs text-muted-foreground">
+              Only a platform admin can make an alumnus a current member again. Use Feedback to ask.
+            </p>
+          )}
           {warning && unfinished && (
             <div
               role="status"
