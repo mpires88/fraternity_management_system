@@ -1,6 +1,7 @@
 import { notFound, redirect } from 'next/navigation'
 import { ContractsPanel } from '@/components/housing/contracts-panel'
 import { OccupancyView } from '@/components/housing/occupancy-view'
+import { SegmentedLinks } from '@/components/ui/segmented-links'
 import { getGroupContext } from '@/dal/group-context'
 import { getAssignableMembersDal, getHousingTermsDal, getOccupancyDal } from '@/dal/housing'
 import { createClient, getAuthUser } from '@/lib/supabase/server'
@@ -56,6 +57,13 @@ export default async function HousingPage({
             : 'No terms have been set up yet.'}
         </p>
       </div>
+      <SegmentedLinks
+        label="Housing pages"
+        items={[
+          { href: `/${orgCode}/${groupSlug}/housing`, label: 'Rooms', active: true },
+          { href: `/${orgCode}/${groupSlug}/housing/chores`, label: 'Chores', active: false },
+        ]}
+      />
       <OccupancyView
         facilities={facilities}
         canManage={canManage}

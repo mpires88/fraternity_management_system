@@ -1,0 +1,238 @@
+/**
+ * House chores (Phase 29.1). Pure helpers: what a turn looks like right
+ * now, the wording, and the tally arithmetic. Money is integer cents and
+ * points are integer tenths, so half a point is 5.
+ */
+
+export const CONSEQUENCES = ['none', 'fines', 'points'] as const
+export type Consequence = (typeof CONSEQUENCES)[number]
+export const SWAP_MODES = ['off', 'ask', 'free'] as const
+export type SwapMode = (typeof SWAP_MODES)[number]
+
+export type ChoreSettings = {
+  consequence: Consequence
+  open_missed: boolean
+  claim_minutes: number
+  swap_mode: SwapMode
+}
+
+export const DEFAULT_CHORE_SETTINGS: ChoreSettings = {
+  consequence: 'none',
+  open_missed: false,
+  claim_minutes: 60,
+  swap_mode: 'off',
+}
+
+export type Amounts = {
+  penalty_cents: number
+  reward_cents: number
+  penalty_tenths: number
+  reward_tenths: number
+}
+
+export type Chore = Amounts & {
+  id: string
+  name: string
+  checklist: string[]
+  requires_photo: boolean
+  needs_check: boolean
+  is_active: boolean
+}
+
+export type TurnStatus = 'todo' | 'waiting' | 'done' | 'sent_back' | 'missed'
+
+export type ChoreTurn = Amounts & {
+  id: string
+  chore_id: string
+  chore_name: string
+  checklist: string[]
+  slot_id: string
+  person_id: string
+  person_name: string
+  /** the others sharing this turn */
+  partners: string[]
+  term_id: string | null
+  opens_at: string | null
+  due_at: string
+  closes_at: string
+  requires_photo: boolean
+  needs_check: boolean
+  status: TurnStatus
+  done_at: string | null
+  done_note: string | null
+  checked_by_name: string | null
+  checked_at: string | null
+  sent_back_by_name: string | null
+  sent_back_reason: string | null
+  fix_by: string | null
+  missed_at: string | null
+  /** true when a house manager marked the miss, false when the app did */
+  missed_by_hand: boolean
+  excused_at: string | null
+  excuse_reason: string | null
+}
+
+export type TallyRow = {
+  person_id: string
+  full_name: string
+  done: number
+  missed: number
+  excused: number
+  cents: number
+  tenths: number
+}
+
+/**
+ * What to show for a turn. The stored status says what has happened; this
+ * adds what the clock says: not open yet, or past its deadline.
+ */
+export type TurnView =
+  | 'locked'
+  | 'todo'
+  | 'overdue'
+  | 'waiting'
+  | 'sent_back'
+  | 'done'
+  | 'missed'
+  | 'excused'
+
+export function turnView(
+  turn: Pick<ChoreTurn, 'status' | 'opens_at' | 'due_at' | 'excused_at'>,
+  now: Date = new Date()
+): TurnView {
+  if (turn.status === 'missed') return turn.excused_at ? 'excused' : 'missed'
+  if (turn.status !== 'todo') return turn.status
+  const t = now.getTime()
+  if (turn.opens_at && t < new Date(turn.opens_at).getTime()) return 'locked'
+  if (t >= new Date(turn.due_at).getTime()) return 'overdue'
+  return 'todo'
+}
+
+export const VIEW_LABEL: Record<TurnView, string> = {
+  locked: 'Not open yet',
+  todo: 'To do',
+  overdue: 'Overdue',
+  waiting: 'Waiting for a check',
+  sent_back: 'Sent back',
+  done: 'Done',
+  missed: 'Missed',
+  excused: 'Excused',
+}
+
+/** Colour family for the status pill. */
+export function viewTone(view: TurnView): 'neutral' | 'good' | 'warn' | 'bad' {
+  if (view === 'done') return 'good'
+  if (view === 'missed') return 'bad'
+  if (view === 'overdue' || view === 'sent_back' || view === 'waiting') return 'warn'
+  return 'neutral'
+}
+
+/** True while the person whose turn it is may mark it done. */
+export function canMarkDone(
+  turn: Pick<ChoreTurn, 'status' | 'opens_at' | 'due_at' | 'excused_at'>,
+  now: Date = new Date()
+): boolean {
+  const view = turnView(turn, now)
+  return view === 'todo' || view === 'overdue' || view === 'sent_back'
+}
+
+/** True while the person may take back "done". */
+export function canUndo(
+  turn: Pick<ChoreTurn, 'status' | 'checked_at' | 'closes_at'>,
+  now: Date = new Date()
+): boolean {
+  if (turn.status === 'waiting') return true
+  return (
+    turn.status === 'done' && !turn.checked_at && now.getTime() < new Date(turn.closes_at).getTime()
+  )
+}
+
+// ── Money and points ─────────────────────────────────────────────────────
+
+export function formatDollars(cents: number): string {
+  const abs = Math.abs(cents)
+  const text = abs % 100 === 0 ? `$${abs / 100}` : `$${(abs / 100).toFixed(2)}`
+  return cents < 0 ? `−${text}` : text
+}
+
+/** Tenths as points: 10 → "1 point", 5 → "0.5 point", 25 → "2.5 points". */
+export function formatPoints(tenths: number): string {
+  const abs = Math.abs(tenths)
+  const number = abs % 10 === 0 ? String(abs / 10) : (abs / 10).toFixed(1)
+  const text = `${number} ${abs <= 10 ? 'point' : 'points'}`
+  return tenths < 0 ? `−${text}` : text
+}
+
+/** "A $10 fine", "You lose 1 point", or null when the house uses neither or the chore has none. */
+export function missLine(amounts: Amounts, consequence: Consequence): string | null {
+  if (consequence === 'fines' && amounts.penalty_cents > 0)
+    return `A ${formatDollars(amounts.penalty_cents)} fine`
+  if (consequence === 'points' && amounts.penalty_tenths > 0)
+    return `You lose ${formatPoints(amounts.penalty_tenths)}`
+  return null
+}
+
+/** A person's running total in the house's unit: "−$20", "−1.5 points", "Even". */
+export function tallyLine(
+  row: Pick<TallyRow, 'cents' | 'tenths'>,
+  consequence: Consequence
+): string | null {
+  if (consequence === 'none') return null
+  const value = consequence === 'fines' ? row.cents : row.tenths
+  if (value === 0) return 'Even'
+  const text =
+    consequence === 'fines' ? formatDollars(Math.abs(value)) : formatPoints(Math.abs(value))
+  return `${value < 0 ? '−' : '+'}${text}`
+}
+
+/** Where the total goes when the term ends. */
+export function tallyFootnote(consequence: Consequence): string | null {
+  if (consequence === 'fines') return 'Added up over the term and put on your bill at the end.'
+  if (consequence === 'points')
+    return 'Added up over the term and applied to your room lottery points at the end.'
+  return null
+}
+
+/** "10" or "10.50" dollars → cents; null when it is not an amount. */
+export function dollarsToCents(text: string): number | null {
+  const t = text.trim().replace(/^\$/, '')
+  if (t === '') return 0
+  if (!/^\d{1,5}(\.\d{1,2})?$/.test(t)) return null
+  return Math.round(Number(t) * 100)
+}
+
+/** "1" or "0.5" points → tenths; null when it is not a number to one decimal. */
+export function pointsToTenths(text: string): number | null {
+  const t = text.trim()
+  if (t === '') return 0
+  if (!/^\d{1,3}(\.\d)?$/.test(t)) return null
+  return Math.round(Number(t) * 10)
+}
+
+/** The reward must be smaller than the penalty, or missing a chore would pay. */
+export function rewardAllowed(penalty: number, reward: number): boolean {
+  return reward === 0 || reward < penalty
+}
+
+/** Checklist lines from a text box: one per line, blanks dropped. */
+export function checklistFromText(text: string): string[] {
+  return text
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .slice(0, 12)
+}
+
+/** Turns to check first, then by deadline. For the house manager's list. */
+export function sortForManager(turns: ChoreTurn[], now: Date = new Date()): ChoreTurn[] {
+  const rank = (t: ChoreTurn) => {
+    const v = turnView(t, now)
+    return v === 'waiting' ? 0 : v === 'overdue' ? 1 : 2
+  }
+  return [...turns].sort(
+    (a, b) =>
+      rank(a) - rank(b) ||
+      a.due_at.localeCompare(b.due_at) ||
+      a.person_name.localeCompare(b.person_name)
+  )
+}

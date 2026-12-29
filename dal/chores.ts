@@ -1,0 +1,204 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
+import type { DbClient, MutationResult } from '@/dal/types'
+import {
+  type Chore,
+  type ChoreSettings,
+  type ChoreTurn,
+  DEFAULT_CHORE_SETTINGS,
+  type TallyRow,
+} from '@/lib/utils/chores'
+import type { AddTurnInput, ChoreInput } from '@/lib/validations/chores'
+
+// The chore tables and functions are newer than the generated types.
+const untyped = (supabase: DbClient) => supabase as unknown as SupabaseClient
+
+const fail = (message: string): MutationResult<void> => ({ success: false, error: message })
+
+/** Records any misses that have come due since anyone last looked. */
+export async function settleChoreTurnsDal(supabase: DbClient, groupId: string): Promise<void> {
+  await untyped(supabase).rpc('settle_chore_turns', { p_group_id: groupId })
+}
+
+export async function getChoreSettingsDal(
+  supabase: DbClient,
+  groupId: string
+): Promise<ChoreSettings> {
+  const { data } = await untyped(supabase)
+    .from('chore_settings')
+    .select('consequence, open_missed, claim_minutes, swap_mode')
+    .eq('group_id', groupId)
+    .maybeSingle()
+  return (data as ChoreSettings | null) ?? DEFAULT_CHORE_SETTINGS
+}
+
+export async function listChoresDal(supabase: DbClient, groupId: string): Promise<Chore[]> {
+  const { data } = await untyped(supabase)
+    .from('chores')
+    .select(
+      'id, name, checklist, requires_photo, needs_check, penalty_cents, reward_cents, penalty_tenths, reward_tenths, is_active'
+    )
+    .eq('group_id', groupId)
+    .order('name')
+  return (data ?? []) as Chore[]
+}
+
+type TurnRow = Omit<
+  ChoreTurn,
+  | 'chore_name'
+  | 'checklist'
+  | 'person_name'
+  | 'partners'
+  | 'checked_by_name'
+  | 'sent_back_by_name'
+  | 'missed_by_hand'
+> & {
+  missed_by: string | null
+  chores: { name: string; checklist: string[] } | null
+  person: { full_name: string } | null
+  checker: { full_name: string } | null
+  sender: { full_name: string } | null
+}
+
+const TURN_SELECT =
+  'id, chore_id, slot_id, person_id, term_id, opens_at, due_at, closes_at, requires_photo, needs_check, penalty_cents, reward_cents, penalty_tenths, reward_tenths, status, done_at, done_note, checked_at, sent_back_reason, fix_by, missed_at, missed_by, excused_at, excuse_reason, chores(name, checklist), person:persons!chore_turns_person_id_fkey(full_name), checker:persons!chore_turns_checked_by_fkey(full_name), sender:persons!chore_turns_sent_back_by_fkey(full_name)'
+
+/**
+ * Turns due from `fromIso` on, plus anything earlier that is still open.
+ * RLS decides whose: a member gets their own, a house manager everyone's.
+ */
+export async function listChoreTurnsDal(
+  supabase: DbClient,
+  groupId: string,
+  fromIso: string
+): Promise<ChoreTurn[]> {
+  const { data } = await untyped(supabase)
+    .from('chore_turns')
+    .select(TURN_SELECT)
+    .eq('group_id', groupId)
+    .or(`due_at.gte.${fromIso},status.in.(todo,waiting,sent_back)`)
+    .order('due_at')
+    .limit(400)
+  const rows = (data ?? []) as unknown as TurnRow[]
+
+  // Who shares each turn. A manager already has every row; a member asks
+  // for names only, since the other person's turn is not theirs to read.
+  const bySlot = new Map<string, { person_id: string; name: string }[]>()
+  for (const r of rows) {
+    const list = bySlot.get(r.slot_id) ?? []
+    list.push({ person_id: r.person_id, name: r.person?.full_name ?? 'Unknown' })
+    bySlot.set(r.slot_id, list)
+  }
+  const { data: partners } = await untyped(supabase).rpc('chore_slot_partners', {
+    p_slot_ids: [...bySlot.keys()],
+  })
+  for (const p of (partners ?? []) as { slot_id: string; full_name: string }[]) {
+    const list = bySlot.get(p.slot_id) ?? []
+    if (!list.some((x) => x.name === p.full_name)) list.push({ person_id: '', name: p.full_name })
+    bySlot.set(p.slot_id, list)
+  }
+
+  return rows.map(({ chores, person, checker, sender, missed_by, ...t }) => ({
+    ...t,
+    chore_name: chores?.name ?? 'Chore',
+    checklist: chores?.checklist ?? [],
+    person_name: person?.full_name ?? 'Unknown',
+    partners: (bySlot.get(t.slot_id) ?? [])
+      .filter((x) => x.person_id !== t.person_id)
+      .map((x) => x.name),
+    checked_by_name: checker?.full_name ?? null,
+    sent_back_by_name: sender?.full_name ?? null,
+    missed_by_hand: missed_by != null,
+  }))
+}
+
+/** Managers get everyone's line; anyone else only their own. */
+export async function getChoreTallyDal(
+  supabase: DbClient,
+  groupId: string,
+  termId: string | null
+): Promise<TallyRow[]> {
+  const { data } = await untyped(supabase).rpc('chore_tally', {
+    p_group_id: groupId,
+    p_term_id: termId,
+  })
+  return (data ?? []) as TallyRow[]
+}
+
+// ── Changes: each is one database function that checks who is asking ─────
+
+async function call(
+  supabase: DbClient,
+  fn: string,
+  args: Record<string, unknown>
+): Promise<MutationResult<void>> {
+  const { error } = await untyped(supabase).rpc(fn, args)
+  return error ? fail(error.message) : { success: true }
+}
+
+export function saveChoreSettingsDal(supabase: DbClient, groupId: string, s: ChoreSettings) {
+  return call(supabase, 'save_chore_settings', {
+    p_group_id: groupId,
+    p_consequence: s.consequence,
+    p_open_missed: s.open_missed,
+    p_claim_minutes: s.claim_minutes,
+    p_swap_mode: s.swap_mode,
+  })
+}
+
+export function saveChoreDal(supabase: DbClient, groupId: string, c: ChoreInput) {
+  return call(supabase, 'save_chore', {
+    p_group_id: groupId,
+    p_chore_id: c.id,
+    p_name: c.name,
+    p_checklist: c.checklist,
+    p_requires_photo: c.requires_photo,
+    p_needs_check: c.needs_check,
+    p_penalty_cents: c.penalty_cents,
+    p_reward_cents: c.reward_cents,
+    p_penalty_tenths: c.penalty_tenths,
+    p_reward_tenths: c.reward_tenths,
+    p_is_active: c.is_active,
+  })
+}
+
+export function addChoreTurnDal(supabase: DbClient, t: AddTurnInput) {
+  return call(supabase, 'add_chore_turn', {
+    p_chore_id: t.chore_id,
+    p_person_ids: t.person_ids,
+    p_opens_at: t.opens_at,
+    p_due_at: t.due_at,
+    p_closes_at: t.closes_at,
+  })
+}
+
+export const removeChoreTurnDal = (supabase: DbClient, turnId: string) =>
+  call(supabase, 'remove_chore_turn', { p_turn_id: turnId })
+export const markChoreDoneDal = (supabase: DbClient, turnId: string, note: string | null) =>
+  call(supabase, 'mark_chore_done', { p_turn_id: turnId, p_note: note })
+export const undoChoreDoneDal = (supabase: DbClient, turnId: string) =>
+  call(supabase, 'undo_chore_done', { p_turn_id: turnId })
+export const checkChoreDal = (supabase: DbClient, turnId: string) =>
+  call(supabase, 'check_chore', { p_turn_id: turnId })
+export const sendChoreBackDal = (
+  supabase: DbClient,
+  turnId: string,
+  reason: string,
+  fixBy: string
+) => call(supabase, 'send_chore_back', { p_turn_id: turnId, p_reason: reason, p_fix_by: fixBy })
+export const markChoreMissedDal = (supabase: DbClient, turnId: string) =>
+  call(supabase, 'mark_chore_missed', { p_turn_id: turnId })
+export const excuseChoreDal = (supabase: DbClient, turnId: string, reason: string | null) =>
+  call(supabase, 'excuse_chore', { p_turn_id: turnId, p_reason: reason })
+
+/** The group a turn belongs to, so an action can refuse one from elsewhere. */
+export async function getChoreTurnGroupDal(
+  supabase: DbClient,
+  turnId: string
+): Promise<string | null> {
+  const { data } = await untyped(supabase)
+    .from('chore_turns')
+    .select('group_id')
+    .eq('id', turnId)
+    .maybeSingle()
+  return (data as { group_id: string } | null)?.group_id ?? null
+}

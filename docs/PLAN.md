@@ -6,6 +6,50 @@ this document wins.
 
 ## Progress
 
+- **2026-12-29 — Phase 29.1: house chores, first step — MIGRATION NOT
+  YET PUSHED.** Branch `claude/chores`. Builds the rules designed on
+  2026-12-12 (ledger entries "Chore rules decided…", mockups in
+  `docs/mockups/chores/` and `docs/mockups/desktop/`).
+  - **The four open questions, settled by the owner 2026-12-28:**
+    (1) someone who claims an opened chore and lets the hour lapse loses
+    nothing but cannot claim that chore again; (2) a house manager CAN
+    mark a chore with no time window missed by hand; (3) house managers
+    and group admins can excuse a miss, with a recorded reason; (4) an
+    "ask" swap needs the other brother's yes before a house manager
+    sees it.
+  - `20261228000001_chores.sql`: `chore_settings` (fines / points /
+    nothing; the open-missed, claim-minutes and swap columns exist but
+    nothing uses them yet), `chores`, `chore_turns`. A shared chore is
+    one turn row per person in a slot. A turn copies the chore's rules
+    when made. All changes go through functions; no direct writes. A
+    turn is readable by its person and by house managers
+    (`get_my_module_admin_group_ids('house_manager')`).
+  - Statuses: to do → waiting (when a check is needed) → done; sent
+    back with a reason and a new deadline (not a miss); missed; a miss
+    can be excused and the excuse taken back.
+  - Misses: nothing runs on a clock, so `settle_chore_turns` records
+    them when anyone in the group opens the page, stamped with the time
+    the turn actually ran out. A window that closes is a miss at once.
+    A plain deadline shows as overdue and can be done late until a
+    manager marks it missed or it closes for good (a week after the
+    deadline unless set).
+  - Tally: `chore_tally` per person per term, in cents and in tenths of
+    a point; excused misses do not count. Managers see everyone, a
+    member their own line.
+  - Screens: Housing gets a Rooms / Chores switch; `housing/chores`
+    shows "Your chores" to everyone and "The house" to managers (turns
+    with To check / Overdue filters, chore list, rules, term tally, new
+    chore, give out a turn, send back, excuse).
+  - NOT in this step, still to build in order: missed chores opening to
+    anyone with the one-hour claim (29.2); live photos (29.3) — until
+    then no chore can require a photo; repeating chores, rotation,
+    presets and trash pickup days (29.4); swaps (29.5); reminders and
+    notices (29.6). Turns are given out one at a time by hand for now.
+    Nothing is applied to a bill or to lottery points at term end.
+  - Checks: offline RLS suite 1282/1282 (53 new); `npm run check`
+    green; both sides in a browser with sample data, desktop and phone
+    width. NOT checked: anything signed in.
+
 - **2026-12-25 — Phase 26 screens walked through signed in on the LOCAL
   database; one fault fixed, one gap found and left for the owner** (user
   "yes"). Made-up people and data only.
