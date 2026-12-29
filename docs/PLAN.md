@@ -6,6 +6,22 @@ this document wins.
 
 ## Progress
 
+- **2026-12-29 — Phase 27 branch pulled down; `main` merged in (Phases
+  25 and 26 with their walkthrough fixes); its two migrations
+  (`20261226000001`–`02`) applied to the LOCAL database only; types
+  regenerated.** No renumbering needed: production ends at
+  `20261225000005`. The only merge conflict was this ledger; both sets
+  of entries are kept.
+  - `lib/supabase/types.ts` had not been regenerated on this branch; it
+    now matches the local database. `npm install` was needed locally for
+    the new `web-push` package.
+  - Public key: none of the three functions the two migrations create
+    (`get_my_waiting_items`, `save_push_subscription`,
+    `delete_push_subscription`) is executable by `anon` (confirmed
+    locally).
+  - Checks: `npm run check` 699 tests; `npm run test:rls` 45. Offline
+    suite not re-run here. Not in production. Not looked at signed in.
+
 - **2026-12-25 — Phase 27.3: phone notifications behind a switch —
   MIGRATION NOT YET PUSHED.** User: "Both steps with the toggle for
   when things get setup".

@@ -3262,6 +3262,7 @@ export type Database = {
           plan_defaults: Json | null
           primary_domain: string | null
           product_name: string
+          push_enabled: boolean
           support_email: string | null
           updated_at: string
           updated_by: string | null
@@ -3277,6 +3278,7 @@ export type Database = {
           plan_defaults?: Json | null
           primary_domain?: string | null
           product_name?: string
+          push_enabled?: boolean
           support_email?: string | null
           updated_at?: string
           updated_by?: string | null
@@ -3292,6 +3294,7 @@ export type Database = {
           plan_defaults?: Json | null
           primary_domain?: string | null
           product_name?: string
+          push_enabled?: boolean
           support_email?: string | null
           updated_at?: string
           updated_by?: string | null
@@ -3792,6 +3795,44 @@ export type Database = {
             columns: ["term_id"]
             isOneToOne: false
             referencedRelation: "terms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      push_subscriptions: {
+        Row: {
+          auth: string
+          created_at: string
+          endpoint: string
+          id: string
+          p256dh: string
+          person_id: string
+          user_agent: string | null
+        }
+        Insert: {
+          auth: string
+          created_at?: string
+          endpoint: string
+          id?: string
+          p256dh: string
+          person_id: string
+          user_agent?: string | null
+        }
+        Update: {
+          auth?: string
+          created_at?: string
+          endpoint?: string
+          id?: string
+          p256dh?: string
+          person_id?: string
+          user_agent?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "push_subscriptions_person_id_fkey"
+            columns: ["person_id"]
+            isOneToOne: false
+            referencedRelation: "persons"
             referencedColumns: ["id"]
           },
         ]
@@ -5657,6 +5698,10 @@ export type Database = {
         }
         Returns: Json
       }
+      delete_push_subscription: {
+        Args: { p_endpoint: string }
+        Returns: boolean
+      }
       end_all_sessions: { Args: { p_user_id: string }; Returns: number }
       end_meeting: { Args: { p_event_id: string }; Returns: undefined }
       end_my_other_sessions: { Args: never; Returns: number }
@@ -5763,6 +5808,7 @@ export type Database = {
         }[]
       }
       get_my_visible_change_proposal_ids: { Args: never; Returns: string[] }
+      get_my_waiting_items: { Args: { p_group_id: string }; Returns: Json }
       get_platform_feedback: { Args: never; Returns: Json }
       get_requirement_chair_person_ids: {
         Args: { p_requirement_id: string }
@@ -6007,6 +6053,15 @@ export type Database = {
           p_street_address_2: string
           p_today: string
           p_zip_code: string
+        }
+        Returns: string
+      }
+      save_push_subscription: {
+        Args: {
+          p_auth: string
+          p_endpoint: string
+          p_p256dh: string
+          p_user_agent?: string
         }
         Returns: string
       }
