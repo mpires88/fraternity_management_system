@@ -45,6 +45,7 @@ RESET ROLE;
 UPDATE terms SET starts_on = CURRENT_DATE - 100, ends_on = CURRENT_DATE + 10 WHERE id = '3a000000-0000-0000-0000-000000000001';
 SELECT t.login('aa000000-0000-0000-0000-000000000001');
 SELECT t.ok(pg_temp.kinds(:g) LIKE '%transition_note%', 'near the end of the term the officer is asked for one');
+SELECT t.ok((SELECT ((i ->> 'due')::timestamptz AT TIME ZONE 'America/Los_Angeles')::date = (SELECT ends_on FROM terms WHERE id = '3a000000-0000-0000-0000-000000000001') FROM jsonb_array_elements(get_my_waiting_items(:g)) i WHERE i ->> 'kind' = 'transition_note'), 'due on the term''s last day, not the evening before');
 INSERT INTO office_transition_notes (group_id, position_id, term_id, body) VALUES (:g, '1a000000-0000-0000-0000-000000000001', '3a000000-0000-0000-0000-000000000001', 'Notes.');
 SELECT t.ok(pg_temp.kinds(:g) NOT LIKE '%transition_note%', 'and not once it is written');
 SELECT t.login('aa000000-0000-0000-0000-000000000002');

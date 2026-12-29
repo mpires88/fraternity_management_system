@@ -6,6 +6,42 @@ this document wins.
 
 ## Progress
 
+- **2026-12-29 — Phase 27 screens walked through signed in on the LOCAL
+  database; one fault fixed** (user "yes"). Made-up people and data only.
+  - **Fixed: the handover-note line on the to-do list was due a day
+    early.** `get_my_waiting_items` turned the term's last day into
+    midnight UTC, which is the evening before in chapter time ("Due Thu,
+    Jan 14" for a term ending Jan 15). It now uses midday UTC. Edited in
+    `20261226000001_my_todo.sql`, which is in no production database;
+    re-applied locally; one offline test added.
+  - Seen working, to-do list: Home section and `/todo` agree with
+    `get_my_waiting_items` for the President (submission to verify,
+    emergency issue, receipt to pay, join request, low issue — overdue
+    and emergency first), a chapter admin (verify, pay, receipt to
+    approve, join request), and a member who is Secretary (handover note
+    only, and their own submission under "Waiting for an officer"). Each
+    row leads to the page that does the work. An outsider gets "not
+    found"; a platform admin who is not a member gets "all caught up".
+  - Seen working, install: the manifest, worker, offline page and icons
+    are served signed out; the worker registers in a production build;
+    "On your phone" card in My settings; no hint on Home on a computer.
+  - Seen working, phone notifications: with no keys set the platform
+    card says "Not ready to send", its switch saves and reads back, and
+    My settings keeps the personal switch disabled with the reason
+    either way. A member cannot open platform settings.
+  - Smaller notes: the Home summary card clips its last words on a wide
+    screen ("2 issues, 1 to verify and 2 …"); an open poll whose closing
+    date has passed still shows under "Coming up" as "closes Sunday"
+    (older Home behaviour, seen with the seed's September poll).
+  - Not checked: turning notifications on in a browser, "Send a test",
+    a notification arriving, sign-out turning a device off (all need the
+    push keys and an https address); the browser's own install prompt
+    and a real install; the install hint on a phone; phone width (the
+    test browser would not narrow); excuse, minutes, agenda, review and
+    change-proposal lines.
+  - Checks: `npm run check` 699 tests; offline suite 1261 passed, 0
+    failed, both modes. Not in production; not pushed.
+
 - **2026-12-29 — Phase 27 branch pulled down; `main` merged in (Phases
   25 and 26 with their walkthrough fixes); its two migrations
   (`20261226000001`–`02`) applied to the LOCAL database only; types

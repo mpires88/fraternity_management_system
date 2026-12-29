@@ -130,8 +130,12 @@ AS $$
 
     UNION ALL
     -- a handover note not yet written, from 30 days before the term ends
-    SELECT 'transition_note', p.id, NULL::uuid, p.title, t.name, t.ends_on::timestamptz,
-           t.ends_on::timestamptz
+    -- The term's last day is a calendar date. Midday UTC keeps it the same
+    -- day in the group's own time zone (midnight UTC is the evening before
+    -- anywhere in the Americas).
+    SELECT 'transition_note', p.id, NULL::uuid, p.title, t.name,
+           (t.ends_on + time '12:00') AT TIME ZONE 'UTC',
+           (t.ends_on + time '12:00') AT TIME ZONE 'UTC'
     FROM position_assignments pa
     JOIN positions p ON p.id = pa.position_id
     JOIN terms t ON t.id = pa.term_id
