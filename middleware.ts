@@ -20,6 +20,7 @@ export async function middleware(request: NextRequest) {
 
   let supabaseResponse = NextResponse.next({ request })
 
+  const userAgent = request.headers.get('user-agent')
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
@@ -37,6 +38,11 @@ export async function middleware(request: NextRequest) {
             supabaseResponse.cookies.set(name, value, options)
           })
         },
+      },
+      // A refreshed session is recorded under the browser's own name, not the
+      // server's (My settings → Devices).
+      global: {
+        headers: userAgent ? { 'User-Agent': userAgent } : {},
       },
     }
   )

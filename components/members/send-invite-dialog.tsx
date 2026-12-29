@@ -202,24 +202,30 @@ export function SendInviteDialog({
       <form id="send-invite-form" onSubmit={make} className="space-y-4">
         <div>
           <p className={FIELD_LABEL}>{onFile.length > 1 ? 'Emails' : 'Email'} on their profile</p>
-          <p className="text-sm text-foreground">{onFile.join(' · ')}</p>
+          <p className="text-sm text-foreground">
+            {onFile.length > 0 ? onFile.join(' · ') : 'None in use'}
+          </p>
           <p className="mt-1 text-[13px] text-muted-foreground">
-            {onFile.length > 1
-              ? 'The link works with either. Whichever they type'
-              : 'The link works with this email. It'}{' '}
-            becomes the email they sign in with.
+            {onFile.length === 0
+              ? 'Every email on their profile is marked as no longer used, so the link needs the email they use now. Add it below.'
+              : `${
+                  onFile.length > 1
+                    ? 'The link works with either. Whichever they type'
+                    : 'The link works with this email. It'
+                } becomes the email they sign in with.`}
           </p>
         </div>
         <div>
           <label htmlFor="send-invite-email" className={FIELD_LABEL}>
-            Another email (optional)
+            {onFile.length === 0 ? 'The email they use now' : 'Another email (optional)'}
           </label>
           <input
             id="send-invite-email"
             type="email"
             value={otherEmail}
             onChange={(e) => setOtherEmail(e.target.value)}
-            placeholder="If they no longer use those"
+            placeholder={onFile.length === 0 ? '' : 'If they no longer use those'}
+            required={onFile.length === 0}
             className={FIELD_INPUT}
           />
           <p className="mt-1 text-[13px] text-muted-foreground">

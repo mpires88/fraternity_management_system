@@ -10,6 +10,7 @@ import {
   isPasswordCorrectDal,
   setPasswordDal,
   setSignInEmailDal,
+  signInDal,
 } from '@/dal/account'
 import { UserFacingError } from '@/lib/errors'
 import { createServiceRoleClient } from '@/lib/supabase/service-role'
@@ -45,7 +46,9 @@ export const changeSignInEmail = createValidatedAction(
 
 /**
  * A signed-in person changes their password, proving the current one
- * first. They may sign their other devices out in the same step.
+ * first. The auth server ends every session the account has when a
+ * password is set this way, so this device is signed straight back in with
+ * the new one: other devices are signed out, this one stays.
  */
 export const changePassword = createValidatedAction(
   changePasswordSchema,
@@ -61,8 +64,10 @@ export const changePassword = createValidatedAction(
     if (!(await setPasswordDal(createServiceRoleClient(), actor.user.id, input.newPassword))) {
       throw new UserFacingError('Your password could not be changed. Please try again.')
     }
-    const signedOut = input.signOutOthers ? await endMyOtherSessionsDal(supabase) : 0
-    return { signedOut }
+    if (!(await signInDal(supabase, email, input.newPassword))) {
+      throw new UserFacingError('Your password was changed. Sign in again with the new one.')
+    }
+    return { changed: true }
   },
   { revalidatePaths: ['/my-settings'] }
 )

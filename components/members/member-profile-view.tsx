@@ -146,6 +146,9 @@ export function MemberProfileView({
                 full_name: profile.full_name,
                 school_email: profile.school_email,
                 personal_email: profile.personal_email,
+                primary_email: profile.primary_email,
+                school_email_inactive: profile.school_email_inactive,
+                personal_email_inactive: profile.personal_email_inactive,
               }}
               login={login}
               canRecover={canRecover}

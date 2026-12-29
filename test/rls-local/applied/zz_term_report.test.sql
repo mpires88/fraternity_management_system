@@ -15,6 +15,10 @@ INSERT INTO terms (id, group_id, definition_id, name, year, starts_on, ends_on, 
   ('3a000000-0000-0000-0000-0000000000d1', :g, '2a000000-0000-0000-0000-000000000001', 'Now', 2026, CURRENT_DATE - 30, CURRENT_DATE + 30, false, false, false, false, 'elected', 'completed'),
   ('3a000000-0000-0000-0000-0000000000d2', :g, '2a000000-0000-0000-0000-000000000001', 'Long ago', 2020, '2020-02-01', '2020-05-31', false, false, false, false, 'elected', 'completed');
 \set now '''3a000000-0000-0000-0000-0000000000d1'''
+-- one event of the running term that has happened, one still ahead
+INSERT INTO events (group_id, term_id, title, starts_at, kind, created_by) VALUES
+  ('6a000000-0000-0000-0000-000000000001', '3a000000-0000-0000-0000-0000000000d1', 'Held', now() - interval '2 days', 'other', 'bb000000-0000-0000-0000-000000000001'),
+  ('6a000000-0000-0000-0000-000000000001', '3a000000-0000-0000-0000-0000000000d1', 'Ahead', now() + interval '2 days', 'other', 'bb000000-0000-0000-0000-000000000001');
 \set old '''3a000000-0000-0000-0000-0000000000d2'''
 SELECT count(DISTINCT gm.person_id) AS current FROM group_memberships gm LEFT JOIN status_definitions sd ON sd.id = gm.status_id
  WHERE gm.group_id = :g AND gm.ended_at IS NULL AND coalesce(sd.slug, '') NOT IN ('alumni', 'alumni_brother', 'expelled') \gset
@@ -30,6 +34,7 @@ SELECT t.ok(get_term_report(:g, :term) -> 'awards' -> 0 ->> 'recipient' IS NOT N
 SELECT t.ok((get_term_report(:g, :term) -> 'money' ->> 'spent_cents')::bigint = 0, 'money totals are numbers even with nothing recorded');
 SELECT t.ok(NOT EXISTS (SELECT 1 FROM jsonb_array_elements(get_term_report(:g, :now) -> 'members') m WHERE m ->> 'status' ILIKE '%alumn%'), 'alumni are not counted among the members');
 SELECT t.ok((SELECT coalesce(sum((m ->> 'count')::int), 0) FROM jsonb_array_elements(get_term_report(:g, :now) -> 'members') m) = :current, 'the count is the current members: no alumni, nobody expelled');
+SELECT t.ok((SELECT coalesce(sum((e ->> 'events')::int), 0) FROM jsonb_array_elements(get_term_report(:g, :now) -> 'events') e) = 1, 'an event still ahead is not counted as held');
 SELECT t.ok((get_term_report(:g, :old) ->> 'members_known')::boolean IS FALSE, 'a term from before the roster was recorded says so');
 SELECT t.ok(jsonb_array_length(get_term_report(:g, :old) -> 'members') = 0, 'and counts nobody');
 RESET ROLE;

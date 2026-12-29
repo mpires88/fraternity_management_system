@@ -99,6 +99,62 @@ this document wins.
     signed in. Excuse, minutes, agenda, review and change-proposal
     lines have no offline test of their own (only verify, receipt,
     payment, join request, issue and transition note do).
+- **2026-12-25 — Phase 26 screens walked through signed in on the LOCAL
+  database; one fault fixed, one gap found and left for the owner** (user
+  "yes"). Made-up people and data only.
+  - **Fixed: the semester report counted events still ahead as "held".**
+    `get_term_report` now counts only events that have started. Edited in
+    `20261225000004_term_report.sql`, which is in no production database;
+    re-applied locally; one offline test added.
+  - **GAP, not fixed: a platform admin who is not a member of the group
+    gets empty screens.** The report says "No term to report on yet",
+    History says "No history recorded yet", and the Add past officers
+    window has no terms, offices or people to pick. The database
+    functions allow a platform admin; the pages read terms, offices,
+    roster and awards through the member-only rules, which return
+    nothing. The same is true of Members and Officers on `main`, so this
+    is how the app treats non-member platform admins everywhere, not a
+    Phase 26 regression. A platform admin who is also a member is fine.
+    Needs a decision on how platform admins should read a group.
+  - Seen working: On campus card (add, end-before-start refused, edit,
+    remove offered); My standing, and a member's standing for an admin;
+    award names (duplicate refused, national marked), giving to a member
+    and to the group, duplicate refused, recipient notified, Awards panel
+    on the profile; "Who can give awards": the Secretary ticked, and a
+    member holding that office then sees Give an award and Award names
+    but not the setting; transition notes: the President writes and
+    saves, the Secretary sees only their own office, an admin reads all
+    and cannot edit; semester report for the running and an earlier
+    term, checked against the database; History with Add past officers
+    (running term refused, duplicate refused, future year blocked) and
+    remove on ended terms only.
+  - Access: a plain member gets "not found" for the report and for
+    another member's standing, and sees History and Awards without the
+    admin buttons. An outsider gets "not found" everywhere.
+  - Smaller notes: removing a past officer asks with the browser's own
+    confirm box, unlike the app's other confirmations; a past term
+    created by "An earlier semester…" stays in the term pickers after
+    its last entry is removed; someone entered as a past officer can
+    read that office's transition notes (as designed: "has held the
+    office"); a Fall report lists awards of both calendar years it spans.
+  - Not checked: Print, retiring an award name, removing an award, the
+    two-holders-share-a-note case, a note locking after the handover
+    period, phone width.
+  - Checks: `npm run check` 684 tests; offline suite 1232 passed, 0
+    failed, both modes. Not in production; not pushed.
+
+- **2026-12-25 — Phase 26 branch pulled down; `main` merged in (Phase 25
+  walkthrough fixes); its five migrations (`20261225000001`–`05`) applied
+  to the LOCAL database only; types regenerated.** No renumbering
+  needed: production ends at `20261224000004`. The only merge conflict
+  was this ledger; both sets of entries are kept.
+  - `lib/supabase/types.ts` had not been regenerated on this branch; it
+    now matches the local database.
+  - Public key: none of the fifteen functions the five migrations create
+    is executable by `anon` (confirmed locally); the five trigger
+    functions are closed to signed-in callers too.
+  - Checks: `npm run check` 684 tests; `npm run test:rls` 45. Offline
+    suite not re-run here. Not in production. Not looked at signed in.
 
 - **2026-12-24 — Phase 26.6b: admins add officers of earlier semesters —
   MIGRATION NOT YET PUSHED.** User: "Chapter and platform admin should be
@@ -304,6 +360,53 @@ this document wins.
     (6 new unit tests); sample-data screenshots. NOT checked: signed in.
   - Next in this group: 26.2 awards, 26.3 officer transition notes, 26.4
     member standing page, then the semester report and chapter history.
+
+- **2026-12-25 — Phase 25 screens walked through signed in on the LOCAL
+  database; three faults found and fixed** (user "yes"). Made-up people
+  only; no email service is connected locally, so nothing was sent.
+  - **Every device showed as "Unknown device".** Sign-in and session
+    refresh happen on the server, so the auth server recorded the
+    server's own name ("node"). `lib/supabase/server.ts` and
+    `middleware.ts` now pass the browser's User-Agent on. Sessions made
+    before this keep "Unknown device" until they next refresh.
+  - **Changing the password signed this device out too**, though the
+    screen said it stays. The auth server ends every session when a
+    password is set through the admin API. The action now signs this
+    browser straight back in. The "Sign out my other devices" tick box
+    is gone: other devices are always signed out, and the form says so.
+  - **An invite link accepted an email marked "no longer used".** An
+    invite made without another email is addressed to the school email,
+    and that address was accepted whatever its mark; the invite window on
+    a member's profile also listed it. `acceptedInviteEmails` now drops
+    marked emails (unit test added), the profile passes the marks to the
+    window, and when no email is in use the window asks for the one they
+    use now.
+  - Seen working after the fixes: devices named ("Chrome on Windows",
+    "Safari on iPhone"), one signed out; password change refuses a wrong
+    current password, a mismatch and the same password, then signs the
+    other devices out and keeps this one; primary / no longer used / in
+    use again on My profile and in the officer's Edit window; platform
+    Email settings say "Not ready to send", switch saves, wording editor
+    refuses a message without `{link}`, saves, and goes back to the
+    original; a chapter admin cannot open platform settings.
+  - Not checked: sending a real email (invite, declined note, digest),
+    the "Email the invite" buttons (hidden without a service), phone
+    width. Open question for the owner: both of a person's emails can be
+    marked "no longer used", leaving the site nowhere to write.
+  - Checks: `npm run check` 654 tests. Offline suite not re-run (no SQL
+    changed). Not in production; not pushed.
+
+- **2026-12-25 — Phase 25 branch pulled down; its four migrations
+  (`20261224000001`–`04`) applied to the LOCAL database only; types
+  regenerated.** No renumbering needed: production ends at
+  `20261222000008`, and the branch already starts from current `main`.
+  - `lib/supabase/types.ts` had not been regenerated on this branch (the
+    new columns and the four session functions were missing); the code
+    gets by with casts in `dal/site-email.ts`, `dal/platform-settings.ts`
+    and `dal/account.ts`. Types now match the local database; the casts
+    are still there.
+  - Checks: `npm run check` 653 tests; `npm run test:rls` 45. Offline
+    suite not re-run here. Not in production. Not looked at signed in.
 
 - **2026-12-24 — Phase 25.4: primary email, and emails no longer used —
   MIGRATION NOT YET PUSHED.** User: "The user should be able to designate

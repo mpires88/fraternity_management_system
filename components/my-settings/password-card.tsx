@@ -7,7 +7,7 @@ import { PILL, PILL_BRAND, PILL_QUIET } from '@/components/home/pill-styles'
 import { Panel } from '@/components/members/member-styles'
 import { FIELD_INPUT, FIELD_LABEL } from '@/components/ui/form-dialog'
 
-/** Changing the password while signed in, with the choice to sign other devices out. */
+/** Changing the password while signed in. Other devices are signed out; this one stays. */
 export function PasswordCard({ otherDevices }: { otherDevices: number }) {
   const router = useRouter()
   const [open, setOpen] = useState(false)
@@ -24,16 +24,14 @@ export function PasswordCard({ otherDevices }: { otherDevices: number }) {
         currentPassword: String(form.get('currentPassword') ?? ''),
         newPassword: String(form.get('newPassword') ?? ''),
         confirmPassword: String(form.get('confirmPassword') ?? ''),
-        signOutOthers: form.get('signOutOthers') === 'on',
       })
       if (!result.success || !result.data) {
         setError(result.error ?? 'Your password could not be changed. Please try again.')
         return
       }
-      const n = result.data.signedOut
       setDone(
-        n > 0
-          ? `Password changed. ${n === 1 ? '1 other device was' : `${n} other devices were`} signed out.`
+        otherDevices > 0
+          ? `Password changed. ${otherDevices === 1 ? '1 other device was' : `${otherDevices} other devices were`} signed out.`
           : 'Password changed.'
       )
       setOpen(false)
@@ -107,19 +105,13 @@ export function PasswordCard({ otherDevices }: { otherDevices: number }) {
               className={FIELD_INPUT}
             />
           </div>
-          <label className="flex items-start gap-2 text-sm text-foreground">
-            <input type="checkbox" name="signOutOthers" defaultChecked className="mt-0.5" />
-            <span>
-              Sign out my other devices
-              <span className="block text-[13px] text-muted-foreground">
-                {otherDevices === 0
-                  ? 'No other device is signed in right now.'
-                  : otherDevices === 1
-                    ? '1 other device is signed in. This one stays signed in.'
-                    : `${otherDevices} other devices are signed in. This one stays signed in.`}
-              </span>
-            </span>
-          </label>
+          <p className="text-[13px] text-muted-foreground">
+            {otherDevices === 0
+              ? 'No other device is signed in right now. This one stays signed in.'
+              : otherDevices === 1
+                ? 'Your 1 other device will be signed out. This one stays signed in.'
+                : `Your ${otherDevices} other devices will be signed out. This one stays signed in.`}
+          </p>
           {error && (
             <p role="alert" className="text-[13px] text-destructive">
               {error}
