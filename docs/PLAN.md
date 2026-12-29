@@ -6,6 +6,39 @@ this document wins.
 
 ## Progress
 
+- **2026-12-29 — Phase 29.2: missed chores open to the group — MIGRATION
+  NOT YET PUSHED.** Branch `claude/chores`.
+  - `20261228000002_chore_pickups.sql`: table `chore_pickups` (one row
+    per person per missed turn, which is what stops a second claim; a
+    partial unique index allows one live claim per turn). Functions
+    `chores_up_for_grabs`, `claim_chore`, `give_back_chore`,
+    `mark_pickup_done`, `check_pickup`, `refuse_pickup`;
+    `settle_chore_turns` now also lapses claims that ran out;
+    `chore_tally` adds `picked_up` and the rewards.
+  - Rules as built: house setting "Open a missed chore to anyone in the
+    group" (off by default) with the time to finish (30 min / 1 / 2 / 3
+    hours, default 1 hour). Only a recorded miss is offered, never a
+    chore waiting for a check or sent back. Open until the turn closes
+    for good. The person who missed it may take it; the miss still
+    counts and the reward is added. A claim never runs past the closing
+    time. Lapsed, given back or turned down: nothing lost, no second
+    try at that chore. The offer never says whose chore it was or who
+    has taken it; house managers see both.
+  - MY CHOICES, not asked: giving a chore back uses up the one try
+    (otherwise give back + retake resets the hour); a pick-up of a
+    chore that needs a check waits for the house manager, who can
+    "Check off" or say "Not done" with a reason (no reward, back to the
+    group, no second try); an excused miss is still offered; a chore
+    with a time window is only offered if its turn was given a
+    "closes for good" time later than the window.
+  - Screens: "Up for grabs" list under Your chores; the manager's list
+    shows Open to the group / Taken by / picked up, waiting / Picked up
+    by / Closed for good; Rules card has the setting; the chore form
+    has the pick-up reward (must be below the penalty); the turn form
+    always shows "Closes for good".
+  - Checks: offline RLS suite 1322/1322 (40 new); `npm run check`
+    green; browser with sample data. NOT checked: anything signed in.
+
 - **2026-12-29 — Phase 29.1: house chores, first step — MIGRATION NOT
   YET PUSHED.** Branch `claude/chores`. Builds the rules designed on
   2026-12-12 (ledger entries "Chore rules decided…", mockups in

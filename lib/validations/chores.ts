@@ -64,3 +64,13 @@ export const excuseSchema = z.object({
   /** null takes the excuse away */
   reason: z.string().trim().min(1).max(500).nullable(),
 })
+
+export const pickupIdSchema = z.object({ pickup_id: z.string().uuid() })
+export const pickupDoneSchema = z.object({
+  pickup_id: z.string().uuid(),
+  note: z.string().trim().max(500).nullable(),
+})
+export const refusePickupSchema = z.object({
+  pickup_id: z.string().uuid(),
+  reason: z.string().trim().min(1, 'Say what was not done').max(500),
+})

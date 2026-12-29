@@ -70,6 +70,78 @@ export type ChoreTurn = Amounts & {
   missed_by_hand: boolean
   excused_at: string | null
   excuse_reason: string | null
+  /** whoever has taken, or finished, this missed chore; house managers only */
+  pickup: TurnPickup | null
+}
+
+/** A missed chore taken by someone in the group. */
+export type TurnPickup = {
+  id: string
+  person_name: string
+  status: 'claimed' | 'waiting' | 'done'
+  expires_at: string
+  done_at: string | null
+  done_note: string | null
+}
+
+/** What a missed chore on offer looks like to the person reading. */
+export type GrabState = 'open' | 'mine' | 'taken' | 'barred' | 'waiting' | 'done'
+
+export type Grab = {
+  turn_id: string
+  pickup_id: string | null
+  chore_name: string
+  checklist: string[]
+  missed_at: string | null
+  closes_at: string
+  needs_check: boolean
+  requires_photo: boolean
+  reward_cents: number
+  reward_tenths: number
+  /** when the current claim runs out */
+  expires_at: string | null
+  state: GrabState
+}
+
+export const CLAIM_MINUTE_CHOICES = [30, 60, 120, 180] as const
+
+/** "1 hour", "30 minutes", "2 hours". */
+export function claimTimeText(minutes: number): string {
+  if (minutes % 60 !== 0) return `${minutes} minutes`
+  return minutes === 60 ? '1 hour' : `${minutes / 60} hours`
+}
+
+/** What picking the chore up earns, in the house's unit: "$5", "0.5 point", or null. */
+export function rewardLine(
+  amounts: Pick<Amounts, 'reward_cents' | 'reward_tenths'>,
+  consequence: Consequence
+): string | null {
+  if (consequence === 'fines' && amounts.reward_cents > 0)
+    return formatDollars(amounts.reward_cents)
+  if (consequence === 'points' && amounts.reward_tenths > 0)
+    return formatPoints(amounts.reward_tenths)
+  return null
+}
+
+/**
+ * Where a missed turn stands with the group, for the house manager's list.
+ * null when the house does not open missed chores and nobody holds it.
+ */
+export type OfferView = 'open' | 'taken' | 'waiting' | 'picked_up' | 'closed'
+
+export function offerView(
+  turn: Pick<ChoreTurn, 'status' | 'closes_at' | 'pickup'>,
+  settings: Pick<ChoreSettings, 'open_missed'>,
+  now: Date = new Date()
+): OfferView | null {
+  if (turn.status !== 'missed') return null
+  const t = now.getTime()
+  const k = turn.pickup
+  if (k?.status === 'done') return 'picked_up'
+  if (k?.status === 'waiting') return 'waiting'
+  if (k?.status === 'claimed' && t < new Date(k.expires_at).getTime()) return 'taken'
+  if (!settings.open_missed) return null
+  return t < new Date(turn.closes_at).getTime() ? 'open' : 'closed'
 }
 
 export type TallyRow = {
@@ -78,6 +150,7 @@ export type TallyRow = {
   done: number
   missed: number
   excused: number
+  picked_up: number
   cents: number
   tenths: number
 }
@@ -227,7 +300,8 @@ export function checklistFromText(text: string): string[] {
 export function sortForManager(turns: ChoreTurn[], now: Date = new Date()): ChoreTurn[] {
   const rank = (t: ChoreTurn) => {
     const v = turnView(t, now)
-    return v === 'waiting' ? 0 : v === 'overdue' ? 1 : 2
+    if (v === 'waiting' || t.pickup?.status === 'waiting') return 0
+    return v === 'overdue' ? 1 : 2
   }
   return [...turns].sort(
     (a, b) =>

@@ -15,12 +15,14 @@ import {
   TurnPill,
   when,
 } from '@/components/chores/chore-bits'
+import { UpForGrabs } from '@/components/chores/up-for-grabs'
 import { useOrg } from '@/lib/context/org-context'
 import {
   type ChoreSettings,
   type ChoreTurn,
   canMarkDone,
   canUndo,
+  type Grab,
   missLine,
   type TallyRow,
   tallyFootnote,
@@ -31,10 +33,12 @@ import {
 /** A person's own chores: what is due, the rules for each, and their term so far. */
 export function MyChores({
   turns,
+  grabs,
   settings,
   tally,
 }: {
   turns: ChoreTurn[]
+  grabs: Grab[]
   settings: ChoreSettings
   tally: TallyRow | null
 }) {
@@ -72,24 +76,27 @@ export function MyChores({
               ))}
             </ul>
           )}
-          {past.length > 0 && (
-            <div>
-              <p className="mb-1.5 text-[13px] font-semibold text-foreground">Earlier</p>
-              <ul className={`${C_CARD} divide-y divide-border`}>
-                {past.slice(0, 8).map((t) => (
-                  <TurnRow
-                    key={t.id}
-                    turn={t}
-                    settings={settings}
-                    open={openId === t.id}
-                    onToggle={() => setOpenId(openId === t.id ? null : t.id)}
-                    now={now}
-                  />
-                ))}
-              </ul>
-            </div>
-          )}
         </>
+      )}
+
+      <UpForGrabs grabs={grabs} settings={settings} />
+
+      {past.length > 0 && (
+        <div>
+          <p className="mb-1.5 text-[13px] font-semibold text-foreground">Earlier</p>
+          <ul className={`${C_CARD} divide-y divide-border`}>
+            {past.slice(0, 8).map((t) => (
+              <TurnRow
+                key={t.id}
+                turn={t}
+                settings={settings}
+                open={openId === t.id}
+                onToggle={() => setOpenId(openId === t.id ? null : t.id)}
+                now={now}
+              />
+            ))}
+          </ul>
+        </div>
       )}
 
       <div className={`${C_CARD} p-5`}>
@@ -98,6 +105,9 @@ export function MyChores({
           <Stat label="Turns done" value={String(tally?.done ?? 0)} />
           <Stat label="Missed" value={String(tally?.missed ?? 0)} />
           {(tally?.excused ?? 0) > 0 && <Stat label="Excused" value={String(tally?.excused)} />}
+          {(tally?.picked_up ?? 0) > 0 && (
+            <Stat label="Picked up" value={String(tally?.picked_up)} />
+          )}
           {settings.consequence !== 'none' && (
             <Stat
               label="Running tally"

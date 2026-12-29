@@ -5,8 +5,10 @@ import { useState, useTransition } from 'react'
 import {
   addChoreTurn,
   checkChore,
+  checkPickup,
   excuseChore,
   markChoreMissed,
+  refusePickup,
   removeChoreTurn,
   saveChore,
   saveChoreSettings,
@@ -31,11 +33,14 @@ import {
   type Chore,
   type ChoreSettings,
   type ChoreTurn,
+  CLAIM_MINUTE_CHOICES,
   type Consequence,
   checklistFromText,
+  claimTimeText,
   dollarsToCents,
   formatDollars,
   formatPoints,
+  offerView,
   pointsToTenths,
   rewardAllowed,
   sortForManager,
@@ -52,6 +57,7 @@ type Dialog =
   | { kind: 'turn' }
   | { kind: 'sendBack'; turn: ChoreTurn }
   | { kind: 'excuse'; turn: ChoreTurn }
+  | { kind: 'refuse'; turn: ChoreTurn }
   | null
 
 /** The house manager's side: every turn, the chore list, the rules and the term tally. */
@@ -77,7 +83,9 @@ export function ManageChores({
   const now = new Date()
 
   const sorted = sortForManager(turns, now)
-  const toCheck = sorted.filter((t) => turnView(t, now) === 'waiting')
+  const toCheck = sorted.filter(
+    (t) => turnView(t, now) === 'waiting' || t.pickup?.status === 'waiting'
+  )
   const overdue = sorted.filter((t) => turnView(t, now) === 'overdue')
   const shown = filter === 'check' ? toCheck : filter === 'overdue' ? overdue : sorted
   const active = chores.filter((c) => c.is_active)
@@ -166,6 +174,8 @@ export function ManageChores({
         <ul className={`${C_CARD} divide-y divide-border`}>
           {shown.map((t) => {
             const view = turnView(t, now)
+            const offer = offerView(t, settings, now)
+            const k = t.pickup
             return (
               <li key={t.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-5 py-3.5">
                 <div className="min-w-0 flex-1 basis-56">
@@ -186,6 +196,19 @@ export function ManageChores({
                   {view === 'excused' && (
                     <p className="mt-0.5 text-[13px] text-foreground">
                       Excused: “{t.excuse_reason}”
+                    </p>
+                  )}
+                  {offer && (
+                    <p className="mt-0.5 text-[13px] text-foreground">
+                      {offer === 'open' && `Open to the group until ${when(t.closes_at, zone)}`}
+                      {offer === 'closed' && 'Closed for good. Nobody picked it up.'}
+                      {offer === 'taken' &&
+                        k &&
+                        `Taken by ${k.person_name} until ${when(k.expires_at, zone)}`}
+                      {offer === 'waiting' &&
+                        k &&
+                        `${k.person_name} picked it up${k.done_at ? ` ${when(k.done_at, zone)}` : ''} · waiting for a check${k.done_note ? ` · “${k.done_note}”` : ''}`}
+                      {offer === 'picked_up' && k && `Picked up by ${k.person_name}`}
                     </p>
                   )}
                 </div>
@@ -220,6 +243,26 @@ export function ManageChores({
                     >
                       Mark missed
                     </button>
+                  )}
+                  {offer === 'waiting' && k && (
+                    <>
+                      <button
+                        type="button"
+                        className={C_PRIMARY}
+                        disabled={isPending}
+                        onClick={() => run(() => checkPickup({ pickup_id: k.id }))}
+                      >
+                        Check off
+                      </button>
+                      <button
+                        type="button"
+                        className={C_QUIET}
+                        disabled={isPending}
+                        onClick={() => setDialog({ kind: 'refuse', turn: t })}
+                      >
+                        Not done
+                      </button>
+                    </>
                   )}
                   {view === 'missed' && (
                     <button
@@ -274,7 +317,7 @@ export function ManageChores({
                     </p>
                     <p className="text-[13px] text-muted-foreground">
                       {c.needs_check ? 'Checked by a house manager' : 'Counts when marked'}
-                      {amountsText(c, settings.consequence)}
+                      {amountsText(c, settings.consequence, settings.open_missed)}
                     </p>
                   </div>
                   <button
@@ -306,6 +349,7 @@ export function ManageChores({
                   <th className="py-1.5 pr-3 font-medium">Done</th>
                   <th className="py-1.5 pr-3 font-medium">Missed</th>
                   <th className="py-1.5 pr-3 font-medium">Excused</th>
+                  {settings.open_missed && <th className="py-1.5 pr-3 font-medium">Picked up</th>}
                   {settings.consequence !== 'none' && <th className="py-1.5 font-medium">Tally</th>}
                 </tr>
               </thead>
@@ -316,6 +360,9 @@ export function ManageChores({
                     <td className="py-2 pr-3 tabular-nums">{row.done}</td>
                     <td className="py-2 pr-3 tabular-nums">{row.missed}</td>
                     <td className="py-2 pr-3 tabular-nums">{row.excused}</td>
+                    {settings.open_missed && (
+                      <td className="py-2 pr-3 tabular-nums">{row.picked_up}</td>
+                    )}
                     {settings.consequence !== 'none' && (
                       <td className="py-2 font-semibold tabular-nums">
                         {tallyLine(row, settings.consequence)}
@@ -333,6 +380,7 @@ export function ManageChores({
         <ChoreDialog
           chore={dialog.chore}
           consequence={settings.consequence}
+          withReward={settings.open_missed}
           onClose={() => setDialog(null)}
         />
       )}
@@ -352,6 +400,16 @@ export function ManageChores({
           }
         />
       )}
+      {dialog?.kind === 'refuse' && dialog.turn.pickup && (
+        <ReasonDialog
+          title={`${dialog.turn.chore_name} was not done`}
+          description={`${dialog.turn.pickup.person_name} earns nothing for it and cannot take this chore again. It goes back to the group if it has not closed.`}
+          label="What was not done"
+          submit="Turn it down"
+          onClose={() => setDialog(null)}
+          onSubmit={(reason) => refusePickup({ pickup_id: dialog.turn.pickup?.id ?? '', reason })}
+        />
+      )}
       {dialog?.kind === 'excuse' && (
         <ReasonDialog
           title={`Excuse ${dialog.turn.person_name}`}
@@ -366,11 +424,11 @@ export function ManageChores({
   )
 }
 
-function amountsText(c: Chore, consequence: Consequence): string {
+function amountsText(c: Chore, consequence: Consequence, withReward: boolean): string {
   if (consequence === 'fines' && c.penalty_cents > 0)
-    return ` · ${formatDollars(c.penalty_cents)} if missed`
+    return ` · ${formatDollars(c.penalty_cents)} if missed${withReward && c.reward_cents > 0 ? `, ${formatDollars(c.reward_cents)} to pick up` : ''}`
   if (consequence === 'points' && c.penalty_tenths > 0)
-    return ` · ${formatPoints(c.penalty_tenths)} if missed`
+    return ` · ${formatPoints(c.penalty_tenths)} if missed${withReward && c.reward_tenths > 0 ? `, ${formatPoints(c.reward_tenths)} to pick up` : ''}`
   return ''
 }
 
@@ -401,14 +459,27 @@ function useSubmit(onClose: () => void) {
 function RulesCard({ settings }: { settings: ChoreSettings }) {
   const router = useRouter()
   const [consequence, setConsequence] = useState(settings.consequence)
+  const [openMissed, setOpenMissed] = useState(settings.open_missed)
+  const [minutes, setMinutes] = useState(settings.claim_minutes)
   const [error, setError] = useState('')
   const [isPending, startTransition] = useTransition()
-  const changed = consequence !== settings.consequence
+  const changed =
+    consequence !== settings.consequence ||
+    openMissed !== settings.open_missed ||
+    minutes !== settings.claim_minutes
+  const minuteChoices = [...new Set([...CLAIM_MINUTE_CHOICES, settings.claim_minutes])].sort(
+    (a, b) => a - b
+  )
 
   function save() {
     setError('')
     startTransition(async () => {
-      const result = await saveChoreSettings({ ...settings, consequence })
+      const result = await saveChoreSettings({
+        ...settings,
+        consequence,
+        open_missed: openMissed,
+        claim_minutes: minutes,
+      })
       if (!result.success) {
         setError(result.error ?? 'The rules were not saved. Please try again.')
         return
@@ -446,6 +517,44 @@ function RulesCard({ settings }: { settings: ChoreSettings }) {
           ))}
         </div>
       </fieldset>
+      <div className="mt-4 border-t border-border pt-4">
+        <label className="flex cursor-pointer items-start gap-2.5 text-sm">
+          <input
+            type="checkbox"
+            className="mt-1"
+            checked={openMissed}
+            onChange={(e) => setOpenMissed(e.target.checked)}
+          />
+          <span>
+            <span className="font-medium text-foreground">
+              Open a missed chore to anyone in the group
+            </span>
+            <span className="block text-[13px] text-muted-foreground">
+              Whoever takes it and finishes earns the chore's pick-up reward. The miss still counts
+              for the person who missed it. Open until the chore closes for good.
+            </span>
+          </span>
+        </label>
+        {openMissed && (
+          <div className="mt-3 pl-6">
+            <label htmlFor="claim-minutes" className={C_LABEL}>
+              Time to finish once taken
+            </label>
+            <select
+              id="claim-minutes"
+              className={`${C_INPUT} max-w-[200px]`}
+              value={minutes}
+              onChange={(e) => setMinutes(Number(e.target.value))}
+            >
+              {minuteChoices.map((m) => (
+                <option key={m} value={m}>
+                  {claimTimeText(m)}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+      </div>
       {error && (
         <div role="alert" className={`${C_ERROR} mt-3`}>
           {error}
@@ -466,10 +575,12 @@ function RulesCard({ settings }: { settings: ChoreSettings }) {
 function ChoreDialog({
   chore,
   consequence,
+  withReward,
   onClose,
 }: {
   chore: Chore | null
   consequence: Consequence
+  withReward: boolean
   onClose: () => void
 }) {
   const { error, setError, isPending, submit } = useSubmit(onClose)
@@ -488,6 +599,15 @@ function ChoreDialog({
         ? String(chore.penalty_tenths / 10)
         : ''
   )
+  const [reward, setReward] = useState(
+    money
+      ? chore?.reward_cents
+        ? String(chore.reward_cents / 100)
+        : ''
+      : chore?.reward_tenths
+        ? String(chore.reward_tenths / 10)
+        : ''
+  )
 
   function save() {
     if (!name.trim()) return setError('Name the chore.')
@@ -498,9 +618,25 @@ function ChoreDialog({
           ? 'The fine should be an amount, such as 10.'
           : 'Points go to one decimal, such as 1 or 0.5.'
       )
-    // The pick-up reward is kept as it was unless it would no longer be below the penalty.
-    const keep = (penaltyNow: number, reward: number) =>
-      rewardAllowed(penaltyNow, reward) ? reward : 0
+    const typed = !withReward
+      ? null
+      : money
+        ? dollarsToCents(reward)
+        : points
+          ? pointsToTenths(reward)
+          : null
+    if (withReward && (money || points) && typed == null)
+      return setError(
+        money
+          ? 'The reward should be an amount, such as 5.'
+          : 'Points go to one decimal, such as 0.5.'
+      )
+    if (typed != null && !rewardAllowed(amount, typed))
+      return setError(
+        'The reward for picking it up has to be smaller than what a miss costs, or missing would pay.'
+      )
+    // A reward not on this form is kept unless it would no longer be below the penalty.
+    const keep = (penaltyNow: number, was: number) => (rewardAllowed(penaltyNow, was) ? was : 0)
     const cents = money ? amount : (chore?.penalty_cents ?? 0)
     const tenths = points ? amount : (chore?.penalty_tenths ?? 0)
     submit(() =>
@@ -511,9 +647,9 @@ function ChoreDialog({
         requires_photo: chore?.requires_photo ?? false,
         needs_check: needsCheck,
         penalty_cents: cents,
-        reward_cents: keep(cents, chore?.reward_cents ?? 0),
+        reward_cents: money && typed != null ? typed : keep(cents, chore?.reward_cents ?? 0),
         penalty_tenths: tenths,
-        reward_tenths: keep(tenths, chore?.reward_tenths ?? 0),
+        reward_tenths: points && typed != null ? typed : keep(tenths, chore?.reward_tenths ?? 0),
         is_active: active,
       })
     )
@@ -595,6 +731,25 @@ function ChoreDialog({
             value={penalty}
             onChange={(e) => setPenalty(e.target.value)}
           />
+        </div>
+      )}
+      {withReward && (money || points) && (
+        <div>
+          <label htmlFor="chore-reward" className={C_LABEL}>
+            {money ? 'Reward for picking it up ($)' : 'Points earned for picking it up'}
+          </label>
+          <input
+            id="chore-reward"
+            className={C_INPUT}
+            inputMode="decimal"
+            placeholder={money ? '5' : '0.5'}
+            value={reward}
+            onChange={(e) => setReward(e.target.value)}
+          />
+          <p className={`${C_SUB} mt-1.5`}>
+            Goes to whoever picks the chore up after it is missed. It has to be smaller than what a
+            miss costs.
+          </p>
         </div>
       )}
       <p className={C_SUB}>A photo taken in the app can be required once photos are added.</p>
@@ -763,24 +918,22 @@ function TurnDialog({
             onChange={(e) => setDue(e.target.value)}
           />
         </div>
-        {!windowed && (
-          <div>
-            <label htmlFor="turn-closes" className={C_LABEL}>
-              Closes for good (optional)
-            </label>
-            <input
-              id="turn-closes"
-              type="datetime-local"
-              className={C_INPUT}
-              value={closes}
-              onChange={(e) => setCloses(e.target.value)}
-            />
-          </div>
-        )}
+        <div>
+          <label htmlFor="turn-closes" className={C_LABEL}>
+            Closes for good (optional)
+          </label>
+          <input
+            id="turn-closes"
+            type="datetime-local"
+            className={C_INPUT}
+            value={closes}
+            onChange={(e) => setCloses(e.target.value)}
+          />
+        </div>
       </div>
       <p className={C_SUB}>
         {windowed
-          ? 'When the window closes with nothing done, the app records a miss.'
+          ? 'When the window closes with nothing done, the app records a miss. If the house opens missed chores to the group, it stays open to them until it closes for good; left empty, that is when the window closes.'
           : 'After the deadline it shows as overdue and can still be done late, until you mark it missed or it closes for good. Left empty, it closes for good a week after the deadline.'}{' '}
         Times are chapter time.
       </p>

@@ -4,10 +4,16 @@ import { createValidatedOrgAction } from '@/actions/utils/action-helpers'
 import {
   addChoreTurnDal,
   checkChoreDal,
+  checkPickupDal,
+  claimChoreDal,
   excuseChoreDal,
+  getChorePickupGroupDal,
   getChoreTurnGroupDal,
+  giveBackChoreDal,
   markChoreDoneDal,
   markChoreMissedDal,
+  markPickupDoneDal,
+  refusePickupDal,
   removeChoreTurnDal,
   saveChoreDal,
   saveChoreSettingsDal,
@@ -22,6 +28,9 @@ import {
   choreSettingsSchema,
   excuseSchema,
   markDoneSchema,
+  pickupDoneSchema,
+  pickupIdSchema,
+  refusePickupSchema,
   sendBackSchema,
   turnIdSchema,
 } from '@/lib/validations/chores'
@@ -143,6 +152,60 @@ export const undoChoreDone = createValidatedOrgAction(
   async (supabase, _actor, groupId, input) => {
     await assertTurnInGroup(supabase, input.turn_id, groupId)
     done(await undoChoreDoneDal(supabase, input.turn_id))
+  },
+  PATHS
+)
+
+// ── A missed chore, open to the group ───────────────────────────────────
+
+async function assertPickupInGroup(supabase: DbClient, pickupId: string, groupId: string) {
+  const owner = await getChorePickupGroupDal(supabase, pickupId)
+  if (owner !== groupId) throw new UserFacingError('That chore is not in this group')
+}
+
+/** Any member. The database checks membership, the house setting and that it is still open. */
+export const claimChore = createValidatedOrgAction(
+  turnIdSchema,
+  async (supabase, _actor, groupId, input) => {
+    done(await claimChoreDal(supabase, groupId, input.turn_id))
+  },
+  PATHS
+)
+
+export const giveBackChore = createValidatedOrgAction(
+  pickupIdSchema,
+  async (supabase, _actor, groupId, input) => {
+    await assertPickupInGroup(supabase, input.pickup_id, groupId)
+    done(await giveBackChoreDal(supabase, input.pickup_id))
+  },
+  PATHS
+)
+
+export const markPickupDone = createValidatedOrgAction(
+  pickupDoneSchema,
+  async (supabase, _actor, groupId, input) => {
+    await assertPickupInGroup(supabase, input.pickup_id, groupId)
+    done(await markPickupDoneDal(supabase, input.pickup_id, input.note))
+  },
+  PATHS
+)
+
+export const checkPickup = createValidatedOrgAction(
+  pickupIdSchema,
+  async (supabase, _actor, groupId, input) => {
+    await assertHouseManager(supabase, groupId)
+    await assertPickupInGroup(supabase, input.pickup_id, groupId)
+    done(await checkPickupDal(supabase, input.pickup_id))
+  },
+  PATHS
+)
+
+export const refusePickup = createValidatedOrgAction(
+  refusePickupSchema,
+  async (supabase, _actor, groupId, input) => {
+    await assertHouseManager(supabase, groupId)
+    await assertPickupInGroup(supabase, input.pickup_id, groupId)
+    done(await refusePickupDal(supabase, input.pickup_id, input.reason))
   },
   PATHS
 )

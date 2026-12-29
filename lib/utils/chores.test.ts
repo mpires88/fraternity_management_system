@@ -3,12 +3,15 @@ import {
   canMarkDone,
   canUndo,
   checklistFromText,
+  claimTimeText,
   dollarsToCents,
   formatDollars,
   formatPoints,
   missLine,
+  offerView,
   pointsToTenths,
   rewardAllowed,
+  rewardLine,
   tallyLine,
   turnView,
 } from './chores'
@@ -110,5 +113,66 @@ describe('checklistFromText', () => {
       'Counters wiped',
       'Floor swept',
     ])
+  })
+})
+
+describe('a missed chore and the group', () => {
+  const closes = '2027-02-16T12:00:00Z'
+  const pickup = {
+    id: 'k',
+    person_name: 'Dev Patel',
+    status: 'claimed' as const,
+    expires_at: '2027-02-15T22:30:00Z',
+    done_at: null,
+    done_note: null,
+  }
+  const on = { open_missed: true }
+  it('is open until it closes for good', () => {
+    expect(offerView({ status: 'missed', closes_at: closes, pickup: null }, on, now)).toBe('open')
+    expect(
+      offerView({ status: 'missed', closes_at: '2027-02-15T21:00:00Z', pickup: null }, on, now)
+    ).toBe('closed')
+  })
+  it('is not offered when the house does not open missed chores, or the turn is not a miss', () => {
+    expect(
+      offerView({ status: 'missed', closes_at: closes, pickup: null }, { open_missed: false }, now)
+    ).toBeNull()
+    expect(offerView({ status: 'todo', closes_at: closes, pickup: null }, on, now)).toBeNull()
+  })
+  it('follows the claim', () => {
+    expect(offerView({ status: 'missed', closes_at: closes, pickup }, on, now)).toBe('taken')
+    expect(
+      offerView(
+        {
+          status: 'missed',
+          closes_at: closes,
+          pickup: { ...pickup, expires_at: '2027-02-15T21:59:00Z' },
+        },
+        on,
+        now
+      )
+    ).toBe('open')
+    expect(
+      offerView(
+        { status: 'missed', closes_at: closes, pickup: { ...pickup, status: 'waiting' } },
+        on,
+        now
+      )
+    ).toBe('waiting')
+    expect(
+      offerView(
+        { status: 'missed', closes_at: closes, pickup: { ...pickup, status: 'done' } },
+        { open_missed: false },
+        now
+      )
+    ).toBe('picked_up')
+  })
+  it('words the reward and the time allowed', () => {
+    expect(rewardLine({ reward_cents: 500, reward_tenths: 5 }, 'fines')).toBe('$5')
+    expect(rewardLine({ reward_cents: 500, reward_tenths: 5 }, 'points')).toBe('0.5 point')
+    expect(rewardLine({ reward_cents: 500, reward_tenths: 5 }, 'none')).toBeNull()
+    expect(claimTimeText(60)).toBe('1 hour')
+    expect(claimTimeText(30)).toBe('30 minutes')
+    expect(claimTimeText(120)).toBe('2 hours')
   })
 })

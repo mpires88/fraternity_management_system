@@ -7,6 +7,7 @@ import {
   getChoreTallyDal,
   listChoresDal,
   listChoreTurnsDal,
+  listUpForGrabsDal,
   settleChoreTurnsDal,
 } from '@/dal/chores'
 import { getGroupContext } from '@/dal/group-context'
@@ -34,10 +35,11 @@ export default async function ChoresPage({
   await settleChoreTurnsDal(supabase, groupId)
 
   const twoWeeksAgo = new Date(Date.now() - 14 * 24 * 3600_000).toISOString()
-  const [settings, chores, turns, terms, members] = await Promise.all([
+  const [settings, chores, turns, grabs, terms, members] = await Promise.all([
     getChoreSettingsDal(supabase, groupId),
     listChoresDal(supabase, groupId),
     listChoreTurnsDal(supabase, groupId, twoWeeksAgo),
+    listUpForGrabsDal(supabase, groupId),
     getHousingTermsDal(supabase, groupId),
     canManage ? getAssignableMembersDal(supabase, groupId) : Promise.resolve([]),
   ])
@@ -69,6 +71,7 @@ export default async function ChoresPage({
 
       <MyChores
         turns={mine}
+        grabs={grabs}
         settings={settings}
         tally={tally.find((row) => row.person_id === myId) ?? null}
       />

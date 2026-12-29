@@ -5,7 +5,9 @@ import {
   type ChoreSettings,
   type ChoreTurn,
   DEFAULT_CHORE_SETTINGS,
+  type Grab,
   type TallyRow,
+  type TurnPickup,
 } from '@/lib/utils/chores'
 import type { AddTurnInput, ChoreInput } from '@/lib/validations/chores'
 
@@ -51,6 +53,7 @@ type TurnRow = Omit<
   | 'checked_by_name'
   | 'sent_back_by_name'
   | 'missed_by_hand'
+  | 'pickup'
 > & {
   missed_by: string | null
   chores: { name: string; checklist: string[] } | null
@@ -97,6 +100,28 @@ export async function listChoreTurnsDal(
     bySlot.set(p.slot_id, list)
   }
 
+  // Who has taken a missed chore. RLS hands a house manager every claim and
+  // anyone else only their own, so for a member this adds nothing they
+  // should not have.
+  const missedIds = rows.filter((r) => r.status === 'missed').map((r) => r.id)
+  const pickups = new Map<string, TurnPickup>()
+  if (missedIds.length > 0) {
+    const { data: live } = await untyped(supabase)
+      .from('chore_pickups')
+      .select(
+        'id, turn_id, status, expires_at, done_at, done_note, person:persons!chore_pickups_person_id_fkey(full_name)'
+      )
+      .in('turn_id', missedIds)
+      .in('status', ['claimed', 'waiting', 'done'])
+    for (const k of (live ?? []) as unknown as (Omit<TurnPickup, 'person_name'> & {
+      turn_id: string
+      person: { full_name: string } | null
+    })[]) {
+      const { turn_id, person: who, ...rest } = k
+      pickups.set(turn_id, { ...rest, person_name: who?.full_name ?? 'Unknown' })
+    }
+  }
+
   return rows.map(({ chores, person, checker, sender, missed_by, ...t }) => ({
     ...t,
     chore_name: chores?.name ?? 'Chore',
@@ -108,7 +133,14 @@ export async function listChoreTurnsDal(
     checked_by_name: checker?.full_name ?? null,
     sent_back_by_name: sender?.full_name ?? null,
     missed_by_hand: missed_by != null,
+    pickup: pickups.get(t.id) ?? null,
   }))
+}
+
+/** Missed chores open to the group, and my own pick-ups. Never says whose chore it was. */
+export async function listUpForGrabsDal(supabase: DbClient, groupId: string): Promise<Grab[]> {
+  const { data } = await untyped(supabase).rpc('chores_up_for_grabs', { p_group_id: groupId })
+  return (data ?? []) as Grab[]
 }
 
 /** Managers get everyone's line; anyone else only their own. */
@@ -189,6 +221,30 @@ export const markChoreMissedDal = (supabase: DbClient, turnId: string) =>
   call(supabase, 'mark_chore_missed', { p_turn_id: turnId })
 export const excuseChoreDal = (supabase: DbClient, turnId: string, reason: string | null) =>
   call(supabase, 'excuse_chore', { p_turn_id: turnId, p_reason: reason })
+
+export const claimChoreDal = (supabase: DbClient, groupId: string, turnId: string) =>
+  call(supabase, 'claim_chore', { p_group_id: groupId, p_turn_id: turnId })
+export const giveBackChoreDal = (supabase: DbClient, pickupId: string) =>
+  call(supabase, 'give_back_chore', { p_pickup_id: pickupId })
+export const markPickupDoneDal = (supabase: DbClient, pickupId: string, note: string | null) =>
+  call(supabase, 'mark_pickup_done', { p_pickup_id: pickupId, p_note: note })
+export const checkPickupDal = (supabase: DbClient, pickupId: string) =>
+  call(supabase, 'check_pickup', { p_pickup_id: pickupId })
+export const refusePickupDal = (supabase: DbClient, pickupId: string, reason: string) =>
+  call(supabase, 'refuse_pickup', { p_pickup_id: pickupId, p_reason: reason })
+
+/** The group a claim belongs to (readable by its person and house managers). */
+export async function getChorePickupGroupDal(
+  supabase: DbClient,
+  pickupId: string
+): Promise<string | null> {
+  const { data } = await untyped(supabase)
+    .from('chore_pickups')
+    .select('group_id')
+    .eq('id', pickupId)
+    .maybeSingle()
+  return (data as { group_id: string } | null)?.group_id ?? null
+}
 
 /** The group a turn belongs to, so an action can refuse one from elsewhere. */
 export async function getChoreTurnGroupDal(
