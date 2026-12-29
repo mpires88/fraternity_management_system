@@ -5,7 +5,7 @@ import { FeedbackPanel } from '@/components/layout/feedback-panel'
 import { MobileBottomBar, MobileTopBar } from '@/components/layout/mobile-nav'
 import { SetOrgCookie } from '@/components/layout/set-org-cookie'
 import { BrandColorProvider } from '@/components/providers/brand-color-provider'
-import { LapseBanner, LapseLocked } from '@/components/subscriptions/lapse-banner'
+import { LapseBanner, LapseLocked, NotInPlan } from '@/components/subscriptions/lapse-banner'
 import { getGroupContext } from '@/dal/group-context'
 import { getOrgCodeByLegacySlugsDal } from '@/dal/orgs'
 import { getGroupLapseDal } from '@/dal/subscriptions'
@@ -15,6 +15,7 @@ import { createClient, getAuthUser } from '@/lib/supabase/server'
 import { formatDay } from '@/lib/utils/dates'
 import { groupNamesFromContext } from '@/lib/utils/group-names'
 import { lapseBanner, lockedExplanation, openWhileLocked } from '@/lib/utils/lapse'
+import { pageLeftOutByPlan } from '@/lib/utils/plan-features'
 import { resolvePermissionsFromContext } from '@/lib/utils/resolve-permissions'
 
 /**
@@ -71,6 +72,8 @@ export default async function GroupLayout({
   const rest = ((await headers()).get('x-pathname') ?? '').split('/').filter(Boolean).slice(2)
   const shut = lapse.stage === 'locked' && !openWhileLocked(rest.join('/'), isAdmin)
   const billingHref = `${base}/admin?tab=subscription`
+  // Phase 28.7: a page whose feature the plan leaves out
+  const leftOut = pageLeftOutByPlan(rest.join('/'), ctx.planFeatures)
 
   return (
     <OrgProvider value={ctx}>
@@ -95,6 +98,13 @@ export default async function GroupLayout({
                 showBilling={isAdmin && lapse.reason === 'overdue'}
                 billingHref={billingHref}
                 issuesHref={`${base}/issues`}
+              />
+            ) : leftOut ? (
+              <NotInPlan
+                feature={leftOut}
+                isAdmin={isAdmin}
+                subscriptionHref={billingHref}
+                homeHref={`${base}/dashboard`}
               />
             ) : (
               children

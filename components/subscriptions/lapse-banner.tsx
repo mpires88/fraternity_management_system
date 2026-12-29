@@ -34,6 +34,51 @@ export function LapseBanner({
 }
 
 /** What stands in for a page while the group is locked. */
+/** Shown in place of a page whose feature the group's plan leaves out. */
+export function NotInPlan({
+  feature,
+  isAdmin,
+  subscriptionHref,
+  homeHref,
+}: {
+  feature: string
+  isAdmin: boolean
+  subscriptionHref: string
+  homeHref: string
+}) {
+  return (
+    <div className="mx-auto max-w-xl p-4 py-16 text-center md:p-8 md:py-24">
+      <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
+        <Lock size={22} aria-hidden="true" />
+      </div>
+      <h1 className="text-[22px] font-semibold tracking-tight text-foreground">
+        {feature} is not part of this group’s plan
+      </h1>
+      <p className="mt-2 text-sm text-muted-foreground">
+        {isAdmin
+          ? 'Nothing has been deleted. It comes back if the group moves to a plan that includes it.'
+          : 'Nothing has been deleted. An admin of this group can see what the plan includes.'}
+      </p>
+      <div className="mt-6 flex flex-wrap justify-center gap-2">
+        {isAdmin && (
+          <Link
+            href={subscriptionHref}
+            className="inline-flex items-center rounded-full bg-brand px-4 py-2 text-[13px] font-semibold text-brand-foreground hover:bg-brand-hover"
+          >
+            See the plan
+          </Link>
+        )}
+        <Link
+          href={homeHref}
+          className="inline-flex items-center rounded-full border border-border bg-background px-4 py-2 text-[13px] font-semibold text-foreground hover:bg-accent"
+        >
+          Back to Home
+        </Link>
+      </div>
+    </div>
+  )
+}
+
 export function LapseLocked({
   groupName,
   explanation,

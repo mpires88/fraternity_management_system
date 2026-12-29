@@ -304,6 +304,36 @@ export async function listPeopleApprovalsDal(
   ).map(({ persons, ...row }) => ({ ...row, approved_by_name: persons?.full_name ?? null }))
 }
 
+/** Whether a plan hides the features it leaves out. Off until set. */
+export async function getPlanFeaturesEnabledDal(supabase: DbClient): Promise<boolean> {
+  const { data } = await untyped(supabase)
+    .from('platform_settings')
+    .select('plan_features_enabled')
+    .maybeSingle()
+  return (data as { plan_features_enabled?: boolean } | null)?.plan_features_enabled === true
+}
+
+/** Platform admins only (RLS on platform_settings). */
+export async function setPlanFeaturesEnabledDal(
+  supabase: DbClient,
+  enabled: boolean,
+  updatedBy: string
+): Promise<MutationResult<void>> {
+  const { data, error } = await untyped(supabase)
+    .from('platform_settings')
+    .update({
+      plan_features_enabled: enabled,
+      updated_by: updatedBy,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', true)
+    .select('id')
+  if (error) return { success: false, error: error.message }
+  if (!data?.length)
+    return { success: false, error: 'Settings not saved — platform admin required' }
+  return { success: true }
+}
+
 /** Whether going past a plan's limit on people is refused. Off until set. */
 export async function getPeopleLimitEnabledDal(supabase: DbClient): Promise<boolean> {
   const { data } = await untyped(supabase)

@@ -1,9 +1,12 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
 import type { DbClient } from '@/dal/types'
 import { UserFacingError } from '@/lib/errors'
 import type { Json } from '@/lib/supabase/types'
 import type { CoreRole } from '@/lib/utils/core-offices'
 
 export type AdminSettingsData = {
+  /** Feature keys the group's plan allows; null = not held to a plan (28.7) */
+  planFeatures: string[] | null
   org: {
     id: string
     name: string
@@ -131,7 +134,13 @@ export async function getAdminSettings(
 
   if (!orgRes.data) return null
 
+  const { data: planData } = await (supabase as unknown as SupabaseClient).rpc(
+    'group_plan_features',
+    { p_group_id: groupId }
+  )
+
   return {
+    planFeatures: Array.isArray(planData) ? (planData as string[]) : null,
     org: {
       ...(orgRes.data as Omit<AdminSettingsData['org'], 'features'>),
       // Features are group-scoped — the sidebar reads the group's flags

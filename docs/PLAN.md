@@ -6,6 +6,31 @@ this document wins.
 
 ## Progress
 
+- **2026-12-29 — Phase 28.7: a plan hides the features it leaves out
+  — MIGRATION NOT YET PUSHED.** Branch
+  `claude/group-subscriptions-build`.
+  - `20261227000006_plan_features.sql`:
+    `platform_settings.plan_features_enabled` (off) and
+    `group_plan_features(group)`: the plan's feature keys, or NULL when
+    the switch is off, the group is complimentary or has no plan, or
+    the caller is not in the group.
+  - `getGroupContext` treats what the plan leaves out as switched off
+    (`lib/utils/plan-features.ts`), so the menu, Home and everything
+    else that reads the context follow. `groups.features` itself is
+    never changed: moving to a bigger plan brings the group's own
+    choices back. The group layout shows "… is not part of this
+    group's plan" in place of a left-out feature's pages opened by
+    address. Settings > Features greys out what the plan leaves out.
+    Platform admin > Subscriptions has the switch, Features by plan.
+  - Limits: this hides screens; table access rules are unchanged, as
+    with a feature the group switches off itself. Home, Requirements,
+    Polls, Documents and Settings are in every plan. The "Report an
+    emergency" link on a locked group still points at Issues.
+  - Checks: offline RLS suite 1297/1297 (8 new); `npm run check`
+    green; Features tab, the left-out page and the switch in a browser
+    with sample data. NOT checked: anything signed in, so the menu
+    itself was not seen losing its entries.
+
 - **2026-12-29 — Phase 28.6: plans a platform admin can shape freely,
   and a House issues plan — MIGRATION NOT YET PUSHED.** Branch
   `claude/group-subscriptions-build`.

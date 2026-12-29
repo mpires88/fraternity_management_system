@@ -380,4 +380,6 @@ Decided by the owner:
 The numbers on the seeded "House issues" plan ($30, 10 people, $10 per extra
 10) are placeholders.
 
-Not yet built: hiding features a plan does not include.
+Hiding features a plan does not include was built next (Phase 28.7): behind
+a platform switch, Features by plan, off to start. It hides screens and
+keeps the group's own on and off choices.

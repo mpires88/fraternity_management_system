@@ -2,7 +2,11 @@
 
 import { useRouter } from 'next/navigation'
 import { useState, useTransition } from 'react'
-import { setPeopleLimitEnabled, updateLapseSettings } from '@/actions/subscriptions.action'
+import {
+  setPeopleLimitEnabled,
+  setPlanFeaturesEnabled,
+  updateLapseSettings,
+} from '@/actions/subscriptions.action'
 import {
   Card,
   CardContent,
@@ -168,6 +172,83 @@ export function LapseSettingsCard({
             )}
           </div>
         </form>
+      </CardContent>
+    </Card>
+  )
+}
+
+/**
+ * Whether a plan hides the features it leaves out. Off to start: until
+ * then a plan's features are only a record.
+ */
+export function PlanFeaturesCard({ enabled, onPlan }: { enabled: boolean; onPlan: number }) {
+  const router = useRouter()
+  const [error, setError] = useState('')
+  const [isPending, startTransition] = useTransition()
+
+  function toggle() {
+    setError('')
+    startTransition(async () => {
+      const result = await setPlanFeaturesEnabled({ enabled: !enabled })
+      if (!result.success) {
+        setError(result.error ?? 'The setting was not saved. Please try again.')
+        return
+      }
+      router.refresh()
+    })
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <CardTitle>Features by plan</CardTitle>
+          <span
+            className={`${PA_PILL} ${enabled ? 'bg-success/15 text-success' : 'bg-muted text-muted-foreground'}`}
+          >
+            {enabled ? 'On' : 'Off'}
+          </span>
+        </div>
+        <CardDescription>
+          Each plan lists the features it includes. Off to start, and while it is off that list is
+          only a record.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        <div className="flex items-start justify-between gap-4">
+          <div className="min-w-0 flex-1">
+            <p id="plan-features-switch" className="text-sm font-medium text-foreground">
+              Hide features a group’s plan leaves out
+            </p>
+            <p className="mt-0.5 text-[13px] text-muted-foreground">
+              A group on a plan sees only that plan’s features, in the menu and by address. Nothing
+              is deleted, and the group’s own on and off choices are kept. Complimentary groups are
+              not affected.
+              {onPlan > 0 &&
+                (onPlan === 1
+                  ? ' 1 group is on a plan now.'
+                  : ` ${onPlan} groups are on a plan now.`)}
+            </p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={enabled}
+            aria-labelledby="plan-features-switch"
+            onClick={toggle}
+            disabled={isPending}
+            className={`relative mt-0.5 h-5 w-9 shrink-0 rounded-full transition-colors ${enabled ? 'bg-brand' : 'bg-input'}`}
+          >
+            <span
+              className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-white transition-transform ${enabled ? 'translate-x-4' : ''}`}
+            />
+          </button>
+        </div>
+        {error && (
+          <div role="alert" className={S_ERROR}>
+            {error}
+          </div>
+        )}
       </CardContent>
     </Card>
   )

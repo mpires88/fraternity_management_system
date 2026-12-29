@@ -1,10 +1,15 @@
 import { GroupSubscriptionsManager } from '@/components/platform-admin/group-subscriptions-manager'
-import { LapseSettingsCard, PeopleLimitCard } from '@/components/platform-admin/lapse-settings-card'
+import {
+  LapseSettingsCard,
+  PeopleLimitCard,
+  PlanFeaturesCard,
+} from '@/components/platform-admin/lapse-settings-card'
 import { PageHeader } from '@/components/platform-admin/pa-ui'
 import { PlansManager } from '@/components/platform-admin/plans-manager'
 import {
   getLapseSettingsDal,
   getPeopleLimitEnabledDal,
+  getPlanFeaturesEnabledDal,
   listGroupSubscriptionsDal,
   listPlansDal,
 } from '@/dal/subscriptions'
@@ -13,11 +18,12 @@ import { peopleCovered } from '@/lib/utils/subscription'
 
 export default async function SubscriptionsPage() {
   const supabase = await createClient()
-  const [plans, rows, lapse, peopleLimit] = await Promise.all([
+  const [plans, rows, lapse, peopleLimit, planFeatures] = await Promise.all([
     listPlansDal(supabase),
     listGroupSubscriptionsDal(supabase),
     getLapseSettingsDal(supabase),
     getPeopleLimitEnabledDal(supabase),
+    getPlanFeaturesEnabledDal(supabase),
   ])
 
   return (
@@ -35,6 +41,10 @@ export default async function SubscriptionsPage() {
         overdueCount={
           rows.filter((r) => r.status === 'past_due' || r.status === 'cancelled').length
         }
+      />
+      <PlanFeaturesCard
+        enabled={planFeatures}
+        onPlan={rows.filter((r) => r.plan_name && r.status !== 'complimentary').length}
       />
       <PeopleLimitCard
         enabled={peopleLimit}

@@ -455,8 +455,8 @@ export function PlansManager({ plans }: { plans: SubscriptionPlan[] }) {
             <fieldset>
               <legend className={S_LABEL}>Features included</legend>
               <p className="-mt-1 mb-2 text-[13px] text-muted-foreground">
-                Home, Requirements, Polls and Documents are in every plan. Nothing is switched off
-                by a plan yet; this records what each one is meant to include.
+                Home, Requirements, Polls and Documents are in every plan. The rest are hidden from
+                a group whose plan leaves them out, once Features by plan is turned on below.
               </p>
               <div className="grid gap-x-6 gap-y-1.5 md:grid-cols-2">
                 {FEATURE_CATALOG.map((f) => (

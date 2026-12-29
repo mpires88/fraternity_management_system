@@ -16,6 +16,7 @@ import {
   setBillingContactDal,
   setGroupSubscriptionDal,
   setPeopleLimitEnabledDal,
+  setPlanFeaturesEnabledDal,
   updateLapseSettingsDal,
 } from '@/dal/subscriptions'
 import { assertPlatformAdmin } from '@/lib/auth/org-context'
@@ -148,6 +149,17 @@ export const approveExtraPeople = createValidatedOrgAction(
     if (!result.success) throw new UserFacingError(result.error)
   },
   { revalidatePaths: ['/admin'] }
+)
+
+/** Platform admins decide whether a plan hides the features it leaves out. */
+export const setPlanFeaturesEnabled = createValidatedAction(
+  peopleLimitSchema,
+  async (supabase, actor, input) => {
+    await assertPlatformAdmin(supabase)
+    const result = await setPlanFeaturesEnabledDal(supabase, input.enabled, actor.user.id)
+    if (!result.success) throw new UserFacingError(result.error)
+  },
+  { revalidatePaths: ['/platform-admin/subscriptions'] }
 )
 
 /** Platform admins decide whether going past a plan's limit on people is refused. */
