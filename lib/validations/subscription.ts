@@ -11,7 +11,7 @@ export const planSchema = z
     id: z.string().uuid().nullable(),
     name: z.string().trim().min(1, 'Give the plan a name').max(60),
     description: z.string().trim().max(300).nullable(),
-    applies_to: z.enum(['primary', 'secondary']),
+    applies_to: z.enum(['primary', 'secondary', 'any']),
     price_per_member_cents: cents.max(100_000).nullable(),
     minimum_cents: cents.nullable(),
     flat_price_cents: cents.nullable(),
@@ -22,22 +22,23 @@ export const planSchema = z
     included_people: z.number().int().min(1).max(10_000).nullable(),
     extra_block_size: z.number().int().min(1).max(1000).nullable(),
     extra_block_cents: cents.nullable(),
+    people_counted: z.enum(['officers', 'everyone']),
   })
   .refine(
     (p) => {
       const set = [p.included_people, p.extra_block_size, p.extra_block_cents].filter(
         (v) => v != null
       ).length
-      return set === 0 || (set === 3 && p.applies_to === 'secondary')
+      return set === 0 || (set === 3 && p.flat_price_cents != null)
     },
-    { message: 'A limit on people needs all three numbers, and only add-on plans have one.' }
+    { message: 'A limit on people needs all three numbers, and a flat price.' }
   )
   .refine(
     (p) =>
-      p.applies_to === 'primary'
-        ? p.price_per_member_cents != null && p.flat_price_cents == null
-        : p.flat_price_cents != null && p.price_per_member_cents == null && p.minimum_cents == null,
-    { message: 'A chapter plan is priced per member; an add-on plan has one flat price.' }
+      p.flat_price_cents == null
+        ? p.price_per_member_cents != null
+        : p.price_per_member_cents == null && p.minimum_cents == null,
+    { message: 'A plan is priced per member or has one flat price, not both.' }
   )
 export type PlanInput = z.infer<typeof planSchema>
 

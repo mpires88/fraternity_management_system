@@ -54,7 +54,7 @@ ROLLBACK;
 BEGIN;  -- platform admin
 SELECT t.platform_admin('aa000000-0000-0000-0000-000000000009');
 SELECT t.login('aa000000-0000-0000-0000-000000000009');
-SELECT t.ok((SELECT count(*) FROM subscription_plans) = 5, 'a platform admin reads the plans');
+SELECT t.ok((SELECT count(*) FROM subscription_plans) = 6, 'a platform admin reads the plans');
 SELECT t.ok(jsonb_array_length(list_group_subscriptions()) = (SELECT count(*) FROM groups), 'a platform admin lists every group');
 SELECT t.ok(t.rows(format($$SELECT set_group_subscription('6a000000-0000-0000-0000-000000000001', %L, 'active', 'monthly', NULL, NULL)$$, :'addon')) < 0, 'an add-on plan cannot be given to the chapter');
 SELECT t.ok(t.rows(format($$SELECT set_group_subscription('6a000000-0000-0000-0000-000000000002', %L, 'active', 'monthly', NULL, NULL)$$, :'complete')) < 0, 'a chapter plan cannot be given to an add-on group');

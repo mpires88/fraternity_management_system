@@ -357,3 +357,27 @@ database. Starting offices per kind were left out of step 2.
 9. (Deferred until donations are built: the Alumni plan.)
 10. (Settled: see section 2a. No money back mid-period; the lower
     price starts with the next period.)
+
+## Flexible plans and the House issues product (Phase 28.6, 2026-12-29)
+
+Decided by the owner:
+
+- There is a product for house issue reporting only, at a flat price per
+  house a month.
+- The chapter can buy it, and so can another group such as a housing
+  corporation. Each buys its own; one subscription never covers two groups.
+  Sending an issue up to the housing corporation therefore needs the housing
+  corporation to have a plan that includes issues.
+- It covers 10 people, with more sold 10 at a time.
+- Who counts toward that number is a setting on each plan: only people who
+  hold an office or an admin role, or every current member as well (alumni
+  are never counted).
+- Products stay flexible: a platform admin sets, for every plan, who can buy
+  it (chapters, other groups, either), how it is priced (per member with an
+  optional minimum, or flat), the people included, the size and price of
+  each extra lot, who counts, and the features.
+
+The numbers on the seeded "House issues" plan ($30, 10 people, $10 per extra
+10) are placeholders.
+
+Not yet built: hiding features a plan does not include.

@@ -73,7 +73,7 @@ export function PeopleLimitDialog({
   return (
     <FormDialog
       title="This needs room for more people"
-      description={`The plan covers ${quote.covers_now} people who hold an office or an admin role, and they are all taken.`}
+      description={`The plan covers ${quote.covers_now} people, and they are all taken.`}
       onClose={() => !busy && onAnswer(false)}
       footer={
         <>

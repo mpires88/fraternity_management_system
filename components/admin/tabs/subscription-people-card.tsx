@@ -28,8 +28,8 @@ const DATE = { month: 'long', day: 'numeric', year: 'numeric' } as const
 
 /**
  * How many people the group's plan covers, and the one place an admin
- * agrees to pay for more. People here are those who hold an office or an
- * admin role; everyone else on the group's list is free.
+ * agrees to pay for more. Who counts is set by the plan: only people who
+ * hold an office or an admin role, or every current member as well.
  */
 export function SubscriptionPeopleCard({
   subscription: sub,
@@ -46,6 +46,10 @@ export function SubscriptionPeopleCard({
   const covered = peopleCovered(sub)
   if (covered == null) return null
   const people = sub.people_count ?? 0
+  const everyone = sub.people_counted === 'everyone'
+  const oneMore = everyone
+    ? 'Nobody else can be added as a current member, or given an office or an admin role,'
+    : 'Nobody else can be given an office or an admin role'
   const blocks = sub.approved_extra_blocks ?? 0
   const size = sub.extra_block_size ?? 0
   const over = people > covered
@@ -83,14 +87,17 @@ export function SubscriptionPeopleCard({
       <CardHeader>
         <CardTitle>People</CardTitle>
         <CardDescription>
-          The plan covers a number of people who hold an office or an admin role. Everyone else on
-          the group’s list is free.
+          {everyone
+            ? 'The plan covers a number of current members and officers. Alumni on the list are not counted.'
+            : 'The plan covers a number of people who hold an office or an admin role. Everyone else on the group’s list is free.'}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-3">
           <div>
-            <dt className="text-[13px] text-muted-foreground">Hold an office or admin role</dt>
+            <dt className="text-[13px] text-muted-foreground">
+              {everyone ? 'Current members and officers' : 'Hold an office or admin role'}
+            </dt>
             <dd className="text-sm font-semibold text-foreground">{people}</dd>
           </div>
           <div>
@@ -119,14 +126,13 @@ export function SubscriptionPeopleCard({
               ? '1 person more than the plan covers.'
               : `${people - covered} people more than the plan covers.`}{' '}
             {sub.people_limit_enforced
-              ? 'Nobody else can be given an office or an admin role until more are approved.'
+              ? `${oneMore} until more are approved.`
               : 'Nothing is held back for now.'}
           </p>
         )}
         {!over && sub.people_limit_enforced && people === covered && (
           <p className="text-[13px] text-muted-foreground">
-            The plan is full. Giving one more person an office or an admin role will be refused
-            until more are approved here.
+            The plan is full. {oneMore} until more are approved here.
           </p>
         )}
 

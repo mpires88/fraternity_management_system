@@ -21,7 +21,7 @@ import type {
 const untyped = (supabase: DbClient) => supabase as unknown as SupabaseClient
 
 const PLAN_COLUMNS =
-  'id, name, description, applies_to, price_per_member_cents, minimum_cents, flat_price_cents, yearly_months, features, is_active, sort_order'
+  'id, name, description, applies_to, price_per_member_cents, minimum_cents, flat_price_cents, yearly_months, features, is_active, sort_order, included_people, extra_block_size, extra_block_cents, people_counted'
 
 /** Every plan, retired ones included. Platform admins only (RLS); others get none. */
 export async function listPlansDal(supabase: DbClient): Promise<SubscriptionPlan[]> {

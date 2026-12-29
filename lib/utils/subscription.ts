@@ -16,13 +16,21 @@ export const BILLING_PERIODS = ['monthly', 'yearly'] as const
 export type BillingPeriod = (typeof BILLING_PERIODS)[number]
 
 /** The priced part of a plan, or of the copy a group was given. */
+/** Who counts toward a plan's limit on people. */
+export type PeopleCounted = 'officers' | 'everyone'
+
+/** Which groups a plan can be given to. */
+export type PlanAppliesTo = 'primary' | 'secondary' | 'any'
+
 export type PlanTerms = {
   price_per_member_cents: number | null
   minimum_cents: number | null
   flat_price_cents: number | null
   yearly_months: number
-  /** add-on plans: people who hold an office or admin role that the price covers; null = no limit */
+  /** flat plans: how many people the price covers; null = no limit */
   included_people?: number | null
+  /** who counts toward that number */
+  people_counted?: PeopleCounted
   /** more people are sold this many at a time */
   extra_block_size?: number | null
   /** the price of one such block, a month */
@@ -35,7 +43,7 @@ export type SubscriptionPlan = PlanTerms & {
   id: string
   name: string
   description: string | null
-  applies_to: 'primary' | 'secondary'
+  applies_to: PlanAppliesTo
   features: string[]
   is_active: boolean
   sort_order: number
@@ -55,7 +63,7 @@ export type GroupSubscription = PlanTerms & {
   billing_email: string | null
   is_primary: boolean
   member_count: number
-  /** people who hold an office or an admin role today */
+  /** people who count toward the limit today (see people_counted) */
   people_count?: number
   /** whether going past the limit is refused, or only shown */
   people_limit_enforced?: boolean
@@ -250,10 +258,28 @@ export function blocksNeeded(people: number, terms: PlanTerms): number {
   return Math.max(0, Math.ceil((people - terms.included_people) / terms.extra_block_size))
 }
 
+/** The people a limit counts, in words: for sentences like "covers 10 …". */
+export function countedWords(mode: PeopleCounted | null | undefined): string {
+  return mode === 'everyone'
+    ? 'current members and officers'
+    : 'people who hold an office or an admin role'
+}
+
+/** True when a plan can be given to this kind of group. */
+export function planFits(plan: Pick<SubscriptionPlan, 'applies_to'>, isPrimary: boolean): boolean {
+  return plan.applies_to === 'any' || plan.applies_to === (isPrimary ? 'primary' : 'secondary')
+}
+
 /** "Covers 15 people; each further 10 is $20.00 a month", or null with no limit. */
 export function peopleLine(terms: PlanTerms): string | null {
   if (terms.included_people == null) return null
-  const base = `Covers ${terms.included_people} ${terms.included_people === 1 ? 'person' : 'people'}`
+  const who =
+    terms.people_counted === 'everyone'
+      ? 'current members and officers'
+      : terms.included_people === 1
+        ? 'person'
+        : 'people'
+  const base = `Covers ${terms.included_people} ${who}`
   if (!terms.extra_block_size || terms.extra_block_cents == null) return base
   return `${base}; each further ${terms.extra_block_size} is ${formatCents(terms.extra_block_cents)} a month`
 }
@@ -309,7 +335,7 @@ export function quoteLine(q: ExtraPeopleQuote, renews: string | null): string {
  * use it to offer the extra cost in place (Phase 28.5).
  */
 export function isPeopleLimitError(message: string | null | undefined): boolean {
-  return !!message && /plan covers \d+ people who hold an office or an admin role/.test(message)
+  return !!message && /plan covers \d+ (people|current members)/.test(message)
 }
 
 /** The fewest blocks that make room for one more person than there are now. */

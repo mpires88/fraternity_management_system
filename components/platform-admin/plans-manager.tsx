@@ -15,11 +15,13 @@ import {
   S_PRIMARY,
   S_QUIET,
 } from '@/components/admin/settings-card'
-import { Input, PA_PILL } from '@/components/platform-admin/pa-ui'
+import { Input, PA_INPUT, PA_PILL } from '@/components/platform-admin/pa-ui'
 import { FEATURE_CATALOG } from '@/lib/constants/features'
 import {
   centsToDollars,
   dollarsToCents,
+  type PeopleCounted,
+  type PlanAppliesTo,
   peopleLine,
   priceLine,
   type SubscriptionPlan,
@@ -30,7 +32,9 @@ type Draft = {
   id: string | null
   name: string
   description: string
-  applies_to: 'primary' | 'secondary'
+  applies_to: PlanAppliesTo
+  priceKind: 'member' | 'flat'
+  peopleCounted: PeopleCounted
   perMember: string
   minimum: string
   flat: string
@@ -43,16 +47,20 @@ type Draft = {
   sort_order: number
 }
 
-function draftOf(
-  plan: SubscriptionPlan | null,
-  appliesTo: 'primary' | 'secondary',
-  order: number
-): Draft {
+function draftOf(plan: SubscriptionPlan | null, appliesTo: PlanAppliesTo, order: number): Draft {
   return {
     id: plan?.id ?? null,
     name: plan?.name ?? '',
     description: plan?.description ?? '',
     applies_to: plan?.applies_to ?? appliesTo,
+    priceKind: plan
+      ? plan.flat_price_cents != null
+        ? 'flat'
+        : 'member'
+      : appliesTo === 'primary'
+        ? 'member'
+        : 'flat',
+    peopleCounted: plan?.people_counted ?? (appliesTo === 'any' ? 'everyone' : 'officers'),
     perMember: centsToDollars(plan?.price_per_member_cents ?? null),
     minimum: centsToDollars(plan?.minimum_cents ?? null),
     flat: centsToDollars(plan?.flat_price_cents ?? null),
@@ -71,6 +79,8 @@ function draftOf(
  * subscribers get; a group already on it keeps its terms until it is
  * moved (the Groups list below).
  */
+const SELECT = `${PA_INPUT} w-full disabled:opacity-60`
+
 export function PlansManager({ plans }: { plans: SubscriptionPlan[] }) {
   const router = useRouter()
   const [draft, setDraft] = useState<Draft | null>(null)
@@ -81,12 +91,17 @@ export function PlansManager({ plans }: { plans: SubscriptionPlan[] }) {
     {
       key: 'primary' as const,
       title: 'Chapter plans',
-      help: 'Priced per member a month, with a minimum.',
+      help: 'For the chapter itself. Usually priced per member a month, with a minimum.',
     },
     {
       key: 'secondary' as const,
       title: 'Add-on group plans',
-      help: 'One flat price a month for a group beside the chapter. A plan can cover a number of people who hold an office or admin role, with more sold in lots.',
+      help: 'For a group beside the chapter. Usually one flat price a month that covers a number of people, with more sold in lots.',
+    },
+    {
+      key: 'any' as const,
+      title: 'Plans for either',
+      help: 'Products a chapter or another group can buy, each for itself, such as house issues only.',
     },
   ]
 
@@ -97,7 +112,7 @@ export function PlansManager({ plans }: { plans: SubscriptionPlan[] }) {
 
   function save() {
     if (!draft) return
-    const primary = draft.applies_to === 'primary'
+    const primary = draft.priceKind === 'member'
     const perMember = dollarsToCents(draft.perMember)
     const minimum = draft.minimum.trim() === '' ? null : dollarsToCents(draft.minimum)
     const flat = dollarsToCents(draft.flat)
@@ -106,7 +121,7 @@ export function PlansManager({ plans }: { plans: SubscriptionPlan[] }) {
     if (primary && draft.minimum.trim() !== '' && minimum == null)
       return setError('The minimum should be an amount, such as 75.')
     if (!primary && flat == null) return setError('Enter the monthly price, such as 50.')
-    // An add-on plan may limit people: all three numbers, or none of them.
+    // A flat plan may limit people: all three numbers, or none of them.
     const limited = !primary && draft.includedPeople.trim() !== ''
     const includedPeople = limited ? Number(draft.includedPeople) : null
     const blockSize = limited ? Number(draft.blockSize) : null
@@ -134,6 +149,7 @@ export function PlansManager({ plans }: { plans: SubscriptionPlan[] }) {
         included_people: includedPeople,
         extra_block_size: blockSize,
         extra_block_cents: blockPrice,
+        people_counted: limited ? draft.peopleCounted : 'officers',
       })
       if (!result.success) {
         setError(result.error ?? 'The plan was not saved. Please try again.')
@@ -243,7 +259,9 @@ export function PlansManager({ plans }: { plans: SubscriptionPlan[] }) {
                 ? `Edit ${draft.name || 'plan'}`
                 : draft.applies_to === 'primary'
                   ? 'New chapter plan'
-                  : 'New add-on group plan'}
+                  : draft.applies_to === 'secondary'
+                    ? 'New add-on group plan'
+                    : 'New plan for either'}
             </h3>
             <div className="grid gap-4 md:grid-cols-2">
               <div>
@@ -283,8 +301,43 @@ export function PlansManager({ plans }: { plans: SubscriptionPlan[] }) {
                 onChange={(e) => setDraft({ ...draft, description: e.target.value })}
               />
             </div>
+            <div className="grid gap-4 md:grid-cols-2">
+              <div>
+                <label htmlFor="plan-for" className={S_LABEL}>
+                  Who can buy it
+                </label>
+                <select
+                  id="plan-for"
+                  className={SELECT}
+                  value={draft.applies_to}
+                  onChange={(e) =>
+                    setDraft({ ...draft, applies_to: e.target.value as PlanAppliesTo })
+                  }
+                >
+                  <option value="primary">Chapters</option>
+                  <option value="secondary">Groups beside the chapter</option>
+                  <option value="any">Either</option>
+                </select>
+              </div>
+              <div>
+                <label htmlFor="plan-price-kind" className={S_LABEL}>
+                  How it is priced
+                </label>
+                <select
+                  id="plan-price-kind"
+                  className={SELECT}
+                  value={draft.priceKind}
+                  onChange={(e) =>
+                    setDraft({ ...draft, priceKind: e.target.value as 'member' | 'flat' })
+                  }
+                >
+                  <option value="member">Per member a month</option>
+                  <option value="flat">One flat price a month</option>
+                </select>
+              </div>
+            </div>
             <div className="grid gap-4 md:grid-cols-3">
-              {draft.applies_to === 'primary' ? (
+              {draft.priceKind === 'member' ? (
                 <>
                   <div>
                     <label htmlFor="plan-per-member" className={S_LABEL}>
@@ -323,7 +376,7 @@ export function PlansManager({ plans }: { plans: SubscriptionPlan[] }) {
                   />
                 </div>
               )}
-              {draft.applies_to === 'secondary' && (
+              {draft.priceKind === 'flat' && (
                 <>
                   <div>
                     <label htmlFor="plan-people" className={S_LABEL}>
@@ -360,6 +413,25 @@ export function PlansManager({ plans }: { plans: SubscriptionPlan[] }) {
                     />
                   </div>
                 </>
+              )}
+              {draft.priceKind === 'flat' && (
+                <div>
+                  <label htmlFor="plan-counted" className={S_LABEL}>
+                    Who counts as a person
+                  </label>
+                  <select
+                    id="plan-counted"
+                    className={SELECT}
+                    value={draft.peopleCounted}
+                    disabled={draft.includedPeople.trim() === ''}
+                    onChange={(e) =>
+                      setDraft({ ...draft, peopleCounted: e.target.value as PeopleCounted })
+                    }
+                  >
+                    <option value="officers">Officers and admins only</option>
+                    <option value="everyone">Every current member</option>
+                  </select>
+                </div>
               )}
               <div>
                 <label htmlFor="plan-yearly" className={S_LABEL}>

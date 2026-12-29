@@ -3,6 +3,7 @@ import {
   blocksForOneMore,
   blocksNeeded,
   centsToDollars,
+  countedWords,
   dollarsToCents,
   formatCents,
   isPeopleLimitError,
@@ -12,6 +13,7 @@ import {
   peopleCovered,
   peopleLine,
   periodCents,
+  planFits,
   priceLine,
   quoteLine,
   seesLine,
@@ -143,6 +145,29 @@ describe('people on an add-on group', () => {
   it('describes the limit', () => {
     expect(peopleLine(oversight)).toBe('Covers 15 people; each further 10 is $20 a month')
   })
+  it('says who is counted when it is everyone', () => {
+    expect(
+      peopleLine({
+        ...oversight,
+        included_people: 10,
+        extra_block_cents: 1000,
+        people_counted: 'everyone',
+      })
+    ).toBe('Covers 10 current members and officers; each further 10 is $10 a month')
+    expect(countedWords('everyone')).toBe('current members and officers')
+    expect(countedWords(undefined)).toBe('people who hold an office or an admin role')
+  })
+  it('offers a plan to the kinds of group it is for', () => {
+    expect(planFits({ applies_to: 'any' }, true)).toBe(true)
+    expect(planFits({ applies_to: 'any' }, false)).toBe(true)
+    expect(planFits({ applies_to: 'primary' }, false)).toBe(false)
+    expect(planFits({ applies_to: 'secondary' }, false)).toBe(true)
+  })
+  it('prices a flat plan the same for a chapter, whatever its size', () => {
+    const house = { ...oversight, flat_price_cents: 3000, extra_block_cents: 1000 }
+    expect(monthlyCents(house, 58)).toBe(3000)
+    expect(monthlyCents({ ...house, approved_extra_blocks: 3 }, 58)).toBe(6000)
+  })
 
   const quote = {
     people_count: 15,
@@ -181,6 +206,11 @@ describe('the in-place prompt', () => {
     expect(
       isPeopleLimitError(
         "This group's plan covers 15 people who hold an office or an admin role, and this would make 16. An admin of the group can approve more in Settings, under Subscription."
+      )
+    ).toBe(true)
+    expect(
+      isPeopleLimitError(
+        "PEOPLE_LIMIT: This group's plan covers 10 current members and officers, and this would make 11."
       )
     ).toBe(true)
     expect(isPeopleLimitError('Could not update this membership')).toBe(false)

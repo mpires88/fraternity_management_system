@@ -206,20 +206,20 @@ export function PeopleLimitCard({ enabled, overCount }: { enabled: boolean; over
           </span>
         </div>
         <CardDescription>
-          An add-on plan covers a number of people who hold an office or an admin role. Off to
-          start, and while it is off groups only see the count.
+          A flat-price plan can cover a number of people. Each plan says who counts: people who hold
+          an office or an admin role, or every current member as well. Off to start, and while it is
+          off groups only see the count.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0 flex-1">
             <p id="people-switch" className="text-sm font-medium text-foreground">
-              Hold add-on groups to their limit
+              Hold groups to their plan’s limit
             </p>
             <p className="mt-0.5 text-[13px] text-muted-foreground">
-              Giving one more person an office or an admin role is refused once the plan is full,
-              until an admin of that group approves the extra cost under Settings, Subscription.
-              Ordinary members are never counted.
+              Adding one more person who counts is refused once the plan is full, until an admin of
+              that group approves the extra cost under Settings, Subscription.
               {overCount > 0 &&
                 (overCount === 1
                   ? ' 1 group is over its limit now; it keeps the people it has.'

@@ -24,6 +24,7 @@ import {
   type GroupSubscriptionRow,
   peopleCovered,
   periodCents,
+  planFits,
   priceLine,
   STATUS_LABEL,
   SUBSCRIPTION_STATUSES,
@@ -138,10 +139,7 @@ export function GroupSubscriptionsManager({
               </thead>
               <tbody>
                 {rows.map((row) => {
-                  const offered = plans.filter(
-                    (p) =>
-                      p.is_active && p.applies_to === (row.is_primary ? 'primary' : 'secondary')
-                  )
+                  const offered = plans.filter((p) => p.is_active && planFits(p, row.is_primary))
                   const bill = periodCents(row, row.member_count, row.billing_period)
                   const isOpen = openId === row.group_id && draft
                   return (
@@ -151,10 +149,10 @@ export function GroupSubscriptionsManager({
                           <p className="font-semibold text-foreground">{row.group_name}</p>
                           <p className="text-[13px] text-muted-foreground">
                             {row.organization_name}
-                            {row.is_primary
-                              ? ` · ${row.member_count} ${row.member_count === 1 ? 'member' : 'members'}`
-                              : row.included_people != null
-                                ? ` · ${row.people_count ?? 0} of ${peopleCovered(row)} people`
+                            {row.included_people != null
+                              ? ` · ${row.people_count ?? 0} of ${peopleCovered(row)} people`
+                              : row.is_primary
+                                ? ` · ${row.member_count} ${row.member_count === 1 ? 'member' : 'members'}`
                                 : ' · add-on group'}
                           </p>
                         </td>

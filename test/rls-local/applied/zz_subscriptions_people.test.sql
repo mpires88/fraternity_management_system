@@ -11,7 +11,7 @@ SELECT group_today(:snhc) AS today \gset
 SELECT t.ok((SELECT count(*) = 2 FROM subscription_plans WHERE applies_to = 'secondary' AND included_people IS NOT NULL), 'there are two add-on plans, each with people included');
 SELECT t.ok((SELECT p.name FROM group_kinds k JOIN subscription_plans p ON p.id = k.plan_id WHERE k.slug = 'housing_corp' LIMIT 1) = 'Oversight', 'a housing corporation is on Oversight');
 SELECT t.ok((SELECT bool_and(p.name = 'Advisory') FROM group_kinds k JOIN subscription_plans p ON p.id = k.plan_id WHERE k.slug IN ('advisory_board', 'alumni_chapter')), 'advisory boards and alumni chapters are on Advisory');
-SELECT t.ok(t.rows($$UPDATE subscription_plans SET included_people = 5, extra_block_size = 5, extra_block_cents = 100 WHERE applies_to = 'primary'$$) < 0, 'a chapter plan cannot carry a limit on people');
+SELECT t.ok(t.rows($$UPDATE subscription_plans SET included_people = 5, extra_block_size = 5, extra_block_cents = 100 WHERE applies_to = 'primary'$$) < 0, 'a plan priced per member cannot carry a limit on people');
 SELECT t.ok((SELECT NOT people_limit_enabled FROM platform_settings), 'the limit starts off');
 SELECT t.ok(subscription_people_count(:snhc) = 1, 'only the admin counts; the ordinary member does not');
 SELECT t.ok(subscription_people_count(:chapter) = 1, 'someone who is both admin and officer counts once');

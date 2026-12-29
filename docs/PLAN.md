@@ -6,6 +6,39 @@ this document wins.
 
 ## Progress
 
+- **2026-12-29 — Phase 28.6: plans a platform admin can shape freely,
+  and a House issues plan — MIGRATION NOT YET PUSHED.** Branch
+  `claude/group-subscriptions-build`.
+  - Owner, 2026-12-29: a tier for house issue reporting only; a flat
+    price per house a month; the chapter or another group can buy it,
+    each for itself (no shared subscription); 10 people, more in tens;
+    who counts toward the 10 is a setting on each plan; leave the
+    products flexible so the owner can change them.
+  - `20261227000005_flexible_plans.sql`: `subscription_plans.applies_to`
+    gains `any`; any plan is priced per member OR flat (never both); a
+    people limit needs a flat price; new `people_counted` (`officers` |
+    `everyone`) on plans, copied onto `group_subscriptions`. `everyone`
+    = every current member who is not an alumnus or expelled, plus
+    office and admin-role holders. Count, limit trigger, refusal
+    wording and `set_group_subscription` follow it. Seeds a "House
+    issues" plan (either kind of group, $30 a month, 10 people, +10 for
+    $10, everyone counted, features Members + Issues): placeholders.
+  - Plan form: Who can buy it, How it is priced, Who counts as a
+    person. Plans list has a third section, Plans for either.
+  - Fixed on the way: the plan list did not read the people terms back
+    from the database, so editing a plan would have shown them blank.
+  - Still true: a plan's features are a record only. Nothing is hidden
+    from a group by its plan yet, so a chapter on House issues still
+    sees every feature it has switched on. And the people limit stays
+    behind its platform switch (off).
+  - Known gap: when everyone counts and the limit is on, a person who
+    joins by accepting an invitation is refused at that moment, with a
+    message meant for an admin. The in-place "approve more" offer
+    (28.5) exists only where offices and roles are given.
+  - Checks: offline RLS suite 1289/1289 (22 new); `npm run check`
+    green; plan form and the chapter's Subscription tab in a browser
+    with sample data. NOT checked: anything signed in.
+
 - **2026-12-27 — Phase 28.5: the cost of more people is offered where
   the role is given.** Closes the "NOT as planned" note in 28.4. User:
   "Yes". No migration.

@@ -55,7 +55,7 @@ export default async function EditNationalOrgPage({ params }: { params: Promise<
         platformFeatures={platformRow.default_features}
         kinds={kinds}
         relationships={relationships}
-        addOnPlans={plans.filter((p) => p.applies_to === 'secondary' && p.is_active)}
+        addOnPlans={plans.filter((p) => p.applies_to !== 'primary' && p.is_active)}
       />
     </div>
   )
