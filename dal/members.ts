@@ -1,3 +1,4 @@
+import { assertPeopleRoomDal } from '@/dal/subscriptions'
 import type { DbClient } from '@/dal/types'
 import { UserFacingError } from '@/lib/errors'
 import { createServiceRoleClient } from '@/lib/supabase/service-role'
@@ -113,6 +114,22 @@ export async function inviteMemberDal(
     .limit(1)
     .single()
 
+  const { data: activeStatus } = await supabase
+    .from('status_definitions')
+    .select('id')
+    .eq('slug', 'active')
+    .is('group_id', null)
+    .single()
+
+  // Is there room on the group's plan? Asked before a person record is made.
+  await assertPeopleRoomDal(
+    supabase,
+    groupId,
+    existingPerson?.id ?? null,
+    role_type_id,
+    activeStatus?.id
+  )
+
   let personId: string
 
   if (existingPerson) {
@@ -142,13 +159,6 @@ export async function inviteMemberDal(
 
     personId = newId
   }
-
-  const { data: activeStatus } = await supabase
-    .from('status_definitions')
-    .select('id')
-    .eq('slug', 'active')
-    .is('group_id', null)
-    .single()
 
   const { error: membershipError } = await supabase.from('group_memberships').insert({
     person_id: personId,

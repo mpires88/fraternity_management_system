@@ -1,4 +1,5 @@
 import { buildEffectiveSettingsDal, getOverseerTierDal } from '@/dal/platform-settings'
+import { assertPeopleRoomDal } from '@/dal/subscriptions'
 import type { DbClient, MutationResult } from '@/dal/types'
 import { UserFacingError } from '@/lib/errors'
 import { createServiceRoleClient } from '@/lib/supabase/service-role'
@@ -549,6 +550,11 @@ export async function convertProspectDal(
   // Ordering matters: everything that can fail runs BEFORE the two
   // irreversible steps (status flip, feedback purge), so a failure never
   // strands a half-converted prospect with its feedback already destroyed.
+
+  // 0. Is there room on the group's plan? Asked before a person record is
+  // made, so a refusal leaves nothing behind (Phase 28.8). A prospect who
+  // already has a record is checked again by the database on insert.
+  await assertPeopleRoomDal(supabase, groupId, null, input.role_type_id, input.status_id)
 
   // 1. Find or create person. Lookup via the admin client — the RLS-scoped
   // client can't see persons outside the actor's groups, which would mint a

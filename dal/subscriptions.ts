@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { DbClient, MutationResult } from '@/dal/types'
+import { UserFacingError } from '@/lib/errors'
 import { type Lapse, parseLapse } from '@/lib/utils/lapse'
 import type {
   ExtraPeopleQuote,
@@ -302,6 +303,29 @@ export async function listPeopleApprovalsDal(
   return (
     (data ?? []) as unknown as (PeopleApproval & { persons: { full_name: string } | null })[]
   ).map(({ persons, ...row }) => ({ ...row, approved_by_name: persons?.full_name ?? null }))
+}
+
+/**
+ * Refuses, before anything is written, when adding this person would take
+ * the group past the people its plan covers (Phase 28.8). `personId` is
+ * null for someone new. The message carries the PEOPLE_LIMIT mark, so the
+ * action engine passes it on and the screen can offer the extra cost.
+ */
+export async function assertPeopleRoomDal(
+  supabase: DbClient,
+  groupId: string,
+  personId: string | null,
+  roleTypeId: string,
+  statusId: string | null | undefined
+): Promise<void> {
+  if (!statusId) return
+  const { data } = await untyped(supabase).rpc('people_limit_refusal', {
+    p_group_id: groupId,
+    p_person_id: personId,
+    p_role_type_id: roleTypeId,
+    p_status_id: statusId,
+  })
+  if (typeof data === 'string' && data) throw new UserFacingError(data)
 }
 
 /** Whether a plan hides the features it leaves out. Off until set. */

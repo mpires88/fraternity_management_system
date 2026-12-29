@@ -6,6 +6,31 @@ this document wins.
 
 ## Progress
 
+- **2026-12-29 — Phase 28.8: adding a member when the plan is full
+  — MIGRATION NOT YET PUSHED.** Branch
+  `claude/group-subscriptions-build`.
+  - Correction to the 28.6 entry's "known gap": nobody joins by
+    accepting an invitation. The membership is made when an admin adds
+    the member (Members > Add member), and that screen already offered
+    the cost of more room. The real faults were two:
+    1. Both ways of adding a member (Add member, and Recruitment >
+       add a prospect as a member) made the person record first and the
+       membership second, so a refusal left a person record behind; a
+       prospect with no email got a new one on every try.
+    2. Recruitment had no offer at all, only "Try again".
+  - `20261227000007_people_limit_precheck.sql`:
+    `people_limit_refusal(group, person, role, status)` gives the same
+    PEOPLE_LIMIT sentence as the trigger, or NULL. `inviteMemberDal`
+    and `convertProspectDal` call it (`assertPeopleRoomDal`) before
+    anything is written. The trigger remains the real guard.
+  - Recruitment's "add as member" now runs through the same offer as
+    the other screens; someone who cannot approve (a rush chair who is
+    not an admin) sees the plain refusal.
+  - Checks: offline RLS suite 1306/1306 (9 new); `npm run check`
+    green; the offer window in a browser with sample data. NOT
+    checked: either screen actually hitting a full plan (needs a
+    signed-in run with the limit switched on).
+
 - **2026-12-29 — Phase 28.7: a plan hides the features it leaves out
   — MIGRATION NOT YET PUSHED.** Branch
   `claude/group-subscriptions-build`.
