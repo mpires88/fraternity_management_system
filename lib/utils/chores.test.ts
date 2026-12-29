@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   canMarkDone,
+  canSwap,
   canUndo,
   checklistFromText,
   choreDays,
@@ -224,5 +225,19 @@ describe('a chore schedule', () => {
     expect(
       scheduleLine({ ...NO_SCHEDULE, repeat_days: [1], rotate: false, rotation: ['a', 'b'] }, [])
     ).toBe('Mon · by 9:00 PM · the same 2 people each time')
+  })
+})
+
+describe('swapping', () => {
+  it('is offered only for an untouched turn that has not opened, when the house allows it', () => {
+    expect(canSwap(base, { swap_mode: 'ask' }, now)).toBe(true)
+    expect(canSwap(base, { swap_mode: 'off' }, now)).toBe(false)
+    expect(canSwap({ ...base, status: 'waiting' }, { swap_mode: 'free' }, now)).toBe(false)
+    expect(canSwap({ ...base, opens_at: '2027-02-15T21:00:00Z' }, { swap_mode: 'free' }, now)).toBe(
+      false
+    )
+    expect(canSwap({ ...base, due_at: '2027-02-15T21:00:00Z' }, { swap_mode: 'free' }, now)).toBe(
+      false
+    )
   })
 })

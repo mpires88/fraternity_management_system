@@ -29,6 +29,7 @@ import {
 } from '@/components/chores/chore-bits'
 import { ChorePhoto } from '@/components/chores/chore-photo'
 import { DayPicker, ScheduleFields } from '@/components/chores/chore-schedule-fields'
+import { SwapsToDecide } from '@/components/chores/chore-swaps'
 import { FormDialog } from '@/components/ui/form-dialog'
 import { useOrg } from '@/lib/context/org-context'
 import {
@@ -36,6 +37,7 @@ import {
   type Chore,
   type ChoreSchedule,
   type ChoreSettings,
+  type ChoreSwap,
   type ChoreTurn,
   CLAIM_MINUTE_CHOICES,
   type Consequence,
@@ -73,7 +75,9 @@ export function ManageChores({
   settings,
   tally,
   members,
+  swaps,
 }: {
+  swaps: ChoreSwap[]
   turns: ChoreTurn[]
   chores: Chore[]
   settings: ChoreSettings
@@ -135,6 +139,8 @@ export function ManageChores({
           </button>
         </div>
       </div>
+
+      <SwapsToDecide swaps={swaps} />
 
       {error && (
         <div role="alert" className={C_ERROR}>
@@ -486,13 +492,15 @@ function RulesCard({ settings }: { settings: ChoreSettings }) {
   const [openMissed, setOpenMissed] = useState(settings.open_missed)
   const [minutes, setMinutes] = useState(settings.claim_minutes)
   const [pickup, setPickup] = useState(settings.pickup_days)
+  const [swapMode, setSwapMode] = useState(settings.swap_mode)
   const [error, setError] = useState('')
   const [isPending, startTransition] = useTransition()
   const changed =
     consequence !== settings.consequence ||
     openMissed !== settings.open_missed ||
     minutes !== settings.claim_minutes ||
-    pickup.join() !== settings.pickup_days.join()
+    pickup.join() !== settings.pickup_days.join() ||
+    swapMode !== settings.swap_mode
   const minuteChoices = [...new Set([...CLAIM_MINUTE_CHOICES, settings.claim_minutes])].sort(
     (a, b) => a - b
   )
@@ -506,6 +514,7 @@ function RulesCard({ settings }: { settings: ChoreSettings }) {
         open_missed: openMissed,
         claim_minutes: minutes,
         pickup_days: pickup,
+        swap_mode: swapMode,
       })
       if (!result.success) {
         setError(result.error ?? 'The rules were not saved. Please try again.')
@@ -582,6 +591,33 @@ function RulesCard({ settings }: { settings: ChoreSettings }) {
           </div>
         )}
       </div>
+      <fieldset className="mt-4 border-t border-border pt-4">
+        <legend className="sr-only">Swapping turns</legend>
+        <p className="text-[13px] font-semibold text-foreground">Swapping turns</p>
+        <div className="mt-2 space-y-1.5">
+          {(
+            [
+              ['ask', 'Brothers ask, a house manager OKs it', 'The other brother accepts first.'],
+              ['free', 'Brothers trade freely', 'It switches as soon as the other accepts.'],
+              ['off', 'No swapping', ''],
+            ] as const
+          ).map(([value, label, help]) => (
+            <label key={value} className="flex cursor-pointer items-start gap-2.5 text-sm">
+              <input
+                type="radio"
+                name="swap-mode"
+                className="mt-1"
+                checked={swapMode === value}
+                onChange={() => setSwapMode(value)}
+              />
+              <span>
+                <span className="font-medium text-foreground">{label}</span>
+                {help && <span className="block text-[13px] text-muted-foreground">{help}</span>}
+              </span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
       <div className="mt-4 border-t border-border pt-4">
         <DayPicker label="Trash pickup days" value={pickup} onChange={setPickup} />
         <p className={`${C_SUB} mt-1.5`}>

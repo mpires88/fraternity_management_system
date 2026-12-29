@@ -3,12 +3,17 @@
 import { createOrgQueryAction, createValidatedOrgAction } from '@/actions/utils/action-helpers'
 import {
   addChoreTurnDal,
+  answerChoreSwapDal,
+  cancelChoreSwapDal,
   checkChoreDal,
   checkPickupDal,
   claimChoreDal,
+  decideChoreSwapDal,
   excuseChoreDal,
   getChorePhotoUrlDal,
   getChorePickupGroupDal,
+  getChoreSwapGroupDal,
+  getChoreSwapOptionsDal,
   getChoreTurnGroupDal,
   giveBackChoreDal,
   markChoreDoneDal,
@@ -16,6 +21,7 @@ import {
   markPickupDoneDal,
   refusePickupDal,
   removeChoreTurnDal,
+  requestChoreSwapDal,
   saveChoreDal,
   saveChoreSettingsDal,
   sendChoreBackDal,
@@ -23,6 +29,7 @@ import {
 } from '@/dal/chores'
 import type { DbClient, MutationResult } from '@/dal/types'
 import { UserFacingError } from '@/lib/errors'
+import type { SwapOption } from '@/lib/utils/chores'
 import {
   addTurnSchema,
   choreSchema,
@@ -33,7 +40,10 @@ import {
   pickupDoneSchema,
   pickupIdSchema,
   refusePickupSchema,
+  requestSwapSchema,
   sendBackSchema,
+  swapAnswerSchema,
+  swapIdSchema,
   turnIdSchema,
 } from '@/lib/validations/chores'
 
@@ -227,4 +237,58 @@ export const getChorePhotoUrl = createOrgQueryAction<{ path: string }, string>(
     return getChorePhotoUrlDal(supabase, parsed.data.path)
   },
   'The photo could not be opened'
+)
+
+// ── Swaps ───────────────────────────────────────────────────────────────
+
+async function assertSwapInGroup(supabase: DbClient, swapId: string, groupId: string) {
+  const owner = await getChoreSwapGroupDal(supabase, swapId)
+  if (owner !== groupId) throw new UserFacingError('That swap is not in this group')
+}
+
+/** Who my turn could be traded with. Empty unless it is my own turn. */
+export const getChoreSwapOptions = createOrgQueryAction<{ turn_id: string }, SwapOption[]>(
+  async (supabase, _actor, groupId, input) => {
+    const parsed = turnIdSchema.safeParse(input)
+    if (!parsed.success) throw new UserFacingError('That turn was not found')
+    await assertTurnInGroup(supabase, parsed.data.turn_id, groupId)
+    return getChoreSwapOptionsDal(supabase, parsed.data.turn_id)
+  }
+)
+
+export const requestChoreSwap = createValidatedOrgAction(
+  requestSwapSchema,
+  async (supabase, _actor, groupId, input) => {
+    await assertTurnInGroup(supabase, input.my_turn_id, groupId)
+    done(await requestChoreSwapDal(supabase, input.my_turn_id, input.their_turn_id, input.note))
+  },
+  PATHS
+)
+
+export const answerChoreSwap = createValidatedOrgAction(
+  swapAnswerSchema,
+  async (supabase, _actor, groupId, input) => {
+    await assertSwapInGroup(supabase, input.swap_id, groupId)
+    done(await answerChoreSwapDal(supabase, input.swap_id, input.yes))
+  },
+  PATHS
+)
+
+export const cancelChoreSwap = createValidatedOrgAction(
+  swapIdSchema,
+  async (supabase, _actor, groupId, input) => {
+    await assertSwapInGroup(supabase, input.swap_id, groupId)
+    done(await cancelChoreSwapDal(supabase, input.swap_id))
+  },
+  PATHS
+)
+
+export const decideChoreSwap = createValidatedOrgAction(
+  swapAnswerSchema,
+  async (supabase, _actor, groupId, input) => {
+    await assertHouseManager(supabase, groupId)
+    await assertSwapInGroup(supabase, input.swap_id, groupId)
+    done(await decideChoreSwapDal(supabase, input.swap_id, input.yes))
+  },
+  PATHS
 )

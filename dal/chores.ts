@@ -3,9 +3,11 @@ import type { DbClient, MutationResult } from '@/dal/types'
 import {
   type Chore,
   type ChoreSettings,
+  type ChoreSwap,
   type ChoreTurn,
   DEFAULT_CHORE_SETTINGS,
   type Grab,
+  type SwapOption,
   type TallyRow,
   type TurnPickup,
 } from '@/lib/utils/chores'
@@ -312,4 +314,55 @@ export async function getChorePhotoUrlDal(
 ): Promise<string | null> {
   const { data } = await supabase.storage.from(CHORE_PHOTOS_BUCKET).createSignedUrl(path, 5 * 60)
   return data?.signedUrl ?? null
+}
+
+// ── Swaps ────────────────────────────────────────────────────────────────
+
+/** Swaps waiting on me, and for a house manager the ones waiting for a yes. */
+export async function listOpenChoreSwapsDal(
+  supabase: DbClient,
+  groupId: string
+): Promise<ChoreSwap[]> {
+  const { data } = await untyped(supabase).rpc('chore_swaps_open', { p_group_id: groupId })
+  return (data ?? []) as ChoreSwap[]
+}
+
+/** Other people's coming turns of the same chore that mine could be traded for. */
+export async function getChoreSwapOptionsDal(
+  supabase: DbClient,
+  turnId: string
+): Promise<SwapOption[]> {
+  const { data } = await untyped(supabase).rpc('chore_swap_options', { p_turn_id: turnId })
+  return (data ?? []) as SwapOption[]
+}
+
+export const requestChoreSwapDal = (
+  supabase: DbClient,
+  myTurnId: string,
+  theirTurnId: string,
+  note: string | null
+) =>
+  call(supabase, 'request_chore_swap', {
+    p_my_turn_id: myTurnId,
+    p_their_turn_id: theirTurnId,
+    p_note: note,
+  })
+export const answerChoreSwapDal = (supabase: DbClient, swapId: string, yes: boolean) =>
+  call(supabase, 'answer_chore_swap', { p_swap_id: swapId, p_accept: yes })
+export const cancelChoreSwapDal = (supabase: DbClient, swapId: string) =>
+  call(supabase, 'cancel_chore_swap', { p_swap_id: swapId })
+export const decideChoreSwapDal = (supabase: DbClient, swapId: string, yes: boolean) =>
+  call(supabase, 'decide_chore_swap', { p_swap_id: swapId, p_approve: yes })
+
+/** The group a swap belongs to (readable by its two people and house managers). */
+export async function getChoreSwapGroupDal(
+  supabase: DbClient,
+  swapId: string
+): Promise<string | null> {
+  const { data } = await untyped(supabase)
+    .from('chore_swaps')
+    .select('group_id')
+    .eq('id', swapId)
+    .maybeSingle()
+  return (data as { group_id: string } | null)?.group_id ?? null
 }

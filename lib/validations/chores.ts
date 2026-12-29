@@ -104,3 +104,11 @@ export const refusePickupSchema = z.object({
   pickup_id: z.string().uuid(),
   reason: z.string().trim().min(1, 'Say what was not done').max(500),
 })
+
+export const requestSwapSchema = z.object({
+  my_turn_id: z.string().uuid(),
+  their_turn_id: z.string().uuid(),
+  note: z.string().trim().max(500).nullable(),
+})
+export const swapIdSchema = z.object({ swap_id: z.string().uuid() })
+export const swapAnswerSchema = z.object({ swap_id: z.string().uuid(), yes: z.boolean() })

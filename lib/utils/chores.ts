@@ -460,3 +460,50 @@ export function sortForManager(turns: ChoreTurn[], now: Date = new Date()): Chor
 export function photoFolder(groupId: string, kind: 'turn' | 'pickup', id: string): string {
   return `${groupId}/${kind}/${id}`
 }
+
+// ── Swaps ────────────────────────────────────────────────────────────────
+
+/** A swap still waiting on someone. */
+export type ChoreSwap = {
+  id: string
+  /** asked: waiting for the other brother. accepted: waiting for a house manager. */
+  status: 'asked' | 'accepted'
+  note: string | null
+  chore_name: string
+  from_turn_id: string
+  to_turn_id: string
+  from_name: string
+  to_name: string
+  from_due: string
+  to_due: string
+  /** from: I asked. to: I was asked. manager: it is waiting for my yes. */
+  role: 'from' | 'to' | 'manager'
+  can_decide: boolean
+}
+
+export type SwapOption = {
+  turn_id: string
+  full_name: string
+  opens_at: string | null
+  due_at: string
+}
+
+/** True while a turn can still be traded: untouched and not yet open. */
+export function canSwap(
+  turn: Pick<ChoreTurn, 'status' | 'opens_at' | 'due_at'>,
+  settings: Pick<ChoreSettings, 'swap_mode'>,
+  now: Date = new Date()
+): boolean {
+  return (
+    settings.swap_mode !== 'off' &&
+    turn.status === 'todo' &&
+    now.getTime() < new Date(turn.opens_at ?? turn.due_at).getTime()
+  )
+}
+
+/** What happens after the other brother says yes, in the house's words. */
+export function swapRuleText(mode: SwapMode): string {
+  if (mode === 'ask') return 'The other brother has to accept, then a house manager OKs it.'
+  if (mode === 'free') return 'It switches as soon as he accepts.'
+  return 'Swapping is turned off in this house.'
+}

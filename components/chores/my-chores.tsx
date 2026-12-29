@@ -17,12 +17,15 @@ import {
 } from '@/components/chores/chore-bits'
 import { ChoreCamera } from '@/components/chores/chore-camera'
 import { ChorePhoto } from '@/components/chores/chore-photo'
+import { MySwaps, SwapDialog } from '@/components/chores/chore-swaps'
 import { UpForGrabs } from '@/components/chores/up-for-grabs'
 import { useOrg } from '@/lib/context/org-context'
 import {
   type ChoreSettings,
+  type ChoreSwap,
   type ChoreTurn,
   canMarkDone,
+  canSwap,
   canUndo,
   type Grab,
   missLine,
@@ -37,11 +40,13 @@ import {
 export function MyChores({
   turns,
   grabs,
+  swaps,
   settings,
   tally,
 }: {
   turns: ChoreTurn[]
   grabs: Grab[]
+  swaps: ChoreSwap[]
   settings: ChoreSettings
   tally: TallyRow | null
 }) {
@@ -71,6 +76,7 @@ export function MyChores({
                 key={t.id}
                 turn={t}
                 settings={settings}
+                swapPending={swaps.some((x) => x.from_turn_id === t.id || x.to_turn_id === t.id)}
                 open={openId === t.id}
                 onToggle={() => setOpenId(openId === t.id ? null : t.id)}
                 now={now}
@@ -79,6 +85,8 @@ export function MyChores({
           </ul>
         )
       )}
+
+      <MySwaps swaps={swaps} mode={settings.swap_mode} />
 
       <UpForGrabs grabs={grabs} settings={settings} />
 
@@ -91,6 +99,7 @@ export function MyChores({
                 key={t.id}
                 turn={t}
                 settings={settings}
+                swapPending={swaps.some((x) => x.from_turn_id === t.id || x.to_turn_id === t.id)}
                 open={openId === t.id}
                 onToggle={() => setOpenId(openId === t.id ? null : t.id)}
                 now={now}
@@ -136,12 +145,14 @@ function Stat({ label, value }: { label: string; value: string }) {
 function TurnRow({
   turn,
   settings,
+  swapPending,
   open,
   onToggle,
   now,
 }: {
   turn: ChoreTurn
   settings: ChoreSettings
+  swapPending: boolean
   open: boolean
   onToggle: () => void
   now: Date
@@ -149,6 +160,7 @@ function TurnRow({
   const router = useRouter()
   const { chapterTimeZone: zone, group } = useOrg()
   const [camera, setCamera] = useState(false)
+  const [swapping, setSwapping] = useState(false)
   const [note, setNote] = useState('')
   const [error, setError] = useState('')
   const [isPending, startTransition] = useTransition()
@@ -323,6 +335,17 @@ function TurnRow({
           )}
           {turn.photo_path && (view === 'waiting' || view === 'done') && (
             <ChorePhoto path={turn.photo_path} label={`Your photo of ${turn.chore_name}`} />
+          )}
+          {canSwap(turn, settings, now) &&
+            (swapPending ? (
+              <p className={C_SUB}>A swap is waiting on this turn. See Swaps below.</p>
+            ) : (
+              <button type="button" className={C_QUIET} onClick={() => setSwapping(true)}>
+                Swap this turn
+              </button>
+            ))}
+          {swapping && (
+            <SwapDialog turn={turn} mode={settings.swap_mode} onClose={() => setSwapping(false)} />
           )}
           {canUndo(turn, now) && (
             <button

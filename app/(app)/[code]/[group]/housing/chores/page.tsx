@@ -8,6 +8,7 @@ import {
   getChoreTallyDal,
   listChoresDal,
   listChoreTurnsDal,
+  listOpenChoreSwapsDal,
   listUpForGrabsDal,
   settleChoreTurnsDal,
 } from '@/dal/chores'
@@ -38,11 +39,12 @@ export default async function ChoresPage({
   await fillChoreTurnsDal(supabase, groupId)
 
   const twoWeeksAgo = new Date(Date.now() - 14 * 24 * 3600_000).toISOString()
-  const [settings, chores, turns, grabs, terms, members] = await Promise.all([
+  const [settings, chores, turns, grabs, swaps, terms, members] = await Promise.all([
     getChoreSettingsDal(supabase, groupId),
     listChoresDal(supabase, groupId),
     listChoreTurnsDal(supabase, groupId, twoWeeksAgo),
     listUpForGrabsDal(supabase, groupId),
+    listOpenChoreSwapsDal(supabase, groupId),
     getHousingTermsDal(supabase, groupId),
     canManage ? getAssignableMembersDal(supabase, groupId) : Promise.resolve([]),
   ])
@@ -75,6 +77,7 @@ export default async function ChoresPage({
       <MyChores
         turns={mine}
         grabs={grabs}
+        swaps={swaps}
         settings={settings}
         tally={tally.find((row) => row.person_id === myId) ?? null}
       />
@@ -86,6 +89,7 @@ export default async function ChoresPage({
           settings={settings}
           tally={tally}
           members={members}
+          swaps={swaps}
         />
       )}
     </div>

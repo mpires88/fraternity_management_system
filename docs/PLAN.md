@@ -6,6 +6,35 @@ this document wins.
 
 ## Progress
 
+- **2026-12-29 — Phase 29.5: swapping turns — MIGRATION NOT YET
+  PUSHED.** Branch `claude/chores`.
+  - `20261228000006_chore_swaps.sql`: table `chore_swaps`; functions
+    `chore_swap_options`, `request_chore_swap`, `answer_chore_swap`,
+    `cancel_chore_swap`, `decide_chore_swap`, `chore_swaps_open`, and
+    internal `chore_swap_carry_out`, `void_stale_chore_swaps`,
+    `chore_turn_swappable`.
+  - Rules as built: house setting Swapping (ask / free / off, off by
+    default). A swap trades two turns of the SAME chore. A turn can be
+    traded while it is untouched and has not opened. "Ask": the other
+    brother accepts first (owner's answer, 2026-12-28); only then does
+    a house manager see it and say yes or no. "Free": it switches on
+    his yes. Until then each turn stays with its person. The asker can
+    take it back; one open swap per turn; a swap is dropped if either
+    turn is started, comes due or changes hands first.
+  - To offer a trade a brother is shown who has the other coming turns
+    of that one chore, and when. That is the one place a brother sees
+    another's turn.
+  - Screens: "Swap this turn" on a turn, a Swaps list under Your
+    chores (Accept / Decline / Take back), "Swaps waiting on you" for
+    house managers, and the Swapping setting in Rules.
+  - NOT built from the mockup: the house manager's own "Swap two
+    turns" and "Excuse someone" from the rotation (a manager can remove
+    a turn and give one out by hand).
+  - Checks: offline RLS suite 1393/1393 (27 new); `npm run check`
+    green; lists and buttons in a browser with sample data. NOT
+    checked: the "Trade with" window's list (it loads from the
+    database), anything signed in.
+
 - **2026-12-29 — Phase 29.4: repeating chores, the rotation, presets
   and trash pickup days — MIGRATION NOT YET PUSHED.** Branch
   `claude/chores`.
