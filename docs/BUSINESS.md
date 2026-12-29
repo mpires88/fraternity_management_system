@@ -22,7 +22,7 @@ Product ideas live in `docs/FUTURE.md`; the build order is `docs/PLAN.md`.
 | House issues only | A small plan for issue reporting alone, flat per house per month, bought by a chapter or by another group for itself |
 | Summer | No pause. Billing runs all twelve months (2026-12-29) |
 | Leaving and returning | A group that comes back within a year pays for the months it skipped (2026-12-29) |
-| Alumni | Free. Making someone an alumnus is permanent; only a platform admin can undo it (2026-12-29) |
+| Alumni | Free. A group's admins can bring back only two people (from alumni, expelled or removed) in any 90 days; past that a platform admin does it (2026-12-29) |
 | Payment fee | 0.75% of each payment |
 | Processor fees | The chapter absorbs them (not added to the member's bill) |
 
@@ -133,8 +133,9 @@ tier: a 35-person house pays $60 a month ($600 for the year).
 - No pause. To stop paying a group cancels, and it is locked at the
   end of the period it paid for.
 - A group that comes back within a year pays for the months it skipped.
-- Making someone an alumnus is permanent for the chapter's own admins,
-  so the member count cannot be shrunk for the summer and restored.
+- A chapter's admins can bring back only two people in any 90 days, so
+  the member count cannot be shrunk for the summer and restored, while
+  a mistake can still be put right.
 - The yearly price is the cheaper one, and a chapter that paid for the
   year has nothing to pause.
 
