@@ -137,13 +137,15 @@ Three rules keep it that way:
   (section 8).
 - **A group that comes back within a year pays for the months it
   skipped. (owner)** Not built: it belongs with charging.
-- **Making someone an alumnus is permanent for the group's admins; only
-  a platform admin can make an alumnus a current member again. (owner)**
-  This stops a chapter shrinking its member count for the summer. Built
-  as Phase 28.9. The same holds for removing an alumnus and adding them
-  again. A current member who is removed outright and added again in the
-  autumn is NOT caught by this rule; the minimum charge is the only
-  floor there.
+- **A group's admins may bring back two people in any 90 days. (owner,
+  2026-12-29; replaces "alumni are permanent", decided earlier the same
+  day.)** This stops a chapter shrinking its member count for the
+  summer, while a mistake can be put right without a platform admin.
+  Built as Phase 28.10. A "return" is a person going from not billed to
+  billed: from alumni or expelled to another standing, an ended
+  membership opened again, or a person with an earlier record in the
+  group added afresh. A platform admin is not limited and not counted.
+  Each return is recorded (who, when, by whom).
 
 ## 5. Kinds of add-on group
 

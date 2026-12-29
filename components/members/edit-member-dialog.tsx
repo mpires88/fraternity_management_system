@@ -114,7 +114,7 @@ export function EditMemberDialog({
     })
   }
 
-  // Phase 28.9: alumni stay alumni
+  // Phase 28.10: bringing people back is limited (two in 90 days)
   const isAlumniStatus = (id: string) =>
     ['alumni', 'alumni_brother'].includes(statusDefinitions.find((d) => d.id === id)?.slug ?? '')
   const wasAlumni = isAlumniStatus(profile.membership.status_id ?? '')
@@ -201,13 +201,14 @@ export function EditMemberDialog({
           </p>
           {becomingAlumni && (
             <p role="status" className="rounded-xl bg-warning/10 px-4 py-3 text-sm text-foreground">
-              Making someone an alumnus is permanent. Only a platform admin can make them a current
-              member again.
+              Check before saving. A group can bring only 2 people back as current members in any 90
+              days.
             </p>
           )}
           {wasAlumni && !becomingAlumni && (
             <p className="text-xs text-muted-foreground">
-              Only a platform admin can make an alumnus a current member again. Use Feedback to ask.
+              A group can bring 2 people back as current members in any 90 days. Past that, use
+              Feedback to ask a platform admin.
             </p>
           )}
           {warning && unfinished && (

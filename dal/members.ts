@@ -223,8 +223,8 @@ export async function updateMemberDal(
   if (status_id !== undefined) membershipUpdate.status_id = status_id
 
   // A platform admin changes a standing through their own door (Phase 28.9):
-  // they may not be in the group, and only they can make an alumnus a
-  // current member again.
+  // they may not be in the group, and they are not held to the group's two
+  // returns in 90 days (Phase 28.10).
   if (status_id !== undefined) {
     const { data: isPlatformAdmin } = await supabase.rpc('is_platform_admin')
     if (isPlatformAdmin === true) {

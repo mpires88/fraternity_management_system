@@ -6,6 +6,26 @@ this document wins.
 
 ## Progress
 
+- **2026-12-29 — Phase 28.10: two returns per group in 90 days —
+  MIGRATION NOT YET PUSHED.** Branch `claude/group-subscriptions-build`.
+  - Owner, 2026-12-29: replaces 28.9's "alumni are permanent". A
+    group's admins may bring back two people in any 90 days; past that
+    a platform admin does it. Also closes 28.9's gap (remove a current
+    member, add them again).
+  - `20261227000009_member_return_limit.sql`: drops `alumni_is_final`;
+    table `membership_returns` (read by the group's admins and platform
+    admins, written only by the trigger); trigger `member_return_limit`
+    on insert and on a change of standing or end date. A return is: from
+    alumni or expelled to another standing; an ended membership opened
+    again; a person with an earlier record added afresh. Not a return:
+    someone new, or a second role for someone still billed. Platform
+    admins are not limited or counted; work with no signed-in person
+    passes.
+  - App: the edit-member screen's wording follows the new rule. It does
+    not show how many returns are left.
+  - Checks: offline RLS suite 1324/1324; `npm run check` green. NOT
+    checked: anything signed in.
+
 - **2026-12-29 — Phase 28.9: two prices, and alumni stay alumni —
   MIGRATION NOT YET PUSHED.** Branch `claude/group-subscriptions-build`.
   - Owner, 2026-12-29: Complete is $5 a member a month ($50 a year paid
