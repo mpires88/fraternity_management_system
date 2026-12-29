@@ -142,3 +142,17 @@ development session.
   endings.
 - Node 24 / npm are on PATH; scripts run with `npx tsx --env-file=.env.local
   scripts/<name>.ts` (tsx is not a dependency; npx fetches it).
+
+## Timers (scheduled runs)
+
+`vercel.json` schedules one run a day, `/api/cron/reminders` at 14:00 UTC. It
+sends requirement and minutes reminders and runs the chore timer (records
+missed chores, fills in coming turns, sends the day's chore reminders).
+
+`/api/cron/chores` runs the chore timer alone and is NOT scheduled. With only
+the daily run, "open now", "you missed it" and "up for grabs" notices can be
+up to a day late. To send them close to the time, call it every 15 minutes:
+either add it to `vercel.json` (`*/15 * * * *`; the hosting plan has to allow
+more than one run a day, or the deploy is refused) or call it from any outside
+scheduler with the header `Authorization: Bearer <CRON_SECRET>`. It is safe to
+call as often as wanted: each notice is sent once.

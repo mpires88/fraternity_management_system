@@ -6,6 +6,38 @@ this document wins.
 
 ## Progress
 
+- **2026-12-29 — Phase 29.6: chore reminders and notices — MIGRATION
+  NOT YET PUSHED.** Branch `claude/chores`. Last step of chores.
+  - `20261228000007_chore_notices.sql`: four "told" time stamps on
+    `chore_turns`; `settle_chore_turns` / `fill_chore_turns` split into
+    internal cores plus the member-facing wrappers (same behaviour);
+    `run_chore_timer(p_daily)` for the server only; `chore_swap_brief`.
+  - The timer: `/api/cron/reminders` (daily, already scheduled) now
+    also records misses and fills in turns for every group, so neither
+    depends on someone opening the Chores page any more, and sends: a
+    heads-up for a turn that opens or is due within a day; "open now"
+    (or "due by" within three hours of a plain deadline); "you missed
+    it" for misses the app recorded; and "up for grabs" to the other
+    current members (never says whose it was; several at once roll into
+    one notice). Each is sent once. `/api/cron/chores` does the same
+    without the day-ahead heads-up and is NOT scheduled: see
+    docs/DEV.md, Timers. With the daily run only, the last three can
+    be up to a day late.
+  - Notices sent at the moment (in the app; they ride whatever
+    delivery notifications get later): a turn given by hand, checked
+    off, sent back (with the reason), marked missed, miss excused,
+    pick-up checked or not accepted -> the person; a chore or pick-up
+    waiting for a check -> house managers and group admins; swap asked
+    -> the other brother; his answer -> the asker (and, once he
+    accepts, the house managers); the house manager's answer -> both.
+    All link to the group's Chores page. Sent with the actor's own
+    client: everyone told is in the same group.
+  - NOT built: a manager's "Remind" button; notices for turns the
+    schedule fills in (the day-ahead heads-up covers them); email.
+  - Checks: offline RLS suite 1410/1410 (17 new); `npm run check`
+    green. NOT checked: the notices themselves arriving (needs a
+    signed-in run and the timer called against a real database).
+
 - **2026-12-29 — Phase 29.5: swapping turns — MIGRATION NOT YET
   PUSHED.** Branch `claude/chores`.
   - `20261228000006_chore_swaps.sql`: table `chore_swaps`; functions

@@ -1,5 +1,11 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { getFullAccessPersonIdsDal } from '@/dal/members'
+import { notifyChore } from '@/dal/notification-triggers'
+import { resolveGroupSettingsDal } from '@/dal/platform-settings'
+import { getHouseManagerPersonIdsDal } from '@/dal/positions'
 import type { DbClient, MutationResult } from '@/dal/types'
+import { NOTIFICATION_TYPES } from '@/lib/constants/notifications'
+import { type ChoreTimerRow, choreTimerNotices } from '@/lib/utils/chore-notices'
 import {
   type Chore,
   type ChoreSettings,
@@ -11,6 +17,8 @@ import {
   type TallyRow,
   type TurnPickup,
 } from '@/lib/utils/chores'
+import { DEFAULT_TIME_ZONE } from '@/lib/utils/dates'
+import { chapterTimeZone } from '@/lib/utils/settings'
 import type { AddTurnInput, ChoreInput } from '@/lib/validations/chores'
 
 // The chore tables and functions are newer than the generated types.
@@ -336,17 +344,6 @@ export async function getChoreSwapOptionsDal(
   return (data ?? []) as SwapOption[]
 }
 
-export const requestChoreSwapDal = (
-  supabase: DbClient,
-  myTurnId: string,
-  theirTurnId: string,
-  note: string | null
-) =>
-  call(supabase, 'request_chore_swap', {
-    p_my_turn_id: myTurnId,
-    p_their_turn_id: theirTurnId,
-    p_note: note,
-  })
 export const answerChoreSwapDal = (supabase: DbClient, swapId: string, yes: boolean) =>
   call(supabase, 'answer_chore_swap', { p_swap_id: swapId, p_accept: yes })
 export const cancelChoreSwapDal = (supabase: DbClient, swapId: string) =>
@@ -365,4 +362,132 @@ export async function getChoreSwapGroupDal(
     .eq('id', swapId)
     .maybeSingle()
   return (data as { group_id: string } | null)?.group_id ?? null
+}
+
+// ── Notices (Phase 29.6) ─────────────────────────────────────────────────
+
+export type ChoreBrief = { person_id: string; status: string; chore_name: string | null }
+
+/** Whose turn it is, where it stands and the chore's name, for a notice. */
+export async function getChoreTurnBriefDal(
+  supabase: DbClient,
+  turnId: string
+): Promise<ChoreBrief | null> {
+  const { data } = await untyped(supabase)
+    .from('chore_turns')
+    .select('person_id, status, chores(name)')
+    .eq('id', turnId)
+    .maybeSingle()
+  const row = data as { person_id: string; status: string; chores: { name: string } | null } | null
+  return row
+    ? { person_id: row.person_id, status: row.status, chore_name: row.chores?.name ?? null }
+    : null
+}
+
+/** The same for a pick-up. The name is only readable by a house manager. */
+export async function getChorePickupBriefDal(
+  supabase: DbClient,
+  pickupId: string
+): Promise<ChoreBrief | null> {
+  const { data } = await untyped(supabase)
+    .from('chore_pickups')
+    .select('person_id, status, chore_turns(chores(name))')
+    .eq('id', pickupId)
+    .maybeSingle()
+  const row = data as {
+    person_id: string
+    status: string
+    chore_turns: { chores: { name: string } | null } | null
+  } | null
+  return row
+    ? {
+        person_id: row.person_id,
+        status: row.status,
+        chore_name: row.chore_turns?.chores?.name ?? null,
+      }
+    : null
+}
+
+export async function getChoreNameDal(supabase: DbClient, choreId: string): Promise<string | null> {
+  const { data } = await untyped(supabase)
+    .from('chores')
+    .select('name')
+    .eq('id', choreId)
+    .maybeSingle()
+  return (data as { name: string } | null)?.name ?? null
+}
+
+export type ChoreSwapBrief = {
+  group_id: string
+  status: string
+  chore_name: string
+  from_person_id: string
+  to_person_id: string
+  from_name: string
+  to_name: string
+}
+
+export async function getChoreSwapBriefDal(
+  supabase: DbClient,
+  swapId: string
+): Promise<ChoreSwapBrief | null> {
+  const { data } = await untyped(supabase).rpc('chore_swap_brief', { p_swap_id: swapId })
+  return (data as ChoreSwapBrief | null) ?? null
+}
+
+/** Ask for a swap and hand back its id, so the other brother can be told. */
+export async function requestChoreSwapReturningDal(
+  supabase: DbClient,
+  myTurnId: string,
+  theirTurnId: string,
+  note: string | null
+): Promise<MutationResult<string>> {
+  const { data, error } = await untyped(supabase).rpc('request_chore_swap', {
+    p_my_turn_id: myTurnId,
+    p_their_turn_id: theirTurnId,
+    p_note: note,
+  })
+  if (error || typeof data !== 'string') {
+    return { success: false, error: error?.message ?? 'The swap could not be asked for' }
+  }
+  return { success: true, data }
+}
+
+/** House managers and group admins: the people who check chores. */
+export async function getChoreManagerIdsDal(
+  supabase: DbClient,
+  groupId: string
+): Promise<string[]> {
+  const [admins, managers] = await Promise.all([
+    getFullAccessPersonIdsDal(supabase, groupId),
+    getHouseManagerPersonIdsDal(supabase, groupId),
+  ])
+  return [...new Set([...admins, ...managers])]
+}
+
+/**
+ * The server's chore timer (service-role client only): records misses and
+ * fills in turns for every group, then sends the reminders and notices that
+ * have come due. Each is sent once. Returns how many notices went out.
+ */
+export async function runChoreTimerDal(supabase: DbClient, daily: boolean): Promise<number> {
+  const { data, error } = await untyped(supabase).rpc('run_chore_timer', { p_daily: daily })
+  const rows = error ? [] : ((data as ChoreTimerRow[] | null) ?? [])
+  if (rows.length === 0) return 0
+  const zones = new Map<string, string>()
+  for (const groupId of new Set(rows.map((r) => r.group_id))) {
+    const { effective } = await resolveGroupSettingsDal(supabase, groupId)
+    zones.set(groupId, chapterTimeZone(effective))
+  }
+  const notices = choreTimerNotices(rows, (g) => zones.get(g) ?? DEFAULT_TIME_ZONE)
+  const typeOf = {
+    coming: NOTIFICATION_TYPES.CHORE_REMINDER,
+    open: NOTIFICATION_TYPES.CHORE_REMINDER,
+    missed: NOTIFICATION_TYPES.CHORE_UPDATE,
+    grabs: NOTIFICATION_TYPES.CHORE_UP_FOR_GRABS,
+  } as const
+  for (const n of notices) {
+    await notifyChore(supabase, n.group_id, [n.person_id], typeOf[n.kind], n.title)
+  }
+  return notices.length
 }
