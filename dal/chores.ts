@@ -21,23 +21,28 @@ export async function settleChoreTurnsDal(supabase: DbClient, groupId: string): 
   await untyped(supabase).rpc('settle_chore_turns', { p_group_id: groupId })
 }
 
+/** Fills in scheduled turns two weeks ahead. Does nothing when already done. */
+export async function fillChoreTurnsDal(supabase: DbClient, groupId: string): Promise<void> {
+  await untyped(supabase).rpc('fill_chore_turns', { p_group_id: groupId })
+}
+
 export async function getChoreSettingsDal(
   supabase: DbClient,
   groupId: string
 ): Promise<ChoreSettings> {
   const { data } = await untyped(supabase)
     .from('chore_settings')
-    .select('consequence, open_missed, claim_minutes, swap_mode')
+    .select('consequence, open_missed, claim_minutes, swap_mode, pickup_days')
     .eq('group_id', groupId)
     .maybeSingle()
-  return (data as ChoreSettings | null) ?? DEFAULT_CHORE_SETTINGS
+  return data ? { ...DEFAULT_CHORE_SETTINGS, ...(data as ChoreSettings) } : DEFAULT_CHORE_SETTINGS
 }
 
 export async function listChoresDal(supabase: DbClient, groupId: string): Promise<Chore[]> {
   const { data } = await untyped(supabase)
     .from('chores')
     .select(
-      'id, name, checklist, requires_photo, needs_check, penalty_cents, reward_cents, penalty_tenths, reward_tenths, is_active'
+      'id, name, checklist, requires_photo, needs_check, penalty_cents, reward_cents, penalty_tenths, reward_tenths, is_active, repeat_days, follows_pickup, due_time, window_start, close_hours, people_per_turn, rotate, rotation'
     )
     .eq('group_id', groupId)
     .order('name')
@@ -174,11 +179,17 @@ export function saveChoreSettingsDal(supabase: DbClient, groupId: string, s: Cho
     p_open_missed: s.open_missed,
     p_claim_minutes: s.claim_minutes,
     p_swap_mode: s.swap_mode,
+    p_pickup_days: s.pickup_days,
   })
 }
 
-export function saveChoreDal(supabase: DbClient, groupId: string, c: ChoreInput) {
-  return call(supabase, 'save_chore', {
+/** Saves the chore, then its schedule, which fills in turns two weeks ahead. */
+export async function saveChoreDal(
+  supabase: DbClient,
+  groupId: string,
+  c: ChoreInput
+): Promise<MutationResult<void>> {
+  const { data: id, error } = await untyped(supabase).rpc('save_chore', {
     p_group_id: groupId,
     p_chore_id: c.id,
     p_name: c.name,
@@ -190,6 +201,18 @@ export function saveChoreDal(supabase: DbClient, groupId: string, c: ChoreInput)
     p_penalty_tenths: c.penalty_tenths,
     p_reward_tenths: c.reward_tenths,
     p_is_active: c.is_active,
+  })
+  if (error || !id) return fail(error?.message ?? 'The chore was not saved')
+  return call(supabase, 'save_chore_schedule', {
+    p_chore_id: id,
+    p_repeat_days: c.schedule.repeat_days,
+    p_follows_pickup: c.schedule.follows_pickup,
+    p_due_time: c.schedule.due_time,
+    p_window_start: c.schedule.window_start,
+    p_close_hours: c.schedule.close_hours,
+    p_people_per_turn: c.schedule.people_per_turn,
+    p_rotate: c.schedule.rotate,
+    p_rotation: c.schedule.rotation,
   })
 }
 

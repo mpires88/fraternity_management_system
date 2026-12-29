@@ -11,12 +11,12 @@ BEGIN;
 -- ── setting up ──
 SELECT t.login('aa000000-0000-0000-0000-000000000002');
 SELECT t.ok(t.rows($$SELECT save_chore('6a000000-0000-0000-0000-000000000001', NULL, 'Kitchen', '{}', false, true, 1000, 500, 10, 5, true)$$) < 0, 'a member cannot set up a chore');
-SELECT t.ok(t.rows($$SELECT save_chore_settings('6a000000-0000-0000-0000-000000000001', 'fines', false, 60, 'off')$$) < 0, 'a member cannot change the chore rules');
+SELECT t.ok(t.rows($$SELECT save_chore_settings('6a000000-0000-0000-0000-000000000001', 'fines', false, 60, 'off', '{}')$$) < 0, 'a member cannot change the chore rules');
 SELECT t.ok(t.rows($$INSERT INTO chores (group_id, name) VALUES ('6a000000-0000-0000-0000-000000000001', 'x')$$) < 0, 'nobody writes a chore directly');
 SELECT t.login('aa000000-0000-0000-0000-000000000004');
 SELECT t.ok(t.rows($$SELECT save_chore('6a000000-0000-0000-0000-000000000001', NULL, 'Kitchen', '{}', false, true, 1000, 500, 10, 5, true)$$) < 0, 'an admin of another group cannot set up a chore here');
 SELECT t.login('aa000000-0000-0000-0000-000000000001');
-SELECT save_chore_settings(:chapter, 'fines', false, 60, 'off');
+SELECT save_chore_settings(:chapter, 'fines', false, 60, 'off', '{}');
 SELECT t.ok((SELECT consequence FROM chore_settings WHERE group_id = :chapter) = 'fines', 'the house manager sets the rules');
 SELECT t.ok(t.rows($$SELECT save_chore('6a000000-0000-0000-0000-000000000001', NULL, 'Bad', '{}', false, true, 1000, 1000, 0, 0, true)$$) < 0, 'a reward as large as the penalty is refused');
 SELECT save_chore(:chapter, NULL, 'Kitchen cleanup', ARRAY['Counters wiped', 'Floor swept'], false, true, 1000, 500, 10, 5, true) AS kitchen \gset

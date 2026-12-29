@@ -6,6 +6,43 @@ this document wins.
 
 ## Progress
 
+- **2026-12-29 — Phase 29.4: repeating chores, the rotation, presets
+  and trash pickup days — MIGRATION NOT YET PUSHED.** Branch
+  `claude/chores`.
+  - `20261228000005_chore_schedule.sql`: schedule columns on `chores`
+    (`repeat_days`, `follows_pickup`, `due_time`, `window_start`,
+    `close_hours`, `people_per_turn`, `rotate`, `rotation`,
+    `rotation_next`, `planned_through`); `chore_settings.pickup_days`;
+    `chore_turns.planned_for`. `save_chore_settings` gains the pickup
+    days (old version dropped). New `save_chore_schedule`,
+    `fill_chore_turns`, internal `chore_replan`, `chore_zone`.
+  - How it works: `fill_chore_turns` makes turns 14 days ahead in
+    chapter time, taking the next N people on the chore's list each
+    time (a counter, so nobody repeats before everyone has had it), or
+    everyone on the list when the chore does not rotate. People who
+    have left the group are passed over. It runs when anyone in the
+    group opens the Chores page, like miss recording; it is safe to
+    call any number of times. A window whose closing time is at or
+    before its opening time runs past midnight.
+  - Changing a schedule (or the pickup days, for chores that follow
+    them) removes the app-made turns that are still ahead and
+    untouched, puts those people back in the queue and fills in again.
+    Turns given by hand, and any turn started, open or due, stay.
+  - Screens: the chore form has "Start from" presets (Blank, Trash and
+    recycling, Kitchen, Bathroom, Common room, Snow and ice: name,
+    checklist, and for trash the pickup-following 6 pm to midnight
+    window closing 7 hours later), How often, days, times, Closes for
+    good, Who does it, and how many each time. Rules has Trash pickup
+    days. The chore list shows each chore's schedule in a line.
+  - NOT built from the mockup: "everyone living in the house" and "one
+    floor" as lists that follow room assignments (the manager ticks
+    names; Everyone ticks all current members); separate recycling
+    days; a "who is up next" grid (the turn list shows the next two
+    weeks); "twice a week / every day" shortcuts (pick the days).
+  - Checks: offline RLS suite 1366/1366 (22 new); `npm run check`
+    green; form run in a browser with sample data. NOT checked:
+    anything signed in.
+
 - **2026-12-29 — Phase 29.3: chore photos taken live in the app —
   MIGRATIONS NOT YET PUSHED.** Branch `claude/chores`.
   - `20261228000003_chore_photos.sql`: `photo_path` / `photo_taken_at`

@@ -8,7 +8,7 @@
 
 BEGIN;
 SELECT t.login('aa000000-0000-0000-0000-000000000001');
-SELECT save_chore_settings(:chapter, 'fines', false, 60, 'off');
+SELECT save_chore_settings(:chapter, 'fines', false, 60, 'off', '{}');
 SELECT save_chore(:chapter, NULL, 'Trash', '{}', false, false, 1000, 500, 10, 5, true) AS trash \gset
 SELECT save_chore(:chapter, NULL, 'Kitchen', '{}', false, true, 1000, 500, 10, 5, true) AS kitchen \gset
 SELECT add_chore_turn(:'trash', ARRAY[:p2]::uuid[], NULL, now() + interval '1 day', now() + interval '2 days') AS s1 \gset
@@ -25,7 +25,7 @@ SELECT t.login('aa000000-0000-0000-0000-000000000003');
 SELECT t.ok(chores_up_for_grabs(:chapter) = '[]'::jsonb, 'nothing is offered while the house setting is off');
 SELECT t.ok(t.rows(format($$SELECT claim_chore('6a000000-0000-0000-0000-000000000001', %L)$$, :'t1')) < 0, 'and a missed chore cannot be taken');
 SELECT t.login('aa000000-0000-0000-0000-000000000001');
-SELECT save_chore_settings(:chapter, 'fines', true, 60, 'off');
+SELECT save_chore_settings(:chapter, 'fines', true, 60, 'off', '{}');
 
 -- ── what the group is shown ──
 SELECT t.login('aa000000-0000-0000-0000-000000000003');

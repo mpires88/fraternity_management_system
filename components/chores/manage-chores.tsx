@@ -28,10 +28,13 @@ import {
   when,
 } from '@/components/chores/chore-bits'
 import { ChorePhoto } from '@/components/chores/chore-photo'
+import { DayPicker, ScheduleFields } from '@/components/chores/chore-schedule-fields'
 import { FormDialog } from '@/components/ui/form-dialog'
 import { useOrg } from '@/lib/context/org-context'
 import {
+  CHORE_PRESETS,
   type Chore,
+  type ChoreSchedule,
   type ChoreSettings,
   type ChoreTurn,
   CLAIM_MINUTE_CHOICES,
@@ -41,9 +44,11 @@ import {
   dollarsToCents,
   formatDollars,
   formatPoints,
+  NO_SCHEDULE,
   offerView,
   pointsToTenths,
   rewardAllowed,
+  scheduleLine,
   sortForManager,
   type TallyRow,
   tallyLine,
@@ -328,6 +333,9 @@ export function ManageChores({
                       {c.name}
                       {!c.is_active && <span className="text-muted-foreground"> · retired</span>}
                     </p>
+                    <p className="text-[13px] text-foreground">
+                      {scheduleLine(c, settings.pickup_days) ?? 'Given out by hand'}
+                    </p>
                     <p className="text-[13px] text-muted-foreground">
                       {c.needs_check ? 'Checked by a house manager' : 'Counts when marked'}
                       {c.requires_photo ? ' · photo' : ''}
@@ -395,6 +403,8 @@ export function ManageChores({
           chore={dialog.chore}
           consequence={settings.consequence}
           withReward={settings.open_missed}
+          members={members}
+          pickupDays={settings.pickup_days}
           onClose={() => setDialog(null)}
         />
       )}
@@ -475,12 +485,14 @@ function RulesCard({ settings }: { settings: ChoreSettings }) {
   const [consequence, setConsequence] = useState(settings.consequence)
   const [openMissed, setOpenMissed] = useState(settings.open_missed)
   const [minutes, setMinutes] = useState(settings.claim_minutes)
+  const [pickup, setPickup] = useState(settings.pickup_days)
   const [error, setError] = useState('')
   const [isPending, startTransition] = useTransition()
   const changed =
     consequence !== settings.consequence ||
     openMissed !== settings.open_missed ||
-    minutes !== settings.claim_minutes
+    minutes !== settings.claim_minutes ||
+    pickup.join() !== settings.pickup_days.join()
   const minuteChoices = [...new Set([...CLAIM_MINUTE_CHOICES, settings.claim_minutes])].sort(
     (a, b) => a - b
   )
@@ -493,6 +505,7 @@ function RulesCard({ settings }: { settings: ChoreSettings }) {
         consequence,
         open_missed: openMissed,
         claim_minutes: minutes,
+        pickup_days: pickup,
       })
       if (!result.success) {
         setError(result.error ?? 'The rules were not saved. Please try again.')
@@ -569,6 +582,13 @@ function RulesCard({ settings }: { settings: ChoreSettings }) {
           </div>
         )}
       </div>
+      <div className="mt-4 border-t border-border pt-4">
+        <DayPicker label="Trash pickup days" value={pickup} onChange={setPickup} />
+        <p className={`${C_SUB} mt-1.5`}>
+          From your trash vendor's schedule. A chore set to follow them falls on the day before each
+          one.
+        </p>
+      </div>
       {error && (
         <div role="alert" className={`${C_ERROR} mt-3`}>
           {error}
@@ -590,13 +610,32 @@ function ChoreDialog({
   chore,
   consequence,
   withReward,
+  members,
+  pickupDays,
   onClose,
 }: {
   chore: Chore | null
   consequence: Consequence
   withReward: boolean
+  members: { id: string; name: string }[]
+  pickupDays: number[]
   onClose: () => void
 }) {
+  const [preset, setPreset] = useState('blank')
+  const [schedule, setSchedule] = useState<ChoreSchedule>(
+    chore
+      ? {
+          repeat_days: chore.repeat_days,
+          follows_pickup: chore.follows_pickup,
+          due_time: chore.due_time,
+          window_start: chore.window_start,
+          close_hours: chore.close_hours,
+          people_per_turn: chore.people_per_turn,
+          rotate: chore.rotate,
+          rotation: chore.rotation,
+        }
+      : NO_SCHEDULE
+  )
   const { error, setError, isPending, submit } = useSubmit(onClose)
   const [name, setName] = useState(chore?.name ?? '')
   const [checklist, setChecklist] = useState((chore?.checklist ?? []).join('\n'))
@@ -624,8 +663,20 @@ function ChoreDialog({
         : ''
   )
 
+  function applyPreset(key: string) {
+    const p = CHORE_PRESETS.find((x) => x.key === key)
+    if (!p) return
+    setPreset(key)
+    setName(p.name)
+    setChecklist(p.checklist.join('\n'))
+    if (p.needs_check != null) setNeedsCheck(p.needs_check)
+    setSchedule({ ...NO_SCHEDULE, rotation: schedule.rotation, ...p.schedule })
+  }
+
   function save() {
     if (!name.trim()) return setError('Name the chore.')
+    const repeats = schedule.follows_pickup || schedule.repeat_days.length > 0
+    if (repeats && schedule.rotation.length === 0) return setError('Choose who does this chore.')
     const amount = money ? dollarsToCents(penalty) : points ? pointsToTenths(penalty) : 0
     if (amount == null)
       return setError(
@@ -666,6 +717,7 @@ function ChoreDialog({
         penalty_tenths: tenths,
         reward_tenths: points && typed != null ? typed : keep(tenths, chore?.reward_tenths ?? 0),
         is_active: active,
+        schedule,
       })
     )
   }
@@ -673,7 +725,7 @@ function ChoreDialog({
   return (
     <FormDialog
       title={chore ? 'Edit chore' : 'New chore'}
-      description="Changes apply to turns given out from now on. Turns already given out keep their rules."
+      description="Changes apply to turns from now on. Turns someone has already started keep their rules."
       onClose={onClose}
       wide
       footer={
@@ -687,6 +739,28 @@ function ChoreDialog({
         </>
       }
     >
+      {!chore && (
+        <fieldset>
+          <legend className={C_LABEL}>Start from</legend>
+          <div className="flex flex-wrap gap-1.5">
+            {CHORE_PRESETS.map((p) => (
+              <button
+                key={p.key}
+                type="button"
+                aria-pressed={preset === p.key}
+                onClick={() => applyPreset(p.key)}
+                className={`rounded-full px-3 py-1.5 text-[13px] font-semibold transition-colors ${
+                  preset === p.key
+                    ? 'bg-foreground text-background'
+                    : 'bg-muted text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+      )}
       <div>
         <label htmlFor="chore-name" className={C_LABEL}>
           Name
@@ -712,6 +786,12 @@ function ChoreDialog({
           onChange={(e) => setChecklist(e.target.value)}
         />
       </div>
+      <ScheduleFields
+        value={schedule}
+        onChange={setSchedule}
+        members={members}
+        pickupDays={pickupDays}
+      />
       <fieldset>
         <legend className={C_LABEL}>It counts as done</legend>
         <div className="space-y-1.5">

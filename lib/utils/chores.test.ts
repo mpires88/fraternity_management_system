@@ -3,16 +3,21 @@ import {
   canMarkDone,
   canUndo,
   checklistFromText,
+  choreDays,
   claimTimeText,
+  daysText,
   dollarsToCents,
   formatDollars,
   formatPoints,
   missLine,
+  NO_SCHEDULE,
   offerView,
   pointsToTenths,
   rewardAllowed,
   rewardLine,
+  scheduleLine,
   tallyLine,
+  timeText,
   turnView,
 } from './chores'
 
@@ -175,5 +180,49 @@ describe('a missed chore and the group', () => {
     expect(claimTimeText(60)).toBe('1 hour')
     expect(claimTimeText(30)).toBe('30 minutes')
     expect(claimTimeText(120)).toBe('2 hours')
+  })
+})
+
+describe('a chore schedule', () => {
+  it('puts a trash chore on the day before each pickup day', () => {
+    expect(choreDays({ repeat_days: [], follows_pickup: true }, [2, 5])).toEqual([1, 4])
+    expect(choreDays({ repeat_days: [], follows_pickup: true }, [0])).toEqual([6])
+    expect(choreDays({ repeat_days: [4, 1, 1], follows_pickup: false }, [2])).toEqual([1, 4])
+  })
+  it('words days and times', () => {
+    expect(daysText([0, 1, 2, 3, 4, 5, 6])).toBe('Every day')
+    expect(daysText([1, 2, 3, 4, 5])).toBe('Mon to Fri')
+    expect(daysText([4, 1])).toBe('Mon, Thu')
+    expect(timeText('21:00')).toBe('9:00 PM')
+    expect(timeText('00:00:00')).toBe('midnight')
+    expect(timeText('06:30')).toBe('6:30 AM')
+    expect(timeText('12:00')).toBe('noon')
+  })
+  it('sums a schedule up in a line', () => {
+    expect(scheduleLine(NO_SCHEDULE, [])).toBeNull()
+    expect(
+      scheduleLine(
+        { ...NO_SCHEDULE, repeat_days: [0], people_per_turn: 2, rotation: ['a', 'b', 'c'] },
+        []
+      )
+    ).toBe('Sun · by 9:00 PM · 2 people in turn from 3')
+    expect(
+      scheduleLine(
+        {
+          ...NO_SCHEDULE,
+          follows_pickup: true,
+          window_start: '18:00',
+          due_time: '00:00',
+          rotation: ['a', 'b'],
+        },
+        [2, 5]
+      )
+    ).toBe('Mon, Thu (night before pickup) · 6:00 PM to midnight · 1 person in turn from 2')
+    expect(scheduleLine({ ...NO_SCHEDULE, follows_pickup: true, rotation: ['a'] }, [])).toContain(
+      'No pickup days set yet'
+    )
+    expect(
+      scheduleLine({ ...NO_SCHEDULE, repeat_days: [1], rotate: false, rotation: ['a', 'b'] }, [])
+    ).toBe('Mon · by 9:00 PM · the same 2 people each time')
   })
 })

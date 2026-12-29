@@ -14,6 +14,8 @@ export type ChoreSettings = {
   open_missed: boolean
   claim_minutes: number
   swap_mode: SwapMode
+  /** days the trash is collected, 0 = Sunday … 6 = Saturday */
+  pickup_days: number[]
 }
 
 export const DEFAULT_CHORE_SETTINGS: ChoreSettings = {
@@ -21,6 +23,7 @@ export const DEFAULT_CHORE_SETTINGS: ChoreSettings = {
   open_missed: false,
   claim_minutes: 60,
   swap_mode: 'off',
+  pickup_days: [],
 }
 
 export type Amounts = {
@@ -37,7 +40,146 @@ export type Chore = Amounts & {
   requires_photo: boolean
   needs_check: boolean
   is_active: boolean
+} & ChoreSchedule
+
+/** When a chore repeats and who it goes round. All empty: given out by hand. */
+export type ChoreSchedule = {
+  repeat_days: number[]
+  /** falls on the day before each of the house's trash pickup days */
+  follows_pickup: boolean
+  /** "21:00", chapter time */
+  due_time: string
+  /** with a window: when it opens */
+  window_start: string | null
+  /** closes for good this many hours after it is due; null for the usual rule */
+  close_hours: number | null
+  people_per_turn: number
+  /** false: everyone on the list, every time */
+  rotate: boolean
+  rotation: string[]
 }
+
+export const NO_SCHEDULE: ChoreSchedule = {
+  repeat_days: [],
+  follows_pickup: false,
+  due_time: '21:00',
+  window_start: null,
+  close_hours: null,
+  people_per_turn: 1,
+  rotate: true,
+  rotation: [],
+}
+
+export const DAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const
+
+/** The days a chore falls on: its own, or the day before each pickup day. */
+export function choreDays(
+  schedule: Pick<ChoreSchedule, 'repeat_days' | 'follows_pickup'>,
+  pickupDays: number[]
+): number[] {
+  const days = schedule.follows_pickup ? pickupDays.map((d) => (d + 6) % 7) : schedule.repeat_days
+  return [...new Set(days)].sort((a, b) => a - b)
+}
+
+/** "9:00 PM" from "21:00" or "21:00:00". */
+export function timeText(time: string): string {
+  const [h, m] = time.split(':').map(Number)
+  if (h === 0 && m === 0) return 'midnight'
+  if (h === 12 && m === 0) return 'noon'
+  const hour = h % 12 === 0 ? 12 : h % 12
+  return `${hour}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`
+}
+
+/** "Mon, Thu", "Every day", "Mon to Fri". */
+export function daysText(days: number[]): string {
+  const d = [...new Set(days)].sort((a, b) => a - b)
+  if (d.length === 7) return 'Every day'
+  if (d.length >= 3 && d.every((x, i) => i === 0 || x === d[i - 1] + 1))
+    return `${DAY_SHORT[d[0]]} to ${DAY_SHORT[d[d.length - 1]]}`
+  return d.map((x) => DAY_SHORT[x]).join(', ')
+}
+
+/**
+ * One line saying when a chore repeats and who does it, or null when it is
+ * given out by hand.
+ */
+export function scheduleLine(schedule: ChoreSchedule, pickupDays: number[]): string | null {
+  if (!schedule.follows_pickup && schedule.repeat_days.length === 0) return null
+  const days = choreDays(schedule, pickupDays)
+  const when =
+    days.length === 0
+      ? 'No pickup days set yet'
+      : `${daysText(days)}${schedule.follows_pickup ? ' (night before pickup)' : ''}`
+  const time = schedule.window_start
+    ? `${timeText(schedule.window_start)} to ${timeText(schedule.due_time)}`
+    : `by ${timeText(schedule.due_time)}`
+  const n = schedule.rotation.length
+  const who = !schedule.rotate
+    ? `the same ${n === 1 ? 'person' : `${n} people`} each time`
+    : `${schedule.people_per_turn === 1 ? '1 person' : `${schedule.people_per_turn} people`} in turn from ${n}`
+  return `${when} · ${time} · ${who}`
+}
+
+/** Starting points for a new chore. The house manager can change everything. */
+export type ChorePreset = {
+  key: string
+  label: string
+  name: string
+  checklist: string[]
+  schedule?: Partial<ChoreSchedule>
+  needs_check?: boolean
+}
+
+export const CHORE_PRESETS: ChorePreset[] = [
+  { key: 'blank', label: 'Blank', name: '', checklist: [] },
+  {
+    key: 'trash',
+    label: 'Trash and recycling',
+    name: 'Trash and recycling',
+    checklist: [
+      'Kitchen, bathroom and common room bins emptied',
+      'New bags in every bin',
+      'Bins at the curb',
+    ],
+    // the night before pickup, 6 pm to midnight, closing for good at 7 am
+    schedule: { follows_pickup: true, window_start: '18:00', due_time: '00:00', close_hours: 7 },
+    needs_check: false,
+  },
+  {
+    key: 'kitchen',
+    label: 'Kitchen',
+    name: 'Kitchen cleanup',
+    checklist: [
+      'Counters and stove wiped down',
+      'Dishes put away, sink empty',
+      'Floor swept',
+      'Trash and recycling taken out',
+    ],
+  },
+  {
+    key: 'bathroom',
+    label: 'Bathroom',
+    name: 'Bathroom',
+    checklist: [
+      'Toilets, sinks and showers cleaned',
+      'Mirrors wiped',
+      'Floor mopped',
+      'Bin emptied',
+    ],
+  },
+  {
+    key: 'common',
+    label: 'Common room',
+    name: 'Common room',
+    checklist: ['Cups, plates and rubbish cleared', 'Surfaces wiped', 'Floor vacuumed or swept'],
+  },
+  {
+    key: 'snow',
+    label: 'Snow and ice',
+    name: 'Snow and ice',
+    checklist: ['Front steps and walk shovelled', 'Salt put down', 'Fire exits clear'],
+  },
+]
 
 export type TurnStatus = 'todo' | 'waiting' | 'done' | 'sent_back' | 'missed'
 

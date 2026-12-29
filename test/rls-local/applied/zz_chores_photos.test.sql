@@ -6,7 +6,7 @@
 
 BEGIN;
 SELECT t.login('aa000000-0000-0000-0000-000000000001');
-SELECT save_chore_settings(:chapter, 'fines', true, 60, 'off');
+SELECT save_chore_settings(:chapter, 'fines', true, 60, 'off', '{}');
 SELECT save_chore(:chapter, NULL, 'Kitchen', '{}', true, true, 1000, 500, 10, 5, true) AS kitchen \gset
 SELECT save_chore(:chapter, NULL, 'Halls', '{}', false, true, 1000, 500, 10, 5, true) AS halls \gset
 SELECT add_chore_turn(:'kitchen', ARRAY[:p2, :p3]::uuid[], NULL, now() + interval '1 day', now() + interval '2 days') AS s1 \gset

@@ -3,6 +3,7 @@ import { ManageChores } from '@/components/chores/manage-chores'
 import { MyChores } from '@/components/chores/my-chores'
 import { SegmentedLinks } from '@/components/ui/segmented-links'
 import {
+  fillChoreTurnsDal,
   getChoreSettingsDal,
   getChoreTallyDal,
   listChoresDal,
@@ -33,6 +34,8 @@ export default async function ChoresPage({
 
   // Nothing runs on a clock: misses that have come due are recorded now.
   await settleChoreTurnsDal(supabase, groupId)
+  // ...and repeating chores are filled in two weeks ahead.
+  await fillChoreTurnsDal(supabase, groupId)
 
   const twoWeeksAgo = new Date(Date.now() - 14 * 24 * 3600_000).toISOString()
   const [settings, chores, turns, grabs, terms, members] = await Promise.all([

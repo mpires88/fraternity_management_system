@@ -3,11 +3,26 @@ import { CONSEQUENCES, SWAP_MODES } from '@/lib/utils/chores'
 
 const instant = z.string().datetime({ offset: true })
 
+const day = z.number().int().min(0).max(6)
+
 export const choreSettingsSchema = z.object({
   consequence: z.enum(CONSEQUENCES),
   open_missed: z.boolean(),
   claim_minutes: z.number().int().min(5).max(1440),
   swap_mode: z.enum(SWAP_MODES),
+  pickup_days: z.array(day).max(7),
+})
+
+const clock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/)
+export const scheduleSchema = z.object({
+  repeat_days: z.array(day).max(7),
+  follows_pickup: z.boolean(),
+  due_time: clock,
+  window_start: clock.nullable(),
+  close_hours: z.number().int().min(0).max(336).nullable(),
+  people_per_turn: z.number().int().min(1).max(10),
+  rotate: z.boolean(),
+  rotation: z.array(z.string().uuid()).max(200),
 })
 
 export const choreSchema = z
@@ -22,7 +37,14 @@ export const choreSchema = z
     penalty_tenths: z.number().int().min(0).max(10_000),
     reward_tenths: z.number().int().min(0).max(10_000),
     is_active: z.boolean(),
+    schedule: scheduleSchema,
   })
+  .refine(
+    (c) =>
+      c.schedule.rotation.length > 0 ||
+      (!c.schedule.follows_pickup && c.schedule.repeat_days.length === 0),
+    { message: 'Choose who does this chore.' }
+  )
   .refine(
     (c) =>
       (c.reward_cents === 0 || c.reward_cents < c.penalty_cents) &&
