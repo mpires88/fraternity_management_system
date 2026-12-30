@@ -34,6 +34,106 @@ export type Database = {
   }
   public: {
     Tables: {
+      award_types: {
+        Row: {
+          archived_at: string | null
+          created_at: string
+          description: string | null
+          group_id: string
+          id: string
+          name: string
+          source: string
+        }
+        Insert: {
+          archived_at?: string | null
+          created_at?: string
+          description?: string | null
+          group_id: string
+          id?: string
+          name: string
+          source?: string
+        }
+        Update: {
+          archived_at?: string | null
+          created_at?: string
+          description?: string | null
+          group_id?: string
+          id?: string
+          name?: string
+          source?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "award_types_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "groups"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      awards: {
+        Row: {
+          award_type_id: string
+          created_at: string
+          group_id: string
+          id: string
+          note: string | null
+          person_id: string | null
+          recorded_by: string | null
+          year: number
+        }
+        Insert: {
+          award_type_id: string
+          created_at?: string
+          group_id: string
+          id?: string
+          note?: string | null
+          person_id?: string | null
+          recorded_by?: string | null
+          year: number
+        }
+        Update: {
+          award_type_id?: string
+          created_at?: string
+          group_id?: string
+          id?: string
+          note?: string | null
+          person_id?: string | null
+          recorded_by?: string | null
+          year?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "awards_award_type_id_fkey"
+            columns: ["award_type_id"]
+            isOneToOne: false
+            referencedRelation: "award_types"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "awards_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "awards_person_id_fkey"
+            columns: ["person_id"]
+            isOneToOne: false
+            referencedRelation: "persons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "awards_recorded_by_fkey"
+            columns: ["recorded_by"]
+            isOneToOne: false
+            referencedRelation: "persons"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       budget_line_items: {
         Row: {
           amount: number
@@ -2373,6 +2473,65 @@ export type Database = {
           },
         ]
       }
+      membership_status_history: {
+        Row: {
+          ended_on: string | null
+          group_id: string
+          id: string
+          membership_id: string
+          person_id: string
+          started_on: string
+          status_id: string | null
+        }
+        Insert: {
+          ended_on?: string | null
+          group_id: string
+          id?: string
+          membership_id: string
+          person_id: string
+          started_on: string
+          status_id?: string | null
+        }
+        Update: {
+          ended_on?: string | null
+          group_id?: string
+          id?: string
+          membership_id?: string
+          person_id?: string
+          started_on?: string
+          status_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "membership_status_history_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "membership_status_history_membership_id_fkey"
+            columns: ["membership_id"]
+            isOneToOne: false
+            referencedRelation: "group_memberships"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "membership_status_history_person_id_fkey"
+            columns: ["person_id"]
+            isOneToOne: false
+            referencedRelation: "persons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "membership_status_history_status_id_fkey"
+            columns: ["status_id"]
+            isOneToOne: false
+            referencedRelation: "status_definitions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       national_org_templates: {
         Row: {
           chapter_type: string
@@ -2497,6 +2656,68 @@ export type Database = {
           {
             foreignKeyName: "notifications_person_id_fkey"
             columns: ["person_id"]
+            isOneToOne: false
+            referencedRelation: "persons"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      office_transition_notes: {
+        Row: {
+          body: string
+          created_at: string
+          group_id: string
+          id: string
+          position_id: string
+          term_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          body: string
+          created_at?: string
+          group_id: string
+          id?: string
+          position_id: string
+          term_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          group_id?: string
+          id?: string
+          position_id?: string
+          term_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "office_transition_notes_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "office_transition_notes_position_id_fkey"
+            columns: ["position_id"]
+            isOneToOne: false
+            referencedRelation: "positions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "office_transition_notes_term_id_fkey"
+            columns: ["term_id"]
+            isOneToOne: false
+            referencedRelation: "terms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "office_transition_notes_updated_by_fkey"
+            columns: ["updated_by"]
             isOneToOne: false
             referencedRelation: "persons"
             referencedColumns: ["id"]
@@ -2696,6 +2917,47 @@ export type Database = {
           {
             foreignKeyName: "national_organizations_submitted_by_fkey"
             columns: ["submitted_by"]
+            isOneToOne: false
+            referencedRelation: "persons"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      person_activities: {
+        Row: {
+          created_at: string
+          ended_on: string | null
+          id: string
+          organization: string
+          person_id: string
+          role: string | null
+          started_on: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          ended_on?: string | null
+          id?: string
+          organization: string
+          person_id: string
+          role?: string | null
+          started_on: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          ended_on?: string | null
+          id?: string
+          organization?: string
+          person_id?: string
+          role?: string | null
+          started_on?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "person_activities_person_id_fkey"
+            columns: ["person_id"]
             isOneToOne: false
             referencedRelation: "persons"
             referencedColumns: ["id"]
@@ -3000,6 +3262,7 @@ export type Database = {
           plan_defaults: Json | null
           primary_domain: string | null
           product_name: string
+          push_enabled: boolean
           support_email: string | null
           updated_at: string
           updated_by: string | null
@@ -3015,6 +3278,7 @@ export type Database = {
           plan_defaults?: Json | null
           primary_domain?: string | null
           product_name?: string
+          push_enabled?: boolean
           support_email?: string | null
           updated_at?: string
           updated_by?: string | null
@@ -3030,6 +3294,7 @@ export type Database = {
           plan_defaults?: Json | null
           primary_domain?: string | null
           product_name?: string
+          push_enabled?: boolean
           support_email?: string | null
           updated_at?: string
           updated_by?: string | null
@@ -3272,6 +3537,7 @@ export type Database = {
       }
       positions: {
         Row: {
+          can_give_awards: boolean
           can_rename: boolean | null
           display_order: number | null
           group_id: string
@@ -3290,6 +3556,7 @@ export type Database = {
           type: string | null
         }
         Insert: {
+          can_give_awards?: boolean
           can_rename?: boolean | null
           display_order?: number | null
           group_id: string
@@ -3308,6 +3575,7 @@ export type Database = {
           type?: string | null
         }
         Update: {
+          can_give_awards?: boolean
           can_rename?: boolean | null
           display_order?: number | null
           group_id?: string
@@ -3527,6 +3795,44 @@ export type Database = {
             columns: ["term_id"]
             isOneToOne: false
             referencedRelation: "terms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      push_subscriptions: {
+        Row: {
+          auth: string
+          created_at: string
+          endpoint: string
+          id: string
+          p256dh: string
+          person_id: string
+          user_agent: string | null
+        }
+        Insert: {
+          auth: string
+          created_at?: string
+          endpoint: string
+          id?: string
+          p256dh: string
+          person_id: string
+          user_agent?: string | null
+        }
+        Update: {
+          auth?: string
+          created_at?: string
+          endpoint?: string
+          id?: string
+          p256dh?: string
+          person_id?: string
+          user_agent?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "push_subscriptions_person_id_fkey"
+            columns: ["person_id"]
+            isOneToOne: false
+            referencedRelation: "persons"
             referencedColumns: ["id"]
           },
         ]
@@ -5235,6 +5541,19 @@ export type Database = {
         Args: { p_body: string; p_event_id: string }
         Returns: undefined
       }
+      add_past_officer: {
+        Args: {
+          p_group_id: string
+          p_person_id: string
+          p_position_id: string
+          p_term_id: string
+        }
+        Returns: string
+      }
+      add_past_term: {
+        Args: { p_definition_id: string; p_group_id: string; p_year: number }
+        Returns: string
+      }
       agenda_request_hours: { Args: { p_group_id: string }; Returns: number }
       agenda_requests_close_at: {
         Args: { p_event_id: string }
@@ -5296,6 +5615,7 @@ export type Database = {
       can_admin_view_person: { Args: { p_person_id: string }; Returns: boolean }
       can_assign_minutes: { Args: { p_event_id: string }; Returns: boolean }
       can_edit_agenda: { Args: { p_event_id: string }; Returns: boolean }
+      can_edit_group_history: { Args: { p_group_id: string }; Returns: boolean }
       can_read_closed_sections: {
         Args: { p_event_id: string }
         Returns: boolean
@@ -5305,12 +5625,21 @@ export type Database = {
         Returns: boolean
       }
       can_read_minutes: { Args: { p_event_id: string }; Returns: boolean }
+      can_read_transition_notes: {
+        Args: { p_position_id: string }
+        Returns: boolean
+      }
       can_run_event: { Args: { p_event_id: string }; Returns: boolean }
+      can_view_term_report: { Args: { p_group_id: string }; Returns: boolean }
       can_write_comments: {
         Args: { p_resource_id: string; p_resource_type: string }
         Returns: boolean
       }
       can_write_minutes: { Args: { p_event_id: string }; Returns: boolean }
+      can_write_transition_note: {
+        Args: { p_position_id: string; p_term_id: string }
+        Returns: boolean
+      }
       cancel_motion_vote: { Args: { p_item_id: string }; Returns: undefined }
       cast_motion_vote: {
         Args: { p_choice: string; p_item_id: string }
@@ -5369,6 +5698,10 @@ export type Database = {
         }
         Returns: Json
       }
+      delete_push_subscription: {
+        Args: { p_endpoint: string }
+        Returns: boolean
+      }
       end_all_sessions: { Args: { p_user_id: string }; Returns: number }
       end_meeting: { Args: { p_event_id: string }; Returns: undefined }
       end_my_other_sessions: { Args: never; Returns: number }
@@ -5426,6 +5759,7 @@ export type Database = {
       get_minutes_deadline: { Args: { p_event_id: string }; Returns: Json }
       get_minutes_waiting: { Args: { p_event_id: string }; Returns: Json }
       get_my_admin_group_ids: { Args: never; Returns: string[] }
+      get_my_award_group_ids: { Args: never; Returns: string[] }
       get_my_board_vote_group_ids: { Args: never; Returns: string[] }
       get_my_chaired_requirement_ids: { Args: never; Returns: string[] }
       get_my_event_access: { Args: { p_group_id: string }; Returns: Json }
@@ -5464,7 +5798,17 @@ export type Database = {
         }[]
       }
       get_my_subgroup_ids: { Args: never; Returns: string[] }
+      get_my_transition_offices: {
+        Args: { p_group_id: string }
+        Returns: {
+          position_id: string
+          title: string
+          writable_term_id: string
+          writable_term_name: string
+        }[]
+      }
       get_my_visible_change_proposal_ids: { Args: never; Returns: string[] }
+      get_my_waiting_items: { Args: { p_group_id: string }; Returns: Json }
       get_platform_feedback: { Args: never; Returns: Json }
       get_requirement_chair_person_ids: {
         Args: { p_requirement_id: string }
@@ -5486,6 +5830,10 @@ export type Database = {
       get_review_committee_person_ids: {
         Args: { p_except?: string; p_group_id: string }
         Returns: string[]
+      }
+      get_term_report: {
+        Args: { p_group_id: string; p_term_id: string }
+        Returns: Json
       }
       group_general_choice: {
         Args: {
@@ -5614,6 +5962,10 @@ export type Database = {
         Args: { p_group_id: string }
         Returns: undefined
       }
+      remove_past_officer: {
+        Args: { p_assignment_id: string }
+        Returns: boolean
+      }
       request_agenda_time: {
         Args: {
           p_event_id: string
@@ -5701,6 +6053,15 @@ export type Database = {
           p_street_address_2: string
           p_today: string
           p_zip_code: string
+        }
+        Returns: string
+      }
+      save_push_subscription: {
+        Args: {
+          p_auth: string
+          p_endpoint: string
+          p_p256dh: string
+          p_user_agent?: string
         }
         Returns: string
       }

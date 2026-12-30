@@ -1,7 +1,9 @@
 import { notFound, redirect } from 'next/navigation'
 import { ProfilePage } from '@/components/profile/profile-page'
+import { getPersonAwardsDal } from '@/dal/awards'
 import { getMyChangeRequests } from '@/dal/change-requests'
 import { getGroupContext } from '@/dal/group-context'
+import { getPersonActivitiesDal } from '@/dal/person-activities'
 import { getPersonAddressesDal } from '@/dal/person-addresses'
 import { getPersonProfile } from '@/dal/person-profile'
 import { createClient, getAuthUser } from '@/lib/supabase/server'
@@ -20,10 +22,13 @@ export default async function MyProfileRoute({
   const ctx = await getGroupContext(supabase, { orgCode, groupSlug }, user.id)
   if (!ctx) notFound()
 
-  const [profile, changeRequests, addresses] = await Promise.all([
+  const today = dateInTimeZone()
+  const [profile, changeRequests, addresses, activities, awards] = await Promise.all([
     getPersonProfile(supabase, ctx.person.id, ctx.group.id),
     getMyChangeRequests(supabase, ctx.person.id),
-    getPersonAddressesDal(supabase, ctx.person.id, dateInTimeZone()),
+    getPersonAddressesDal(supabase, ctx.person.id, today),
+    getPersonActivitiesDal(supabase, ctx.person.id),
+    getPersonAwardsDal(supabase, ctx.group.id, ctx.person.id),
   ])
   if (!profile) redirect('/login')
 
@@ -33,6 +38,9 @@ export default async function MyProfileRoute({
       groupId={ctx.group.id}
       changeRequests={changeRequests}
       addresses={addresses}
+      activities={activities}
+      awards={awards}
+      today={today}
     />
   )
 }

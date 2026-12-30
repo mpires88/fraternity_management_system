@@ -4,6 +4,7 @@ import { PILL, PILL_QUIET } from '@/components/home/pill-styles'
 import { OfficerList } from '@/components/members/officer-list'
 import { getGroupContext } from '@/dal/group-context'
 import { getOfficerRosterDal } from '@/dal/officers'
+import { canViewTermReportDal } from '@/dal/term-report'
 import { createClient, getAuthUser } from '@/lib/supabase/server'
 import { dateInTimeZone } from '@/lib/utils/dates'
 import { countOfficers } from '@/lib/utils/officers'
@@ -30,7 +31,10 @@ export default async function OfficersPage({
   const base = `/${orgCode}/${groupSlug}`
 
   const today = dateInTimeZone(new Date(), chapterTimeZone(ctx.effectiveSettings))
-  const roster = await getOfficerRosterDal(supabase, ctx.group.id, today)
+  const [roster, canReport] = await Promise.all([
+    getOfficerRosterDal(supabase, ctx.group.id, today),
+    canViewTermReportDal(supabase, ctx.group.id),
+  ])
   const { filled, vacant } = countOfficers(roster.sections)
   const description = roster.term
     ? `${roster.term.name} · ${filled} filled${vacant > 0 ? `, ${vacant} open` : ''}`
@@ -48,11 +52,24 @@ export default async function OfficersPage({
             {roster.term && ' · Who holds each position, and how to reach them.'}
           </p>
         </div>
-        {perms.access_level === 'full' && (
-          <Link href={`${base}/admin?tab=positions`} className={`${PILL} ${PILL_QUIET}`}>
-            Change officers in Settings
+        <div className="flex flex-wrap items-center gap-2">
+          <Link href={`${base}/history`} className={`${PILL} ${PILL_QUIET}`}>
+            Past officers
           </Link>
-        )}
+          <Link href={`${base}/officers/notes`} className={`${PILL} ${PILL_QUIET}`}>
+            Transition notes
+          </Link>
+          {canReport && (
+            <Link href={`${base}/reports`} className={`${PILL} ${PILL_QUIET}`}>
+              Semester report
+            </Link>
+          )}
+          {perms.access_level === 'full' && (
+            <Link href={`${base}/admin?tab=positions`} className={`${PILL} ${PILL_QUIET}`}>
+              Change officers in Settings
+            </Link>
+          )}
+        </div>
       </div>
       {roster.term && !roster.term.isActive && (
         <p className="mb-6 rounded-xl border border-warning/30 bg-warning/10 px-4 py-3 text-sm text-foreground">

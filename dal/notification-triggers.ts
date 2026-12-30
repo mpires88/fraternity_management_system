@@ -1,4 +1,5 @@
 import { getGroupSlugPathDal } from '@/dal/orgs'
+import { deliverPushDal } from '@/dal/push'
 import type { DbClient } from '@/dal/types'
 import { NOTIFICATION_TYPES } from '@/lib/constants/notifications'
 import { logger } from '@/lib/logging'
@@ -24,7 +25,11 @@ async function insertNotifications(
   const { error } = await supabase.from('notifications').insert(list)
   if (error) {
     log.error(error, { type: list[0]?.type, groupId: list[0]?.group_id, count: list.length })
+    return
   }
+  // The same news to the phones of people who asked for it (Phase 27.3).
+  // Does nothing unless the site switch is on and the server has its keys.
+  await deliverPushDal(list)
 }
 
 /**
@@ -854,4 +859,32 @@ export async function notifyRecoveryLinkMade(
       href,
     }))
   )
+}
+
+/**
+ * Tells a member they were given an award (Phase 26.2b). Sent with the
+ * service-role client: the giver cannot write someone else's notification.
+ */
+export async function notifyAwardGiven(
+  admin: DbClient,
+  groupId: string,
+  personId: string,
+  awardTypeId: string,
+  year: number
+) {
+  const { data } = await (admin as unknown as { from: (t: string) => ReturnType<DbClient['from']> })
+    .from('award_types')
+    .select('name')
+    .eq('id', awardTypeId)
+    .eq('group_id', groupId)
+    .maybeSingle()
+  const name = (data as { name?: string } | null)?.name
+  if (!name) return
+  await insertNotifications(admin, {
+    person_id: personId,
+    group_id: groupId,
+    type: NOTIFICATION_TYPES.AWARD_GIVEN,
+    title: `You were given an award: ${name} (${year})`,
+    href: await resolveHref(admin, groupId, '/members/awards'),
+  })
 }
