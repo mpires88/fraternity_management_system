@@ -218,6 +218,521 @@ this document wins.
     green; both sides in a browser with sample data, desktop and phone
     width. NOT checked: anything signed in.
 
+- **2026-12-30 — Phase 28 screens walked through signed in on the LOCAL
+  database; three faults fixed** (user "yes"). Made-up people and data
+  only. Nothing is charged anywhere.
+  - **Fixed: the to-do list offered work on pages the group cannot
+    open.** With a plan that leaves out Budget, an admin still saw
+    "Pay" and "Receipt" rows leading to "not part of this group's
+    plan". `reachableItems` (`lib/utils/todo.ts`, +test) drops the
+    lines whose feature is switched off or left out by the plan; Home
+    and `/todo` use it. (The to-do list came into `main` after this
+    branch was cut.)
+  - **Fixed: the cost offer said "Ordinary members are never counted"**
+    on a plan that counts every current member. The sentence is gone.
+  - **Fixed: the part-charge could be more than a whole period.** With
+    the renewal date more than a period away the offer read "$10.65 for
+    the rest of this period" on a $10 block. `extra_people_quote` now
+    stops at one period. Edited in
+    `20261227000004_addon_people_limit.sql`, which is in no production
+    database; re-applied locally; one offline test added.
+  - Seen working, platform admin: Subscriptions lists groups and plans;
+    "Active" without a plan is refused; the chapter moved onto House
+    issues ("8 of 10 people"); the three switches save.
+  - Seen working, features by plan: the menu lost Events, Recruitment,
+    Subgroups, Housing, Budget and Reimbursements; those pages opened
+    by address say they are not part of the plan; Members, Issues,
+    Requirements, To do, Semester report and History stay.
+  - Seen working, group Settings > Subscription: plan, price, people
+    count, billing contact saved, empty payment history.
+  - Seen working, limit on people, the whole loop: with the plan full,
+    Invite a member is refused before anything is written (no person
+    record left behind); the offer shows the cost; Cancel shows the
+    plain refusal; Approve adds the member and records the approval.
+  - Seen working, overdue payments: warning banner for admins only;
+    read-only refuses an ordinary issue report with a plain sentence
+    and accepts an emergency; locked shows members the locked page with
+    "Report an emergency" and lets admins reach Settings only.
+  - Seen working, returns: as the chapter admin, two people came back
+    from alumni and the third was refused with the sentence naming a
+    platform admin (in the database, in a transaction rolled back).
+  - Smaller notes: "Overdue payments" needs its Save button while the
+    other two switches save as they change; group Settings still lists
+    Events and Minutes when the plan leaves Events out; a member's own
+    profile is locked along with the group.
+  - Not checked: plan editor and New plan; group kinds and "add a
+    group"; a cancelled subscription; yearly billing; giving room back;
+    the offer on edit-member, officer handover, role-change approval and
+    Recruitment; the edit-member wording on returns; phone width.
+  - Local database afterwards: the three switches are off and the test
+    chapter is complimentary again; it keeps made-up members (Nine
+    Filler, Ten Filler, Eleven Extra), one approval record and one
+    emergency issue from this run.
+  - Checks: `npm run check` 750 tests; offline suite 1434 passed, 0
+    failed, both modes. Not in production; not pushed.
+
+- **2026-12-30 — Phase 28 branch pulled down; `main` merged in (Phases
+  26 and 27 with their walkthrough fixes); its nine migrations
+  (`20261227000001`–`09`) applied to the LOCAL database only; types
+  regenerated.** No renumbering needed: production ends at
+  `20261226000002`. The only merge conflict was this ledger; both sets
+  of entries are kept.
+  - `lib/supabase/types.ts` had not been regenerated on this branch; it
+    now matches the local database.
+  - Public key: none of the 25 functions the nine migrations create or
+    replace is executable by `anon` (confirmed locally).
+  - To look at when the screens are walked through: the pages `main`
+    gained since this branch was cut (`todo`, `reports`, `history`) are
+    not in the plan's page list, so a plan never hides them, and a to-do
+    row can point at a page the plan does hide.
+  - Checks: `npm run check` 748 tests; `npm run test:rls` 45; offline
+    suite 1433 passed, 0 failed, both modes. Not in production. Not
+    looked at signed in.
+
+- **2026-12-29 — Phase 28.10: two returns per group in 90 days —
+  MIGRATION NOT YET PUSHED.** Branch `claude/group-subscriptions-build`.
+  - Owner, 2026-12-29: replaces 28.9's "alumni are permanent". A
+    group's admins may bring back two people in any 90 days; past that
+    a platform admin does it. Also closes 28.9's gap (remove a current
+    member, add them again).
+  - `20261227000009_member_return_limit.sql`: drops `alumni_is_final`;
+    table `membership_returns` (read by the group's admins and platform
+    admins, written only by the trigger); trigger `member_return_limit`
+    on insert and on a change of standing or end date. A return is: from
+    alumni or expelled to another standing; an ended membership opened
+    again; a person with an earlier record added afresh. Not a return:
+    someone new, or a second role for someone still billed. Platform
+    admins are not limited or counted; work with no signed-in person
+    passes.
+  - App: the edit-member screen's wording follows the new rule. It does
+    not show how many returns are left.
+  - Checks: offline RLS suite 1324/1324; `npm run check` green. NOT
+    checked: anything signed in.
+
+- **2026-12-29 — Phase 28.9: two prices, and alumni stay alumni —
+  MIGRATION NOT YET PUSHED.** Branch `claude/group-subscriptions-build`.
+  - Owner, 2026-12-29: Complete is $5 a member a month ($50 a year paid
+    up front); Oversight is $100 a month ($1,000 a year paid up front);
+    no summer pause; a group that returns within a year pays the months
+    it skipped (recorded, not built); making someone an alumnus is
+    permanent and only a platform admin can undo it (chosen in place of
+    billing on the highest count of the last 90 days).
+  - `20261227000008_prices_and_alumni_final.sql`: the two prices;
+    trigger `alumni_is_final` on `group_memberships` (refuses a change
+    from alumni to any billed standing, and adding the person afresh as
+    a current member, unless a platform admin does it; expelling an
+    alumnus is still allowed; work with no signed-in person passes);
+    `platform_set_member_status` because the table's rules let only a
+    group's own admins change a membership.
+  - App: editing a member warns before the change to alumni and
+    explains it on an alumnus; a platform admin's status change goes
+    through the new function.
+  - Not covered: a current member removed outright and added again
+    later; "alumni" is recognised by the built-in standings only
+    (`alumni`, `alumni_brother`), the same test the member count uses.
+  - Checks: offline RLS suite 1318/1318 (12 new); `npm run check`
+    green. NOT checked: anything signed in.
+
+- **2026-12-29 — Phase 28.8: adding a member when the plan is full
+  — MIGRATION NOT YET PUSHED.** Branch
+  `claude/group-subscriptions-build`.
+  - Correction to the 28.6 entry's "known gap": nobody joins by
+    accepting an invitation. The membership is made when an admin adds
+    the member (Members > Add member), and that screen already offered
+    the cost of more room. The real faults were two:
+    1. Both ways of adding a member (Add member, and Recruitment >
+       add a prospect as a member) made the person record first and the
+       membership second, so a refusal left a person record behind; a
+       prospect with no email got a new one on every try.
+    2. Recruitment had no offer at all, only "Try again".
+  - `20261227000007_people_limit_precheck.sql`:
+    `people_limit_refusal(group, person, role, status)` gives the same
+    PEOPLE_LIMIT sentence as the trigger, or NULL. `inviteMemberDal`
+    and `convertProspectDal` call it (`assertPeopleRoomDal`) before
+    anything is written. The trigger remains the real guard.
+  - Recruitment's "add as member" now runs through the same offer as
+    the other screens; someone who cannot approve (a rush chair who is
+    not an admin) sees the plain refusal.
+  - Checks: offline RLS suite 1306/1306 (9 new); `npm run check`
+    green; the offer window in a browser with sample data. NOT
+    checked: either screen actually hitting a full plan (needs a
+    signed-in run with the limit switched on).
+
+- **2026-12-29 — Phase 28.7: a plan hides the features it leaves out
+  — MIGRATION NOT YET PUSHED.** Branch
+  `claude/group-subscriptions-build`.
+  - `20261227000006_plan_features.sql`:
+    `platform_settings.plan_features_enabled` (off) and
+    `group_plan_features(group)`: the plan's feature keys, or NULL when
+    the switch is off, the group is complimentary or has no plan, or
+    the caller is not in the group.
+  - `getGroupContext` treats what the plan leaves out as switched off
+    (`lib/utils/plan-features.ts`), so the menu, Home and everything
+    else that reads the context follow. `groups.features` itself is
+    never changed: moving to a bigger plan brings the group's own
+    choices back. The group layout shows "… is not part of this
+    group's plan" in place of a left-out feature's pages opened by
+    address. Settings > Features greys out what the plan leaves out.
+    Platform admin > Subscriptions has the switch, Features by plan.
+  - Limits: this hides screens; table access rules are unchanged, as
+    with a feature the group switches off itself. Home, Requirements,
+    Polls, Documents and Settings are in every plan. The "Report an
+    emergency" link on a locked group still points at Issues.
+  - Checks: offline RLS suite 1297/1297 (8 new); `npm run check`
+    green; Features tab, the left-out page and the switch in a browser
+    with sample data. NOT checked: anything signed in, so the menu
+    itself was not seen losing its entries.
+
+- **2026-12-29 — Phase 28.6: plans a platform admin can shape freely,
+  and a House issues plan — MIGRATION NOT YET PUSHED.** Branch
+  `claude/group-subscriptions-build`.
+  - Owner, 2026-12-29: a tier for house issue reporting only; a flat
+    price per house a month; the chapter or another group can buy it,
+    each for itself (no shared subscription); 10 people, more in tens;
+    who counts toward the 10 is a setting on each plan; leave the
+    products flexible so the owner can change them.
+  - `20261227000005_flexible_plans.sql`: `subscription_plans.applies_to`
+    gains `any`; any plan is priced per member OR flat (never both); a
+    people limit needs a flat price; new `people_counted` (`officers` |
+    `everyone`) on plans, copied onto `group_subscriptions`. `everyone`
+    = every current member who is not an alumnus or expelled, plus
+    office and admin-role holders. Count, limit trigger, refusal
+    wording and `set_group_subscription` follow it. Seeds a "House
+    issues" plan (either kind of group, $30 a month, 10 people, +10 for
+    $10, everyone counted, features Members + Issues): placeholders.
+  - Plan form: Who can buy it, How it is priced, Who counts as a
+    person. Plans list has a third section, Plans for either.
+  - Fixed on the way: the plan list did not read the people terms back
+    from the database, so editing a plan would have shown them blank.
+  - Still true: a plan's features are a record only. Nothing is hidden
+    from a group by its plan yet, so a chapter on House issues still
+    sees every feature it has switched on. And the people limit stays
+    behind its platform switch (off).
+  - Known gap: when everyone counts and the limit is on, a person who
+    joins by accepting an invitation is refused at that moment, with a
+    message meant for an admin. The in-place "approve more" offer
+    (28.5) exists only where offices and roles are given.
+  - Checks: offline RLS suite 1289/1289 (22 new); `npm run check`
+    green; plan form and the chapter's Subscription tab in a browser
+    with sample data. NOT checked: anything signed in.
+
+- **2026-12-27 — Phase 28.5: the cost of more people is offered where
+  the role is given.** Closes the "NOT as planned" note in 28.4. User:
+  "Yes". No migration.
+  - `components/subscriptions/people-limit-prompt.tsx`:
+    `usePeopleLimitPrompt()` gives a `guard` to wrap an action and a
+    `prompt` to render. When the action comes back with the people-limit
+    refusal, the admin sees what room for more costs (the same quote as
+    Settings → Subscription); on yes the cost is approved and the action
+    runs again; on no the original refusal is shown.
+  - Wired into the four screens that give a role or office: edit a
+    member, add a member, officer handover, and approving a requested
+    role change.
+  - `getOneMorePersonQuote` action: the fewest blocks that make room for
+    one more. A handover bringing in several people can ask more than
+    once (at most three times).
+  - Someone who is not a group admin cannot approve, so they see the
+    plain refusal.
+  - Fixed on the way: approving a requested role change did not check
+    whether the change was applied. A refusal now puts the request back
+    to waiting instead of reading as done (`dal/change-requests.ts`).
+  - Checks: `npm run check` green; the window and its two buttons in a
+    browser, desktop and phone width. NOT checked: the whole loop
+    (refusal, prompt, approval, retry) on a real action, signed in.
+
+- **2026-12-26 — Phase 28.4: add-on plans by function, and a limit on
+  people behind a switch that starts off — MIGRATION NOT YET PUSHED.**
+  `docs/SUBSCRIPTIONS.md` section 2a. User: "Build".
+  - `20261227000004_addon_people_limit.sql`. Plans gain
+    `included_people`, `extra_block_size`, `extra_block_cents` (add-on
+    plans only, all three or none). "Add-on group" is renamed
+    **Oversight** ($50, 15 people, +10 for $20); new **Advisory** ($25,
+    10 people, +10 for $10). Placeholder prices. Kinds that oversee
+    point at Oversight, the rest (alumni chapters included) at Advisory.
+  - Who counts: a person holding an admin role (`access_level = 'full'`)
+    or a current office in the group, counted once
+    (`subscription_people_count`). Ordinary members never count.
+  - `extra_people_quote` / `approve_extra_people`: a group admin (or
+    platform admin) approves more blocks; the price, and the part-charge
+    for the days left in a period being charged, are recorded in
+    `subscription_people_approvals` (kept for good). Nothing is charged.
+    Giving a block back is refused while its people are still there, and
+    records no refund.
+  - `platform_settings.people_limit_enabled` (default false). When on,
+    triggers on `group_memberships` and `position_assignments` refuse a
+    change that adds one more counted person than the group covers.
+    Someone who already counts can be changed freely; a group already
+    over keeps its people. The refusal is marked `PEOPLE_LIMIT:` and the
+    action engine passes that one sentence on to the person.
+  - Screens: People card under Settings → Subscription (count, cover,
+    approve, history); three fields on add-on plans; "Limit on people"
+    switch on Platform admin → Subscriptions.
+  - NOT as planned: the admin is not prompted at the moment they give
+    the role. The role is refused with a sentence sending them to
+    Settings → Subscription, where they approve the cost, then they give
+    the role again. An in-place prompt would have to be added to every
+    screen that gives a role or office.
+  - Known gap: an outgoing officer inside the handover period still
+    counts, so a term change can briefly need more room.
+  - Checks: offline RLS suite 1268/1268 (34 new); `npm run check`
+    green; People card and switch in a browser with sample data. NOT
+    checked: anything signed in — the refusal reaching a real screen,
+    and the approve button end to end.
+
+- **2026-12-26 — Phase 28.3b: a cancelled subscription locks at the end
+  of its paid period.** User: "Cancelled should lock the group too",
+  then "Lock happens at the end of the billing period". Edited
+  `20261227000001` and `20261227000003` in place (neither is pushed).
+  - `set_group_subscription` keeps `renews_on` for a cancelled
+    subscription: it is the end of the period paid for ("Paid through"
+    in platform admin).
+  - `group_lapse`: cancelled reads as a warning (admins only, with the
+    date) until that day, then locked. With no date on record it locks
+    at once. Still nothing unless the switch is on. The answer carries a
+    `reason` (overdue or cancelled) so the wording does not tell a
+    cancelled group to "update billing".
+  - Read this as about cancelling. An overdue payment still goes
+    warning, read-only after 14 days, locked after 45.
+  - Checks: offline RLS suite and `npm run check` green (counts in the
+    commit). NOT checked signed in.
+
+- **2026-12-26 — Phase 28.3: what an overdue payment does, behind a
+  switch that starts off — MIGRATION NOT YET PUSHED.** Step 3 of
+  `docs/SUBSCRIPTIONS.md`. User: "Read-only first and then locked".
+  - `20261227000003_subscription_lapse.sql`: `platform_settings`
+    `lapse_enabled` (default false), `lapse_read_only_days` (14),
+    `lapse_lock_days` (45); `group_lapse(group)` returns the stage
+    (ok / warning / read_only / locked) with its dates, counted from
+    `past_due_since`. 'ok' whenever the switch is off, the group is not
+    past due, or the caller is not in the group.
+  - Each group stands on its own. Nothing is deleted. Only "Payment
+    overdue" triggers it; "Cancelled" limits nothing yet.
+  - Read-only and locked: the action engine refuses group mutations
+    made through the three group mutation helpers
+    (`whenLapsed: 'block'`, `actions/utils/action-core.ts`). Two stay
+    open with `allowWhenLapsed`: the billing contact, and reporting an
+    issue when its priority is emergency.
+  - Locked: `[group]/layout.tsx` shows a locked page in place of every
+    page except Issues (everyone) and Settings (admins). A banner shows
+    from the warning on; members do not see the warning stage.
+  - A fault in the check (function missing, network) reads as no lapse,
+    so billing can never be the reason a group cannot work.
+  - Screen: "Overdue payments" card on Platform admin → Subscriptions.
+  - LIMITS, stated plainly: this is enforced in the app, not in the
+    database. Mutations that do not go through the group helpers
+    (actions built with the plain helpers that take a group id as
+    input, and anything calling the API directly) are not blocked.
+    It is a billing nudge, not a security boundary.
+  - Checks: offline RLS suite 1228/1228 (15 new); engine tests for
+    block, allow, warning and a failing check; `npm run check` green;
+    banner, locked page and settings card in a browser. NOT checked:
+    anything signed in, so the banner and lock in the real layout, and
+    the read-only refusal on a real action, are untested end to end.
+
+- **2026-12-26 — Phase 28.2: kinds of add-on group, per national —
+  MIGRATION NOT YET PUSHED.** Step 2 of `docs/SUBSCRIPTIONS.md`. User:
+  "generalize the add-on groups so they can be anything depending on
+  the national and their structure".
+  - `20261227000002_group_kinds.sql`: `group_kinds` per national (name,
+    short name that becomes `groups.group_type`, relationship to the
+    chapter, add-on plan, starting features; retired, never deleted; a
+    kind keeps its national and short name). Every national, existing
+    and new, starts with the three the setup step used to offer.
+  - What a kind may see of the chapter is its relationship type's
+    existing permissions; nothing new was added there.
+  - `provision_group_of_kind` replaces the fixed three in "add a group":
+    the browser sends a kind, and the group's type and relationship come
+    from the kind on the server. A new group of a kind starts with the
+    kind's features (BEFORE INSERT trigger on `groups`) and on the
+    kind's plan, recorded as a free trial with no end date.
+  - Screens: "Group kinds" tab on a national's page; the "add a group"
+    form now has one "Kind of group" list loaded for the chosen
+    chapter's national.
+  - Not built: starting offices per kind (in the plan, left out here);
+    existing groups are not tied to a kind beyond sharing its short
+    name.
+  - Checks: offline RLS suite 1213/1213 (21 new); `npm run check` green;
+    the kinds editor with sample data in a browser. NOT checked: the
+    "add a group" form with kinds loaded (it reads them from the
+    database), anything signed in, and the hosted database.
+
+- **2026-12-26 — Phase 28.1: subscription plans and one subscription
+  per group (a record only) — MIGRATION NOT YET PUSHED.** Step 1 of
+  `docs/SUBSCRIPTIONS.md`. User: "Keep the code on a separate branch and
+  continue coding" (branch `claude/group-subscriptions-build`; the plan
+  itself is on `claude/group-subscriptions`).
+  - `20261227000001_group_subscriptions.sql`: `subscription_plans`
+    (per member a month with a minimum for the chapter; one flat price
+    for any other group; months charged for a year; feature keys;
+    retired, never deleted), `group_subscriptions` (one row per group,
+    made by trigger and backfilled as complimentary; carries its own
+    copy of the plan's price and features so a later plan edit does not
+    change an existing subscriber), `subscription_payments` (empty; no
+    writes from the app). Four starting plans with placeholder prices.
+  - Who: platform admins read and write plans and move groups
+    (`set_group_subscription`); a group's own admins read their
+    subscription and payments and change only the billing contact
+    (`set_billing_contact`); members and the admins of a related group
+    see nothing.
+  - The count for a per-member plan (`subscription_member_count`) is
+    people with a current membership who are not alumni and not
+    expelled. "Away" is still the open question.
+  - Screens: Platform admin → Subscriptions (groups list with a change
+    form, plans list and editor); group Settings → Subscription (plan,
+    standing, price at today's count, billing contact, payment history).
+  - NOTHING is charged, no card is asked for, and no status limits what
+    a group can do. A plan's feature list is a record; it switches
+    nothing off.
+  - Not built: kinds of add-on group, lapse stages, charging, features
+    by plan (steps 2 to 6 of the plan).
+  - Checks: offline RLS suite 1192/1192 (38 new); `npm run check` green;
+    both screens with sample data in a browser. NOT checked: anything
+    signed in, and the migration against the hosted database.
+- **2026-12-29 — Phase 27 screens walked through signed in on the LOCAL
+  database; one fault fixed** (user "yes"). Made-up people and data only.
+  - **Fixed: the handover-note line on the to-do list was due a day
+    early.** `get_my_waiting_items` turned the term's last day into
+    midnight UTC, which is the evening before in chapter time ("Due Thu,
+    Jan 14" for a term ending Jan 15). It now uses midday UTC. Edited in
+    `20261226000001_my_todo.sql`, which is in no production database;
+    re-applied locally; one offline test added.
+  - Seen working, to-do list: Home section and `/todo` agree with
+    `get_my_waiting_items` for the President (submission to verify,
+    emergency issue, receipt to pay, join request, low issue — overdue
+    and emergency first), a chapter admin (verify, pay, receipt to
+    approve, join request), and a member who is Secretary (handover note
+    only, and their own submission under "Waiting for an officer"). Each
+    row leads to the page that does the work. An outsider gets "not
+    found"; a platform admin who is not a member gets "all caught up".
+  - Seen working, install: the manifest, worker, offline page and icons
+    are served signed out; the worker registers in a production build;
+    "On your phone" card in My settings; no hint on Home on a computer.
+  - Seen working, phone notifications: with no keys set the platform
+    card says "Not ready to send", its switch saves and reads back, and
+    My settings keeps the personal switch disabled with the reason
+    either way. A member cannot open platform settings.
+  - Smaller notes: the Home summary card clips its last words on a wide
+    screen ("2 issues, 1 to verify and 2 …"); an open poll whose closing
+    date has passed still shows under "Coming up" as "closes Sunday"
+    (older Home behaviour, seen with the seed's September poll).
+  - Not checked: turning notifications on in a browser, "Send a test",
+    a notification arriving, sign-out turning a device off (all need the
+    push keys and an https address); the browser's own install prompt
+    and a real install; the install hint on a phone; phone width (the
+    test browser would not narrow); excuse, minutes, agenda, review and
+    change-proposal lines.
+  - Checks: `npm run check` 699 tests; offline suite 1261 passed, 0
+    failed, both modes. Not in production; not pushed.
+
+- **2026-12-29 — Phase 27 branch pulled down; `main` merged in (Phases
+  25 and 26 with their walkthrough fixes); its two migrations
+  (`20261226000001`–`02`) applied to the LOCAL database only; types
+  regenerated.** No renumbering needed: production ends at
+  `20261225000005`. The only merge conflict was this ledger; both sets
+  of entries are kept.
+  - `lib/supabase/types.ts` had not been regenerated on this branch; it
+    now matches the local database. `npm install` was needed locally for
+    the new `web-push` package.
+  - Public key: none of the three functions the two migrations create
+    (`get_my_waiting_items`, `save_push_subscription`,
+    `delete_push_subscription`) is executable by `anon` (confirmed
+    locally).
+  - Checks: `npm run check` 699 tests; `npm run test:rls` 45. Offline
+    suite not re-run here. Not in production. Not looked at signed in.
+
+- **2026-12-25 — Phase 27.3: phone notifications behind a switch —
+  MIGRATION NOT YET PUSHED.** User: "Both steps with the toggle for
+  when things get setup".
+  - `20261226000002_push_notifications.sql`:
+    `platform_settings.push_enabled` (default false) and
+    `push_subscriptions` (one row per browser per device). A person
+    reads only their own rows; admins see none. Written only through
+    `save_push_subscription` / `delete_push_subscription`: a device
+    belongs to whoever turned it on last, ten devices at most.
+  - Nothing is sent, and nobody is offered the option, unless the site
+    switch is on AND `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`
+    and an https `NEXT_PUBLIC_APP_URL` are set (`lib/utils/push.ts`,
+    same idea as the email switches). Setup steps are in `docs/DEV.md`.
+  - Sending: `deliverPushDal` (`dal/push.ts`, `web-push` package) is
+    called from the one place notifications are inserted
+    (`insertNotifications`) and from the reminders cron, so every
+    notification under the bell also goes to the person's devices.
+    Service role, best-effort, never throws; a device the push service
+    reports gone is forgotten.
+  - The server only sends to known push services (Google, Apple,
+    Mozilla, Windows): the address comes from the browser, and without
+    the list a made-up one would have the server call anywhere.
+  - Screens: "Notifications on this device" in My settings (switch,
+    "Send a test", and a plain reason when it cannot be used: site not
+    set up, iPhone not yet on the home screen, blocked in the browser);
+    "Phone notifications" card in platform admin settings. Signing out
+    turns it off for that device.
+  - Not built: choosing which kinds of notification reach the phone
+    (all of them do), and quiet hours.
+  - Checks: offline RLS suite 1259/1259 (16 new); `npm run check` green;
+    the sending library loads on the server, encrypts, and reached
+    Google's push service (a made-up device was refused as expected);
+    screens in a desktop and iPhone-sized browser. NOT checked: a real
+    notification arriving on a real phone, subscribing in a browser
+    (needs a production build), and anything signed in.
+
+- **2026-12-25 — Phase 27.2: home-screen install.** No migration. User:
+  both steps (install now, push next behind a switch); "Chapter Portal"
+  with "Portal" under the icon; indigo icon with the white doorway; the
+  hint also shows on Home for phone users.
+  - `app/manifest.ts` (served at `/manifest.webmanifest`), icons in
+    `public/icons/` rendered from the doorway mark (192, 512, Apple 180,
+    a badge for notifications), Apple web-app tags in `app/layout.tsx`.
+  - `public/sw.js`, registered in production only
+    (`components/pwa/service-worker.tsx`). It keeps NO copies of pages
+    (live, private data): offline shows `public/offline.html`. It
+    already holds the push and notification-click handlers for 27.3.
+  - `middleware.ts` lets the manifest, `/sw.js`, `/offline.html` and
+    `/icons/` through before sign-in.
+  - Install hint: `components/pwa/install-hint.tsx` on Home ("Mine"
+    view), phones only, gone once installed, away for 60 days after "Not
+    now" (kept on the device). `components/my-settings/install-card.tsx`
+    ("On your phone") always has the steps. iPhone gets the Share steps;
+    Android gets the browser's own prompt when it offers one.
+    `lib/utils/install-hint.ts` (+test).
+  - Checks: `npm run check` green; in a phone-sized browser the hint
+    shows for iPhone and Android, hides on a computer, when installed,
+    and after "Not now"; the manifest, worker, offline page and icons
+    are served. NOT checked: an actual install on a real phone, and the
+    service worker itself (it does not register in development).
+
+- **2026-12-25 — Phase 27.1: the to-do list — MIGRATION NOT YET PUSHED.**
+  New branch `claude/staying-informed` (FUTURE.md group 3), cut from
+  `claude/member-records`. User: Home section with a full page behind
+  it; two lists ("What I owe", "Waiting on me as an officer"); no
+  personal or assigned one-off tasks; issues assigned to me included.
+  Announcements are ON HOLD (user: worried they get abused, or so much
+  is posted that things get overlooked).
+  - A read-only view, nothing stored. `20261226000001_my_todo.sql`:
+    `get_my_waiting_items(group)` returns what waits on the caller,
+    each kind with the same test as the page that does the work:
+    submissions to verify, excuse requests, receipts to approve,
+    approved receipts to pay, join requests, minutes of an adjourned
+    meeting still in draft, agenda requests, review-committee cases,
+    requirement changes to decide, issues assigned to me, and a
+    transition note not yet written (from 30 days before term end).
+    `[]` for anyone outside the group.
+  - `lib/utils/todo.ts` (+test) turns them into rows: overdue first,
+    then due date, then longest waiting; an emergency issue counts as
+    overdue. `dal/todo.ts`.
+  - Screens: `/todo` ("Waiting on you", then "What I owe" reusing the
+    Home sections); Home shows the first five waiting items with "See
+    all", the "Waiting on you" card now counts every kind and shows for
+    any officer (it was admins only: submissions and receipts), and a
+    "To do" link sits in the Home header.
+  - "What I owe" is unchanged in content: requirements, open polls,
+    signatures. Not included: a receipt sent back to its officer is
+    listed for them as a receipt to approve, not marked "sent back".
+  - Checks: offline RLS suite 1243/1243 (12 new); `npm run check`
+    green; sample-data screenshots desktop and phone. NOT checked:
+    signed in. Excuse, minutes, agenda, review and change-proposal
+    lines have no offline test of their own (only verify, receipt,
+    payment, join request, issue and transition note do).
 - **2026-12-25 — Phase 26 screens walked through signed in on the LOCAL
   database; one fault fixed, one gap found and left for the owner** (user
   "yes"). Made-up people and data only.

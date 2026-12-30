@@ -1,15 +1,15 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { getGroupKindsForOrganization } from '@/actions/subscriptions.action'
 import {
   previewAdvisoryGroupAdmin,
   provisionAdvisoryGroup,
 } from '@/actions/tenant-onboarding.action'
 import type { AdvisoryAdminPreview } from '@/lib/utils/advisory-admin'
-import { ADVISORY_GROUP_TYPES } from '@/lib/validations/tenant-onboarding'
+import { formatCents, type GroupKind, seesLine } from '@/lib/utils/subscription'
 
 type Chapter = { id: string; name: string }
-type RelationshipType = { slug: string; name: string; description: string | null }
 type Done = { name: string; claimPath: string | null; adminWasExisting: boolean }
 
 const INPUT =
@@ -23,17 +23,16 @@ const slugify = (s: string) =>
     .slice(0, 60)
 
 /**
- * Setup step for advisory groups (18.7): adds a housing corporation, alumni
- * chapter or advisory board beside a chapter, with its relationship to the
- * chapter and its first admin. Can be used again for each group.
+ * Setup step for a chapter's other groups (18.7): adds a group of one of
+ * the national's kinds (28.2) beside a chapter, with its first admin. The
+ * kind decides the group's link to the chapter, what it starts with and
+ * its plan. Can be used again for each group.
  */
 export function AdvisoryGroupForm({
   chapters,
-  relationshipTypes,
   fixedChapterId,
 }: {
   chapters: Chapter[]
-  relationshipTypes: RelationshipType[]
   /** Set right after provisioning: the form is for that chapter only */
   fixedChapterId?: string
 }) {
@@ -46,15 +45,30 @@ export function AdvisoryGroupForm({
   const [chapterId, setChapterId] = useState(fixedChapterId ?? chapters[0]?.id ?? '')
   const [name, setName] = useState('')
   const [slug, setSlug] = useState('')
-  const [groupType, setGroupType] = useState<string>(ADVISORY_GROUP_TYPES[0].value)
-  const [relationship, setRelationship] = useState(
-    relationshipTypes.find((t) => t.slug === 'oversees')?.slug ?? relationshipTypes[0]?.slug ?? ''
-  )
+  /** the chosen chapter's national's kinds; null while they load */
+  const [kinds, setKinds] = useState<GroupKind[] | null>(null)
+  const [kindId, setKindId] = useState('')
   const [active, setActive] = useState(true)
   const [adminName, setAdminName] = useState('')
   const [adminEmail, setAdminEmail] = useState('')
 
-  const selectedType = relationshipTypes.find((t) => t.slug === relationship)
+  const kind = kinds?.find((k) => k.id === kindId) ?? null
+
+  // The kinds on offer depend on the chapter's national.
+  useEffect(() => {
+    if (!chapterId) return
+    let stale = false
+    setKinds(null)
+    getGroupKindsForOrganization({ organization_id: chapterId }).then((result) => {
+      if (stale) return
+      const list = result.success && result.data ? result.data : []
+      setKinds(list)
+      setKindId(list[0]?.id ?? '')
+    })
+    return () => {
+      stale = true
+    }
+  }, [chapterId])
 
   /** Step 1: look the email up and show what will happen. Creates nothing. */
   async function handleSubmit(e: React.FormEvent) {
@@ -62,6 +76,10 @@ export function AdvisoryGroupForm({
     setError(null)
     if (!chapterId) {
       setError('Pick a chapter first')
+      return
+    }
+    if (!kindId) {
+      setError('Pick a kind of group first')
       return
     }
     setBusy(true)
@@ -86,8 +104,7 @@ export function AdvisoryGroupForm({
         organization_id: chapterId,
         group_name: name.trim(),
         group_slug: slug || slugify(name),
-        group_type: groupType as (typeof ADVISORY_GROUP_TYPES)[number]['value'],
-        relationship_slug: relationship,
+        kind_id: kindId,
         active,
         admin_name: adminName.trim(),
         admin_email: adminEmail.trim(),
@@ -273,37 +290,37 @@ export function AdvisoryGroupForm({
               className={`${INPUT} font-normal`}
             />
           </label>
-          <label className="block space-y-1.5 text-[13px] font-semibold text-foreground">
+          <label className="block space-y-1.5 text-[13px] font-semibold text-foreground sm:col-span-2">
             Kind of group
             <select
-              value={groupType}
-              onChange={(e) => setGroupType(e.target.value)}
+              value={kindId}
+              onChange={(e) => setKindId(e.target.value)}
+              disabled={!kinds || kinds.length === 0}
               className={`${INPUT} font-normal`}
             >
-              {ADVISORY_GROUP_TYPES.map((t) => (
-                <option key={t.value} value={t.value}>
-                  {t.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="block space-y-1.5 text-[13px] font-semibold text-foreground">
-            Link to the chapter
-            <select
-              value={relationship}
-              onChange={(e) => setRelationship(e.target.value)}
-              className={`${INPUT} font-normal`}
-            >
-              {relationshipTypes.map((t) => (
-                <option key={t.slug} value={t.slug}>
-                  {t.name}
+              {!kinds && <option value="">Loading…</option>}
+              {kinds?.length === 0 && <option value="">No kinds set up for this national</option>}
+              {kinds?.map((k) => (
+                <option key={k.id} value={k.id}>
+                  {k.name}
                 </option>
               ))}
             </select>
           </label>
         </div>
-        {selectedType?.description && (
-          <p className="text-xs text-muted-foreground">{selectedType.description}</p>
+        {kind && (
+          <p className="text-xs text-muted-foreground">
+            {kind.description ? `${kind.description} ` : ''}
+            {kind.relationship_name} the chapter. {seesLine(kind.sees)}{' '}
+            {kind.plan_name && kind.plan_flat_price_cents != null
+              ? `Starts on ${kind.plan_name} (${formatCents(kind.plan_flat_price_cents)} a month); nothing is charged yet.`
+              : 'No plan.'}
+          </p>
+        )}
+        {kinds?.length === 0 && (
+          <p className="text-xs text-muted-foreground">
+            Add kinds of group on the national&apos;s page, under Group kinds.
+          </p>
         )}
 
         <label className="flex items-start gap-2.5 rounded-xl border border-border bg-background px-3.5 py-3 text-sm">
@@ -352,7 +369,7 @@ export function AdvisoryGroupForm({
 
         <button
           type="submit"
-          disabled={busy || relationshipTypes.length === 0}
+          disabled={busy || !kindId}
           className="inline-flex items-center gap-1.5 rounded-full bg-brand px-4 py-2 text-[13px] font-semibold whitespace-nowrap text-brand-foreground hover:bg-brand-hover disabled:opacity-50 transition-colors"
         >
           {busy ? 'Checking…' : 'Check and continue'}

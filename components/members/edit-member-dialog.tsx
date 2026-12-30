@@ -6,6 +6,7 @@ import { updateMember } from '@/actions/members/update-member.action'
 import { getUnfinishedItems } from '@/actions/requirements/readiness.action'
 import { PILL, PILL_BRAND, PILL_QUIET } from '@/components/home/pill-styles'
 import { EmailChoices } from '@/components/profile/email-choices'
+import { usePeopleLimitPrompt } from '@/components/subscriptions/people-limit-prompt'
 import { FIELD_INPUT, FIELD_LABEL, FormDialog } from '@/components/ui/form-dialog'
 import type { PersonProfile } from '@/dal/person-profile'
 import { type UnfinishedItem, unfinishedHeadline, warningName } from '@/lib/utils/readiness'
@@ -24,6 +25,7 @@ export function EditMemberDialog({
 }) {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
+  const { guard, prompt } = usePeopleLimitPrompt()
   const [error, setError] = useState('')
 
   const [form, setForm] = useState({
@@ -78,29 +80,31 @@ export function EditMemberDialog({
     e.preventDefault()
     setError('')
     startTransition(async () => {
-      const result = await updateMember({
-        personId: profile.id,
-        full_name: form.full_name,
-        first_name: form.first_name || null,
-        last_name: form.last_name || null,
-        preferred_name: form.preferred_name || null,
-        nickname: form.nickname || null,
-        phone: form.phone || null,
-        personal_email: form.personal_email || null,
-        // With no personal email there is nothing to say about it
-        ...(form.personal_email
-          ? emailChoice
-          : {
-              ...emailChoice,
-              personal_email_inactive: false,
-              primary_email:
-                emailChoice.primary_email === 'personal' ? null : emailChoice.primary_email,
-            }),
-        major: form.major || null,
-        bio: form.bio || null,
-        role_type_id: form.role_type_id,
-        status_id: form.status_id,
-      })
+      const result = await guard(() =>
+        updateMember({
+          personId: profile.id,
+          full_name: form.full_name,
+          first_name: form.first_name || null,
+          last_name: form.last_name || null,
+          preferred_name: form.preferred_name || null,
+          nickname: form.nickname || null,
+          phone: form.phone || null,
+          personal_email: form.personal_email || null,
+          // With no personal email there is nothing to say about it
+          ...(form.personal_email
+            ? emailChoice
+            : {
+                ...emailChoice,
+                personal_email_inactive: false,
+                primary_email:
+                  emailChoice.primary_email === 'personal' ? null : emailChoice.primary_email,
+              }),
+          major: form.major || null,
+          bio: form.bio || null,
+          role_type_id: form.role_type_id,
+          status_id: form.status_id,
+        })
+      )
       if (!result.success) {
         setError(result.error ?? 'Could not save. Please try again.')
         return
@@ -109,6 +113,12 @@ export function EditMemberDialog({
       onClose()
     })
   }
+
+  // Phase 28.10: bringing people back is limited (two in 90 days)
+  const isAlumniStatus = (id: string) =>
+    ['alumni', 'alumni_brother'].includes(statusDefinitions.find((d) => d.id === id)?.slug ?? '')
+  const wasAlumni = isAlumniStatus(profile.membership.status_id ?? '')
+  const becomingAlumni = !wasAlumni && isAlumniStatus(form.status_id)
 
   // Separate base and extended statuses for clarity
   const baseStatuses = statusDefinitions.filter((s) => s.is_base)
@@ -189,6 +199,18 @@ export function EditMemberDialog({
           <p className="text-xs text-muted-foreground">
             The role is what they are in the group. The status is how they stand right now.
           </p>
+          {becomingAlumni && (
+            <p role="status" className="rounded-xl bg-warning/10 px-4 py-3 text-sm text-foreground">
+              Check before saving. A group can bring only 2 people back as current members in any 90
+              days.
+            </p>
+          )}
+          {wasAlumni && !becomingAlumni && (
+            <p className="text-xs text-muted-foreground">
+              A group can bring 2 people back as current members in any 90 days. Past that, use
+              Feedback to ask a platform admin.
+            </p>
+          )}
           {warning && unfinished && (
             <div
               role="status"
@@ -298,6 +320,7 @@ export function EditMemberDialog({
           </p>
         )}
       </form>
+      {prompt}
     </FormDialog>
   )
 }

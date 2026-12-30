@@ -15,6 +15,7 @@ import {
   S_QUIET,
 } from '@/components/admin/settings-card'
 import { MemberAvatar } from '@/components/shared/member-avatar'
+import { usePeopleLimitPrompt } from '@/components/subscriptions/people-limit-prompt'
 import type { ChangeRequest } from '@/dal/change-requests'
 
 const FIELD_LABELS: Record<string, string> = {
@@ -32,11 +33,14 @@ export function ChangeRequestsTab({ requests }: { requests: ChangeRequest[] }) {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
   const [error, setError] = useState('')
+  const { guard, prompt } = usePeopleLimitPrompt()
 
   function handleReview(requestId: string, decision: 'approved' | 'rejected') {
     setError('')
     startTransition(async () => {
-      const result = await reviewChangeRequestAction({ request_id: requestId, decision })
+      const result = await guard(() =>
+        reviewChangeRequestAction({ request_id: requestId, decision })
+      )
       if (!result.success) {
         setError(result.error ?? 'That did not go through. Please try again.')
         return
@@ -123,6 +127,7 @@ export function ChangeRequestsTab({ requests }: { requests: ChangeRequest[] }) {
           </ul>
         )}
       </CardContent>
+      {prompt}
     </Card>
   )
 }

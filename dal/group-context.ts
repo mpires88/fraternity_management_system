@@ -1,3 +1,4 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { cookies } from 'next/headers'
 import { cache } from 'react'
 import { canSeeOversightDal } from '@/dal/oversight'
@@ -14,6 +15,7 @@ import type {
   StatusDefinition,
 } from '@/lib/types/db'
 import { resolveModuleRoles } from '@/lib/utils/permissions'
+import { applyPlanFeatures } from '@/lib/utils/plan-features'
 import type { EffectiveSettings } from '@/lib/utils/settings'
 
 export type Group = {
@@ -34,6 +36,8 @@ export type GroupContextData = {
   parentOrg: ParentOrgInfo | null
   org: Org
   group: Group
+  /** Feature keys the group's plan allows; null = not held to a plan (28.7) */
+  planFeatures: string[] | null
   person: Person
   roles: ActiveRole[]
   allGroups: Array<{ group: Group; orgCode: string }>
@@ -176,6 +180,15 @@ async function loadGroupContext(
     .maybeSingle()
   if (!group) return null
 
+  // Phase 28.7: what the group's plan leaves out is treated as switched off
+  // everywhere the context is read. NULL = not held to a plan.
+  const { data: planData } = await (supabase as unknown as SupabaseClient).rpc(
+    'group_plan_features',
+    { p_group_id: group.id }
+  )
+  const planFeatures = Array.isArray(planData) ? (planData as string[]) : null
+  group.features = applyPlanFeatures(group.features as Record<string, boolean> | null, planFeatures)
+
   const isAdmin = adminRes.data === true
 
   // Active roles in this group
@@ -265,6 +278,7 @@ async function loadGroupContext(
     parentOrg: parentOrgInfo,
     org: org as unknown as Org,
     group: group as unknown as Group,
+    planFeatures,
     person: person as unknown as Person,
     roles,
     allGroups,

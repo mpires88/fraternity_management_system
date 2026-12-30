@@ -1,4 +1,5 @@
 import type { Database, DbClient } from '@/dal/types'
+import { UserFacingError } from '@/lib/errors'
 import { createServiceRoleClient } from '@/lib/supabase/service-role'
 import type { SubmitChangeRequestInput } from '@/lib/validations/change-request'
 
@@ -115,7 +116,7 @@ export async function reviewChangeRequest(
         } as Database['public']['Tables']['persons']['Update'])
         .eq('id', request.person_id)
     } else if (request.field_name === 'role_type_id' || request.field_name === 'status_id') {
-      await admin
+      const { error: applyError } = await admin
         .from('group_memberships')
         .update({
           [request.field_name]: request.requested_value,
@@ -123,6 +124,16 @@ export async function reviewChangeRequest(
         .eq('person_id', request.person_id)
         .eq('group_id', request.group_id)
         .is('ended_at', null)
+      if (applyError) {
+        // The database refused the change (for one, the group's plan is
+        // full of people who hold a role). The request goes back to
+        // waiting, so approving it does not read as done.
+        await admin
+          .from('profile_change_requests')
+          .update({ status: 'pending', reviewed_by: null, reviewed_at: null })
+          .eq('id', requestId)
+        throw new UserFacingError(applyError.message)
+      }
     }
   }
 }

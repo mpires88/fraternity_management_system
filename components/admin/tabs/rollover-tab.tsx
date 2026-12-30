@@ -12,6 +12,7 @@ import {
   CardTitle,
   S_ERROR,
 } from '@/components/admin/settings-card'
+import { usePeopleLimitPrompt } from '@/components/subscriptions/people-limit-prompt'
 import type { PositionRow } from '@/dal/positions'
 import type { RolloverStatus, RolloverStep } from '@/dal/term-rollover'
 import { type OrgContextValue, useOrg } from '@/lib/context/org-context'
@@ -247,6 +248,7 @@ function TurnoverForm({
 }) {
   const [assignments, setAssignments] = useState<Record<string, string>>({})
   const [submitting, setSubmitting] = useState(false)
+  const { guard, prompt } = usePeopleLimitPrompt()
   const days = handoverDays(useOrg().effectiveSettings)
   const handoverNote =
     days === 0
@@ -273,10 +275,12 @@ function TurnoverForm({
 
     setSubmitting(true)
     try {
-      const result = await turnoverPositions({
-        next_term_id: nextTermId,
-        holders,
-      })
+      const result = await guard(() =>
+        turnoverPositions({
+          next_term_id: nextTermId,
+          holders,
+        })
+      )
       if (result.success) {
         onComplete()
       } else {
@@ -338,6 +342,7 @@ function TurnoverForm({
           {submitting ? 'Working…' : 'Finish the handover'}
         </button>
       </div>
+      {prompt}
     </form>
   )
 }

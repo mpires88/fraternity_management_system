@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { useState, useTransition } from 'react'
 import { inviteMember } from '@/actions/members/invite-member.action'
 import { PILL, PILL_BRAND, PILL_QUIET } from '@/components/home/pill-styles'
+import { usePeopleLimitPrompt } from '@/components/subscriptions/people-limit-prompt'
 import { FIELD_INPUT, FIELD_LABEL, FormDialog } from '@/components/ui/form-dialog'
 import { ERROR_BANNER } from './member-styles'
 
@@ -31,6 +32,7 @@ export function InviteMemberButton({ roleTypes }: { roleTypes: RoleOption[] }) {
 function InviteDialog({ roleTypes, onClose }: { roleTypes: RoleOption[]; onClose: () => void }) {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
+  const { guard, prompt } = usePeopleLimitPrompt()
   const [error, setError] = useState('')
   const [claimUrl, setClaimUrl] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
@@ -45,11 +47,13 @@ function InviteDialog({ roleTypes, onClose }: { roleTypes: RoleOption[]; onClose
     e.preventDefault()
     setError('')
     startTransition(async () => {
-      const result = await inviteMember({
-        school_email: email,
-        full_name: fullName,
-        role_type_id: typeId,
-      })
+      const result = await guard(() =>
+        inviteMember({
+          school_email: email,
+          full_name: fullName,
+          role_type_id: typeId,
+        })
+      )
       if (!result.success) {
         setError(result.error ?? 'Could not add this member. Please try again.')
         return
@@ -193,6 +197,7 @@ function InviteDialog({ roleTypes, onClose }: { roleTypes: RoleOption[]; onClose
           </p>
         )}
       </form>
+      {prompt}
     </FormDialog>
   )
 }

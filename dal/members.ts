@@ -1,3 +1,4 @@
+import { assertPeopleRoomDal } from '@/dal/subscriptions'
 import type { DbClient } from '@/dal/types'
 import { UserFacingError } from '@/lib/errors'
 import { createServiceRoleClient } from '@/lib/supabase/service-role'
@@ -113,6 +114,22 @@ export async function inviteMemberDal(
     .limit(1)
     .single()
 
+  const { data: activeStatus } = await supabase
+    .from('status_definitions')
+    .select('id')
+    .eq('slug', 'active')
+    .is('group_id', null)
+    .single()
+
+  // Is there room on the group's plan? Asked before a person record is made.
+  await assertPeopleRoomDal(
+    supabase,
+    groupId,
+    existingPerson?.id ?? null,
+    role_type_id,
+    activeStatus?.id
+  )
+
   let personId: string
 
   if (existingPerson) {
@@ -142,13 +159,6 @@ export async function inviteMemberDal(
 
     personId = newId
   }
-
-  const { data: activeStatus } = await supabase
-    .from('status_definitions')
-    .select('id')
-    .eq('slug', 'active')
-    .is('group_id', null)
-    .single()
 
   const { error: membershipError } = await supabase.from('group_memberships').insert({
     person_id: personId,
@@ -211,6 +221,22 @@ export async function updateMemberDal(
   const membershipUpdate: Record<string, unknown> = {}
   if (role_type_id !== undefined) membershipUpdate.role_type_id = role_type_id
   if (status_id !== undefined) membershipUpdate.status_id = status_id
+
+  // A platform admin changes a standing through their own door (Phase 28.9):
+  // they may not be in the group, and they are not held to the group's two
+  // returns in 90 days (Phase 28.10).
+  if (status_id !== undefined) {
+    const { data: isPlatformAdmin } = await supabase.rpc('is_platform_admin')
+    if (isPlatformAdmin === true) {
+      const { error } = await untyped(supabase).rpc('platform_set_member_status', {
+        p_group_id: groupId,
+        p_person_id: personId,
+        p_status_id: status_id,
+      })
+      if (error) throw new UserFacingError(error.message)
+      delete membershipUpdate.status_id
+    }
+  }
 
   if (Object.keys(membershipUpdate).length > 0) {
     const { data, error } = await supabase

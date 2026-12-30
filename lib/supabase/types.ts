@@ -1341,6 +1341,73 @@ export type Database = {
           },
         ]
       }
+      group_kinds: {
+        Row: {
+          created_at: string
+          description: string | null
+          features: string[] | null
+          id: string
+          is_active: boolean
+          name: string
+          parent_organization_id: string
+          plan_id: string | null
+          relationship_type_id: string
+          slug: string
+          sort_order: number
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          description?: string | null
+          features?: string[] | null
+          id?: string
+          is_active?: boolean
+          name: string
+          parent_organization_id: string
+          plan_id?: string | null
+          relationship_type_id: string
+          slug: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          features?: string[] | null
+          id?: string
+          is_active?: boolean
+          name?: string
+          parent_organization_id?: string
+          plan_id?: string | null
+          relationship_type_id?: string
+          slug?: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "group_kinds_parent_organization_id_fkey"
+            columns: ["parent_organization_id"]
+            isOneToOne: false
+            referencedRelation: "parent_organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "group_kinds_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "subscription_plans"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "group_kinds_relationship_type_id_fkey"
+            columns: ["relationship_type_id"]
+            isOneToOne: false
+            referencedRelation: "org_relationship_types"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       group_memberships: {
         Row: {
           chapter_email: string | null
@@ -1467,6 +1534,93 @@ export type Database = {
             columns: ["relationship_type_id"]
             isOneToOne: false
             referencedRelation: "org_relationship_types"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      group_subscriptions: {
+        Row: {
+          approved_extra_blocks: number
+          billing_email: string | null
+          billing_name: string | null
+          billing_period: string
+          extra_block_cents: number | null
+          extra_block_size: number | null
+          features: string[] | null
+          flat_price_cents: number | null
+          group_id: string
+          included_people: number | null
+          minimum_cents: number | null
+          past_due_since: string | null
+          people_counted: string
+          plan_id: string | null
+          plan_name: string | null
+          price_per_member_cents: number | null
+          renews_on: string | null
+          status: string
+          trial_ends_on: string | null
+          updated_at: string
+          yearly_months: number
+        }
+        Insert: {
+          approved_extra_blocks?: number
+          billing_email?: string | null
+          billing_name?: string | null
+          billing_period?: string
+          extra_block_cents?: number | null
+          extra_block_size?: number | null
+          features?: string[] | null
+          flat_price_cents?: number | null
+          group_id: string
+          included_people?: number | null
+          minimum_cents?: number | null
+          past_due_since?: string | null
+          people_counted?: string
+          plan_id?: string | null
+          plan_name?: string | null
+          price_per_member_cents?: number | null
+          renews_on?: string | null
+          status?: string
+          trial_ends_on?: string | null
+          updated_at?: string
+          yearly_months?: number
+        }
+        Update: {
+          approved_extra_blocks?: number
+          billing_email?: string | null
+          billing_name?: string | null
+          billing_period?: string
+          extra_block_cents?: number | null
+          extra_block_size?: number | null
+          features?: string[] | null
+          flat_price_cents?: number | null
+          group_id?: string
+          included_people?: number | null
+          minimum_cents?: number | null
+          past_due_since?: string | null
+          people_counted?: string
+          plan_id?: string | null
+          plan_name?: string | null
+          price_per_member_cents?: number | null
+          renews_on?: string | null
+          status?: string
+          trial_ends_on?: string | null
+          updated_at?: string
+          yearly_months?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "group_subscriptions_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: true
+            referencedRelation: "groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "group_subscriptions_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "subscription_plans"
             referencedColumns: ["id"]
           },
         ]
@@ -2473,6 +2627,52 @@ export type Database = {
           },
         ]
       }
+      membership_returns: {
+        Row: {
+          group_id: string
+          id: string
+          person_id: string
+          returned_at: string
+          returned_by: string | null
+        }
+        Insert: {
+          group_id: string
+          id?: string
+          person_id: string
+          returned_at?: string
+          returned_by?: string | null
+        }
+        Update: {
+          group_id?: string
+          id?: string
+          person_id?: string
+          returned_at?: string
+          returned_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "membership_returns_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "membership_returns_person_id_fkey"
+            columns: ["person_id"]
+            isOneToOne: false
+            referencedRelation: "persons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "membership_returns_returned_by_fkey"
+            columns: ["returned_by"]
+            isOneToOne: false
+            referencedRelation: "persons"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       membership_status_history: {
         Row: {
           ended_on: string | null
@@ -3258,10 +3458,16 @@ export type Database = {
           email_options: Json
           email_templates: Json
           id: boolean
+          lapse_enabled: boolean
+          lapse_lock_days: number
+          lapse_read_only_days: number
           logo_url: string | null
+          people_limit_enabled: boolean
           plan_defaults: Json | null
+          plan_features_enabled: boolean
           primary_domain: string | null
           product_name: string
+          push_enabled: boolean
           support_email: string | null
           updated_at: string
           updated_by: string | null
@@ -3273,10 +3479,16 @@ export type Database = {
           email_options?: Json
           email_templates?: Json
           id?: boolean
+          lapse_enabled?: boolean
+          lapse_lock_days?: number
+          lapse_read_only_days?: number
           logo_url?: string | null
+          people_limit_enabled?: boolean
           plan_defaults?: Json | null
+          plan_features_enabled?: boolean
           primary_domain?: string | null
           product_name?: string
+          push_enabled?: boolean
           support_email?: string | null
           updated_at?: string
           updated_by?: string | null
@@ -3288,10 +3500,16 @@ export type Database = {
           email_options?: Json
           email_templates?: Json
           id?: boolean
+          lapse_enabled?: boolean
+          lapse_lock_days?: number
+          lapse_read_only_days?: number
           logo_url?: string | null
+          people_limit_enabled?: boolean
           plan_defaults?: Json | null
+          plan_features_enabled?: boolean
           primary_domain?: string | null
           product_name?: string
+          push_enabled?: boolean
           support_email?: string | null
           updated_at?: string
           updated_by?: string | null
@@ -3792,6 +4010,44 @@ export type Database = {
             columns: ["term_id"]
             isOneToOne: false
             referencedRelation: "terms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      push_subscriptions: {
+        Row: {
+          auth: string
+          created_at: string
+          endpoint: string
+          id: string
+          p256dh: string
+          person_id: string
+          user_agent: string | null
+        }
+        Insert: {
+          auth: string
+          created_at?: string
+          endpoint: string
+          id?: string
+          p256dh: string
+          person_id: string
+          user_agent?: string | null
+        }
+        Update: {
+          auth?: string
+          created_at?: string
+          endpoint?: string
+          id?: string
+          p256dh?: string
+          person_id?: string
+          user_agent?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "push_subscriptions_person_id_fkey"
+            columns: ["person_id"]
+            isOneToOne: false
+            referencedRelation: "persons"
             referencedColumns: ["id"]
           },
         ]
@@ -5233,6 +5489,164 @@ export type Database = {
           },
         ]
       }
+      subscription_payments: {
+        Row: {
+          amount_cents: number
+          created_at: string
+          description: string | null
+          group_id: string
+          id: string
+          member_count: number | null
+          paid_on: string
+          period_end: string | null
+          period_start: string | null
+        }
+        Insert: {
+          amount_cents: number
+          created_at?: string
+          description?: string | null
+          group_id: string
+          id?: string
+          member_count?: number | null
+          paid_on: string
+          period_end?: string | null
+          period_start?: string | null
+        }
+        Update: {
+          amount_cents?: number
+          created_at?: string
+          description?: string | null
+          group_id?: string
+          id?: string
+          member_count?: number | null
+          paid_on?: string
+          period_end?: string | null
+          period_start?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "subscription_payments_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "groups"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      subscription_people_approvals: {
+        Row: {
+          approved_at: string
+          approved_by: string | null
+          billing_period: string
+          block_cents: number
+          block_size: number
+          blocks_from: number
+          blocks_to: number
+          group_id: string
+          id: string
+          part_charge_cents: number | null
+        }
+        Insert: {
+          approved_at?: string
+          approved_by?: string | null
+          billing_period: string
+          block_cents: number
+          block_size: number
+          blocks_from: number
+          blocks_to: number
+          group_id: string
+          id?: string
+          part_charge_cents?: number | null
+        }
+        Update: {
+          approved_at?: string
+          approved_by?: string | null
+          billing_period?: string
+          block_cents?: number
+          block_size?: number
+          blocks_from?: number
+          blocks_to?: number
+          group_id?: string
+          id?: string
+          part_charge_cents?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "subscription_people_approvals_approved_by_fkey"
+            columns: ["approved_by"]
+            isOneToOne: false
+            referencedRelation: "persons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "subscription_people_approvals_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "groups"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      subscription_plans: {
+        Row: {
+          applies_to: string
+          created_at: string
+          description: string | null
+          extra_block_cents: number | null
+          extra_block_size: number | null
+          features: string[]
+          flat_price_cents: number | null
+          id: string
+          included_people: number | null
+          is_active: boolean
+          minimum_cents: number | null
+          name: string
+          people_counted: string
+          price_per_member_cents: number | null
+          sort_order: number
+          updated_at: string
+          yearly_months: number
+        }
+        Insert: {
+          applies_to: string
+          created_at?: string
+          description?: string | null
+          extra_block_cents?: number | null
+          extra_block_size?: number | null
+          features?: string[]
+          flat_price_cents?: number | null
+          id?: string
+          included_people?: number | null
+          is_active?: boolean
+          minimum_cents?: number | null
+          name: string
+          people_counted?: string
+          price_per_member_cents?: number | null
+          sort_order?: number
+          updated_at?: string
+          yearly_months?: number
+        }
+        Update: {
+          applies_to?: string
+          created_at?: string
+          description?: string | null
+          extra_block_cents?: number | null
+          extra_block_size?: number | null
+          features?: string[]
+          flat_price_cents?: number | null
+          id?: string
+          included_people?: number | null
+          is_active?: boolean
+          minimum_cents?: number | null
+          name?: string
+          people_counted?: string
+          price_per_member_cents?: number | null
+          sort_order?: number
+          updated_at?: string
+          yearly_months?: number
+        }
+        Relationships: []
+      }
       system_position_roles: {
         Row: {
           default_name: string
@@ -5523,6 +5937,10 @@ export type Database = {
         Args: { p_proposal_id: string }
         Returns: undefined
       }
+      approve_extra_people: {
+        Args: { p_blocks_to: number; p_group_id: string }
+        Returns: undefined
+      }
       approve_minutes: {
         Args: {
           p_at_event_id: string
@@ -5657,6 +6075,10 @@ export type Database = {
         }
         Returns: Json
       }
+      delete_push_subscription: {
+        Args: { p_endpoint: string }
+        Returns: boolean
+      }
       end_all_sessions: { Args: { p_user_id: string }; Returns: number }
       end_meeting: { Args: { p_event_id: string }; Returns: undefined }
       end_my_other_sessions: { Args: never; Returns: number }
@@ -5665,6 +6087,10 @@ export type Database = {
       event_checkin_open: {
         Args: { p_ends_at: string; p_starts_at: string }
         Returns: boolean
+      }
+      extra_people_quote: {
+        Args: { p_blocks_to: number; p_group_id: string }
+        Returns: Json
       }
       generate_organization_code: {
         Args: {
@@ -5696,6 +6122,7 @@ export type Database = {
         Returns: Json
       }
       get_event_roster: { Args: { p_event_id: string }; Returns: Json }
+      get_group_subscription: { Args: { p_group_id: string }; Returns: Json }
       get_join_link_info: { Args: { p_token: string }; Returns: Json }
       get_meeting_agenda: { Args: { p_event_id: string }; Returns: Json }
       get_meeting_arrivals: { Args: { p_event_id: string }; Returns: Json }
@@ -5763,6 +6190,7 @@ export type Database = {
         }[]
       }
       get_my_visible_change_proposal_ids: { Args: never; Returns: string[] }
+      get_my_waiting_items: { Args: { p_group_id: string }; Returns: Json }
       get_platform_feedback: { Args: never; Returns: Json }
       get_requirement_chair_person_ids: {
         Args: { p_requirement_id: string }
@@ -5798,6 +6226,31 @@ export type Database = {
         }
         Returns: string
       }
+      group_kind_for: {
+        Args: { p_group_type: string; p_organization_id: string }
+        Returns: {
+          created_at: string
+          description: string | null
+          features: string[] | null
+          id: string
+          is_active: boolean
+          name: string
+          parent_organization_id: string
+          plan_id: string | null
+          relationship_type_id: string
+          slug: string
+          sort_order: number
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "group_kinds"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      group_lapse: { Args: { p_group_id: string }; Returns: Json }
+      group_plan_features: { Args: { p_group_id: string }; Returns: string[] }
       group_today: { Args: { p_group_id: string }; Returns: string }
       is_document_signing_party: {
         Args: { p_document_id: string }
@@ -5825,6 +6278,7 @@ export type Database = {
         Returns: string
       }
       late_counts_as_present: { Args: { p_group_id: string }; Returns: boolean }
+      list_group_subscriptions: { Args: never; Returns: Json }
       lottery_turn_open: { Args: { p_entrant_id: string }; Returns: boolean }
       make_core_position: {
         Args: { p_group_id: string; p_role_id: string }
@@ -5855,7 +6309,20 @@ export type Database = {
         Args: { p_item_id: string; p_passing: string; p_secret: boolean }
         Returns: string
       }
+      people_limit_refusal: {
+        Args: {
+          p_group_id: string
+          p_person_id: string
+          p_role_type_id: string
+          p_status_id: string
+        }
+        Returns: string
+      }
       person_login_state: { Args: { p_person_id: string }; Returns: string }
+      platform_set_member_status: {
+        Args: { p_group_id: string; p_person_id: string; p_status_id: string }
+        Returns: undefined
+      }
       position_holder_ids: {
         Args: { p_position_id: string }
         Returns: string[]
@@ -5891,6 +6358,18 @@ export type Database = {
           p_term_name: string
           p_term_starts: string
           p_university_id: string
+        }
+        Returns: Json
+      }
+      provision_group_of_kind: {
+        Args: {
+          p_active: boolean
+          p_admin_email: string
+          p_admin_name: string
+          p_group_name: string
+          p_group_slug: string
+          p_kind_id: string
+          p_organization_id: string
         }
         Returns: Json
       }
@@ -6010,6 +6489,19 @@ export type Database = {
         }
         Returns: string
       }
+      save_push_subscription: {
+        Args: {
+          p_auth: string
+          p_endpoint: string
+          p_p256dh: string
+          p_user_agent?: string
+        }
+        Returns: string
+      }
+      seed_group_kinds_plan: {
+        Args: { p_relationship_slug: string }
+        Returns: string
+      }
       set_attendance_time: {
         Args: {
           p_event_id: string
@@ -6017,6 +6509,10 @@ export type Database = {
           p_person_id: string
           p_what: string
         }
+        Returns: undefined
+      }
+      set_billing_contact: {
+        Args: { p_email: string; p_group_id: string; p_name: string }
         Returns: undefined
       }
       set_core_office: {
@@ -6035,6 +6531,17 @@ export type Database = {
           p_status: string
         }
         Returns: number
+      }
+      set_group_subscription: {
+        Args: {
+          p_billing_period: string
+          p_group_id: string
+          p_plan_id: string
+          p_renews_on: string
+          p_status: string
+          p_trial_ends_on: string
+        }
+        Returns: undefined
       }
       set_join_link: {
         Args: { p_action: string; p_group_id: string }
@@ -6085,6 +6592,31 @@ export type Database = {
       submit_join_request: {
         Args: { p: Json; p_token: string }
         Returns: string
+      }
+      subscription_member_count: {
+        Args: { p_group_id: string }
+        Returns: number
+      }
+      subscription_people_count: {
+        Args: { p_group_id: string }
+        Returns: number
+      }
+      subscription_people_mode: {
+        Args: { p_group_id: string }
+        Returns: string
+      }
+      subscription_people_words: {
+        Args: { p_group_id: string }
+        Returns: string
+      }
+      subscription_person_counted: {
+        Args: {
+          p_group_id: string
+          p_person_id: string
+          p_skip_assignment: string
+          p_skip_membership: string
+        }
+        Returns: boolean
       }
       sync_requirement_assignments: {
         Args: { p_group_id: string; p_person_id?: string }

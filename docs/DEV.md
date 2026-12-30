@@ -156,3 +156,21 @@ either add it to `vercel.json` (`*/15 * * * *`; the hosting plan has to allow
 more than one run a day, or the deploy is refused) or call it from any outside
 scheduler with the header `Authorization: Bearer <CRON_SECRET>`. It is safe to
 call as often as wanted: each notice is sent once.
+
+## Phone notifications (web push)
+
+Off until three things are true; until then nothing is sent and nobody
+is offered the option, so an unfinished setup shows no errors.
+
+1. The server has a push key pair. Make one once with
+   `npx web-push generate-vapid-keys`, then set
+   `NEXT_PUBLIC_VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` (keep the
+   private one secret; changing the pair later disconnects every device).
+2. `NEXT_PUBLIC_APP_URL` is the site's https address.
+3. A platform admin turns on **Phone notifications** in
+   `/platform-admin/settings`.
+
+Each person then turns on "Notify me on this device" in My settings.
+The service worker (`public/sw.js`) only registers in a production
+build, so push cannot be tried with `npm run dev`. On an iPhone the site
+must first be added to the home screen.

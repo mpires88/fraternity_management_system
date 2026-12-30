@@ -7,9 +7,11 @@ import { useState, useTransition } from 'react'
 import { convertProspect, createBidVote, getProspectDetail } from '@/actions/recruitment.action'
 import { PILL, PILL_BRAND, PILL_QUIET } from '@/components/home/pill-styles'
 import { MemberAvatar } from '@/components/shared/member-avatar'
+import { usePeopleLimitPrompt } from '@/components/subscriptions/people-limit-prompt'
 import { FIELD_INPUT, FIELD_LABEL, FormDialog } from '@/components/ui/form-dialog'
 import type { ProspectDetail, ProspectWithCounts } from '@/dal/recruitment'
 import { PROSPECT_STATUS_COLORS, PROSPECT_STATUS_LABELS } from '@/lib/constants/labels'
+import { isPeopleLimitError } from '@/lib/utils/subscription'
 
 const SUBHEAD = 'mb-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground'
 const QUIET = `${PILL} ${PILL_QUIET} disabled:opacity-50`
@@ -50,6 +52,7 @@ export function ProspectTable({
   termId,
 }: Props) {
   const router = useRouter()
+  const { guard, prompt } = usePeopleLimitPrompt()
   const [convertPending, startConvertTransition] = useTransition()
   const [convertingId, setConvertingId] = useState<string | null>(null)
   const [convertForm, setConvertForm] = useState<{
@@ -182,18 +185,26 @@ export function ProspectTable({
     if (!convertForm) return
     setConvertingId(convertForm.prospectId)
     setError(null)
-    const result = await convertProspect({
-      prospect_id: convertForm.prospectId,
-      role_type_id: convertForm.roleTypeId,
-      status_id: convertForm.statusId,
-      subgroup_id: convertForm.subgroupId,
-    })
+    const form = convertForm
+    // If the plan is full, an admin is offered the cost of more room here.
+    const result = await guard(() =>
+      convertProspect({
+        prospect_id: form.prospectId,
+        role_type_id: form.roleTypeId,
+        status_id: form.statusId,
+        subgroup_id: form.subgroupId,
+      })
+    )
     if (result.success) {
       setConvertForm(null)
       startConvertTransition(() => router.refresh())
     } else {
       setConvertForm(null)
-      setError('The prospect was not added as a member. Try again.')
+      setError(
+        isPeopleLimitError(result.error)
+          ? (result.error ?? '')
+          : 'The prospect was not added as a member. Try again.'
+      )
     }
     setConvertingId(null)
   }
@@ -202,6 +213,7 @@ export function ProspectTable({
 
   return (
     <>
+      {prompt}
       {error && (
         <p
           role="alert"

@@ -14,6 +14,7 @@ import {
 } from '@/components/admin/settings-card'
 import type { AdminSettingsData } from '@/dal/admin'
 import { FEATURE_CATALOG } from '@/lib/constants/features'
+import { leftOutByPlan } from '@/lib/utils/plan-features'
 
 export function FeatureFlagsTab({ settings }: { settings: AdminSettingsData }) {
   const router = useRouter()
@@ -51,6 +52,8 @@ export function FeatureFlagsTab({ settings }: { settings: AdminSettingsData }) {
         <CardDescription>
           Turn parts of the app on or off for this group. Each group has its own set. What is on
           shows in the side menu; what is off shows there with a lock.
+          {settings.planFeatures &&
+            ' Parts that are not in this group’s plan cannot be turned on; see Subscription.'}
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -61,12 +64,15 @@ export function FeatureFlagsTab({ settings }: { settings: AdminSettingsData }) {
         )}
         <ul className="divide-y divide-border">
           {FEATURE_CATALOG.map((f) => {
-            const on = !!features[f.key]
+            const leftOut = leftOutByPlan(f.key, settings.planFeatures)
+            const on = !!features[f.key] && !leftOut
             return (
               <li key={f.key} className="flex items-center justify-between gap-4 py-3">
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-foreground">{f.label}</p>
-                  <p className="text-[13px] text-muted-foreground">{f.description}</p>
+                  <p className="text-[13px] text-muted-foreground">
+                    {leftOut ? 'Not part of this group’s plan.' : f.description}
+                  </p>
                 </div>
                 <button
                   type="button"
@@ -74,7 +80,8 @@ export function FeatureFlagsTab({ settings }: { settings: AdminSettingsData }) {
                   aria-checked={on}
                   aria-label={f.label}
                   onClick={() => toggle(f.key)}
-                  className={`relative h-6 w-11 shrink-0 rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 ${on ? 'bg-brand' : 'bg-muted-foreground/30'}`}
+                  disabled={leftOut}
+                  className={`relative h-6 w-11 shrink-0 rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 disabled:cursor-not-allowed disabled:opacity-50 ${on ? 'bg-brand' : 'bg-muted-foreground/30'}`}
                 >
                   <span
                     className={`absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-transform ${on ? 'translate-x-5' : ''}`}
