@@ -11,7 +11,15 @@ SELECT save_chore(:chapter, NULL, 'Kitchen', '{}', false, true, 0, 0, 0, 0, true
 SELECT save_chore(:chapter, NULL, 'Halls', '{}', false, true, 0, 0, 0, 0, true) AS halls \gset
 SELECT add_chore_turn(:'kitchen', ARRAY[:p2]::uuid[], NULL, now() + interval '1 day', NULL) AS sa \gset
 SELECT add_chore_turn(:'kitchen', ARRAY[:p3]::uuid[], NULL, now() + interval '8 days', NULL) AS sb \gset
+-- The manager's own turn: they cannot give it to themselves (20261230000001),
+-- so the rule stands aside here as if another manager had given it.
+RESET ROLE;
+ALTER TABLE chore_turns DISABLE TRIGGER chore_turn_own_rules;
+SELECT t.login('aa000000-0000-0000-0000-000000000001');
 SELECT add_chore_turn(:'kitchen', ARRAY[:p1]::uuid[], NULL, now() + interval '15 days', NULL) AS sc \gset
+RESET ROLE;
+ALTER TABLE chore_turns ENABLE TRIGGER chore_turn_own_rules;
+SELECT t.login('aa000000-0000-0000-0000-000000000001');
 SELECT add_chore_turn(:'kitchen', ARRAY[:p2, :p3]::uuid[], NULL, now() + interval '20 days', NULL) AS sshared \gset
 SELECT add_chore_turn(:'halls', ARRAY[:p3]::uuid[], NULL, now() + interval '2 days', NULL) AS sh \gset
 SELECT id AS a FROM chore_turns WHERE slot_id = :'sa' \gset

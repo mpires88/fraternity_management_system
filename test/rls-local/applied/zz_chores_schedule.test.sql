@@ -5,6 +5,9 @@
 \set p3 '''bb000000-0000-0000-0000-000000000003'''
 
 BEGIN;
+-- This file is about schedules. The manager puts themselves on lists here, which
+-- 20261230000001 refuses (tested in zz_chores_zown), so that rule stands aside.
+ALTER TABLE chores DISABLE TRIGGER chore_rotation_own_rules;
 SELECT t.login('aa000000-0000-0000-0000-000000000001');
 SELECT save_chore_settings(:chapter, 'fines', false, 60, 'off', ARRAY[2, 5]::smallint[]);
 SELECT save_chore(:chapter, NULL, 'Kitchen', '{}', false, true, 1000, 0, 10, 0, true) AS kitchen \gset

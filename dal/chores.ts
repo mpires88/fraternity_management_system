@@ -124,7 +124,7 @@ export async function listChoreTurnsDal(
     const { data: live } = await untyped(supabase)
       .from('chore_pickups')
       .select(
-        'id, turn_id, status, expires_at, done_at, done_note, photo_path, person:persons!chore_pickups_person_id_fkey(full_name)'
+        'id, turn_id, person_id, status, expires_at, done_at, done_note, photo_path, person:persons!chore_pickups_person_id_fkey(full_name)'
       )
       .in('turn_id', missedIds)
       .in('status', ['claimed', 'waiting', 'done'])

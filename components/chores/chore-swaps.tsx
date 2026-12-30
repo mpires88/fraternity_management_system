@@ -84,7 +84,9 @@ export function MySwaps({ swaps, mode }: { swaps: ChoreSwap[]; mode: SwapMode })
               {s.note && <p className="mt-0.5 text-[13px] text-foreground">“{s.note}”</p>}
               <p className="mt-0.5 text-[13px] text-muted-foreground">
                 {s.status === 'accepted'
-                  ? 'Both of you agreed. Waiting for a house manager.'
+                  ? s.can_decide
+                    ? 'Both of you agreed. Waiting for another house manager.'
+                    : 'Both of you agreed. Waiting for a house manager.'
                   : s.role === 'to'
                     ? mode === 'ask'
                       ? 'If you accept, it goes to a house manager.'
@@ -140,7 +142,8 @@ export function MySwaps({ swaps, mode }: { swaps: ChoreSwap[]; mode: SwapMode })
 export function SwapsToDecide({ swaps }: { swaps: ChoreSwap[] }) {
   const { chapterTimeZone: zone } = useOrg()
   const { error, isPending, run } = useRun()
-  const waiting = swaps.filter((s) => s.can_decide)
+  // Phase 29.7: a swap the manager is part of is another manager's to decide.
+  const waiting = swaps.filter((s) => s.can_decide && s.role === 'manager')
   if (waiting.length === 0) return null
   return (
     <div className={`${C_CARD} p-5`}>

@@ -126,6 +126,7 @@ describe('a missed chore and the group', () => {
   const closes = '2027-02-16T12:00:00Z'
   const pickup = {
     id: 'k',
+    person_id: 'p-dev',
     person_name: 'Dev Patel',
     status: 'claimed' as const,
     expires_at: '2027-02-15T22:30:00Z',
