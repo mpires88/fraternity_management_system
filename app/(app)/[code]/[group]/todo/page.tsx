@@ -12,7 +12,7 @@ import { createClient, getAuthUser } from '@/lib/supabase/server'
 import { dateInTimeZone } from '@/lib/utils/dates'
 import { bucketChecklist, comingUp } from '@/lib/utils/home'
 import { chapterTimeZone } from '@/lib/utils/settings'
-import { waitingRows } from '@/lib/utils/todo'
+import { reachableItems, waitingRows } from '@/lib/utils/todo'
 
 /**
  * To do (Phase 27.1): everything open for the signed-in person in this
@@ -47,7 +47,11 @@ export default async function TodoPage({
   ])
   const buckets = bucketChecklist(assignments, today, timeZone)
   const upcoming = comingUp(buckets, openPolls, timeZone)
-  const waiting = waitingRows(waitingItems, today, timeZone)
+  const waiting = waitingRows(
+    reachableItems(waitingItems, group.features as Record<string, boolean> | null),
+    today,
+    timeZone
+  )
   const owed = buckets.overdue.length + signatures.length + upcoming.length
   const nothing = owed + buckets.waiting.length + waiting.length === 0
 

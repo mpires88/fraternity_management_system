@@ -6,6 +6,59 @@ this document wins.
 
 ## Progress
 
+- **2026-12-30 — Phase 28 screens walked through signed in on the LOCAL
+  database; three faults fixed** (user "yes"). Made-up people and data
+  only. Nothing is charged anywhere.
+  - **Fixed: the to-do list offered work on pages the group cannot
+    open.** With a plan that leaves out Budget, an admin still saw
+    "Pay" and "Receipt" rows leading to "not part of this group's
+    plan". `reachableItems` (`lib/utils/todo.ts`, +test) drops the
+    lines whose feature is switched off or left out by the plan; Home
+    and `/todo` use it. (The to-do list came into `main` after this
+    branch was cut.)
+  - **Fixed: the cost offer said "Ordinary members are never counted"**
+    on a plan that counts every current member. The sentence is gone.
+  - **Fixed: the part-charge could be more than a whole period.** With
+    the renewal date more than a period away the offer read "$10.65 for
+    the rest of this period" on a $10 block. `extra_people_quote` now
+    stops at one period. Edited in
+    `20261227000004_addon_people_limit.sql`, which is in no production
+    database; re-applied locally; one offline test added.
+  - Seen working, platform admin: Subscriptions lists groups and plans;
+    "Active" without a plan is refused; the chapter moved onto House
+    issues ("8 of 10 people"); the three switches save.
+  - Seen working, features by plan: the menu lost Events, Recruitment,
+    Subgroups, Housing, Budget and Reimbursements; those pages opened
+    by address say they are not part of the plan; Members, Issues,
+    Requirements, To do, Semester report and History stay.
+  - Seen working, group Settings > Subscription: plan, price, people
+    count, billing contact saved, empty payment history.
+  - Seen working, limit on people, the whole loop: with the plan full,
+    Invite a member is refused before anything is written (no person
+    record left behind); the offer shows the cost; Cancel shows the
+    plain refusal; Approve adds the member and records the approval.
+  - Seen working, overdue payments: warning banner for admins only;
+    read-only refuses an ordinary issue report with a plain sentence
+    and accepts an emergency; locked shows members the locked page with
+    "Report an emergency" and lets admins reach Settings only.
+  - Seen working, returns: as the chapter admin, two people came back
+    from alumni and the third was refused with the sentence naming a
+    platform admin (in the database, in a transaction rolled back).
+  - Smaller notes: "Overdue payments" needs its Save button while the
+    other two switches save as they change; group Settings still lists
+    Events and Minutes when the plan leaves Events out; a member's own
+    profile is locked along with the group.
+  - Not checked: plan editor and New plan; group kinds and "add a
+    group"; a cancelled subscription; yearly billing; giving room back;
+    the offer on edit-member, officer handover, role-change approval and
+    Recruitment; the edit-member wording on returns; phone width.
+  - Local database afterwards: the three switches are off and the test
+    chapter is complimentary again; it keeps made-up members (Nine
+    Filler, Ten Filler, Eleven Extra), one approval record and one
+    emergency issue from this run.
+  - Checks: `npm run check` 750 tests; offline suite 1434 passed, 0
+    failed, both modes. Not in production; not pushed.
+
 - **2026-12-30 — Phase 28 branch pulled down; `main` merged in (Phases
   26 and 27 with their walkthrough fixes); its nine migrations
   (`20261227000001`–`09`) applied to the LOCAL database only; types

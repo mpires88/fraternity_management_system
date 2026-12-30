@@ -203,7 +203,9 @@ BEGIN
                  THEN interval '1 year' ELSE interval '1 month' END))::date;
     v_part := round(
       (p_blocks_to - s.approved_extra_blocks)::numeric * v_period_price
-      * (s.renews_on - v_today) / GREATEST(s.renews_on - v_start, 1));
+      -- never more than a whole period, when the renewal date is set further off
+      * LEAST(s.renews_on - v_today, GREATEST(s.renews_on - v_start, 1))
+      / GREATEST(s.renews_on - v_start, 1));
   END IF;
   RETURN jsonb_build_object(
     'people_count', v_people,

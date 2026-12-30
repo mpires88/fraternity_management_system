@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { type WaitingItem, waitingRows, waitingSummary } from './todo'
+import { reachableItems, type WaitingItem, waitingRows, waitingSummary } from './todo'
 
 const item = (over: Partial<WaitingItem>): WaitingItem => ({
   kind: 'verify',
@@ -80,5 +80,25 @@ describe('waitingSummary', () => {
       ])
     ).toBe('3 to verify, 2 receipts and 2 more')
     expect(waitingSummary([])).toBe('')
+  })
+})
+
+describe('reachableItems', () => {
+  const items = [
+    item({ kind: 'verify', id: 'a' }),
+    item({ kind: 'payment', id: 'b' }),
+    item({ kind: 'reimbursement', id: 'c' }),
+    item({ kind: 'issue', id: 'd' }),
+    item({ kind: 'minutes', id: 'e' }),
+    item({ kind: 'join_request', id: 'f' }),
+  ]
+
+  it('drops lines whose feature the group cannot open', () => {
+    const kept = reachableItems(items, { members: true, issues: true, budget: false })
+    expect(kept.map((i) => i.id)).toEqual(['a', 'd', 'f'])
+  })
+
+  it('keeps the lines that are in every group whatever is switched on', () => {
+    expect(reachableItems(items, null).map((i) => i.id)).toEqual(['a'])
   })
 })

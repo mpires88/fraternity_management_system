@@ -149,6 +149,32 @@ function describe(i: WaitingItem): Omit<WaitingRow, 'key' | 'kind' | 'overdue' |
   }
 }
 
+/** The feature a kind of line belongs to. Kinds not listed are in every group. */
+const FEATURE_OF_KIND: Partial<Record<WaitingKind, string>> = {
+  reimbursement: 'budget',
+  payment: 'budget',
+  join_request: 'members',
+  transition_note: 'members',
+  minutes: 'events',
+  agenda_request: 'events',
+  issue: 'issues',
+}
+
+/**
+ * Drops the lines whose page the group cannot open: a feature it has switched
+ * off, or one its plan leaves out. Pass the group's features as the pages see
+ * them (the plan already applied).
+ */
+export function reachableItems(
+  items: WaitingItem[],
+  features: Record<string, boolean> | null | undefined
+): WaitingItem[] {
+  return items.filter((i) => {
+    const key = FEATURE_OF_KIND[i.kind]
+    return !key || features?.[key] === true
+  })
+}
+
 /**
  * Rows for the screen: overdue first, then by due date, then whatever has
  * waited longest. An emergency issue counts as overdue from the start.

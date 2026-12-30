@@ -100,8 +100,7 @@ export function PeopleLimitDialog({
         {quoteLine(quote, quote.renews_on ? formatDay(quote.renews_on, DATE) : null)}
       </p>
       <p className="text-[13px] text-muted-foreground">
-        Ordinary members are never counted. You can give this room back later under Settings,
-        Subscription.
+        You can give this room back later under Settings, Subscription.
       </p>
     </FormDialog>
   )

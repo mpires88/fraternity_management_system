@@ -52,6 +52,13 @@ SELECT extra_people_quote(:snhc, 1) AS q \gset
 SELECT t.ok((:'q'::jsonb ->> 'covers_now')::int = 1 AND (:'q'::jsonb ->> 'covers_to')::int = 3, 'the quote says how many people it covers now and after');
 SELECT t.ok((:'q'::jsonb ->> 'period_extra_cents')::int = 2000, 'and the price from then on');
 SELECT t.ok((:'q'::jsonb ->> 'part_charge_cents')::int BETWEEN 900 AND 1100, 'and about half a month for the half month that is left');
+RESET ROLE;
+UPDATE group_subscriptions SET renews_on = renews_on + 60 WHERE group_id = :snhc;
+SELECT t.login('aa000000-0000-0000-0000-000000000004');
+SELECT t.ok((extra_people_quote(:snhc, 1) ->> 'part_charge_cents')::int = 2000, 'a renewal date further off never charges more than a whole period');
+RESET ROLE;
+UPDATE group_subscriptions SET renews_on = renews_on - 60 WHERE group_id = :snhc;
+SELECT t.login('aa000000-0000-0000-0000-000000000004');
 SELECT approve_extra_people(:snhc, 1);
 SELECT t.ok((SELECT approved_extra_blocks FROM group_subscriptions WHERE group_id = :snhc) = 1, 'the admin approves one more block');
 SELECT t.ok((SELECT count(*) = 1 AND bool_and(approved_by = 'bb000000-0000-0000-0000-000000000004' AND blocks_from = 0 AND blocks_to = 1 AND block_cents = 2000 AND part_charge_cents BETWEEN 900 AND 1100) FROM subscription_people_approvals WHERE group_id = :snhc), 'the approval is recorded with who and what price');
