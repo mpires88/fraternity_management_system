@@ -5,6 +5,7 @@ import {
   Building,
   Building2,
   ClipboardList,
+  CreditCard,
   Home,
   LayoutDashboard,
   Link2,
@@ -37,6 +38,7 @@ const SECTIONS = [
     label: 'Platform',
     items: [
       { label: 'Feedback', href: '/platform-admin/feedback', icon: MessageSquareText },
+      { label: 'Subscriptions', href: '/platform-admin/subscriptions', icon: CreditCard },
       { label: 'Administrators', href: '/platform-admin/admins', icon: ShieldCheck },
       { label: 'Integrations', href: '/platform-admin/integrations', icon: Plug },
       { label: 'Settings', href: '/platform-admin/settings', icon: Settings },

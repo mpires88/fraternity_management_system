@@ -31,6 +31,7 @@ import {
   executeOptionalAuthAction,
 } from '@/actions/utils/action-core'
 import type { DbClient } from '@/dal/types'
+import type { Lapse } from '@/lib/utils/lapse'
 import type { ActionResult } from '@/types/actions'
 
 export { UserFacingError } from '@/lib/errors'
@@ -43,6 +44,8 @@ export { UserFacingError } from '@/lib/errors'
 export interface Actor {
   user: User
   personId: string
+  /** where the group stands on an overdue payment; set on group mutations */
+  lapse?: Lapse
 }
 
 type AuthHandler<TIn, TOut> = (supabase: DbClient, actor: Actor, input: TIn) => Promise<TOut>
@@ -62,10 +65,18 @@ type OptionalAuthHandler<TIn, TOut> = (
 type NoInputOptionalAuthHandler<TOut> = (supabase: DbClient, user: User | null) => Promise<TOut>
 
 type Options = { revalidatePaths?: string[] }
+/**
+ * Group mutations are refused while the group is read-only or locked for an
+ * overdue payment. `allowWhenLapsed` is for the few that stay open; such a
+ * handler reads `actor.lapse` and decides for itself.
+ */
+type OrgOptions = Options & { allowWhenLapsed?: boolean }
+const whenLapsed = (options?: OrgOptions): 'allow' | 'block' =>
+  options?.allowWhenLapsed ? 'allow' : 'block'
 
 /** ctx.personId is guaranteed by requirePerson before any handler runs. */
-function toActor(ctx: { user: User; personId?: string }): Actor {
-  return { user: ctx.user, personId: ctx.personId! }
+function toActor(ctx: { user: User; personId?: string; lapse?: Lapse }): Actor {
+  return { user: ctx.user, personId: ctx.personId!, lapse: ctx.lapse }
 }
 
 // ============================================================================
@@ -133,10 +144,15 @@ export function createNoInputQueryAction<TOut>(
 
 export function createOrgAuthenticatedAction<TIn, TOut>(
   handler: OrgHandler<TIn, TOut>,
-  options?: Options
+  options?: OrgOptions
 ): (input: TIn) => Promise<ActionResult<TOut>> {
   return executeAction<TIn, TOut>(
-    { requirePerson: true, withOrgContext: true, revalidatePaths: options?.revalidatePaths },
+    {
+      requirePerson: true,
+      withOrgContext: true,
+      whenLapsed: whenLapsed(options),
+      revalidatePaths: options?.revalidatePaths,
+    },
     (ctx, input) => handler(ctx.supabase, toActor(ctx), ctx.groupId!, input)
   )
 }
@@ -154,13 +170,14 @@ export function createOrgQueryAction<TIn, TOut>(
 export function createValidatedOrgAction<TSchema extends z.ZodSchema, TOut>(
   schema: TSchema,
   handler: OrgHandler<z.infer<TSchema>, TOut>,
-  options?: Options
+  options?: OrgOptions
 ): (input: unknown) => Promise<ActionResult<TOut>> {
   return executeAction<unknown, TOut>(
     {
       requirePerson: true,
       schema,
       withOrgContext: true,
+      whenLapsed: whenLapsed(options),
       revalidatePaths: options?.revalidatePaths,
     },
     (ctx, input) => handler(ctx.supabase, toActor(ctx), ctx.groupId!, input as z.infer<TSchema>)
@@ -173,10 +190,15 @@ export function createValidatedOrgAction<TSchema extends z.ZodSchema, TOut>(
 
 export function createNoInputOrgAuthenticatedAction<TOut>(
   handler: NoInputOrgHandler<TOut>,
-  options?: Options
+  options?: OrgOptions
 ): () => Promise<ActionResult<TOut>> {
   return executeNoInputAction<TOut>(
-    { requirePerson: true, withOrgContext: true, revalidatePaths: options?.revalidatePaths },
+    {
+      requirePerson: true,
+      withOrgContext: true,
+      whenLapsed: whenLapsed(options),
+      revalidatePaths: options?.revalidatePaths,
+    },
     (ctx) => handler(ctx.supabase, toActor(ctx), ctx.groupId!)
   )
 }

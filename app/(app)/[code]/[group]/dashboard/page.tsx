@@ -33,7 +33,7 @@ import { groupNamesFromContext } from '@/lib/utils/group-names'
 import { bucketChecklist, comingUp, nextDeadline, summarizeChapter } from '@/lib/utils/home'
 import { resolvePermissionsFromContext } from '@/lib/utils/resolve-permissions'
 import { chapterTimeZone } from '@/lib/utils/settings'
-import { waitingRows, waitingSummary } from '@/lib/utils/todo'
+import { reachableItems, waitingRows, waitingSummary } from '@/lib/utils/todo'
 
 const DOC_STATUS_LABELS: Record<string, string> = {
   draft: 'Draft',
@@ -101,7 +101,11 @@ export default async function DashboardPage({
     // What is waiting on me as an officer, admin or committee member (Phase 27.1)
     getMyWaitingItemsDal(supabase, group.id),
   ])
-  const waiting = waitingRows(waitingItems, today, timeZone)
+  const waiting = waitingRows(
+    reachableItems(waitingItems, group.features as Record<string, boolean> | null),
+    today,
+    timeZone
+  )
 
   const buckets = bucketChecklist(assignments, today, timeZone)
   const summary = summarizeChapter(requirements, today, timeZone)
