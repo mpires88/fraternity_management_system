@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { Resend } from 'resend'
+import { runChoreTimerDal } from '@/dal/chores'
 import { runMinutesRemindersDal } from '@/dal/meetings'
 import { emailPrefsOf } from '@/dal/person-profile'
 import { resolveGroupSettingsDal } from '@/dal/platform-settings'
@@ -35,6 +36,10 @@ export async function GET(request: Request) {
   // Phase 21.6: minutes nearing or past their publishing deadline.
   const minutes = await runMinutesRemindersDal(supabase)
 
+  // Phase 29.6: chores — record misses, fill in coming turns, and send the
+  // day's reminders. /api/cron/chores does the same between daily runs.
+  const chores = await runChoreTimerDal(supabase, true)
+
   const now = new Date()
   // due_at is a timestamptz — compare instants, not UTC date strings.
   const threeDaysOut = new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000).toISOString()
@@ -47,7 +52,7 @@ export async function GET(request: Request) {
     .lte('requirements.due_at', threeDaysOut)
 
   if (!dueSoon || dueSoon.length === 0) {
-    return NextResponse.json({ notified: 0, emailed: 0, referred, minutes })
+    return NextResponse.json({ notified: 0, emailed: 0, referred, minutes, chores })
   }
 
   const { data: existingNotifs } = await supabase
@@ -206,5 +211,6 @@ export async function GET(request: Request) {
     emailed: emailedCount,
     referred,
     minutes,
+    chores,
   })
 }

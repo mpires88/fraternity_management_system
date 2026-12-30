@@ -6,7 +6,8 @@ const securityHeaders = [
   { key: 'X-Frame-Options', value: 'DENY' },
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
-  { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+  // camera: a chore photo is taken live in the app (Phase 29.3)
+  { key: 'Permissions-Policy', value: 'camera=(self), microphone=(), geolocation=()' },
 ]
 
 const isDev = process.env.NODE_ENV === 'development'

@@ -888,3 +888,40 @@ export async function notifyAwardGiven(
     href: await resolveHref(admin, groupId, '/members/awards'),
   })
 }
+
+// ── Chores (Phase 29.6) ────────────────────────────────────────────────────
+
+type ChoreNoticeType =
+  | typeof NOTIFICATION_TYPES.CHORE_REMINDER
+  | typeof NOTIFICATION_TYPES.CHORE_UPDATE
+  | typeof NOTIFICATION_TYPES.CHORE_TO_CHECK
+  | typeof NOTIFICATION_TYPES.CHORE_UP_FOR_GRABS
+  | typeof NOTIFICATION_TYPES.CHORE_SWAP
+
+/**
+ * One chore notice to each person, linking to the group's Chores page. The
+ * people are always in the chore's own group, so the actor's client can
+ * deliver it; the timer passes the service-role client.
+ */
+export async function notifyChore(
+  supabase: DbClient,
+  groupId: string,
+  personIds: string[],
+  type: ChoreNoticeType,
+  title: string
+) {
+  const ids = [...new Set(personIds)]
+  if (ids.length === 0) return
+  const href = await resolveHref(supabase, groupId, '/housing/chores')
+  await insertNotifications(
+    supabase,
+    ids.map((pid) => ({
+      person_id: pid,
+      group_id: groupId,
+      type,
+      group_key: `${type}:${groupId}`,
+      title,
+      href,
+    }))
+  )
+}

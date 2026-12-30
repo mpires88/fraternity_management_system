@@ -38,6 +38,11 @@ export const NOTIFICATION_TYPES = {
   DOCUMENT_SIGNED: 'document_signed',
   DOCUMENT_FULLY_SIGNED: 'document_fully_signed',
   SIGNATURE_DECLINED: 'signature_declined',
+  CHORE_REMINDER: 'chore_reminder',
+  CHORE_UPDATE: 'chore_update',
+  CHORE_TO_CHECK: 'chore_to_check',
+  CHORE_UP_FOR_GRABS: 'chore_up_for_grabs',
+  CHORE_SWAP: 'chore_swap',
 } as const
 
 export type NotificationType = (typeof NOTIFICATION_TYPES)[keyof typeof NOTIFICATION_TYPES]

@@ -93,8 +93,9 @@ Mostly new lists attached to a person; little risk to what exists.
 - **Shift sign-up for service events.** *(SPEC)* *Small to medium.*
 - **Event cleanup plans.** *(SPEC)* *Small to medium.* Who cleans up
   after an event, and sign-off.
-- **Chores.** *(SPEC)* *Medium.* House duty rotations, sign-off, and
-  what happens to a missed chore (a saved question in PLAN.md).
+- **Chores.** *(SPEC)* *Medium.* **Being built: Phase 29 in
+  `docs/PLAN.md`, branch `claude/chores`.** Rules were designed on
+  2026-12-12; mockups in `docs/mockups/chores/`.
 - **Risk management forms.** *Medium.* Event registration, guest lists
   and incident reports.
 - **Summer housing applications.** *Large.* In the summer the house

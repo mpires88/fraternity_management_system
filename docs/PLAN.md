@@ -6,6 +6,290 @@ this document wins.
 
 ## Progress
 
+- **2026-12-30 — Phase 29 chore screens walked through signed in on the
+  LOCAL database; no faults that needed a code change** (user "yes").
+  Made-up people and data only. No code changed in this entry.
+  - Seen working, setting up: New chore from the Kitchen preset; an
+    empty form is refused; a reward above the fine is refused; Rules
+    saved (a fine, open missed chores, free swapping, Thursday pickup).
+  - Seen working, turns by hand: Give out a turn (a past deadline is
+    refused; times are chapter time); a shared turn for two people.
+  - Seen working, doing and checking: the member sees only their own
+    chore with its checklist and rules; Mark done → Waiting for a
+    check; Send back needs a reason and shows it to the member with the
+    new time; Mark done again; Check off; the term tally counts it.
+  - Seen working, swapping (free): "Swap this turn" lists the other
+    holder of that chore; the other person's Accept switches the two
+    turns; notices went to both and to the house managers.
+  - Seen working, misses: Overdue filter; Mark missed (−$10 on the
+    tally); Excuse with a reason (no penalty; "Take back" offered); a
+    time window that ran out was recorded as missed by the app on the
+    next page view, stamped with the time it ran out.
+  - Seen working, up for grabs: the member saw the missed chores
+    without whose they were; "I will do it" gave one hour; Mark done →
+    the manager's Check off → "+$4.50" and "Picked up 1"; "Give it
+    back" → "Not for you", no second try.
+  - Seen working, schedule: the Trash and recycling preset followed the
+    Thursday pickup (Wednesday 6 pm to midnight, closes 7 hours later),
+    filled two weeks of turns rotating through the three people ticked;
+    saving with nobody ticked is refused; a turn not yet open says so.
+  - Seen working, timer: `run_chore_timer` run by hand in the local
+    database returned the missed and up-for-grabs notices once, and
+    nothing on the second run. Members cannot call it.
+  - FOR THE OWNER, not changed:
+    1. A house manager can check off their own chore (the President,
+       an admin, marked his turn done and checked it off himself).
+       Nothing in the 2026-12-12 rules covers it.
+    2. "Mark missed" acts on one click with no confirmation. It can be
+       excused afterwards but not undone.
+    3. One person can hold several picked-up chores at once.
+    4. Chores are not on Home or the to-do list (Phase 27.1).
+    5. The wording says "he", "brother" and "Brothers" in the swap
+       screens and Rules, not the group's own words.
+  - Not checked: the camera and photo (the browser would ask for the
+    camera), so no photo-required chore was finished; "ask" swapping
+    with the house manager's yes or no; points in place of fines;
+    "Not done" on a pick-up; a claim running out; Remove and Retire;
+    `/api/cron/chores` and the reminders route themselves; the notices
+    under the bell on screen; phone width.
+  - Local database afterwards: two chores, eight turns, two pick-ups
+    and one swap from this run, all made up.
+  - Checks (unchanged code since the entry below): `npm run check` 775
+    tests; offline suite 1612 passed, 0 failed, both modes. Not in
+    production; not pushed.
+
+- **2026-12-30 — Phase 29 branch pulled down; `main` merged in (Phases
+  26, 27 and 28 with their walkthrough fixes); its seven migrations
+  (`20261228000001`–`07`) applied to the LOCAL database only; types
+  regenerated.** No renumbering needed: production ends at
+  `20261227000009`. Two merge conflicts, both kept in full: this ledger,
+  and `docs/DEV.md` (the "Timers" section from this branch and "Phone
+  notifications" from `main`).
+  - `lib/supabase/types.ts` had not been regenerated on this branch; it
+    now matches the local database.
+  - Public key: none of the 41 functions the seven migrations create or
+    replace is executable by `anon`. The `chore-photos` bucket is
+    private, 4 MB, JPEG only (confirmed locally).
+  - Where it meets what `main` gained: chores sit under Housing, so a
+    plan without Housing hides them (Phase 28.7). Chores are not on the
+    to-do list (Phase 27.1). Both branches changed
+    `/api/cron/reminders`; it merged without conflict and typechecks.
+  - Checks: `npm run check` 775 tests; `npm run test:rls` 45; offline
+    suite 1612 passed, 0 failed, both modes. Not in production. Not
+    looked at signed in.
+
+- **2026-12-29 — Phase 29.6: chore reminders and notices — MIGRATION
+  NOT YET PUSHED.** Branch `claude/chores`. Last step of chores.
+  - `20261228000007_chore_notices.sql`: four "told" time stamps on
+    `chore_turns`; `settle_chore_turns` / `fill_chore_turns` split into
+    internal cores plus the member-facing wrappers (same behaviour);
+    `run_chore_timer(p_daily)` for the server only; `chore_swap_brief`.
+  - The timer: `/api/cron/reminders` (daily, already scheduled) now
+    also records misses and fills in turns for every group, so neither
+    depends on someone opening the Chores page any more, and sends: a
+    heads-up for a turn that opens or is due within a day; "open now"
+    (or "due by" within three hours of a plain deadline); "you missed
+    it" for misses the app recorded; and "up for grabs" to the other
+    current members (never says whose it was; several at once roll into
+    one notice). Each is sent once. `/api/cron/chores` does the same
+    without the day-ahead heads-up and is NOT scheduled: see
+    docs/DEV.md, Timers. With the daily run only, the last three can
+    be up to a day late.
+  - Notices sent at the moment (in the app; they ride whatever
+    delivery notifications get later): a turn given by hand, checked
+    off, sent back (with the reason), marked missed, miss excused,
+    pick-up checked or not accepted -> the person; a chore or pick-up
+    waiting for a check -> house managers and group admins; swap asked
+    -> the other brother; his answer -> the asker (and, once he
+    accepts, the house managers); the house manager's answer -> both.
+    All link to the group's Chores page. Sent with the actor's own
+    client: everyone told is in the same group.
+  - NOT built: a manager's "Remind" button; notices for turns the
+    schedule fills in (the day-ahead heads-up covers them); email.
+  - Checks: offline RLS suite 1410/1410 (17 new); `npm run check`
+    green. NOT checked: the notices themselves arriving (needs a
+    signed-in run and the timer called against a real database).
+
+- **2026-12-29 — Phase 29.5: swapping turns — MIGRATION NOT YET
+  PUSHED.** Branch `claude/chores`.
+  - `20261228000006_chore_swaps.sql`: table `chore_swaps`; functions
+    `chore_swap_options`, `request_chore_swap`, `answer_chore_swap`,
+    `cancel_chore_swap`, `decide_chore_swap`, `chore_swaps_open`, and
+    internal `chore_swap_carry_out`, `void_stale_chore_swaps`,
+    `chore_turn_swappable`.
+  - Rules as built: house setting Swapping (ask / free / off, off by
+    default). A swap trades two turns of the SAME chore. A turn can be
+    traded while it is untouched and has not opened. "Ask": the other
+    brother accepts first (owner's answer, 2026-12-28); only then does
+    a house manager see it and say yes or no. "Free": it switches on
+    his yes. Until then each turn stays with its person. The asker can
+    take it back; one open swap per turn; a swap is dropped if either
+    turn is started, comes due or changes hands first.
+  - To offer a trade a brother is shown who has the other coming turns
+    of that one chore, and when. That is the one place a brother sees
+    another's turn.
+  - Screens: "Swap this turn" on a turn, a Swaps list under Your
+    chores (Accept / Decline / Take back), "Swaps waiting on you" for
+    house managers, and the Swapping setting in Rules.
+  - NOT built from the mockup: the house manager's own "Swap two
+    turns" and "Excuse someone" from the rotation (a manager can remove
+    a turn and give one out by hand).
+  - Checks: offline RLS suite 1393/1393 (27 new); `npm run check`
+    green; lists and buttons in a browser with sample data. NOT
+    checked: the "Trade with" window's list (it loads from the
+    database), anything signed in.
+
+- **2026-12-29 — Phase 29.4: repeating chores, the rotation, presets
+  and trash pickup days — MIGRATION NOT YET PUSHED.** Branch
+  `claude/chores`.
+  - `20261228000005_chore_schedule.sql`: schedule columns on `chores`
+    (`repeat_days`, `follows_pickup`, `due_time`, `window_start`,
+    `close_hours`, `people_per_turn`, `rotate`, `rotation`,
+    `rotation_next`, `planned_through`); `chore_settings.pickup_days`;
+    `chore_turns.planned_for`. `save_chore_settings` gains the pickup
+    days (old version dropped). New `save_chore_schedule`,
+    `fill_chore_turns`, internal `chore_replan`, `chore_zone`.
+  - How it works: `fill_chore_turns` makes turns 14 days ahead in
+    chapter time, taking the next N people on the chore's list each
+    time (a counter, so nobody repeats before everyone has had it), or
+    everyone on the list when the chore does not rotate. People who
+    have left the group are passed over. It runs when anyone in the
+    group opens the Chores page, like miss recording; it is safe to
+    call any number of times. A window whose closing time is at or
+    before its opening time runs past midnight.
+  - Changing a schedule (or the pickup days, for chores that follow
+    them) removes the app-made turns that are still ahead and
+    untouched, puts those people back in the queue and fills in again.
+    Turns given by hand, and any turn started, open or due, stay.
+  - Screens: the chore form has "Start from" presets (Blank, Trash and
+    recycling, Kitchen, Bathroom, Common room, Snow and ice: name,
+    checklist, and for trash the pickup-following 6 pm to midnight
+    window closing 7 hours later), How often, days, times, Closes for
+    good, Who does it, and how many each time. Rules has Trash pickup
+    days. The chore list shows each chore's schedule in a line.
+  - NOT built from the mockup: "everyone living in the house" and "one
+    floor" as lists that follow room assignments (the manager ticks
+    names; Everyone ticks all current members); separate recycling
+    days; a "who is up next" grid (the turn list shows the next two
+    weeks); "twice a week / every day" shortcuts (pick the days).
+  - Checks: offline RLS suite 1366/1366 (22 new); `npm run check`
+    green; form run in a browser with sample data. NOT checked:
+    anything signed in.
+
+- **2026-12-29 — Phase 29.3: chore photos taken live in the app —
+  MIGRATIONS NOT YET PUSHED.** Branch `claude/chores`.
+  - `20261228000003_chore_photos.sql`: `photo_path` / `photo_taken_at`
+    on `chore_turns` and `chore_pickups`; `mark_chore_done` and
+    `mark_pickup_done` take a photo path (old two-argument versions
+    dropped) and refuse a photo-required chore without a photo in that
+    turn's or claim's own folder; undo lets go of the photo; a chore
+    sent back needs a new one. `chore_photo_can_add` /
+    `chore_photo_can_see` decide who may add or see a photo.
+  - `20261228000004_chore_photos_bucket.sql`: private bucket
+    `chore-photos` (4 MB, JPEG only), insert and select rules calling
+    those two functions, no update or delete rule, and the real
+    `chore_photo_is_fresh` (the file exists and was added in the last
+    15 minutes). The offline suite has no storage schema, so
+    `test/rls-local/run.sh` now skips migrations that touch it; this
+    file was run once by hand against a stand-in storage table (7
+    checks passed) and still needs proving on a real Supabase stack.
+  - App: `components/chores/chore-camera.tsx` opens the camera
+    (`getUserMedia`, back camera preferred), draws the chore name and
+    chapter time into the picture, shows Retake / Send and mark done,
+    uploads to `<group>/turn|pickup/<id>/<uuid>.jpg`. There is no file
+    input anywhere. "View photo" (`chore-photo.tsx`,
+    `getChorePhotoUrl`, five-minute signed link) for the person and the
+    house managers. The chore form has "Photo required".
+  - `next.config.ts`: Permissions-Policy `camera=()` → `camera=(self)`,
+    or the browser would refuse the camera on the live site.
+  - LIMITS: "live" is enforced by the app offering only the camera and
+    by the 15-minute freshness rule; someone technical could still send
+    a different JPEG through the API within that window. The time stamp
+    in the picture is drawn by the device. A laptop with a webcam works;
+    the app does not insist on a phone. Photos are never deleted (an
+    undone or re-taken photo stays in the bucket, unseen).
+  - Checks: offline RLS suite 1344/1344 (21 new); `npm run check`
+    green; camera flow run in a browser with a fake camera (take,
+    retake/send, upload request, refused-camera message). NOT checked:
+    a real phone, the real bucket, anything signed in.
+
+- **2026-12-29 — Phase 29.2: missed chores open to the group — MIGRATION
+  NOT YET PUSHED.** Branch `claude/chores`.
+  - `20261228000002_chore_pickups.sql`: table `chore_pickups` (one row
+    per person per missed turn, which is what stops a second claim; a
+    partial unique index allows one live claim per turn). Functions
+    `chores_up_for_grabs`, `claim_chore`, `give_back_chore`,
+    `mark_pickup_done`, `check_pickup`, `refuse_pickup`;
+    `settle_chore_turns` now also lapses claims that ran out;
+    `chore_tally` adds `picked_up` and the rewards.
+  - Rules as built: house setting "Open a missed chore to anyone in the
+    group" (off by default) with the time to finish (30 min / 1 / 2 / 3
+    hours, default 1 hour). Only a recorded miss is offered, never a
+    chore waiting for a check or sent back. Open until the turn closes
+    for good. The person who missed it may take it; the miss still
+    counts and the reward is added. A claim never runs past the closing
+    time. Lapsed, given back or turned down: nothing lost, no second
+    try at that chore. The offer never says whose chore it was or who
+    has taken it; house managers see both.
+  - MY CHOICES, not asked: giving a chore back uses up the one try
+    (otherwise give back + retake resets the hour); a pick-up of a
+    chore that needs a check waits for the house manager, who can
+    "Check off" or say "Not done" with a reason (no reward, back to the
+    group, no second try); an excused miss is still offered; a chore
+    with a time window is only offered if its turn was given a
+    "closes for good" time later than the window.
+  - Screens: "Up for grabs" list under Your chores; the manager's list
+    shows Open to the group / Taken by / picked up, waiting / Picked up
+    by / Closed for good; Rules card has the setting; the chore form
+    has the pick-up reward (must be below the penalty); the turn form
+    always shows "Closes for good".
+  - Checks: offline RLS suite 1322/1322 (40 new); `npm run check`
+    green; browser with sample data. NOT checked: anything signed in.
+
+- **2026-12-29 — Phase 29.1: house chores, first step — MIGRATION NOT
+  YET PUSHED.** Branch `claude/chores`. Builds the rules designed on
+  2026-12-12 (ledger entries "Chore rules decided…", mockups in
+  `docs/mockups/chores/` and `docs/mockups/desktop/`).
+  - **The four open questions, settled by the owner 2026-12-28:**
+    (1) someone who claims an opened chore and lets the hour lapse loses
+    nothing but cannot claim that chore again; (2) a house manager CAN
+    mark a chore with no time window missed by hand; (3) house managers
+    and group admins can excuse a miss, with a recorded reason; (4) an
+    "ask" swap needs the other brother's yes before a house manager
+    sees it.
+  - `20261228000001_chores.sql`: `chore_settings` (fines / points /
+    nothing; the open-missed, claim-minutes and swap columns exist but
+    nothing uses them yet), `chores`, `chore_turns`. A shared chore is
+    one turn row per person in a slot. A turn copies the chore's rules
+    when made. All changes go through functions; no direct writes. A
+    turn is readable by its person and by house managers
+    (`get_my_module_admin_group_ids('house_manager')`).
+  - Statuses: to do → waiting (when a check is needed) → done; sent
+    back with a reason and a new deadline (not a miss); missed; a miss
+    can be excused and the excuse taken back.
+  - Misses: nothing runs on a clock, so `settle_chore_turns` records
+    them when anyone in the group opens the page, stamped with the time
+    the turn actually ran out. A window that closes is a miss at once.
+    A plain deadline shows as overdue and can be done late until a
+    manager marks it missed or it closes for good (a week after the
+    deadline unless set).
+  - Tally: `chore_tally` per person per term, in cents and in tenths of
+    a point; excused misses do not count. Managers see everyone, a
+    member their own line.
+  - Screens: Housing gets a Rooms / Chores switch; `housing/chores`
+    shows "Your chores" to everyone and "The house" to managers (turns
+    with To check / Overdue filters, chore list, rules, term tally, new
+    chore, give out a turn, send back, excuse).
+  - NOT in this step, still to build in order: missed chores opening to
+    anyone with the one-hour claim (29.2); live photos (29.3) — until
+    then no chore can require a photo; repeating chores, rotation,
+    presets and trash pickup days (29.4); swaps (29.5); reminders and
+    notices (29.6). Turns are given out one at a time by hand for now.
+    Nothing is applied to a bill or to lottery points at term end.
+  - Checks: offline RLS suite 1282/1282 (53 new); `npm run check`
+    green; both sides in a browser with sample data, desktop and phone
+    width. NOT checked: anything signed in.
+
 - **2026-12-30 — Phase 28 screens walked through signed in on the LOCAL
   database; three faults fixed** (user "yes"). Made-up people and data
   only. Nothing is charged anywhere.
