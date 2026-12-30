@@ -350,6 +350,518 @@ export type Database = {
           },
         ]
       }
+      chore_pickups: {
+        Row: {
+          checked_at: string | null
+          checked_by: string | null
+          claimed_at: string
+          done_at: string | null
+          done_note: string | null
+          expires_at: string
+          group_id: string
+          id: string
+          person_id: string
+          photo_path: string | null
+          photo_taken_at: string | null
+          refuse_reason: string | null
+          refused_at: string | null
+          refused_by: string | null
+          status: string
+          turn_id: string
+        }
+        Insert: {
+          checked_at?: string | null
+          checked_by?: string | null
+          claimed_at?: string
+          done_at?: string | null
+          done_note?: string | null
+          expires_at: string
+          group_id: string
+          id?: string
+          person_id: string
+          photo_path?: string | null
+          photo_taken_at?: string | null
+          refuse_reason?: string | null
+          refused_at?: string | null
+          refused_by?: string | null
+          status?: string
+          turn_id: string
+        }
+        Update: {
+          checked_at?: string | null
+          checked_by?: string | null
+          claimed_at?: string
+          done_at?: string | null
+          done_note?: string | null
+          expires_at?: string
+          group_id?: string
+          id?: string
+          person_id?: string
+          photo_path?: string | null
+          photo_taken_at?: string | null
+          refuse_reason?: string | null
+          refused_at?: string | null
+          refused_by?: string | null
+          status?: string
+          turn_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "chore_pickups_checked_by_fkey"
+            columns: ["checked_by"]
+            isOneToOne: false
+            referencedRelation: "persons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "chore_pickups_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "chore_pickups_person_id_fkey"
+            columns: ["person_id"]
+            isOneToOne: false
+            referencedRelation: "persons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "chore_pickups_refused_by_fkey"
+            columns: ["refused_by"]
+            isOneToOne: false
+            referencedRelation: "persons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "chore_pickups_turn_id_fkey"
+            columns: ["turn_id"]
+            isOneToOne: false
+            referencedRelation: "chore_turns"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      chore_settings: {
+        Row: {
+          claim_minutes: number
+          consequence: string
+          group_id: string
+          open_missed: boolean
+          pickup_days: number[]
+          swap_mode: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          claim_minutes?: number
+          consequence?: string
+          group_id: string
+          open_missed?: boolean
+          pickup_days?: number[]
+          swap_mode?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          claim_minutes?: number
+          consequence?: string
+          group_id?: string
+          open_missed?: boolean
+          pickup_days?: number[]
+          swap_mode?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "chore_settings_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: true
+            referencedRelation: "groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "chore_settings_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "persons"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      chore_swaps: {
+        Row: {
+          answered_at: string | null
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          from_person_id: string
+          from_turn_id: string
+          group_id: string
+          id: string
+          note: string | null
+          status: string
+          to_person_id: string
+          to_turn_id: string
+        }
+        Insert: {
+          answered_at?: string | null
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          from_person_id: string
+          from_turn_id: string
+          group_id: string
+          id?: string
+          note?: string | null
+          status?: string
+          to_person_id: string
+          to_turn_id: string
+        }
+        Update: {
+          answered_at?: string | null
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          from_person_id?: string
+          from_turn_id?: string
+          group_id?: string
+          id?: string
+          note?: string | null
+          status?: string
+          to_person_id?: string
+          to_turn_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "chore_swaps_decided_by_fkey"
+            columns: ["decided_by"]
+            isOneToOne: false
+            referencedRelation: "persons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "chore_swaps_from_person_id_fkey"
+            columns: ["from_person_id"]
+            isOneToOne: false
+            referencedRelation: "persons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "chore_swaps_from_turn_id_fkey"
+            columns: ["from_turn_id"]
+            isOneToOne: false
+            referencedRelation: "chore_turns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "chore_swaps_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "chore_swaps_to_person_id_fkey"
+            columns: ["to_person_id"]
+            isOneToOne: false
+            referencedRelation: "persons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "chore_swaps_to_turn_id_fkey"
+            columns: ["to_turn_id"]
+            isOneToOne: false
+            referencedRelation: "chore_turns"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      chore_turns: {
+        Row: {
+          checked_at: string | null
+          checked_by: string | null
+          chore_id: string
+          closes_at: string
+          coming_told_at: string | null
+          created_at: string
+          created_by: string | null
+          done_at: string | null
+          done_note: string | null
+          due_at: string
+          excuse_reason: string | null
+          excused_at: string | null
+          excused_by: string | null
+          fix_by: string | null
+          grabs_told_at: string | null
+          group_id: string
+          id: string
+          miss_told_at: string | null
+          missed_at: string | null
+          missed_by: string | null
+          needs_check: boolean
+          open_told_at: string | null
+          opens_at: string | null
+          penalty_cents: number
+          penalty_tenths: number
+          person_id: string
+          photo_path: string | null
+          photo_taken_at: string | null
+          planned_for: string | null
+          requires_photo: boolean
+          reward_cents: number
+          reward_tenths: number
+          sent_back_at: string | null
+          sent_back_by: string | null
+          sent_back_reason: string | null
+          slot_id: string
+          status: string
+          term_id: string | null
+        }
+        Insert: {
+          checked_at?: string | null
+          checked_by?: string | null
+          chore_id: string
+          closes_at: string
+          coming_told_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          done_at?: string | null
+          done_note?: string | null
+          due_at: string
+          excuse_reason?: string | null
+          excused_at?: string | null
+          excused_by?: string | null
+          fix_by?: string | null
+          grabs_told_at?: string | null
+          group_id: string
+          id?: string
+          miss_told_at?: string | null
+          missed_at?: string | null
+          missed_by?: string | null
+          needs_check: boolean
+          open_told_at?: string | null
+          opens_at?: string | null
+          penalty_cents: number
+          penalty_tenths: number
+          person_id: string
+          photo_path?: string | null
+          photo_taken_at?: string | null
+          planned_for?: string | null
+          requires_photo: boolean
+          reward_cents: number
+          reward_tenths: number
+          sent_back_at?: string | null
+          sent_back_by?: string | null
+          sent_back_reason?: string | null
+          slot_id: string
+          status?: string
+          term_id?: string | null
+        }
+        Update: {
+          checked_at?: string | null
+          checked_by?: string | null
+          chore_id?: string
+          closes_at?: string
+          coming_told_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          done_at?: string | null
+          done_note?: string | null
+          due_at?: string
+          excuse_reason?: string | null
+          excused_at?: string | null
+          excused_by?: string | null
+          fix_by?: string | null
+          grabs_told_at?: string | null
+          group_id?: string
+          id?: string
+          miss_told_at?: string | null
+          missed_at?: string | null
+          missed_by?: string | null
+          needs_check?: boolean
+          open_told_at?: string | null
+          opens_at?: string | null
+          penalty_cents?: number
+          penalty_tenths?: number
+          person_id?: string
+          photo_path?: string | null
+          photo_taken_at?: string | null
+          planned_for?: string | null
+          requires_photo?: boolean
+          reward_cents?: number
+          reward_tenths?: number
+          sent_back_at?: string | null
+          sent_back_by?: string | null
+          sent_back_reason?: string | null
+          slot_id?: string
+          status?: string
+          term_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "chore_turns_checked_by_fkey"
+            columns: ["checked_by"]
+            isOneToOne: false
+            referencedRelation: "persons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "chore_turns_chore_id_fkey"
+            columns: ["chore_id"]
+            isOneToOne: false
+            referencedRelation: "chores"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "chore_turns_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "persons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "chore_turns_excused_by_fkey"
+            columns: ["excused_by"]
+            isOneToOne: false
+            referencedRelation: "persons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "chore_turns_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "chore_turns_missed_by_fkey"
+            columns: ["missed_by"]
+            isOneToOne: false
+            referencedRelation: "persons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "chore_turns_person_id_fkey"
+            columns: ["person_id"]
+            isOneToOne: false
+            referencedRelation: "persons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "chore_turns_sent_back_by_fkey"
+            columns: ["sent_back_by"]
+            isOneToOne: false
+            referencedRelation: "persons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "chore_turns_term_id_fkey"
+            columns: ["term_id"]
+            isOneToOne: false
+            referencedRelation: "terms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      chores: {
+        Row: {
+          checklist: string[]
+          close_hours: number | null
+          created_at: string
+          created_by: string | null
+          due_time: string
+          follows_pickup: boolean
+          group_id: string
+          id: string
+          is_active: boolean
+          name: string
+          needs_check: boolean
+          penalty_cents: number
+          penalty_tenths: number
+          people_per_turn: number
+          planned_through: string | null
+          repeat_days: number[]
+          requires_photo: boolean
+          reward_cents: number
+          reward_tenths: number
+          rotate: boolean
+          rotation: string[]
+          rotation_next: number
+          updated_at: string
+          window_start: string | null
+        }
+        Insert: {
+          checklist?: string[]
+          close_hours?: number | null
+          created_at?: string
+          created_by?: string | null
+          due_time?: string
+          follows_pickup?: boolean
+          group_id: string
+          id?: string
+          is_active?: boolean
+          name: string
+          needs_check?: boolean
+          penalty_cents?: number
+          penalty_tenths?: number
+          people_per_turn?: number
+          planned_through?: string | null
+          repeat_days?: number[]
+          requires_photo?: boolean
+          reward_cents?: number
+          reward_tenths?: number
+          rotate?: boolean
+          rotation?: string[]
+          rotation_next?: number
+          updated_at?: string
+          window_start?: string | null
+        }
+        Update: {
+          checklist?: string[]
+          close_hours?: number | null
+          created_at?: string
+          created_by?: string | null
+          due_time?: string
+          follows_pickup?: boolean
+          group_id?: string
+          id?: string
+          is_active?: boolean
+          name?: string
+          needs_check?: boolean
+          penalty_cents?: number
+          penalty_tenths?: number
+          people_per_turn?: number
+          planned_through?: string | null
+          repeat_days?: number[]
+          requires_photo?: boolean
+          reward_cents?: number
+          reward_tenths?: number
+          rotate?: boolean
+          rotation?: string[]
+          rotation_next?: number
+          updated_at?: string
+          window_start?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "chores_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "persons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "chores_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "groups"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       claim_tokens: {
         Row: {
           claimed_at: string | null
@@ -5910,6 +6422,16 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      add_chore_turn: {
+        Args: {
+          p_chore_id: string
+          p_closes_at: string
+          p_due_at: string
+          p_opens_at: string
+          p_person_ids: string[]
+        }
+        Returns: string
+      }
       add_minutes_correction: {
         Args: { p_body: string; p_event_id: string }
         Returns: undefined
@@ -5933,6 +6455,10 @@ export type Database = {
         Returns: string
       }
       agenda_requests_open: { Args: { p_event_id: string }; Returns: boolean }
+      answer_chore_swap: {
+        Args: { p_accept: boolean; p_swap_id: string }
+        Returns: string
+      }
       apply_requirement_change: {
         Args: { p_proposal_id: string }
         Returns: undefined
@@ -6017,11 +6543,13 @@ export type Database = {
         Args: { p_position_id: string; p_term_id: string }
         Returns: boolean
       }
+      cancel_chore_swap: { Args: { p_swap_id: string }; Returns: undefined }
       cancel_motion_vote: { Args: { p_item_id: string }; Returns: undefined }
       cast_motion_vote: {
         Args: { p_choice: string; p_item_id: string }
         Returns: undefined
       }
+      check_chore: { Args: { p_turn_id: string }; Returns: undefined }
       check_in_to_event: {
         Args: { p_code: string; p_event_id: string }
         Returns: undefined
@@ -6034,6 +6562,37 @@ export type Database = {
           p_subgroup_id: string
         }
         Returns: undefined
+      }
+      check_pickup: { Args: { p_pickup_id: string }; Returns: undefined }
+      chore_fill_core: { Args: { p_group_id: string }; Returns: number }
+      chore_photo_can_add: { Args: { p_path: string }; Returns: boolean }
+      chore_photo_can_see: { Args: { p_path: string }; Returns: boolean }
+      chore_photo_is_fresh: { Args: { p_path: string }; Returns: boolean }
+      chore_replan: { Args: { p_chore_id: string }; Returns: undefined }
+      chore_settle_core: { Args: { p_group_id: string }; Returns: number }
+      chore_slot_partners: { Args: { p_slot_ids: string[] }; Returns: Json }
+      chore_swap_brief: { Args: { p_swap_id: string }; Returns: Json }
+      chore_swap_carry_out: { Args: { p_swap_id: string }; Returns: undefined }
+      chore_swap_options: { Args: { p_turn_id: string }; Returns: Json }
+      chore_swaps_open: { Args: { p_group_id: string }; Returns: Json }
+      chore_tally: {
+        Args: { p_group_id: string; p_term_id: string }
+        Returns: Json
+      }
+      chore_term_for: {
+        Args: { p_at: string; p_group_id: string }
+        Returns: string
+      }
+      chore_turn_swappable: {
+        Args: { t: Database["public"]["Tables"]["chore_turns"]["Row"] }
+        Returns: boolean
+      }
+      chore_zone: { Args: { p_group_id: string }; Returns: string }
+      chores_i_manage: { Args: { p_group_id: string }; Returns: boolean }
+      chores_up_for_grabs: { Args: { p_group_id: string }; Returns: Json }
+      claim_chore: {
+        Args: { p_group_id: string; p_turn_id: string }
+        Returns: string
       }
       close_motion_vote: { Args: { p_item_id: string }; Returns: undefined }
       confirm_progress_entry: {
@@ -6053,6 +6612,10 @@ export type Database = {
           p_section_id?: string
         }
         Returns: Json
+      }
+      decide_chore_swap: {
+        Args: { p_approve: boolean; p_swap_id: string }
+        Returns: undefined
       }
       decide_join_request: {
         Args: { p_action: string; p_person_id?: string; p_request_id: string }
@@ -6088,10 +6651,15 @@ export type Database = {
         Args: { p_ends_at: string; p_starts_at: string }
         Returns: boolean
       }
+      excuse_chore: {
+        Args: { p_reason: string; p_turn_id: string }
+        Returns: undefined
+      }
       extra_people_quote: {
         Args: { p_blocks_to: number; p_group_id: string }
         Returns: Json
       }
+      fill_chore_turns: { Args: { p_group_id: string }; Returns: number }
       generate_organization_code: {
         Args: {
           p_org_id: string
@@ -6217,6 +6785,7 @@ export type Database = {
         Args: { p_group_id: string; p_term_id: string }
         Returns: Json
       }
+      give_back_chore: { Args: { p_pickup_id: string }; Returns: undefined }
       group_general_choice: {
         Args: {
           p_allowed: string[]
@@ -6289,6 +6858,15 @@ export type Database = {
         Returns: undefined
       }
       make_meeting_sections: { Args: { p_event_id: string }; Returns: boolean }
+      mark_chore_done: {
+        Args: { p_note: string; p_photo_path: string; p_turn_id: string }
+        Returns: string
+      }
+      mark_chore_missed: { Args: { p_turn_id: string }; Returns: undefined }
+      mark_pickup_done: {
+        Args: { p_note: string; p_photo_path: string; p_pickup_id: string }
+        Returns: string
+      }
       minutes_due_at: { Args: { p_event_id: string }; Returns: string }
       minutes_note_taker_ids: {
         Args: { p_event_id: string }
@@ -6395,6 +6973,11 @@ export type Database = {
         Args: { p_group_id: string }
         Returns: undefined
       }
+      refuse_pickup: {
+        Args: { p_pickup_id: string; p_reason: string }
+        Returns: undefined
+      }
+      remove_chore_turn: { Args: { p_turn_id: string }; Returns: undefined }
       remove_past_officer: {
         Args: { p_assignment_id: string }
         Returns: boolean
@@ -6406,6 +6989,10 @@ export type Database = {
           p_note?: string
           p_title: string
         }
+        Returns: string
+      }
+      request_chore_swap: {
+        Args: { p_my_turn_id: string; p_note: string; p_their_turn_id: string }
         Returns: string
       }
       requirement_audience_person_ids: {
@@ -6443,6 +7030,19 @@ export type Database = {
         Args: { p_assignment_id: string }
         Returns: boolean
       }
+      run_chore_timer: {
+        Args: { p_daily: boolean }
+        Returns: {
+          chore_name: string
+          closes_at: string
+          due_at: string
+          group_id: string
+          kind: string
+          opens_at: string
+          person_id: string
+          turn_id: string
+        }[]
+      }
       run_minutes_reminders: {
         Args: never
         Returns: {
@@ -6452,6 +7052,47 @@ export type Database = {
           person_id: string
           title: string
         }[]
+      }
+      save_chore: {
+        Args: {
+          p_checklist: string[]
+          p_chore_id: string
+          p_group_id: string
+          p_is_active: boolean
+          p_name: string
+          p_needs_check: boolean
+          p_penalty_cents: number
+          p_penalty_tenths: number
+          p_requires_photo: boolean
+          p_reward_cents: number
+          p_reward_tenths: number
+        }
+        Returns: string
+      }
+      save_chore_schedule: {
+        Args: {
+          p_chore_id: string
+          p_close_hours: number
+          p_due_time: string
+          p_follows_pickup: boolean
+          p_people_per_turn: number
+          p_repeat_days: number[]
+          p_rotate: boolean
+          p_rotation: string[]
+          p_window_start: string
+        }
+        Returns: undefined
+      }
+      save_chore_settings: {
+        Args: {
+          p_claim_minutes: number
+          p_consequence: string
+          p_group_id: string
+          p_open_missed: boolean
+          p_pickup_days: number[]
+          p_swap_mode: string
+        }
+        Returns: undefined
       }
       save_meeting_agenda: {
         Args: { p_event_id: string; p_sections: Json }
@@ -6501,6 +7142,10 @@ export type Database = {
       seed_group_kinds_plan: {
         Args: { p_relationship_slug: string }
         Returns: string
+      }
+      send_chore_back: {
+        Args: { p_fix_by: string; p_reason: string; p_turn_id: string }
+        Returns: undefined
       }
       set_attendance_time: {
         Args: {
@@ -6567,6 +7212,7 @@ export type Database = {
         Args: { p_event_id: string; p_taken: boolean }
         Returns: undefined
       }
+      settle_chore_turns: { Args: { p_group_id: string }; Returns: number }
       start_event_checkin: { Args: { p_event_id: string }; Returns: string }
       start_meeting: { Args: { p_event_id: string }; Returns: undefined }
       start_meeting_agenda: { Args: { p_event_id: string }; Returns: undefined }
@@ -6626,9 +7272,14 @@ export type Database = {
         Args: { p_at_event_id: string; p_event_id: string }
         Returns: undefined
       }
+      undo_chore_done: { Args: { p_turn_id: string }; Returns: undefined }
       unpublish_minutes: { Args: { p_event_id: string }; Returns: undefined }
       update_feedback: {
         Args: { p_id: string; p_notes: string; p_status: string }
+        Returns: undefined
+      }
+      void_stale_chore_swaps: {
+        Args: { p_group_id: string }
         Returns: undefined
       }
       vote_requirement_change: {

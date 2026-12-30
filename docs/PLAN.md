@@ -6,6 +6,26 @@ this document wins.
 
 ## Progress
 
+- **2026-12-30 — Phase 29 branch pulled down; `main` merged in (Phases
+  26, 27 and 28 with their walkthrough fixes); its seven migrations
+  (`20261228000001`–`07`) applied to the LOCAL database only; types
+  regenerated.** No renumbering needed: production ends at
+  `20261227000009`. Two merge conflicts, both kept in full: this ledger,
+  and `docs/DEV.md` (the "Timers" section from this branch and "Phone
+  notifications" from `main`).
+  - `lib/supabase/types.ts` had not been regenerated on this branch; it
+    now matches the local database.
+  - Public key: none of the 41 functions the seven migrations create or
+    replace is executable by `anon`. The `chore-photos` bucket is
+    private, 4 MB, JPEG only (confirmed locally).
+  - Where it meets what `main` gained: chores sit under Housing, so a
+    plan without Housing hides them (Phase 28.7). Chores are not on the
+    to-do list (Phase 27.1). Both branches changed
+    `/api/cron/reminders`; it merged without conflict and typechecks.
+  - Checks: `npm run check` 775 tests; `npm run test:rls` 45; offline
+    suite 1612 passed, 0 failed, both modes. Not in production. Not
+    looked at signed in.
+
 - **2026-12-29 — Phase 29.6: chore reminders and notices — MIGRATION
   NOT YET PUSHED.** Branch `claude/chores`. Last step of chores.
   - `20261228000007_chore_notices.sql`: four "told" time stamps on
