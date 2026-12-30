@@ -4,7 +4,8 @@ import { headers } from 'next/headers'
 import { SupabaseProvider } from '@/components/providers/supabase-provider'
 import { ThemeProvider } from '@/components/providers/theme-provider'
 import './globals.css'
-import { PRODUCT_NAME } from '@/lib/constants/product'
+import { ServiceWorker } from '@/components/pwa/service-worker'
+import { PRODUCT_NAME, PRODUCT_SHORT_NAME } from '@/lib/constants/product'
 
 const inter = Inter({
   variable: '--font-inter',
@@ -19,6 +20,9 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: PRODUCT_NAME,
   description: 'Manage your chapter',
+  // Home-screen install (Phase 27.2); the manifest itself is app/manifest.ts
+  appleWebApp: { capable: true, title: PRODUCT_SHORT_NAME, statusBarStyle: 'default' },
+  icons: { apple: '/icons/apple-touch-icon.png' },
 }
 
 export default async function RootLayout({
@@ -39,6 +43,7 @@ export default async function RootLayout({
         <ThemeProvider nonce={nonce}>
           <SupabaseProvider>{children}</SupabaseProvider>
         </ThemeProvider>
+        <ServiceWorker />
       </body>
     </html>
   )

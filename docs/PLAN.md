@@ -6,6 +6,151 @@ this document wins.
 
 ## Progress
 
+- **2026-12-29 — Phase 27 screens walked through signed in on the LOCAL
+  database; one fault fixed** (user "yes"). Made-up people and data only.
+  - **Fixed: the handover-note line on the to-do list was due a day
+    early.** `get_my_waiting_items` turned the term's last day into
+    midnight UTC, which is the evening before in chapter time ("Due Thu,
+    Jan 14" for a term ending Jan 15). It now uses midday UTC. Edited in
+    `20261226000001_my_todo.sql`, which is in no production database;
+    re-applied locally; one offline test added.
+  - Seen working, to-do list: Home section and `/todo` agree with
+    `get_my_waiting_items` for the President (submission to verify,
+    emergency issue, receipt to pay, join request, low issue — overdue
+    and emergency first), a chapter admin (verify, pay, receipt to
+    approve, join request), and a member who is Secretary (handover note
+    only, and their own submission under "Waiting for an officer"). Each
+    row leads to the page that does the work. An outsider gets "not
+    found"; a platform admin who is not a member gets "all caught up".
+  - Seen working, install: the manifest, worker, offline page and icons
+    are served signed out; the worker registers in a production build;
+    "On your phone" card in My settings; no hint on Home on a computer.
+  - Seen working, phone notifications: with no keys set the platform
+    card says "Not ready to send", its switch saves and reads back, and
+    My settings keeps the personal switch disabled with the reason
+    either way. A member cannot open platform settings.
+  - Smaller notes: the Home summary card clips its last words on a wide
+    screen ("2 issues, 1 to verify and 2 …"); an open poll whose closing
+    date has passed still shows under "Coming up" as "closes Sunday"
+    (older Home behaviour, seen with the seed's September poll).
+  - Not checked: turning notifications on in a browser, "Send a test",
+    a notification arriving, sign-out turning a device off (all need the
+    push keys and an https address); the browser's own install prompt
+    and a real install; the install hint on a phone; phone width (the
+    test browser would not narrow); excuse, minutes, agenda, review and
+    change-proposal lines.
+  - Checks: `npm run check` 699 tests; offline suite 1261 passed, 0
+    failed, both modes. Not in production; not pushed.
+
+- **2026-12-29 — Phase 27 branch pulled down; `main` merged in (Phases
+  25 and 26 with their walkthrough fixes); its two migrations
+  (`20261226000001`–`02`) applied to the LOCAL database only; types
+  regenerated.** No renumbering needed: production ends at
+  `20261225000005`. The only merge conflict was this ledger; both sets
+  of entries are kept.
+  - `lib/supabase/types.ts` had not been regenerated on this branch; it
+    now matches the local database. `npm install` was needed locally for
+    the new `web-push` package.
+  - Public key: none of the three functions the two migrations create
+    (`get_my_waiting_items`, `save_push_subscription`,
+    `delete_push_subscription`) is executable by `anon` (confirmed
+    locally).
+  - Checks: `npm run check` 699 tests; `npm run test:rls` 45. Offline
+    suite not re-run here. Not in production. Not looked at signed in.
+
+- **2026-12-25 — Phase 27.3: phone notifications behind a switch —
+  MIGRATION NOT YET PUSHED.** User: "Both steps with the toggle for
+  when things get setup".
+  - `20261226000002_push_notifications.sql`:
+    `platform_settings.push_enabled` (default false) and
+    `push_subscriptions` (one row per browser per device). A person
+    reads only their own rows; admins see none. Written only through
+    `save_push_subscription` / `delete_push_subscription`: a device
+    belongs to whoever turned it on last, ten devices at most.
+  - Nothing is sent, and nobody is offered the option, unless the site
+    switch is on AND `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`
+    and an https `NEXT_PUBLIC_APP_URL` are set (`lib/utils/push.ts`,
+    same idea as the email switches). Setup steps are in `docs/DEV.md`.
+  - Sending: `deliverPushDal` (`dal/push.ts`, `web-push` package) is
+    called from the one place notifications are inserted
+    (`insertNotifications`) and from the reminders cron, so every
+    notification under the bell also goes to the person's devices.
+    Service role, best-effort, never throws; a device the push service
+    reports gone is forgotten.
+  - The server only sends to known push services (Google, Apple,
+    Mozilla, Windows): the address comes from the browser, and without
+    the list a made-up one would have the server call anywhere.
+  - Screens: "Notifications on this device" in My settings (switch,
+    "Send a test", and a plain reason when it cannot be used: site not
+    set up, iPhone not yet on the home screen, blocked in the browser);
+    "Phone notifications" card in platform admin settings. Signing out
+    turns it off for that device.
+  - Not built: choosing which kinds of notification reach the phone
+    (all of them do), and quiet hours.
+  - Checks: offline RLS suite 1259/1259 (16 new); `npm run check` green;
+    the sending library loads on the server, encrypts, and reached
+    Google's push service (a made-up device was refused as expected);
+    screens in a desktop and iPhone-sized browser. NOT checked: a real
+    notification arriving on a real phone, subscribing in a browser
+    (needs a production build), and anything signed in.
+
+- **2026-12-25 — Phase 27.2: home-screen install.** No migration. User:
+  both steps (install now, push next behind a switch); "Chapter Portal"
+  with "Portal" under the icon; indigo icon with the white doorway; the
+  hint also shows on Home for phone users.
+  - `app/manifest.ts` (served at `/manifest.webmanifest`), icons in
+    `public/icons/` rendered from the doorway mark (192, 512, Apple 180,
+    a badge for notifications), Apple web-app tags in `app/layout.tsx`.
+  - `public/sw.js`, registered in production only
+    (`components/pwa/service-worker.tsx`). It keeps NO copies of pages
+    (live, private data): offline shows `public/offline.html`. It
+    already holds the push and notification-click handlers for 27.3.
+  - `middleware.ts` lets the manifest, `/sw.js`, `/offline.html` and
+    `/icons/` through before sign-in.
+  - Install hint: `components/pwa/install-hint.tsx` on Home ("Mine"
+    view), phones only, gone once installed, away for 60 days after "Not
+    now" (kept on the device). `components/my-settings/install-card.tsx`
+    ("On your phone") always has the steps. iPhone gets the Share steps;
+    Android gets the browser's own prompt when it offers one.
+    `lib/utils/install-hint.ts` (+test).
+  - Checks: `npm run check` green; in a phone-sized browser the hint
+    shows for iPhone and Android, hides on a computer, when installed,
+    and after "Not now"; the manifest, worker, offline page and icons
+    are served. NOT checked: an actual install on a real phone, and the
+    service worker itself (it does not register in development).
+
+- **2026-12-25 — Phase 27.1: the to-do list — MIGRATION NOT YET PUSHED.**
+  New branch `claude/staying-informed` (FUTURE.md group 3), cut from
+  `claude/member-records`. User: Home section with a full page behind
+  it; two lists ("What I owe", "Waiting on me as an officer"); no
+  personal or assigned one-off tasks; issues assigned to me included.
+  Announcements are ON HOLD (user: worried they get abused, or so much
+  is posted that things get overlooked).
+  - A read-only view, nothing stored. `20261226000001_my_todo.sql`:
+    `get_my_waiting_items(group)` returns what waits on the caller,
+    each kind with the same test as the page that does the work:
+    submissions to verify, excuse requests, receipts to approve,
+    approved receipts to pay, join requests, minutes of an adjourned
+    meeting still in draft, agenda requests, review-committee cases,
+    requirement changes to decide, issues assigned to me, and a
+    transition note not yet written (from 30 days before term end).
+    `[]` for anyone outside the group.
+  - `lib/utils/todo.ts` (+test) turns them into rows: overdue first,
+    then due date, then longest waiting; an emergency issue counts as
+    overdue. `dal/todo.ts`.
+  - Screens: `/todo` ("Waiting on you", then "What I owe" reusing the
+    Home sections); Home shows the first five waiting items with "See
+    all", the "Waiting on you" card now counts every kind and shows for
+    any officer (it was admins only: submissions and receipts), and a
+    "To do" link sits in the Home header.
+  - "What I owe" is unchanged in content: requirements, open polls,
+    signatures. Not included: a receipt sent back to its officer is
+    listed for them as a receipt to approve, not marked "sent back".
+  - Checks: offline RLS suite 1243/1243 (12 new); `npm run check`
+    green; sample-data screenshots desktop and phone. NOT checked:
+    signed in. Excuse, minutes, agenda, review and change-proposal
+    lines have no offline test of their own (only verify, receipt,
+    payment, join request, issue and transition note do).
 - **2026-12-25 — Phase 26 screens walked through signed in on the LOCAL
   database; one fault fixed, one gap found and left for the owner** (user
   "yes"). Made-up people and data only.
