@@ -6,6 +6,13 @@ this document wins.
 
 ## Progress
 
+- **2026-12-30 — Stabilization checklist.** Branch
+  `claude/stabilization-checklist`. `docs/STABILIZE.md`: what to do
+  while new features are paused, in order (staging database and
+  backups, signed-in walkthrough, duplicate and efficiency review,
+  security pass, readiness for a second chapter, documents). Document
+  only; nothing built.
+
 - **2026-12-30 — Phase 28 screens walked through signed in on the LOCAL
   database; three faults fixed** (user "yes"). Made-up people and data
   only. Nothing is charged anywhere.
