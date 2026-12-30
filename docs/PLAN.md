@@ -6,6 +6,24 @@ this document wins.
 
 ## Progress
 
+- **2026-12-30 — Phase 28 branch pulled down; `main` merged in (Phases
+  26 and 27 with their walkthrough fixes); its nine migrations
+  (`20261227000001`–`09`) applied to the LOCAL database only; types
+  regenerated.** No renumbering needed: production ends at
+  `20261226000002`. The only merge conflict was this ledger; both sets
+  of entries are kept.
+  - `lib/supabase/types.ts` had not been regenerated on this branch; it
+    now matches the local database.
+  - Public key: none of the 25 functions the nine migrations create or
+    replace is executable by `anon` (confirmed locally).
+  - To look at when the screens are walked through: the pages `main`
+    gained since this branch was cut (`todo`, `reports`, `history`) are
+    not in the plan's page list, so a plan never hides them, and a to-do
+    row can point at a page the plan does hide.
+  - Checks: `npm run check` 748 tests; `npm run test:rls` 45; offline
+    suite 1433 passed, 0 failed, both modes. Not in production. Not
+    looked at signed in.
+
 - **2026-12-29 — Phase 28.10: two returns per group in 90 days —
   MIGRATION NOT YET PUSHED.** Branch `claude/group-subscriptions-build`.
   - Owner, 2026-12-29: replaces 28.9's "alumni are permanent". A
