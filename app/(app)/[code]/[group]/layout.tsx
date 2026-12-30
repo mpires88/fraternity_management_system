@@ -7,6 +7,7 @@ import { SetOrgCookie } from '@/components/layout/set-org-cookie'
 import { BrandColorProvider } from '@/components/providers/brand-color-provider'
 import { LapseBanner, LapseLocked, NotInPlan } from '@/components/subscriptions/lapse-banner'
 import { getGroupContext } from '@/dal/group-context'
+import { getCurrentOrgCodeDal } from '@/dal/org-codes'
 import { getOrgCodeByLegacySlugsDal } from '@/dal/orgs'
 import { getGroupLapseDal } from '@/dal/subscriptions'
 import { PRODUCT_NAME } from '@/lib/constants/product'
@@ -52,6 +53,13 @@ export default async function GroupLayout({
   const ctx = await getGroupContext(supabase, { orgCode, groupSlug }, user.id)
 
   if (!ctx) {
+    // A code this chapter used before: same page under the code it has now
+    const current = await getCurrentOrgCodeDal(supabase, orgCode)
+    if (current && current !== orgCode) {
+      const pathname = (await headers()).get('x-pathname') ?? ''
+      const rest = pathname.split('/').filter(Boolean).slice(1)
+      redirect(`/${[current, ...(rest.length ? rest : [groupSlug])].join('/')}`)
+    }
     // Not a code: maybe an old /parent-slug/org-slug/group/feature address
     const legacy = await legacyAddressRedirect(supabase, orgCode, groupSlug)
     if (legacy) redirect(legacy)

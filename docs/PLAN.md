@@ -6,6 +6,28 @@ this document wins.
 
 ## Progress
 
+- **2026-12-30 — Chapter address codes: a code per national and per
+  school — MIGRATION NOT YET PUSHED.** Branch `claude/chapter-codes`.
+  Convention and a draft list of national codes: `docs/CODES.md`.
+  - `20261229000001_national_and_school_codes.sql`:
+    `parent_organizations.code` (three letters) and `universities.code`
+    (two to six letters or digits), both unique; existing rows get a
+    guess where it is free. `generate_organization_code` builds
+    national-school from them and falls back to the old form while a
+    part is missing. `organization_code_aliases` remembers a chapter's
+    old code (trigger on a change of code); `current_organization_code`
+    looks one up; another chapter cannot take it.
+    `rebuild_organization_code` for platform admins.
+  - **On push, chapters whose national and school both get a code move
+    to the new form at once** (for example `sn-mit` to `snu-mit`); the
+    old address redirects.
+  - App: Platform admin, Address codes (nationals, schools, chapters
+    with "Change to …"); the group layout redirects an old code.
+  - Checks: offline RLS suite 1453/1453 (19 new); `npm run check`
+    green; the Address codes page in a browser with sample data. NOT
+    checked: a real redirect from an old code (needs a signed-in run).
+  - Not done: seeding every known chapter; school codes in bulk.
+
 - **2026-12-30 — Phase 28 screens walked through signed in on the LOCAL
   database; three faults fixed** (user "yes"). Made-up people and data
   only. Nothing is charged anywhere.
