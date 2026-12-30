@@ -6,6 +6,58 @@ this document wins.
 
 ## Progress
 
+- **2026-12-30 — Phase 29 chore screens walked through signed in on the
+  LOCAL database; no faults that needed a code change** (user "yes").
+  Made-up people and data only. No code changed in this entry.
+  - Seen working, setting up: New chore from the Kitchen preset; an
+    empty form is refused; a reward above the fine is refused; Rules
+    saved (a fine, open missed chores, free swapping, Thursday pickup).
+  - Seen working, turns by hand: Give out a turn (a past deadline is
+    refused; times are chapter time); a shared turn for two people.
+  - Seen working, doing and checking: the member sees only their own
+    chore with its checklist and rules; Mark done → Waiting for a
+    check; Send back needs a reason and shows it to the member with the
+    new time; Mark done again; Check off; the term tally counts it.
+  - Seen working, swapping (free): "Swap this turn" lists the other
+    holder of that chore; the other person's Accept switches the two
+    turns; notices went to both and to the house managers.
+  - Seen working, misses: Overdue filter; Mark missed (−$10 on the
+    tally); Excuse with a reason (no penalty; "Take back" offered); a
+    time window that ran out was recorded as missed by the app on the
+    next page view, stamped with the time it ran out.
+  - Seen working, up for grabs: the member saw the missed chores
+    without whose they were; "I will do it" gave one hour; Mark done →
+    the manager's Check off → "+$4.50" and "Picked up 1"; "Give it
+    back" → "Not for you", no second try.
+  - Seen working, schedule: the Trash and recycling preset followed the
+    Thursday pickup (Wednesday 6 pm to midnight, closes 7 hours later),
+    filled two weeks of turns rotating through the three people ticked;
+    saving with nobody ticked is refused; a turn not yet open says so.
+  - Seen working, timer: `run_chore_timer` run by hand in the local
+    database returned the missed and up-for-grabs notices once, and
+    nothing on the second run. Members cannot call it.
+  - FOR THE OWNER, not changed:
+    1. A house manager can check off their own chore (the President,
+       an admin, marked his turn done and checked it off himself).
+       Nothing in the 2026-12-12 rules covers it.
+    2. "Mark missed" acts on one click with no confirmation. It can be
+       excused afterwards but not undone.
+    3. One person can hold several picked-up chores at once.
+    4. Chores are not on Home or the to-do list (Phase 27.1).
+    5. The wording says "he", "brother" and "Brothers" in the swap
+       screens and Rules, not the group's own words.
+  - Not checked: the camera and photo (the browser would ask for the
+    camera), so no photo-required chore was finished; "ask" swapping
+    with the house manager's yes or no; points in place of fines;
+    "Not done" on a pick-up; a claim running out; Remove and Retire;
+    `/api/cron/chores` and the reminders route themselves; the notices
+    under the bell on screen; phone width.
+  - Local database afterwards: two chores, eight turns, two pick-ups
+    and one swap from this run, all made up.
+  - Checks (unchanged code since the entry below): `npm run check` 775
+    tests; offline suite 1612 passed, 0 failed, both modes. Not in
+    production; not pushed.
+
 - **2026-12-30 — Phase 29 branch pulled down; `main` merged in (Phases
   26, 27 and 28 with their walkthrough fixes); its seven migrations
   (`20261228000001`–`07`) applied to the LOCAL database only; types
