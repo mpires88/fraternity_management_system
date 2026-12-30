@@ -6,6 +6,13 @@ this document wins.
 
 ## Progress
 
+- **2026-12-30 — Platform admin mockups (pictures only).** Branch
+  `claude/platform-admin-tools`. `docs/mockups/platform-admin/` holds
+  eight screenshots and a README: clean settings, find a person, "why
+  can't they see it?", view as a kind of user, a chapter page for
+  support, and records. Nothing is built; the owner asked to leave only
+  the mockups on the branch.
+
 - **2026-12-29 — Phase 27 screens walked through signed in on the LOCAL
   database; one fault fixed** (user "yes"). Made-up people and data only.
   - **Fixed: the handover-note line on the to-do list was due a day
