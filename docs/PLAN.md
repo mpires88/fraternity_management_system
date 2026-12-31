@@ -6,6 +6,42 @@ this document wins.
 
 ## Progress
 
+- **2026-12-30 — Phase 29.7: a house manager and their own chores —
+  MIGRATION NOT YET IN PRODUCTION** (owner: "A house manager can not
+  assign a chore to themselves"; chosen rule: cannot give to self,
+  another manager can, and another manager checks it).
+  - `20261230000001_chore_manager_own_turns.sql`: four triggers, so the
+    rule holds whichever function makes the change. Refused for the
+    signed-in person: giving themselves a turn by hand (alone or in a
+    shared turn); adding themselves to a chore's rotation (someone
+    another manager already added stays); checking off, sending back,
+    marking missed, excusing or un-excusing their own turn; checking or
+    turning down their own pick-up; deciding a swap they are part of.
+    Not limited: marking their own turn done, swapping, picking up a
+    missed chore. The timer and the schedule's filled-in turns pass.
+  - Screens: on "The house" a manager's own turn or pick-up shows
+    "Yours. Another house manager has to check it." in place of the
+    buttons; their own name is greyed in "Give out a turn" and in a
+    chore's list ("Everyone" leaves them out); a swap they are part of
+    is not in "Swaps waiting on you".
+  - Tests: new `zz_chores_zown.test.sql` (13); the schedule and swap
+    tests set the rule aside where the test manager gives himself work.
+  - Seen on screen (local, made-up data): the admin's own name greyed,
+    gave the President a turn; the President marked it done and saw the
+    "Yours" line with no buttons; his name greyed on a new chore's list
+    and still ticked on the list another manager had put him on. The
+    app server was then stopped by the machine (low memory), so the
+    last step was run in the local database as each person: the
+    President's check-off refused with the message, the admin's went
+    through.
+  - FOR THE OWNER: (1) a manager can still Remove their own not-yet-done
+    turn; (2) in a group with one manager, nobody can check that
+    manager's chores; (3) the 15-minute timer is still not scheduled:
+    Vercel refuses the deploy on the Hobby plan, so it waits on the
+    plan (or an outside scheduler) and `CRON_SECRET`.
+  - Checks: `npm run check` 775 tests; offline suite 1625 passed, 0
+    failed, both modes; types unchanged; build 0. Not pushed.
+
 - **2026-12-30 — Phase 29 chore screens walked through signed in on the
   LOCAL database; no faults that needed a code change** (user "yes").
   Made-up people and data only. No code changed in this entry.

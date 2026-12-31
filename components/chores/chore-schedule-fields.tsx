@@ -59,11 +59,14 @@ export function ScheduleFields({
   value,
   onChange,
   members,
+  barred,
   pickupDays,
 }: {
   value: ChoreSchedule
   onChange: (next: ChoreSchedule) => void
   members: { id: string; name: string }[]
+  /** the person saving, when they may not put themselves on the list */
+  barred: string | null
   pickupDays: number[]
 }) {
   const mode: Mode = value.follows_pickup
@@ -223,7 +226,9 @@ export function ScheduleFields({
               <button
                 type="button"
                 className="hover:underline"
-                onClick={() => set({ rotation: members.map((m) => m.id) })}
+                onClick={() =>
+                  set({ rotation: members.filter((m) => m.id !== barred).map((m) => m.id) })
+                }
               >
                 Everyone
               </button>
@@ -236,16 +241,26 @@ export function ScheduleFields({
               </button>
             </div>
             <div className="max-h-44 space-y-1 overflow-y-auto rounded-xl border border-border p-2.5">
-              {members.map((m) => (
-                <label key={m.id} className="flex cursor-pointer items-center gap-2.5 text-sm">
-                  <input
-                    type="checkbox"
-                    checked={picked.includes(m.id)}
-                    onChange={() => toggle(m.id)}
-                  />
-                  {m.name}
-                </label>
-              ))}
+              {members.map((m) =>
+                m.id === barred ? (
+                  <label
+                    key={m.id}
+                    className="flex items-center gap-2.5 text-sm text-muted-foreground"
+                  >
+                    <input type="checkbox" checked={false} disabled readOnly />
+                    {m.name} (you: another house manager can add you)
+                  </label>
+                ) : (
+                  <label key={m.id} className="flex cursor-pointer items-center gap-2.5 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={picked.includes(m.id)}
+                      onChange={() => toggle(m.id)}
+                    />
+                    {m.name}
+                  </label>
+                )
+              )}
             </div>
           </fieldset>
           <fieldset>

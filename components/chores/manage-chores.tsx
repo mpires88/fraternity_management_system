@@ -85,7 +85,7 @@ export function ManageChores({
   members: { id: string; name: string }[]
 }) {
   const router = useRouter()
-  const { chapterTimeZone: zone } = useOrg()
+  const { chapterTimeZone: zone, person } = useOrg()
   const [filter, setFilter] = useState<Filter>('all')
   const [dialog, setDialog] = useState<Dialog>(null)
   const [error, setError] = useState('')
@@ -188,6 +188,13 @@ export function ManageChores({
             const view = turnView(t, now)
             const offer = offerView(t, settings, now)
             const k = t.pickup
+            // Phase 29.7: a house manager's own turn or pick-up is another
+            // manager's to check, mark missed or excuse. The database refuses.
+            const own = t.person_id === person.id
+            const ownPickup = k?.person_id === person.id
+            const forAnother =
+              (own && ['waiting', 'overdue', 'missed', 'excused'].includes(view)) ||
+              (ownPickup && offer === 'waiting')
             return (
               <li key={t.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-5 py-3.5">
                 <div className="min-w-0 flex-1 basis-56">
@@ -237,8 +244,13 @@ export function ManageChores({
                   )}
                 </div>
                 <TurnPill view={view} />
-                <div className="flex flex-wrap gap-1.5">
-                  {view === 'waiting' && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {forAnother && (
+                    <span className="text-[13px] text-muted-foreground">
+                      Yours. Another house manager has to check it.
+                    </span>
+                  )}
+                  {view === 'waiting' && !own && (
                     <>
                       <button
                         type="button"
@@ -258,7 +270,7 @@ export function ManageChores({
                       </button>
                     </>
                   )}
-                  {view === 'overdue' && (
+                  {view === 'overdue' && !own && (
                     <button
                       type="button"
                       className={C_QUIET}
@@ -268,7 +280,7 @@ export function ManageChores({
                       Mark missed
                     </button>
                   )}
-                  {offer === 'waiting' && k && (
+                  {offer === 'waiting' && k && !ownPickup && (
                     <>
                       <button
                         type="button"
@@ -288,7 +300,7 @@ export function ManageChores({
                       </button>
                     </>
                   )}
-                  {view === 'missed' && (
+                  {view === 'missed' && !own && (
                     <button
                       type="button"
                       className={C_QUIET}
@@ -298,7 +310,7 @@ export function ManageChores({
                       Excuse
                     </button>
                   )}
-                  {view === 'excused' && (
+                  {view === 'excused' && !own && (
                     <button
                       type="button"
                       className={C_QUIET}
@@ -657,6 +669,10 @@ function ChoreDialog({
   pickupDays: number[]
   onClose: () => void
 }) {
+  const { person } = useOrg()
+  // Phase 29.7: a house manager cannot put themselves on a chore's list.
+  // If another manager already did, they stay tickable.
+  const barred = chore?.rotation.includes(person.id) ? null : person.id
   const [preset, setPreset] = useState('blank')
   const [schedule, setSchedule] = useState<ChoreSchedule>(
     chore
@@ -826,6 +842,7 @@ function ChoreDialog({
         value={schedule}
         onChange={setSchedule}
         members={members}
+        barred={barred}
         pickupDays={pickupDays}
       />
       <fieldset>
@@ -923,7 +940,7 @@ function TurnDialog({
   members: { id: string; name: string }[]
   onClose: () => void
 }) {
-  const { chapterTimeZone: zone } = useOrg()
+  const { chapterTimeZone: zone, person } = useOrg()
   const { error, setError, isPending, submit } = useSubmit(onClose)
   const [choreId, setChoreId] = useState(chores[0]?.id ?? '')
   const [people, setPeople] = useState<string[]>([])
@@ -1002,16 +1019,23 @@ function TurnDialog({
       <fieldset>
         <legend className={C_LABEL}>Who does it</legend>
         <div className="max-h-44 space-y-1 overflow-y-auto rounded-xl border border-border p-2.5">
-          {members.map((m) => (
-            <label key={m.id} className="flex cursor-pointer items-center gap-2.5 text-sm">
-              <input
-                type="checkbox"
-                checked={people.includes(m.id)}
-                onChange={() => toggle(m.id)}
-              />
-              {m.name}
-            </label>
-          ))}
+          {members.map((m) =>
+            m.id === person.id ? (
+              <label key={m.id} className="flex items-center gap-2.5 text-sm text-muted-foreground">
+                <input type="checkbox" checked={false} disabled readOnly />
+                {m.name} (you: another house manager can give you a turn)
+              </label>
+            ) : (
+              <label key={m.id} className="flex cursor-pointer items-center gap-2.5 text-sm">
+                <input
+                  type="checkbox"
+                  checked={people.includes(m.id)}
+                  onChange={() => toggle(m.id)}
+                />
+                {m.name}
+              </label>
+            )
+          )}
         </div>
       </fieldset>
       <fieldset>

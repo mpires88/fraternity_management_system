@@ -221,6 +221,7 @@ export type ChoreTurn = Amounts & {
 /** A missed chore taken by someone in the group. */
 export type TurnPickup = {
   id: string
+  person_id: string
   person_name: string
   status: 'claimed' | 'waiting' | 'done'
   expires_at: string
